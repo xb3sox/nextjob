@@ -16,7 +16,10 @@ import {
   upsertGlobalJobListings,
 } from "./store";
 
-import type { captureJobPayloadSchema } from "../../schema/nextjob";
+import type {
+  captureJobPayloadSchema,
+  trustScoreSchema,
+} from "../../schema/nextjob";
 import type {
   CareerClaimItem,
   CareerPreferences,
@@ -353,6 +356,89 @@ export const computeJobKeywordGap = (
   return { matched, missing };
 };
 
+// ---------------------------------------------------------------------------
+// Posting trust score (deterministic credibility rating)
+// ---------------------------------------------------------------------------
+
+/** Curated public sources that are recognized as permitted/known job boards. */
+const KNOWN_TRUSTED_SOURCE_NAMES = new Set([
+  "Remotive Public Feed",
+  "Greenhouse Public Board",
+  "Lever Public Board",
+  "Ashby Direct Career Page",
+]);
+
+/** Hostname fragments of the major applicant tracking systems / job boards. */
+const KNOWN_TRUSTED_SOURCE_HOST_PATTERN =
+  /(greenhouse|lever|ashbyhq|myworkday|workable|indeed|linkedin)/;
+
+const DAY_MS = 1000 * 60 * 60 * 24;
+/** Maximum total deduction applied for posting-tampering warning flags. */
+const WARNING_FLAG_DEDUCTION_CAP = 48;
+const WARNING_FLAG_DEDUCTION_PER_FLAG = 12;
+
+/**
+ * Computes a deterministic trust score (0-100) for a raw job listing from
+ * posting-tampering flags, expiry, freshness, salary transparency, and source
+ * attribution. The score informs the human reviewer; it never blocks anything.
+ */
+export const computeTrustScore = (
+  job: RawJobListing,
+): z.infer<typeof trustScoreSchema> => {
+  let score = 100;
+  const reasons: string[] = [];
+
+  const warningFlags = (job.postingFlags ?? []).filter(
+    (flag) => flag.severity === "warning",
+  );
+  if (warningFlags.length > 0) {
+    const deduction = Math.min(
+      WARNING_FLAG_DEDUCTION_CAP,
+      warningFlags.length * WARNING_FLAG_DEDUCTION_PER_FLAG,
+    );
+    score -= deduction;
+    reasons.push(
+      `${warningFlags.length} posting-tampering flag${warningFlags.length === 1 ? "" : "s"} detected`,
+    );
+  }
+
+  if (job.status === "expired") {
+    score -= 30;
+    reasons.push("Listing is expired and closed to new submissions");
+  }
+
+  const ageDays = Math.max(
+    0,
+    (Date.now() - new Date(job.postedAt).getTime()) / DAY_MS,
+  );
+  if (ageDays > 30) {
+    score -= 25;
+    reasons.push(`Posting is ${Math.round(ageDays)} days old`);
+  } else if (ageDays > 14) {
+    score -= 15;
+    reasons.push(`Posting is ${Math.round(ageDays)} days old`);
+  }
+
+  if (job.salaryMin === null || job.salaryMax === null) {
+    score -= 10;
+    reasons.push("No salary transparency");
+  }
+
+  const hostIsKnown = KNOWN_TRUSTED_SOURCE_HOST_PATTERN.test(
+    job.sourceUrl.toLowerCase(),
+  );
+  if (!KNOWN_TRUSTED_SOURCE_NAMES.has(job.sourceName) && !hostIsKnown) {
+    score -= 10;
+    reasons.push("Unknown job source");
+  }
+
+  const clamped = Math.max(0, Math.min(100, score));
+  const label: z.infer<typeof trustScoreSchema>["label"] =
+    clamped >= 80 ? "trusted" : clamped >= 60 ? "review" : "flagged";
+
+  return { score: clamped, label, reasons };
+};
+
 /**
  * Evaluates a RawJobListing against a user's verified career claims and preferences,
  * answering all 5 mandatory UX Job Fit questions (Section 5.2 & P0-06).
@@ -613,6 +699,7 @@ export const evaluateJobFitForUser = (
         status: job.status,
         hasSalaryTransparency,
         signals: credibilitySignals,
+        trustScore: computeTrustScore(job),
       },
       applicationProcess: {
         eligibilityStatus:

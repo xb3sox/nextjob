@@ -563,6 +563,159 @@ export const privacyConsent = pgTable("privacy_consent", {
   updatedAt: timestamp("updated_at").notNull().defaultNow(),
 });
 
+export const interviewStory = pgTable(
+  "interview_story",
+  {
+    id: text().primaryKey().$defaultFn(generateId),
+    userId: text("user_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    title: text().notNull(),
+    situation: text().notNull(),
+    task: text().notNull(),
+    action: text().notNull(),
+    result: text().notNull(),
+    sourceClaimIds: jsonb("source_claim_ids")
+      .$type<string[]>()
+      .notNull()
+      .default([]),
+    updatedAt: timestamp("updated_at")
+      .notNull()
+      .defaultNow()
+      .$onUpdate(() => new Date()),
+    createdAt: timestamp("created_at").notNull().defaultNow(),
+  },
+  (t) => [index("interview_story_userId_idx").on(t.userId)],
+);
+
+export const interviewSession = pgTable(
+  "interview_session",
+  {
+    id: text().primaryKey().$defaultFn(generateId),
+    userId: text("user_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    applicationId: text("application_id").references(() => jobApplication.id, {
+      onDelete: "set null",
+    }),
+    jobTitle: text("job_title"),
+    questions: jsonb().$type<string[]>().notNull().default([]),
+    answers: jsonb()
+      .$type<{ question: string; answer: string }[]>()
+      .notNull()
+      .default([]),
+    rubricScores: jsonb()
+      .$type<{
+        starCompleteness: number;
+        specificity: number;
+        structure: number;
+      }>()
+      .notNull()
+      .default({ starCompleteness: 0, specificity: 0, structure: 0 }),
+    aiFeedback: text("ai_feedback"),
+    completedAt: timestamp("completed_at"),
+    createdAt: timestamp("created_at").notNull().defaultNow(),
+  },
+  (t) => [index("interview_session_userId_idx").on(t.userId)],
+);
+
+export const networkContact = pgTable(
+  "network_contact",
+  {
+    id: text().primaryKey().$defaultFn(generateId),
+    userId: text("user_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    name: text().notNull(),
+    company: text(),
+    role: text(),
+    email: text(),
+    relationship: text().notNull().default("connection"),
+    notes: text(),
+    linkedApplicationIds: jsonb("linked_application_ids")
+      .$type<string[]>()
+      .notNull()
+      .default([]),
+    createdAt: timestamp("created_at").notNull().defaultNow(),
+    updatedAt: timestamp("updated_at")
+      .notNull()
+      .defaultNow()
+      .$onUpdate(() => new Date()),
+  },
+  (t) => [index("network_contact_userId_idx").on(t.userId)],
+);
+
+export const referralRequest = pgTable(
+  "referral_request",
+  {
+    id: text().primaryKey().$defaultFn(generateId),
+    userId: text("user_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    contactId: text("contact_id")
+      .notNull()
+      .references(() => networkContact.id, { onDelete: "cascade" }),
+    applicationId: text("application_id").references(() => jobApplication.id, {
+      onDelete: "set null",
+    }),
+    status: text()
+      .$type<"draft" | "sent" | "replied" | "accepted" | "declined">()
+      .notNull()
+      .default("draft"),
+    outreachDraft: text("outreach_draft"),
+    jobTitle: text("job_title"),
+    company: text(),
+    sentAt: timestamp("sent_at"),
+    respondedAt: timestamp("responded_at"),
+    createdAt: timestamp("created_at").notNull().defaultNow(),
+    updatedAt: timestamp("updated_at")
+      .notNull()
+      .defaultNow()
+      .$onUpdate(() => new Date()),
+  },
+  (t) => [
+    index("referral_request_userId_idx").on(t.userId),
+    index("referral_request_contactId_idx").on(t.contactId),
+  ],
+);
+
+export const pushDevice = pgTable(
+  "push_device",
+  {
+    id: text().primaryKey().$defaultFn(generateId),
+    userId: text("user_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    expoToken: text("expo_token").notNull().unique(),
+    platform: text().notNull().default("mobile"),
+    lastSeenAt: timestamp("last_seen_at").notNull().defaultNow(),
+    createdAt: timestamp("created_at").notNull().defaultNow(),
+  },
+  (t) => [index("push_device_userId_idx").on(t.userId)],
+);
+
+export const notificationState = pgTable("notification_state", {
+  userId: text("user_id")
+    .primaryKey()
+    .references(() => user.id, { onDelete: "cascade" }),
+  digestEnabled: boolean("digest_enabled").notNull().default(true),
+  pushEnabled: boolean("push_enabled").notNull().default(true),
+  quietHoursStart: text("quiet_hours_start").notNull().default("22:00"),
+  quietHoursEnd: text("quiet_hours_end").notNull().default("07:00"),
+  lastDigestSentAt: timestamp("last_digest_sent_at"),
+  updatedAt: timestamp("updated_at")
+    .notNull()
+    .defaultNow()
+    .$onUpdate(() => new Date()),
+});
+
+export const insertInterviewStorySchema = createInsertSchema(interviewStory);
+export const selectInterviewStorySchema = createSelectSchema(interviewStory);
+export const insertNetworkContactSchema = createInsertSchema(networkContact);
+export const selectNetworkContactSchema = createSelectSchema(networkContact);
+export const insertReferralRequestSchema = createInsertSchema(referralRequest);
+export const selectReferralRequestSchema = createSelectSchema(referralRequest);
+
 export const careerProfileRelations = relations(careerProfile, ({ one }) => ({
   user: one(user, {
     fields: [careerProfile.userId],

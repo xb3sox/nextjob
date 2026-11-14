@@ -21,6 +21,8 @@ export default defineEnv({
    */
   server: {
     CONTACT_EMAIL: z.email(),
+    /** Bearer token guarding the daily digest cron route (/api/cron/daily). */
+    CRON_SECRET: z.string().min(16).optional(),
   },
 
   /**

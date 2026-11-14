@@ -14,12 +14,21 @@ import {
   conversationalUpdatePayloadSchema,
   createApplicationPayloadSchema,
   createManualClaimPayloadSchema,
+  createReferralRequestPayloadSchema,
   evaluateFieldPolicyPayloadSchema,
+  generateInterviewQuestionsPayloadSchema,
+  generateOutreachDraftPayloadSchema,
   generateTailoredDocumentPayloadSchema,
   importCareerPayloadSchema,
+  mockInterviewAnswerPayloadSchema,
+  registerPushDevicePayloadSchema,
   submitApplicationPayloadSchema,
   transitionApplicationPayloadSchema,
+  transitionReferralPayloadSchema,
+  updateNotificationPreferencesPayloadSchema,
   updateTailoredStatementPayloadSchema,
+  upsertInterviewStoryPayloadSchema,
+  upsertNetworkContactPayloadSchema,
   upsertReusableAnswerPayloadSchema,
   verifyClaimPayloadSchema,
 } from "../../schema/nextjob";
@@ -54,14 +63,42 @@ import {
   syncUserWorkspaceWithPostgres,
 } from "./db-persistence";
 import {
+  listFollowUpsAndInterviews,
+} from "./digest-service";
+import {
+  completeMockSession,
+  deleteInterviewStory,
+  generateQuestionBank,
+  listInterviewStories,
+  listMockSessions,
+  startMockSession,
+  submitMockAnswer,
+  suggestStoriesFromClaims,
+  upsertInterviewStory,
+} from "./interview-service";
+import {
   captureJobFromPage,
   listJobsWithFitForUser,
   syncPermittedPublicJobSources,
   toggleSavedJob,
 } from "./jobs-service";
+import {
+  createReferralRequest,
+  deleteContact,
+  findVouchMatches,
+  generateOutreachDraft,
+  getNotificationState,
+  listContacts,
+  listReferrals,
+  registerPushDevice,
+  transitionReferral,
+  updateNotificationPreferences,
+  upsertContact,
+} from "./network-service";
 import { defaultPolicyEvaluator } from "./policy-service";
 import {
   eraseCandidateData,
+  ensureDataProcessingConsent,
   exportCandidateData,
   getCandidateConsent,
   updateCandidateConsent,
@@ -143,6 +180,12 @@ const consentPayloadSchema = z.object({
   autoApplyConsent: z.boolean().optional(),
 });
 
+const startMockSessionPayloadSchema = z.object({
+  applicationId: z.string().optional().nullable(),
+  jobTitle: z.string().optional().nullable(),
+  questions: z.array(z.string().min(1)).min(1).max(20),
+});
+
 export const nextjobRouter = new Hono()
   .route("/webhooks", atsWebhookRouter)
   .route("/webhook", atsWebhookRouter)
@@ -159,6 +202,7 @@ export const nextjobRouter = new Hono()
     "/career/import",
     validate("json", importCareerPayloadSchema),
     async (c) => {
+      await ensureDataProcessingConsent(c.var.user.id);
       const result = importCareerDocument(c.var.user.id, c.req.valid("json"));
       await requireDurableSync(c.var.user.id);
       return c.json(result);
@@ -193,6 +237,7 @@ export const nextjobRouter = new Hono()
     enforceUserRateLimit(),
     validate("json", conversationalUpdatePayloadSchema),
     async (c) => {
+      await ensureDataProcessingConsent(c.var.user.id);
       const result = proposeConversationalCareerUpdate(
         c.var.user.id,
         c.req.valid("json"),
@@ -288,6 +333,7 @@ export const nextjobRouter = new Hono()
     enforceUserRateLimit(),
     validate("json", captureJobPayloadSchema),
     async (c) => {
+      await ensureDataProcessingConsent(c.var.user.id);
       const result = await captureJobFromPage(
         c.var.user.id,
         c.req.valid("json"),
@@ -300,6 +346,7 @@ export const nextjobRouter = new Hono()
     },
   )
   .post("/autopilot/tick", async (c) => {
+    await ensureDataProcessingConsent(c.var.user.id);
     const result = await runAutopilotTick(c.var.user.id);
     const tickPayload: Record<string, string | number | boolean> = {
       prepared: result.prepared,
@@ -467,6 +514,7 @@ export const nextjobRouter = new Hono()
     enforceUserRateLimit(),
     validate("json", importCareerPayloadSchema),
     async (c) => {
+      await ensureDataProcessingConsent(c.var.user.id);
       const result = await importCareerDocumentWithAi(
         c.var.user.id,
         c.req.valid("json"),
@@ -480,6 +528,7 @@ export const nextjobRouter = new Hono()
     enforceUserRateLimit(),
     validate("json", generateTailoredDocumentPayloadSchema),
     async (c) => {
+      await ensureDataProcessingConsent(c.var.user.id);
       const result = await handleGenerateTailoredDocument(
         c.var.user.id,
         c.req.valid("json"),
@@ -604,4 +653,159 @@ export const nextjobRouter = new Hono()
         await updateCandidateConsent(c.var.user.id, c.req.valid("json")),
       );
     },
-  );
+  )
+  // -------------------------------------------------------------------------
+  // Interview Prep (P1 wave)
+  // -------------------------------------------------------------------------
+  .get("/interview/stories", (c) => {
+    return c.json({ stories: listInterviewStories(c.var.user.id) });
+  })
+  .post(
+    "/interview/stories",
+    validate("json", upsertInterviewStoryPayloadSchema),
+    async (c) => {
+      const result = upsertInterviewStory(c.var.user.id, c.req.valid("json"));
+      await requireDurableSync(c.var.user.id);
+      return c.json(result);
+    },
+  )
+  .delete("/interview/stories/:id", async (c) => {
+    const removed = deleteInterviewStory(c.var.user.id, c.req.param("id"));
+    await requireDurableSync(c.var.user.id);
+    return c.json({ removed });
+  })
+  .get("/interview/suggestions", (c) => {
+    return c.json({ suggestions: suggestStoriesFromClaims(c.var.user.id) });
+  })
+  .post(
+    "/interview/questions",
+    enforceUserRateLimit(),
+    validate("json", generateInterviewQuestionsPayloadSchema),
+    async (c) => {
+      return c.json(
+        await generateQuestionBank(c.var.user.id, c.req.valid("json")),
+      );
+    },
+  )
+  .post(
+    "/interview/mock",
+    validate("json", startMockSessionPayloadSchema),
+    async (c) => {
+      const session = startMockSession(c.var.user.id, c.req.valid("json"));
+      await requireDurableSync(c.var.user.id);
+      return c.json(session);
+    },
+  )
+  .post(
+    "/interview/mock/answer",
+    enforceUserRateLimit(),
+    validate("json", mockInterviewAnswerPayloadSchema),
+    async (c) => {
+      await ensureDataProcessingConsent(c.var.user.id);
+      const result = await submitMockAnswer(c.var.user.id, c.req.valid("json"));
+      await requireDurableSync(c.var.user.id);
+      return c.json(result);
+    },
+  )
+  .post(
+    "/interview/mock/complete",
+    validate("json", z.object({ sessionId: z.string().min(1) })),
+    async (c) => {
+      const { sessionId } = c.req.valid("json");
+      const session = completeMockSession(c.var.user.id, sessionId);
+      await requireDurableSync(c.var.user.id);
+      return c.json(session);
+    },
+  )
+  .get("/interview/sessions", (c) => {
+    return c.json({ sessions: listMockSessions(c.var.user.id) });
+  })
+  // -------------------------------------------------------------------------
+  // Networking CRM (P1 wave)
+  // -------------------------------------------------------------------------
+  .get("/network/contacts", (c) => {
+    return c.json({ contacts: listContacts(c.var.user.id) });
+  })
+  .post(
+    "/network/contacts",
+    validate("json", upsertNetworkContactPayloadSchema),
+    async (c) => {
+      const result = upsertContact(c.var.user.id, c.req.valid("json"));
+      await requireDurableSync(c.var.user.id);
+      return c.json(result);
+    },
+  )
+  .delete("/network/contacts/:id", async (c) => {
+    const removed = deleteContact(c.var.user.id, c.req.param("id"));
+    await requireDurableSync(c.var.user.id);
+    return c.json({ removed });
+  })
+  .get("/network/contacts/:id/vouch", (c) => {
+    return c.json({
+      matches: findVouchMatches(c.var.user.id, c.req.param("id")),
+    });
+  })
+  .get("/network/referrals", (c) => {
+    return c.json({ referrals: listReferrals(c.var.user.id) });
+  })
+  .post(
+    "/network/referrals",
+    validate("json", createReferralRequestPayloadSchema),
+    async (c) => {
+      const result = createReferralRequest(c.var.user.id, c.req.valid("json"));
+      await requireDurableSync(c.var.user.id);
+      return c.json(result);
+    },
+  )
+  .post(
+    "/network/referrals/transition",
+    validate("json", transitionReferralPayloadSchema),
+    async (c) => {
+      const result = transitionReferral(c.var.user.id, c.req.valid("json"));
+      await requireDurableSync(c.var.user.id);
+      return c.json(result);
+    },
+  )
+  .post(
+    "/network/referrals/draft",
+    enforceUserRateLimit(),
+    validate("json", generateOutreachDraftPayloadSchema),
+    async (c) => {
+      await ensureDataProcessingConsent(c.var.user.id);
+      return c.json(
+        await generateOutreachDraft(c.var.user.id, c.req.valid("json")),
+      );
+    },
+  )
+  // -------------------------------------------------------------------------
+  // Notifications (P1 wave)
+  // -------------------------------------------------------------------------
+  .post(
+    "/notifications/register",
+    validate("json", registerPushDevicePayloadSchema),
+    async (c) => {
+      const result = registerPushDevice(c.var.user.id, c.req.valid("json"));
+      await requireDurableSync(c.var.user.id);
+      return c.json(result);
+    },
+  )
+  .get("/notifications/preferences", (c) => {
+    c.header("Cache-Control", "private, no-cache, no-store, must-revalidate");
+    return c.json(getNotificationState(c.var.user.id));
+  })
+  .put(
+    "/notifications/preferences",
+    validate("json", updateNotificationPreferencesPayloadSchema),
+    async (c) => {
+      const result = updateNotificationPreferences(
+        c.var.user.id,
+        c.req.valid("json"),
+      );
+      await requireDurableSync(c.var.user.id);
+      return c.json(result);
+    },
+  )
+  .get("/reminders", (c) => {
+    c.header("Cache-Control", "private, no-cache, no-store, must-revalidate");
+    return c.json(listFollowUpsAndInterviews(c.var.user.id));
+  });

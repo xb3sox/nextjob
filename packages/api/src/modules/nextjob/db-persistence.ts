@@ -3,15 +3,21 @@ import {
   careerClaim,
   careerPreference,
   careerProfile,
+  interviewSession,
+  interviewStory,
   jobApplication,
   jobListing,
+  networkContact,
+  notificationState,
+  pushDevice,
+  referralRequest,
   savedJob,
   submissionReceiptTable,
   tailoredDocument,
 } from "@workspace/db/schema";
 import { HttpStatusCode } from "@workspace/shared/constants";
-import { HttpException } from "@workspace/shared/utils";
 import { logger } from "@workspace/shared/logger";
+import { HttpException } from "@workspace/shared/utils";
 
 import {
   applicationInternalStateSchema,
@@ -342,7 +348,9 @@ export const syncUserWorkspaceWithPostgres = async (
             status: app.uiStatus,
             machineState: app.internalState,
             notes: app.notes ?? undefined,
-            submittedAt: app.submittedAt ? new Date(app.submittedAt) : undefined,
+            submittedAt: app.submittedAt
+              ? new Date(app.submittedAt)
+              : undefined,
           })
           .onConflictDoUpdate({
             target: jobApplication.id,
@@ -392,13 +400,204 @@ export const syncUserWorkspaceWithPostgres = async (
           .insert(savedJob)
           .values(savedIds.map((jobId) => ({ userId, jobId })))
           .onConflictDoNothing();
-        await tx.delete(savedJob).where(
-          and(
-            eq(savedJob.userId, userId),
-            notInArray(savedJob.jobId, savedIds),
-          ),
-        );
+        await tx
+          .delete(savedJob)
+          .where(
+            and(
+              eq(savedJob.userId, userId),
+              notInArray(savedJob.jobId, savedIds),
+            ),
+          );
       }
+
+      // 8. Mirror interview stories (full replace: the store is authoritative
+      // after hydrate; stories support deletion, so absent rows must go).
+      const dbStoryIds = store.interviewStories.map((s) => s.id);
+      if (dbStoryIds.length === 0) {
+        await tx
+          .delete(interviewStory)
+          .where(eq(interviewStory.userId, userId));
+      } else {
+        for (const story of store.interviewStories) {
+          await tx
+            .insert(interviewStory)
+            .values({
+              id: story.id,
+              userId,
+              title: story.title,
+              situation: story.situation,
+              task: story.task,
+              action: story.action,
+              result: story.result,
+              sourceClaimIds: story.sourceClaimIds,
+            })
+            .onConflictDoUpdate({
+              target: interviewStory.id,
+              set: {
+                title: story.title,
+                situation: story.situation,
+                task: story.task,
+                action: story.action,
+                result: story.result,
+                sourceClaimIds: story.sourceClaimIds,
+                updatedAt: new Date(),
+              },
+            });
+        }
+        await tx
+          .delete(interviewStory)
+          .where(
+            and(
+              eq(interviewStory.userId, userId),
+              notInArray(interviewStory.id, dbStoryIds),
+            ),
+          );
+      }
+
+      // 9. Upsert interview sessions (append-mostly; no deletes)
+      for (const session of store.interviewSessions) {
+        await tx
+          .insert(interviewSession)
+          .values({
+            id: session.id,
+            userId,
+            applicationId: session.applicationId ?? undefined,
+            jobTitle: session.jobTitle ?? undefined,
+            questions: session.questions,
+            answers: session.answers,
+            rubricScores: session.rubricScores,
+            aiFeedback: session.aiFeedback ?? undefined,
+            completedAt: session.completedAt
+              ? new Date(session.completedAt)
+              : undefined,
+          })
+          .onConflictDoUpdate({
+            target: interviewSession.id,
+            set: {
+              questions: session.questions,
+              answers: session.answers,
+              rubricScores: session.rubricScores,
+              aiFeedback: session.aiFeedback ?? undefined,
+              completedAt: session.completedAt
+                ? new Date(session.completedAt)
+                : undefined,
+            },
+          });
+      }
+
+      // 10. Upsert network contacts
+      for (const contact of store.contacts) {
+        await tx
+          .insert(networkContact)
+          .values({
+            id: contact.id,
+            userId,
+            name: contact.name,
+            company: contact.company ?? undefined,
+            role: contact.role ?? undefined,
+            email: contact.email ?? undefined,
+            relationship: contact.relationship,
+            notes: contact.notes ?? undefined,
+            linkedApplicationIds: contact.linkedApplicationIds,
+          })
+          .onConflictDoUpdate({
+            target: networkContact.id,
+            set: {
+              name: contact.name,
+              company: contact.company ?? undefined,
+              role: contact.role ?? undefined,
+              email: contact.email ?? undefined,
+              relationship: contact.relationship,
+              notes: contact.notes ?? undefined,
+              linkedApplicationIds: contact.linkedApplicationIds,
+              updatedAt: new Date(),
+            },
+          });
+      }
+
+      // 11. Upsert referral requests
+      for (const referral of store.referrals) {
+        await tx
+          .insert(referralRequest)
+          .values({
+            id: referral.id,
+            userId,
+            contactId: referral.contactId,
+            applicationId: referral.applicationId ?? undefined,
+            status: referral.status,
+            outreachDraft: referral.outreachDraft ?? undefined,
+            jobTitle: referral.jobTitle ?? undefined,
+            company: referral.company ?? undefined,
+            sentAt: referral.sentAt ? new Date(referral.sentAt) : undefined,
+            respondedAt: referral.respondedAt
+              ? new Date(referral.respondedAt)
+              : undefined,
+          })
+          .onConflictDoUpdate({
+            target: referralRequest.id,
+            set: {
+              applicationId: referral.applicationId ?? undefined,
+              status: referral.status,
+              outreachDraft: referral.outreachDraft ?? undefined,
+              jobTitle: referral.jobTitle ?? undefined,
+              company: referral.company ?? undefined,
+              sentAt: referral.sentAt ? new Date(referral.sentAt) : undefined,
+              respondedAt: referral.respondedAt
+                ? new Date(referral.respondedAt)
+                : undefined,
+              updatedAt: new Date(),
+            },
+          });
+      }
+
+      // 12. Upsert push devices (upsert by unique expoToken keeps one row
+      // per physical device even when the local id regenerates)
+      for (const device of store.pushDevices) {
+        await tx
+          .insert(pushDevice)
+          .values({
+            id: device.id,
+            userId,
+            expoToken: device.expoToken,
+            platform: device.platform,
+            lastSeenAt: new Date(device.lastSeenAt),
+          })
+          .onConflictDoUpdate({
+            target: pushDevice.expoToken,
+            set: {
+              userId,
+              platform: device.platform,
+              lastSeenAt: new Date(device.lastSeenAt),
+            },
+          });
+      }
+
+      // 13. Upsert notification state (single row per user)
+      await tx
+        .insert(notificationState)
+        .values({
+          userId,
+          digestEnabled: store.notificationState.digestEnabled,
+          pushEnabled: store.notificationState.pushEnabled,
+          quietHoursStart: store.notificationState.quietHoursStart,
+          quietHoursEnd: store.notificationState.quietHoursEnd,
+          lastDigestSentAt: store.notificationState.lastDigestSentAt
+            ? new Date(store.notificationState.lastDigestSentAt)
+            : undefined,
+        })
+        .onConflictDoUpdate({
+          target: notificationState.userId,
+          set: {
+            digestEnabled: store.notificationState.digestEnabled,
+            pushEnabled: store.notificationState.pushEnabled,
+            quietHoursStart: store.notificationState.quietHoursStart,
+            quietHoursEnd: store.notificationState.quietHoursEnd,
+            lastDigestSentAt: store.notificationState.lastDigestSentAt
+              ? new Date(store.notificationState.lastDigestSentAt)
+              : undefined,
+            updatedAt: new Date(),
+          },
+        });
     });
 
     return {
@@ -706,6 +905,137 @@ export const hydrateWorkspaceFromPostgres = async (
       .where(eq(savedJob.userId, userId));
     for (const row of dbSavedJobs) {
       store.savedJobIds.add(row.jobId);
+    }
+
+    // P1 wave: interview prep, networking, notification state
+    const dbStories = await db
+      .select()
+      .from(interviewStory)
+      .where(eq(interviewStory.userId, userId));
+    const existingStoryIds = new Set(store.interviewStories.map((s) => s.id));
+    for (const row of dbStories) {
+      if (existingStoryIds.has(row.id)) continue;
+      store.interviewStories.push({
+        id: row.id,
+        userId,
+        title: row.title,
+        situation: row.situation,
+        task: row.task,
+        action: row.action,
+        result: row.result,
+        sourceClaimIds: readStringArray(row.sourceClaimIds),
+        updatedAt: row.updatedAt.toISOString(),
+        createdAt: row.createdAt.toISOString(),
+      });
+    }
+
+    const dbSessions = await db
+      .select()
+      .from(interviewSession)
+      .where(eq(interviewSession.userId, userId));
+    const existingSessionIds = new Set(
+      store.interviewSessions.map((s) => s.id),
+    );
+    for (const row of dbSessions) {
+      if (existingSessionIds.has(row.id)) continue;
+      store.interviewSessions.push({
+        id: row.id,
+        userId,
+        applicationId: row.applicationId ?? null,
+        jobTitle: row.jobTitle ?? null,
+        questions: readStringArray(row.questions),
+        answers: (Array.isArray(row.answers) ? row.answers : []).filter(
+          (a): a is { question: string; answer: string } =>
+            typeof a?.question === "string" && typeof a?.answer === "string",
+        ),
+        rubricScores: {
+          starCompleteness: row.rubricScores?.starCompleteness ?? 0,
+          specificity: row.rubricScores?.specificity ?? 0,
+          structure: row.rubricScores?.structure ?? 0,
+        },
+        aiFeedback: row.aiFeedback ?? null,
+        completedAt: row.completedAt ? row.completedAt.toISOString() : null,
+        createdAt: row.createdAt.toISOString(),
+      });
+    }
+
+    const dbContacts = await db
+      .select()
+      .from(networkContact)
+      .where(eq(networkContact.userId, userId));
+    const existingContactIds = new Set(store.contacts.map((c) => c.id));
+    for (const row of dbContacts) {
+      if (existingContactIds.has(row.id)) continue;
+      store.contacts.push({
+        id: row.id,
+        userId,
+        name: row.name,
+        company: row.company ?? null,
+        role: row.role ?? null,
+        email: row.email ?? null,
+        relationship: row.relationship,
+        notes: row.notes ?? null,
+        linkedApplicationIds: readStringArray(row.linkedApplicationIds),
+        createdAt: row.createdAt.toISOString(),
+        updatedAt: row.updatedAt.toISOString(),
+      });
+    }
+
+    const dbReferrals = await db
+      .select()
+      .from(referralRequest)
+      .where(eq(referralRequest.userId, userId));
+    const existingReferralIds = new Set(store.referrals.map((r) => r.id));
+    for (const row of dbReferrals) {
+      if (existingReferralIds.has(row.id)) continue;
+      store.referrals.push({
+        id: row.id,
+        userId,
+        contactId: row.contactId,
+        applicationId: row.applicationId ?? null,
+        status: row.status,
+        outreachDraft: row.outreachDraft ?? null,
+        jobTitle: row.jobTitle ?? null,
+        company: row.company ?? null,
+        sentAt: row.sentAt ? row.sentAt.toISOString() : null,
+        respondedAt: row.respondedAt ? row.respondedAt.toISOString() : null,
+        createdAt: row.createdAt.toISOString(),
+        updatedAt: row.updatedAt.toISOString(),
+      });
+    }
+
+    const dbDevices = await db
+      .select()
+      .from(pushDevice)
+      .where(eq(pushDevice.userId, userId));
+    const knownTokens = new Set(store.pushDevices.map((d) => d.expoToken));
+    for (const row of dbDevices) {
+      if (knownTokens.has(row.expoToken)) continue;
+      store.pushDevices.push({
+        id: row.id,
+        userId,
+        expoToken: row.expoToken,
+        platform: row.platform,
+        lastSeenAt: row.lastSeenAt.toISOString(),
+      });
+    }
+
+    const dbNotificationState = await db
+      .select()
+      .from(notificationState)
+      .where(eq(notificationState.userId, userId));
+    const dbNotif = dbNotificationState[0];
+    if (dbNotif) {
+      store.notificationState = {
+        userId,
+        digestEnabled: dbNotif.digestEnabled,
+        pushEnabled: dbNotif.pushEnabled,
+        quietHoursStart: dbNotif.quietHoursStart,
+        quietHoursEnd: dbNotif.quietHoursEnd,
+        lastDigestSentAt: dbNotif.lastDigestSentAt
+          ? dbNotif.lastDigestSentAt.toISOString()
+          : null,
+      };
     }
 
     store.postgresHydrated = true;

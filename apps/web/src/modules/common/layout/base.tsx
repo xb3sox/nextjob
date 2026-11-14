@@ -1,3 +1,4 @@
+import { DirectionProvider } from "@base-ui/react/direction-provider";
 import {
   Geist_Mono,
   Geist,
@@ -62,7 +63,10 @@ export const BaseLayout = ({ children, locale }: BaseLayoutProps) => {
         suppressHydrationWarning
         className="bg-background text-foreground flex min-h-screen flex-col overflow-x-clip font-sans antialiased"
       >
-        {children}
+        {/* Base UI needs direction plumbing for RTL keyboard nav and popover anchoring */}
+        <DirectionProvider direction={direction === "rtl" ? "rtl" : "ltr"}>
+          {children}
+        </DirectionProvider>
       </body>
     </html>
   );

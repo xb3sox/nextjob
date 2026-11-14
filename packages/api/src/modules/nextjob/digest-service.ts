@@ -1,0 +1,411 @@
+import { logger } from "@workspace/shared/logger";
+
+import { listJobsWithFitForUser } from "./jobs-service";
+import { getDigestDashboardUrl } from "./network-service";
+import { getCandidateConsent } from "./privacy-service";
+import { getUserStore, listAllUserStores } from "./store";
+
+import type {
+  followUpReminderItemSchema,
+  upcomingInterviewItemSchema,
+} from "../../schema/nextjob";
+import type { UserCareerStore } from "./store";
+import type * as z from "zod";
+
+/**
+ * Minimum overall fit score for a job to be announced in the daily digest.
+ */
+const DIGEST_MIN_OVERALL_SCORE = 70;
+
+/** At most five new matches are surfaced per digest. */
+const DIGEST_MAX_NEW_MATCHES = 5;
+
+/** Default lookback for first-run digests (no prior `lastDigestSentAt`). */
+const DIGEST_LOOKBACK_MS = 24 * 60 * 60 * 1000;
+
+/** Interviews starting within the next 7 days are included in the digest. */
+const DIGEST_INTERVIEW_WINDOW_MS = 7 * 24 * 60 * 60 * 1000;
+
+const EXPO_PUSH_ENDPOINT = "https://exp.host/--/api/v2/push/send";
+
+/** Expo push API accepts at most 100 messages per HTTP request. */
+const EXPO_PUSH_BATCH_SIZE = 100;
+
+const DIGEST_PUSH_TITLE = "New matches on NextJob";
+
+export interface DigestNewMatch {
+  jobId: string;
+  title: string;
+  company: string;
+  overallScore: number;
+  sourceUrl: string;
+}
+
+export interface UserDigest {
+  newMatches: DigestNewMatch[];
+  followUpsDue: z.infer<typeof followUpReminderItemSchema>[];
+  upcomingInterviews: z.infer<typeof upcomingInterviewItemSchema>[];
+  hasContent: boolean;
+}
+
+export interface DailyDigestRunResult {
+  sent: number;
+  skipped: number;
+  errors: number;
+}
+
+export interface SendDigestEmailInput {
+  userId: string;
+  email: string;
+  locale?: "en" | "ar" | "es";
+  digest: UserDigest;
+}
+
+// ---------------------------------------------------------------------------
+// Digest content assembly
+// ---------------------------------------------------------------------------
+
+const FOLLOW_UP_STATUSES = new Set([
+  "Confirmed",
+  "Interview",
+  "Submission Uncertain",
+]);
+
+/**
+ * Assembles the daily digest content for one candidate (pure read; no send):
+ * - `newMatches`: eligible + active jobs with `overallScore >= 70` posted
+ *   since `max(lastDigestSentAt, now - 24h)`, top 5 by score.
+ * - `followUpsDue`: applications with `followUpDueAt <= now` in actionable
+ *   submission states (`Confirmed`, `Interview`, `Submission Uncertain`).
+ * - `upcomingInterviews`: scheduled interviews within the next 7 days.
+ */
+export const buildDigestForUser = (userId: string): UserDigest => {
+  const store = getUserStore(userId);
+  const nowMs = Date.now();
+  const lastDigestMs = store.notificationState.lastDigestSentAt
+    ? new Date(store.notificationState.lastDigestSentAt).getTime()
+    : Number.NEGATIVE_INFINITY;
+  const windowStartMs = Math.max(lastDigestMs, nowMs - DIGEST_LOOKBACK_MS);
+
+  const newMatches = listJobsWithFitForUser(userId)
+    .filter(
+      (job) =>
+        job.status === "active" &&
+        job.eligibilityStatus === "eligible" &&
+        job.overallScore >= DIGEST_MIN_OVERALL_SCORE &&
+        new Date(job.postedAt).getTime() >= windowStartMs,
+    )
+    .sort((a, b) => b.overallScore - a.overallScore)
+    .slice(0, DIGEST_MAX_NEW_MATCHES)
+    .map((job) => ({
+      jobId: job.id,
+      title: job.title,
+      company: job.company,
+      overallScore: job.overallScore,
+      sourceUrl: job.sourceUrl,
+    }));
+
+  const followUpsDue = store.applications
+    .filter(
+      (application) =>
+        application.followUpDueAt !== null &&
+        new Date(application.followUpDueAt).getTime() <= nowMs &&
+        FOLLOW_UP_STATUSES.has(application.uiStatus),
+    )
+    .map((application) => ({
+      applicationId: application.id,
+      company: application.company,
+      roleTitle: application.roleTitle,
+      dueAt: application.followUpDueAt,
+      daysWaiting: application.submittedAt
+        ? Math.floor(
+            (nowMs - new Date(application.submittedAt).getTime()) /
+              (24 * 60 * 60 * 1000),
+          )
+        : null,
+    }));
+
+  const upcomingInterviews = store.applications
+    .filter((application) => {
+      if (!application.interviewScheduledAt) {
+        return false;
+      }
+      const scheduledMs = new Date(application.interviewScheduledAt).getTime();
+      return (
+        scheduledMs >= nowMs &&
+        scheduledMs <= nowMs + DIGEST_INTERVIEW_WINDOW_MS
+      );
+    })
+    .map((application) => ({
+      applicationId: application.id,
+      company: application.company,
+      roleTitle: application.roleTitle,
+      scheduledAt: application.interviewScheduledAt,
+    }));
+
+  const hasContent =
+    newMatches.length > 0 ||
+    followUpsDue.length > 0 ||
+    upcomingInterviews.length > 0;
+
+  return {
+    newMatches,
+    followUpsDue,
+    upcomingInterviews,
+    hasContent,
+  };
+};
+
+/**
+ * Reminders-strip read for the Applications workspace: follow-ups due +
+ * upcoming interviews, without the job-match computation.
+ */
+export const listFollowUpsAndInterviews = (
+  userId: string,
+): Pick<UserDigest, "followUpsDue" | "upcomingInterviews"> => {
+  const digest = buildDigestForUser(userId);
+  return {
+    followUpsDue: digest.followUpsDue,
+    upcomingInterviews: digest.upcomingInterviews,
+  };
+};
+
+// ---------------------------------------------------------------------------
+// Quiet hours
+// ---------------------------------------------------------------------------
+
+const parseHm = (value: string): number | null => {
+  const match = /^(\d{1,2}):(\d{2})$/.exec(value.trim());
+  if (!match) {
+    return null;
+  }
+  const hours = Number(match[1]);
+  const minutes = Number(match[2]);
+  if (hours > 23 || minutes > 59) {
+    return null;
+  }
+  return hours * 60 + minutes;
+};
+
+/**
+ * Quiet-hours window check on "HH:MM" clock strings (UTC). The window is
+ * half-open `[start, end)`. Overnight spans (e.g. 22:00 -> 07:00) wrap past
+ * midnight. `start === end` means an empty (disabled) window, and malformed
+ * clock strings never silence notifications.
+ */
+export const isWithinQuietHours = (
+  now: string,
+  start: string,
+  end: string,
+): boolean => {
+  const current = parseHm(now);
+  const startMinutes = parseHm(start);
+  const endMinutes = parseHm(end);
+  if (current === null || startMinutes === null || endMinutes === null) {
+    return false;
+  }
+  if (startMinutes === endMinutes) {
+    return false;
+  }
+  if (startMinutes < endMinutes) {
+    return current >= startMinutes && current < endMinutes;
+  }
+  // Overnight span: quiet hours wrap past midnight.
+  return current >= startMinutes || current < endMinutes;
+};
+
+const formatUtcHm = (date: Date): string => {
+  const hours = String(date.getUTCHours()).padStart(2, "0");
+  const minutes = String(date.getUTCMinutes()).padStart(2, "0");
+  return `${hours}:${minutes}`;
+};
+
+// ---------------------------------------------------------------------------
+// Delivery channels
+// ---------------------------------------------------------------------------
+
+interface ExpoPushMessage {
+  to: string;
+  title: string;
+  body: string;
+  data: Record<string, unknown>;
+}
+
+interface ExpoPushTicket {
+  status?: string;
+  message?: string;
+}
+
+/**
+ * Sends one Expo push notification per token via the Expo push API v2,
+ * batching up to 100 tokens per HTTP request. Never throws: failures are
+ * logged and reported as `false` so cron callers can count errors safely.
+ */
+export const sendExpoPush = async (
+  tokens: string[],
+  title: string,
+  body: string,
+  data?: Record<string, unknown>,
+): Promise<boolean> => {
+  const validTokens = [
+    ...new Set(
+      tokens.filter(
+        (token) => typeof token === "string" && token.trim().length > 0,
+      ),
+    ),
+  ];
+  if (validTokens.length === 0) {
+    return false;
+  }
+
+  try {
+    for (
+      let index = 0;
+      index < validTokens.length;
+      index += EXPO_PUSH_BATCH_SIZE
+    ) {
+      const batch = validTokens.slice(index, index + EXPO_PUSH_BATCH_SIZE);
+      const messages: ExpoPushMessage[] = batch.map((token) => ({
+        to: token,
+        title,
+        body,
+        data: { channelId: "default", ...data },
+      }));
+
+      const response = await fetch(EXPO_PUSH_ENDPOINT, {
+        method: "POST",
+        headers: {
+          "content-type": "application/json",
+          accept: "application/json",
+        },
+        body: JSON.stringify(messages),
+      });
+      if (!response.ok) {
+        logger.error("Expo push API rejected the batch", {
+          status: response.status,
+          batchSize: batch.length,
+        });
+        return false;
+      }
+
+      const payload = (await response.json()) as { data?: ExpoPushTicket[] };
+      const tickets = Array.isArray(payload.data) ? payload.data : [];
+      if (tickets.some((ticket) => ticket.status !== "ok")) {
+        logger.error("Expo push API returned non-ok tickets", { tickets });
+        return false;
+      }
+    }
+    return true;
+  } catch (error) {
+    logger.error("Expo push dispatch failed", { error });
+    return false;
+  }
+};
+
+/**
+ * Sends the digest as an email through the shared email package
+ * (`daily-digest` template). Wired separately by cron once user emails are
+ * available from the durable user table (the in-memory career store holds no
+ * email address). Returns `false` (never throws) on any delivery failure.
+ */
+export const sendDigestEmail = async (
+  input: SendDigestEmailInput,
+): Promise<boolean> => {
+  try {
+    const { sendEmail } = await import("@workspace/email/server");
+    await sendEmail({
+      to: input.email,
+      template: "daily-digest",
+      locale: input.locale ?? "en",
+      variables: {
+        newMatches: input.digest.newMatches,
+        followUpsDue: input.digest.followUpsDue,
+        upcomingInterviews: input.digest.upcomingInterviews,
+        dashboardUrl: getDigestDashboardUrl(),
+      },
+    });
+    return true;
+  } catch (error) {
+    logger.error("Daily digest email send failed", {
+      userId: input.userId,
+      error,
+    });
+    return false;
+  }
+};
+
+// ---------------------------------------------------------------------------
+// Daily cron (push channel)
+// ---------------------------------------------------------------------------
+
+/**
+ * Server-to-server daily digest tick over the push channel. Email delivery
+ * stays a separate exported function (`sendDigestEmail`) because the
+ * in-memory career store has no user email address; a human wires the email
+ * path to cron + the durable user table later.
+ *
+ * Per user, in order:
+ * 1. Skip unless `digestEnabled` AND `pushEnabled` with at least one device.
+ * 2. Skip unless `dataProcessingConsent` (GDPR consent gate).
+ * 3. Skip inside quiet hours (overnight-safe UTC window).
+ * 4. Skip when the digest has no content (never send an empty push).
+ * 5. Push and record `lastDigestSentAt` on success.
+ */
+export const runDailyDigest = async (): Promise<DailyDigestRunResult> => {
+  const result: DailyDigestRunResult = { sent: 0, skipped: 0, errors: 0 };
+
+  const stores: UserCareerStore[] = listAllUserStores();
+  for (const store of stores) {
+    const { notificationState, pushDevices } = store;
+
+    if (!notificationState.digestEnabled || !notificationState.pushEnabled) {
+      result.skipped += 1;
+      continue;
+    }
+    if (pushDevices.length === 0) {
+      result.skipped += 1;
+      continue;
+    }
+
+    const consent = await getCandidateConsent(store.userId);
+    if (!consent.dataProcessingConsent) {
+      result.skipped += 1;
+      continue;
+    }
+
+    const now = new Date();
+    if (
+      isWithinQuietHours(
+        formatUtcHm(now),
+        notificationState.quietHoursStart,
+        notificationState.quietHoursEnd,
+      )
+    ) {
+      result.skipped += 1;
+      continue;
+    }
+
+    const digest = buildDigestForUser(store.userId);
+    if (!digest.hasContent) {
+      result.skipped += 1;
+      continue;
+    }
+
+    const body = `${digest.newMatches.length} new strong matches, ${digest.followUpsDue.length} follow-ups due`;
+    const delivered = await sendExpoPush(
+      pushDevices.map((device) => device.expoToken),
+      DIGEST_PUSH_TITLE,
+      body,
+      { channelId: "default" },
+    );
+
+    if (delivered) {
+      result.sent += 1;
+      store.notificationState.lastDigestSentAt = now.toISOString();
+    } else {
+      result.errors += 1;
+    }
+  }
+
+  return result;
+};

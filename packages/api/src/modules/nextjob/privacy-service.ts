@@ -1,6 +1,4 @@
 import { eq } from "@workspace/db";
-import { HttpStatusCode } from "@workspace/shared/constants";
-import { HttpException } from "@workspace/shared/utils";
 import {
   applicationEvent,
   approvalCheckpoint,
@@ -18,7 +16,9 @@ import {
   submissionReceiptTable,
   tailoredDocument,
 } from "@workspace/db/schema";
+import { HttpStatusCode } from "@workspace/shared/constants";
 import { logger } from "@workspace/shared/logger";
+import { HttpException } from "@workspace/shared/utils";
 
 import {
   computeSha256,
@@ -187,7 +187,9 @@ export const eraseCandidateData = async (
           .delete(approvalCheckpoint)
           .where(eq(approvalCheckpoint.userId, userId));
         await tx.delete(auditEvent).where(eq(auditEvent.userId, userId));
-        await tx.delete(privacyConsent).where(eq(privacyConsent.userId, userId));
+        await tx
+          .delete(privacyConsent)
+          .where(eq(privacyConsent.userId, userId));
       });
       dbRecordsRemoved = true;
     } catch (error) {
@@ -398,5 +400,23 @@ export const getCandidateConsent = async (
       { userId, error },
     );
     return UNKNOWN_CONSENT_FAIL_CLOSED(userId);
+  }
+};
+
+/**
+ * GDPR Article 6 enforcement (§4 launch blocker): throws 403
+ * `error.consentRequired` when `dataProcessingConsent` is revoked. Fail
+ * closed — processing endpoints call this before touching candidate data.
+ */
+export const ensureDataProcessingConsent = async (
+  userId: string,
+): Promise<void> => {
+  const consent = await getCandidateConsent(userId);
+  if (!consent.dataProcessingConsent) {
+    throw new HttpException(HttpStatusCode.FORBIDDEN, {
+      code: "error.consentRequired",
+      message:
+        "Data processing consent is required for this action. Enable it in privacy settings.",
+    });
   }
 };

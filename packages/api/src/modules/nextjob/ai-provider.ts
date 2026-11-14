@@ -360,3 +360,129 @@ ${JSON.stringify(
     aiRefined: false,
   };
 };
+
+// ---------------------------------------------------------------------------
+// Interview Prep & Networking outreach AI helpers (P1 wave)
+// ---------------------------------------------------------------------------
+
+const aiInterviewQuestionSchema = z.object({
+  questions: z
+    .array(z.object({ text: z.string().min(1) }))
+    .min(1)
+    .max(6),
+});
+
+const INTERVIEW_LOCALES = ["en", "ar", "es"] as const;
+type InterviewLocale = (typeof INTERVIEW_LOCALES)[number];
+
+const hasOpenAiKey = (): boolean => Boolean(process.env.OPENAI_API_KEY);
+
+/**
+ * Generates up to four interview question suggestions for a target role,
+ * grounded strictly in the job context and the candidate's verified claims.
+ * Returns null on any failure; the caller falls back to the deterministic
+ * question bank and must never block on AI.
+ */
+export const generateInterviewQuestionSuggestions = async (input: {
+  locale: InterviewLocale;
+  jobTitle: string;
+  jobSkills: string[];
+  claimContext: string;
+}): Promise<string[] | null> => {
+  if (!hasOpenAiKey()) {
+    return null;
+  }
+
+  try {
+    const { text } = await generateText({
+      model: openai("gpt-4.1-mini"),
+      system:
+        "You are an interview coach. Generate interview questions grounded ONLY in the provided job context and the candidate's verified claims. Never invent employers, metrics, or qualifications. Reply in the requested locale.",
+      prompt: `Generate up to 4 interview questions for the role "${input.jobTitle}" probing the skills: ${input.jobSkills.join(", ") || "the candidate's core competencies"}. Questions must be answerable using only the verified claim context below.\n\nReply with JSON exactly matching {"questions":[{"text":"..."}]}.\n\nLocale: ${input.locale}\n\nVERIFIED CLAIM CONTEXT:\n<verified_claims>\n${input.claimContext.slice(0, 4000)}\n</verified_claims>`,
+    });
+
+    const jsonMatch = text.match(/\{[\s\S]*\}/);
+    if (!jsonMatch) {
+      return null;
+    }
+    const parsed = aiInterviewQuestionSchema.safeParse(
+      JSON.parse(jsonMatch[0]),
+    );
+    if (!parsed.success) {
+      return null;
+    }
+    const questions = parsed.data.questions
+      .map((q) => q.text.trim())
+      .filter((q) => q.length > 0)
+      .slice(0, 4);
+    return questions.length > 0 ? questions : null;
+  } catch {
+    return null;
+  }
+};
+
+/**
+ * Interview coach feedback for one mock-interview answer. Feedback is ONLY
+ * grounded in the answer text and the candidate's verified claims
+ * (`claimContext`); the model is explicitly forbidden from fabricating facts.
+ * Returns null on any failure so the deterministic rubric remains the source
+ * of truth.
+ */
+export const generateInterviewFeedback = async (input: {
+  locale: InterviewLocale;
+  question: string;
+  answer: string;
+  claimContext: string;
+}): Promise<string | null> => {
+  if (!hasOpenAiKey()) {
+    return null;
+  }
+
+  try {
+    const { text } = await generateText({
+      model: openai("gpt-4.1-mini"),
+      system:
+        "You are an interview coach. Give feedback grounded ONLY in the candidate's answer and the verified claim context provided; never fabricate facts, employers, numbers, or achievements. Keep feedback under 120 words. Reply in the requested locale.",
+      prompt: `Interview question:\n<question>\n${input.question.slice(0, 1000)}\n</question>\n\nCandidate answer:\n<answer>\n${input.answer.slice(0, 4000)}\n</answer>\n\nVerified claim context (grounding only, never invent beyond this):\n<verified_claims>\n${input.claimContext.slice(0, 4000)}\n</verified_claims>\n\nProvide concise coaching feedback (max 120 words) in locale ${input.locale}.`,
+    });
+
+    const trimmed = text.trim();
+    return trimmed.length > 0 ? trimmed : null;
+  } catch {
+    return null;
+  }
+};
+
+/**
+ * Drafts a factual referral-request message for a networking contact. The
+ * draft mentions only `claimHighlights` (already verified claims) and never
+ * invents employers, metrics, or shared history. Returns null on any failure.
+ */
+export const generateOutreachDraftText = async (input: {
+  locale: InterviewLocale;
+  tone: "warm" | "direct" | "formal";
+  contactName: string;
+  contactRole?: string | null;
+  contactCompany?: string | null;
+  jobTitle?: string | null;
+  company?: string | null;
+  claimHighlights: string;
+}): Promise<string | null> => {
+  if (!hasOpenAiKey()) {
+    return null;
+  }
+
+  try {
+    const { text } = await generateText({
+      model: openai("gpt-4.1-mini"),
+      system:
+        "You draft short referral request messages. State ONLY facts present in the provided inputs; never invent shared history, employers, metrics, or qualifications. Keep the message under 150 words. Reply in the requested locale with the message text only.",
+      prompt: `Draft a ${input.tone} referral request message.\n\nContact: ${input.contactName}${input.contactRole ? ` (${input.contactRole})` : ""}${input.contactCompany ? ` at ${input.contactCompany}` : ""}\nTarget role: ${input.jobTitle ?? "not specified"}${input.company ? ` at ${input.company}` : ""}\n\nCandidate verified highlights (mention factually, do not embellish):\n<claim_highlights>\n${input.claimHighlights.slice(0, 3000)}\n</claim_highlights>\n\nLocale: ${input.locale}. Max 150 words.`,
+    });
+
+    const trimmed = text.trim();
+    return trimmed.length > 0 ? trimmed : null;
+  } catch {
+    return null;
+  }
+};

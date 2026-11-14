@@ -1,0 +1,155 @@
+import { beforeEach, describe, expect, it } from "vitest";
+
+import {
+  buildDigestForUser,
+  isWithinQuietHours,
+  listFollowUpsAndInterviews,
+  runDailyDigest,
+} from "../digest-service";
+import { updateCandidateConsent } from "../privacy-service";
+import {
+  getGlobalJobCatalog,
+  getUserStore,
+  resetStoreForTesting,
+} from "../store";
+
+import type { ApplicationItem } from "../store";
+
+const USER_A = "user-a";
+
+beforeEach(() => {
+  resetStoreForTesting();
+});
+
+const seedApplication = (
+  overrides: Partial<ApplicationItem> = {},
+): ApplicationItem => {
+  const store = getUserStore(USER_A);
+  const job = getGlobalJobCatalog()[0]!;
+  const application: ApplicationItem = {
+    id: `app-${store.applications.length + 1}`,
+    userId: USER_A,
+    jobId: job.id,
+    tailoredDocumentId: null,
+    company: job.company,
+    roleTitle: job.title,
+    sourceUrl: job.sourceUrl,
+    uiStatus: "Confirmed",
+    internalState: "SUBMITTED_VERIFIED",
+    approvedPayloadHash: null,
+    approvedAt: null,
+    approvedByUserId: null,
+    submittedAt: new Date(Date.now() - 6 * 24 * 60 * 60 * 1000).toISOString(),
+    uncertaintyReason: null,
+    followUpDueAt: null,
+    interviewScheduledAt: null,
+    offerDetails: null,
+    notes: null,
+    receipt: null,
+    events: [],
+    updatedAt: new Date().toISOString(),
+    ...overrides,
+  };
+  store.applications.push(application);
+  return application;
+};
+
+describe("Digest: content assembly", () => {
+  it("counts follow-ups due in the past for actionable statuses", () => {
+    seedApplication({
+      followUpDueAt: new Date(Date.now() - 60 * 60 * 1000).toISOString(),
+    });
+    const digest = buildDigestForUser(USER_A);
+    expect(digest.followUpsDue).toHaveLength(1);
+    expect(digest.followUpsDue[0]?.daysWaiting).toBe(6);
+    expect(digest.hasContent).toBe(true);
+  });
+
+  it("ignores follow-ups outside actionable statuses or in the future", () => {
+    seedApplication({
+      followUpDueAt: new Date(Date.now() - 60 * 60 * 1000).toISOString(),
+      uiStatus: "Rejected",
+      internalState: "REJECTED",
+    });
+    seedApplication({
+      followUpDueAt: new Date(Date.now() + 48 * 60 * 60 * 1000).toISOString(),
+    });
+    expect(buildDigestForUser(USER_A).followUpsDue).toHaveLength(0);
+  });
+
+  it("counts interviews scheduled within the next 7 days only", () => {
+    seedApplication({
+      interviewScheduledAt: new Date(
+        Date.now() + 3 * 24 * 60 * 60 * 1000,
+      ).toISOString(),
+    });
+    seedApplication({
+      interviewScheduledAt: new Date(
+        Date.now() + 30 * 24 * 60 * 60 * 1000,
+      ).toISOString(),
+    });
+    expect(buildDigestForUser(USER_A).upcomingInterviews).toHaveLength(1);
+  });
+
+  it("exposes the reminders strip without job matches", () => {
+    seedApplication({
+      followUpDueAt: new Date(Date.now() - 60 * 60 * 1000).toISOString(),
+    });
+    const strip = listFollowUpsAndInterviews(USER_A);
+    expect(strip.followUpsDue).toHaveLength(1);
+    expect(strip.upcomingInterviews).toHaveLength(0);
+    expect("newMatches" in strip).toBe(false);
+  });
+});
+
+describe("Digest: quiet hours", () => {
+  it("handles overnight windows (22:00 -> 07:00)", () => {
+    expect(isWithinQuietHours("23:30", "22:00", "07:00")).toBe(true);
+    expect(isWithinQuietHours("03:00", "22:00", "07:00")).toBe(true);
+    expect(isWithinQuietHours("12:00", "22:00", "07:00")).toBe(false);
+    expect(isWithinQuietHours("22:00", "22:00", "07:00")).toBe(true);
+    expect(isWithinQuietHours("07:00", "22:00", "07:00")).toBe(false);
+  });
+
+  it("treats start === end as disabled and ignores malformed values", () => {
+    expect(isWithinQuietHours("23:00", "22:00", "22:00")).toBe(false);
+    expect(isWithinQuietHours("23:00", "bad", "07:00")).toBe(false);
+    expect(isWithinQuietHours("23:00", "22:00", "99:99")).toBe(false);
+  });
+});
+
+describe("Digest: daily run", () => {
+  it("skips users with digest disabled and updates lastDigestSentAt for processed users", async () => {
+    const store = getUserStore(USER_A);
+    store.pushDevices.push({
+      id: "dev-1",
+      userId: USER_A,
+      expoToken: "ExponentPushToken[test-token-000000000000]",
+      platform: "ios",
+      lastSeenAt: new Date().toISOString(),
+    });
+
+    // Push send will fail (no network in tests) but must never throw; the
+    // run records errors instead. Consent off -> skipped.
+    await updateCandidateConsent(USER_A, { dataProcessingConsent: false });
+    const blocked = await runDailyDigest();
+    expect(blocked.skipped).toBeGreaterThanOrEqual(1);
+
+    await updateCandidateConsent(USER_A, { dataProcessingConsent: true });
+    store.notificationState.digestEnabled = false;
+    const disabled = await runDailyDigest();
+    expect(disabled.skipped).toBeGreaterThanOrEqual(1);
+
+    store.notificationState.digestEnabled = true;
+    // Disable the quiet-hours window (start === end) so the run is not
+    // time-of-day dependent.
+    store.notificationState.quietHoursStart = "00:00";
+    store.notificationState.quietHoursEnd = "00:00";
+    const result = await runDailyDigest();
+    // Push delivery fails in tests (no network): recorded as error, never
+    // thrown. `lastDigestSentAt` must NOT advance on failure — advancing
+    // would permanently exclude those matches from the next digest window.
+    expect(result.errors).toBeGreaterThanOrEqual(1);
+    expect(store.notificationState.lastDigestSentAt).toBeNull();
+  });
+});

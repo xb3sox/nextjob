@@ -9,7 +9,13 @@ import type {
   careerEvidenceItemSchema,
   careerPreferencesSchema,
   careerRevisionItemSchema,
+  interviewSessionItemSchema,
+  interviewStoryItemSchema,
   jobWithFitSchema,
+  networkContactItemSchema,
+  notificationStateSchema,
+  pushDeviceItemSchema,
+  referralRequestItemSchema,
   reusableAnswerItemSchema,
   submissionReceiptSchema,
   tailoredDocumentItemSchema,
@@ -26,6 +32,12 @@ export type JobWithFitItem = z.infer<typeof jobWithFitSchema>;
 export type TailoredDocumentItem = z.infer<typeof tailoredDocumentItemSchema>;
 export type ApplicationItem = z.infer<typeof applicationItemSchema>;
 export type SubmissionReceiptItem = z.infer<typeof submissionReceiptSchema>;
+export type InterviewStoryItem = z.infer<typeof interviewStoryItemSchema>;
+export type InterviewSessionItem = z.infer<typeof interviewSessionItemSchema>;
+export type NetworkContactItem = z.infer<typeof networkContactItemSchema>;
+export type ReferralRequestItem = z.infer<typeof referralRequestItemSchema>;
+export type PushDeviceItem = z.infer<typeof pushDeviceItemSchema>;
+export type NotificationState = z.infer<typeof notificationStateSchema>;
 
 export interface RawJobListing {
   id: string;
@@ -77,6 +89,12 @@ export interface UserCareerStore {
   tailoredDocuments: TailoredDocumentItem[];
   applications: ApplicationItem[];
   receipts: SubmissionReceiptItem[];
+  interviewStories: InterviewStoryItem[];
+  interviewSessions: InterviewSessionItem[];
+  contacts: NetworkContactItem[];
+  referrals: ReferralRequestItem[];
+  pushDevices: PushDeviceItem[];
+  notificationState: NotificationState;
   /**
    * Real pause flag for browser-extension automation. Toggling it must never
    * rewrite `preferences.dailyApplicationCap`; the autofill bundle reports
@@ -623,6 +641,12 @@ const createSeedStoreForUser = (userId: string): UserCareerStore => {
     tailoredDocuments: [],
     applications: [],
     receipts: [],
+    interviewStories: [],
+    interviewSessions: [],
+    contacts: [],
+    referrals: [],
+    pushDevices: [],
+    notificationState: createDefaultNotificationState(userId),
     automationPaused: false,
   };
 };
@@ -666,9 +690,24 @@ const createEmptyStoreForUser = (userId: string): UserCareerStore => {
     tailoredDocuments: [],
     applications: [],
     receipts: [],
+    interviewStories: [],
+    interviewSessions: [],
+    contacts: [],
+    referrals: [],
+    pushDevices: [],
+    notificationState: createDefaultNotificationState(userId),
     automationPaused: false,
   };
 };
+
+const createDefaultNotificationState = (userId: string): NotificationState => ({
+  userId,
+  digestEnabled: true,
+  pushEnabled: true,
+  quietHoursStart: "22:00",
+  quietHoursEnd: "07:00",
+  lastDigestSentAt: null,
+});
 
 const isSeedDataEnabled = (): boolean => {
   // P0 security fix: the seed store contains fabricated "verified" career
