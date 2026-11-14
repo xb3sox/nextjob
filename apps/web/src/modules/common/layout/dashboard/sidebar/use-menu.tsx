@@ -38,10 +38,11 @@ export const useMenu = (menu: Menu) => {
   const pathname = usePathname();
   const params = useParams();
 
-  const normalizedPathname = pathname.replace(
-    `/${params.locale?.toString()}`,
-    "",
-  );
+  const locale = params.locale?.toString();
+  const normalizedPathname =
+    (locale
+      ? pathname.replace(new RegExp(`^/${locale}(?=/|$)`), "")
+      : pathname) || "/";
 
   const findItemByHref = useCallback(
     (href: string) => findNodeByHref(menu, href)?.item ?? null,

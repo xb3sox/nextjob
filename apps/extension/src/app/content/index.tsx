@@ -38,8 +38,25 @@ const ContentScriptUI = () => {
       );
       if (response.ok) {
         const data = (await response.json()) as {
-          profile?: Record<string, string>;
+          automationPaused?: boolean;
+          profile?: {
+            firstName?: string;
+            lastName?: string;
+            fullName?: string;
+            email?: string;
+            phone?: string;
+            linkedinUrl?: string;
+            githubUrl?: string;
+            portfolioUrl?: string;
+            workAuthorization?: "yes" | "no";
+            sponsorship?: "yes" | "no";
+            customAnswers?: Record<string, string>;
+          };
         };
+        if (data.automationPaused) {
+          setStatusText("Autofill is paused.");
+          return;
+        }
         if (data.profile) {
           // Map backend profile structure to CandidateProfile if necessary
           profile = {
@@ -51,10 +68,13 @@ const ContentScriptUI = () => {
             linkedin: data.profile.linkedinUrl || "",
             github: data.profile.githubUrl || "",
             portfolio: data.profile.portfolioUrl || "",
-            workAuthorization:
-              (data.profile.workAuthorization as "yes" | "no") || undefined,
-            sponsorship:
-              (data.profile.sponsorship as "yes" | "no") || undefined,
+            workAuthorization: data.profile.workAuthorization,
+            sponsorship: data.profile.sponsorship,
+            customAnswers:
+              data.profile.customAnswers &&
+              typeof data.profile.customAnswers === "object"
+                ? data.profile.customAnswers
+                : undefined,
           };
         }
       }

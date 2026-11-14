@@ -42,8 +42,11 @@ export function DashboardSummary() {
         const res = await api.nextjob.today.$get();
         if (!res.ok) return FALLBACK_SNAPSHOT;
         const json = await res.json();
+        const todayPrefix = new Date().toISOString().slice(0, 10);
         return {
-          dailyApplied: json.applications.length,
+          dailyApplied: json.applications.filter((app) =>
+            app.submittedAt?.startsWith(todayPrefix),
+          ).length,
           dailyTarget: json.preferences.dailyApplicationCap,
           pendingApproval: json.metrics.applicationsReadyForApprovalCount,
           topMatchCount: json.metrics.suitableJobsCount,
@@ -93,6 +96,12 @@ export function DashboardSummary() {
             </Text>
           </View>
           <Progress value={progressPct} className="w-full" />
+          <Text
+            style={{ fontVariant: ["tabular-nums"] }}
+            className="text-muted-foreground text-xs"
+          >
+            {data.verifiedClaims} verified claims
+          </Text>
         </CardContent>
       </Card>
 

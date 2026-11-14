@@ -3,6 +3,15 @@ import { HttpStatusCode } from "@workspace/shared/constants";
 import { HttpException, slugify } from "@workspace/shared/utils";
 
 const MAX_ATTEMPTS = 3;
+const RESERVED_SLUGS = new Set([
+  "jobs",
+  "career",
+  "applications",
+  "settings",
+  "ai",
+  "admin",
+  "auth",
+]);
 
 export const generateSlug = async (name: string) => {
   const base = slugify(name, {
@@ -15,12 +24,16 @@ export const generateSlug = async (name: string) => {
 
   for (let attempt = 0; attempt < MAX_ATTEMPTS; attempt++) {
     let check;
-    try {
-      check = await auth.api.checkOrganizationSlug({
-        body: { slug },
-      });
-    } catch {
+    if (RESERVED_SLUGS.has(slug)) {
       check = { status: false };
+    } else {
+      try {
+        check = await auth.api.checkOrganizationSlug({
+          body: { slug },
+        });
+      } catch {
+        check = { status: false };
+      }
     }
 
     if (check.status) {

@@ -53,9 +53,27 @@
     "enterprise": {
       "name": "Enterprise",
       "description": "Designed for organizations and big teams"
+    },
+    "starter": {
+      "name": "Starter",
+      "description": "Structured job matching and evidence-grounded application drafts",
+      "badge": "Popular"
+    },
+    "pro": {
+      "name": "Pro",
+      "description": "Priority tailoring and visual diff review across active roles"
+    },
+    "power": {
+      "name": "Power",
+      "description": "High-volume job search with bounded autopilot assistance"
     }
   },
   "feature": {
+    "lifetimeLimit": "Up to 25 tailored application drafts",
+    "standardReviewMode": "Human-in-the-loop review before submission",
+    "priorityTailoring": "Priority evidence-grounded resume tailoring",
+    "reviewDiff": "Visual claim-by-claim resume diff inspector",
+    "autonomousBoundedAutopilot": "High-cap queue with strict approval gates",
     "sync": "Seamless sync across devices",
     "basicSupport": "Basic email support",
     "limitedStorage": "Limited cloud storage",

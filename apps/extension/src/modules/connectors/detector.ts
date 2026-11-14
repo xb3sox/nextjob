@@ -29,6 +29,15 @@ export const detectPlatform = (root: ParentNode = document): AtsPlatform => {
   ) {
     return "workday";
   }
+  if (
+    root.querySelector(
+      '[action*="ashbyhq.com"], [id*="ashby"], [class*="ashby"]',
+    ) ||
+    (typeof window !== "undefined" &&
+      window.location.hostname.includes("ashbyhq.com"))
+  ) {
+    return "ashby";
+  }
   return "generic";
 };
 

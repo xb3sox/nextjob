@@ -304,7 +304,7 @@ export const tailoredDocumentItemSchema = z.object({
   userId: z.string(),
   jobId: z.string(),
   title: z.string(),
-  language: z.enum(["en", "ar"]),
+  language: z.enum(["en", "ar", "es"]),
   targetRole: z.string(),
   targetCompany: z.string(),
   summary: z.string(),
@@ -321,7 +321,7 @@ export const tailoredDocumentItemSchema = z.object({
 
 export const generateTailoredDocumentPayloadSchema = z.object({
   jobId: z.string().min(1),
-  language: z.enum(["en", "ar"]).default("en"),
+  language: z.enum(["en", "ar", "es"]).default("en"),
   includeCoverLetter: z.boolean().default(true),
 });
 
@@ -391,7 +391,7 @@ export const applicationItemSchema = z.object({
 
 export const createApplicationPayloadSchema = z.object({
   jobId: z.string().min(1),
-  language: z.enum(["en", "ar"]).default("en"),
+  language: z.enum(["en", "ar", "es"]).default("en"),
 });
 
 export const approveApplicationPayloadSchema = z.object({

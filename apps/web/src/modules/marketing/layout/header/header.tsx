@@ -18,10 +18,6 @@ const links = [
     label: "common:findJobs",
     href: pathsConfig.dashboard.user.jobs,
   },
-  {
-    label: "billing:pricing.label",
-    href: pathsConfig.marketing.pricing,
-  },
 ] as const;
 
 export const Header = ({
@@ -32,7 +28,7 @@ export const Header = ({
   const { t } = useTranslation("common");
   return (
     <header className="bg-background/80 sticky inset-0 top-(--banner-height,0px) z-40 w-full py-3 backdrop-blur-sm">
-      <div className="flex items-center justify-between px-6 pr-4 sm:container">
+      <div className="flex items-center justify-between px-6 pe-4 sm:container">
         <TurboLink
           href={pathsConfig.index}
           className="flex shrink-0 items-center gap-3"

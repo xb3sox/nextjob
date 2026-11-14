@@ -249,7 +249,7 @@ export const generateTailoredDocumentWithAi = async (
   userId: string,
   input: {
     jobId: string;
-    language?: "en" | "ar";
+    language?: "en" | "ar" | "es";
     includeCoverLetter?: boolean;
   },
   verifiedClaims: CareerClaimItem[],

@@ -152,6 +152,7 @@ interface FindJobsCopy {
   readonly saveError: string;
   readonly saveNetworkError: string;
   readonly prepareError: string;
+  readonly prepareQuotaError: string;
   readonly prepareNetworkError: string;
   readonly updatesTitle: string;
   readonly updatesDesc: (count: number) => string;
@@ -204,6 +205,8 @@ const FIND_JOBS_COPY: Record<SupportedLocale, FindJobsCopy> = {
     saveError: "Could not update saved role status.",
     saveNetworkError: "Network error while saving role.",
     prepareError: "Could not prepare application. Please try again.",
+    prepareQuotaError:
+      "Daily tailoring limit reached. Upgrade your plan or try again tomorrow.",
     prepareNetworkError: "Network error while preparing tailored application.",
     updatesTitle: "Profile updates need review",
     updatesDesc: (count) =>
@@ -261,6 +264,8 @@ const FIND_JOBS_COPY: Record<SupportedLocale, FindJobsCopy> = {
     saveError: "تعذر تحديث حالة الحفظ.",
     saveNetworkError: "حدث خطأ أثناء حفظ الوظيفة.",
     prepareError: "تعذر تجهيز الطلب. يرجى المحاولة مرة أخرى.",
+    prepareQuotaError:
+      "تم بلوغ الحد اليومي لتخصيص الطلبات. يرجى الترقية أو المحاولة غداً.",
     prepareNetworkError: "حدث خطأ في الشبكة أثناء تجهيز الطلب.",
     updatesTitle: "تجربة تحتاج لمراجعتك",
     updatesDesc: (count) =>
@@ -318,6 +323,8 @@ const FIND_JOBS_COPY: Record<SupportedLocale, FindJobsCopy> = {
     saveError: "No se pudo actualizar el estado guardado.",
     saveNetworkError: "Error de red al guardar la vacante.",
     prepareError: "No se pudo preparar la postulación. Inténtalo de nuevo.",
+    prepareQuotaError:
+      "Límite diario de adaptación alcanzado. Mejora tu plan o inténtalo mañana.",
     prepareNetworkError: "Error de red al preparar la postulación adaptada.",
     updatesTitle: "Actualizaciones del perfil por revisar",
     updatesDesc: (count) =>
@@ -556,7 +563,7 @@ export const FindJobsWorkspace = ({
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           jobId,
-          language: isArabic ? "ar" : "en",
+          language: resolvedLocale,
         }),
       });
       if (res.ok) {
@@ -570,6 +577,8 @@ export const FindJobsWorkspace = ({
             ? `${pathsConfig.dashboard.user.applications}?id=${encodeURIComponent(appId)}`
             : pathsConfig.dashboard.user.applications,
         );
+      } else if (res.status === 402) {
+        setErrorMessage(copy.prepareQuotaError);
       } else {
         setErrorMessage(copy.prepareError);
       }
@@ -958,19 +967,25 @@ export const FindJobsWorkspace = ({
                     </Badge>
                   </CardHeader>
                   <CardContent className="text-muted-foreground text-xs leading-relaxed">
-                    {inspectJob.fitAnalysis.whyMatches[0] ??
-                      (inspectJob.fitAnalysis.applicationProcess.blockingReasons.join(
+                    {(inspectJob.eligibilityStatus === "ineligible"
+                      ? inspectJob.fitAnalysis.applicationProcess.blockingReasons.join(
+                          "; ",
+                        )
+                      : inspectJob.eligibilityStatus === "unknown"
+                        ? inspectJob.fitAnalysis.applicationProcess.unknownReasons.join(
+                            "; ",
+                          )
+                        : inspectJob.fitAnalysis.whyMatches[0]) ||
+                      inspectJob.fitAnalysis.whyMatches[0] ||
+                      inspectJob.fitAnalysis.applicationProcess.blockingReasons.join(
                         "; ",
                       ) ||
-                        inspectJob.fitAnalysis.applicationProcess.unknownReasons.join(
-                          "; ",
-                        ) ||
-                        copy.eligibilityFallback(
-                          getEligibilityLabel(
-                            inspectJob.eligibilityStatus,
-                            copy,
-                          ),
-                        ))}
+                      inspectJob.fitAnalysis.applicationProcess.unknownReasons.join(
+                        "; ",
+                      ) ||
+                      copy.eligibilityFallback(
+                        getEligibilityLabel(inspectJob.eligibilityStatus, copy),
+                      )}
                   </CardContent>
                 </Card>
 

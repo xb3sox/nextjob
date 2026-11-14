@@ -1,4 +1,9 @@
-export type AtsPlatform = "greenhouse" | "lever" | "workday" | "generic";
+export type AtsPlatform =
+  | "greenhouse"
+  | "lever"
+  | "workday"
+  | "ashby"
+  | "generic";
 
 export type StandardFieldKey =
   | "firstName"

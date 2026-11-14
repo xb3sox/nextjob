@@ -165,8 +165,7 @@ export const SidepanelWorkspace = () => {
       }
       setAutofilled(true);
     } catch {
-      // Safe fallback when previewed outside an active ATS tab
-      setAutofilled(true);
+      setAutofilled(false);
     } finally {
       setAutofilling(false);
     }

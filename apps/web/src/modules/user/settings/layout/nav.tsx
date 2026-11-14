@@ -27,14 +27,15 @@ export const SettingsNav = memo(({ links }: SettingsNavProps) => {
   const isDesktop = useBreakpoint("lg");
   const pathname = usePathname();
   const params = useParams();
-  const normalizedPathname = pathname.replace(
-    `/${params.locale?.toString()}`,
-    "",
-  );
+  const locale = params.locale?.toString();
+  const normalizedPathname =
+    (locale
+      ? pathname.replace(new RegExp(`^/${locale}(?=/|$)`), "")
+      : pathname) || "/";
 
   if (isDesktop) {
     return (
-      <ul className="-ml-3 flex flex-col pr-10">
+      <ul className="-ms-3 flex flex-col pe-10">
         {links.map((link) => (
           <li key={link.href}>
             <TurboLink

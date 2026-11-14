@@ -53,9 +53,27 @@
     "enterprise": {
       "name": "Enterprise",
       "description": "Designed for organizations and big teams"
+    },
+    "starter": {
+      "name": "المبتدئة",
+      "description": "مطابقة منظمة للوظائف ومسودات طلبات موثقة بالأدلة",
+      "badge": "الأكثر شيوعاً"
+    },
+    "pro": {
+      "name": "الاحترافية",
+      "description": "تخصيص ذو أولوية ومراجعة الفروقات البصرية عبر الوظائف النشطة"
+    },
+    "power": {
+      "name": "المتقدمة",
+      "description": "بحث وظيفي عالي الكثافة مع مساعدة مؤتمتة بضوابط صارمة"
     }
   },
   "feature": {
+    "lifetimeLimit": "ما يصل إلى 25 مسودة طلب مخصصة",
+    "standardReviewMode": "مراجعة واعتماد بشري قبل الإرسال",
+    "priorityTailoring": "أولوية في تخصيص السيرة الذاتية الموثقة بالأدلة",
+    "reviewDiff": "فاحص بصري للفروقات سطراً بسطر",
+    "autonomousBoundedAutopilot": "قائمة تقديم كبيرة مع بوابات موافقة إلزامية",
     "sync": "Seamless sync across devices",
     "basicSupport": "Basic email support",
     "limitedStorage": "Limited cloud storage",

@@ -180,8 +180,10 @@ export const nextjobRouter = new Hono()
   .post(
     "/career/answers",
     validate("json", upsertReusableAnswerPayloadSchema),
-    (c) => {
-      return c.json(upsertReusableAnswer(c.var.user.id, c.req.valid("json")));
+    async (c) => {
+      const result = upsertReusableAnswer(c.var.user.id, c.req.valid("json"));
+      await syncUserWorkspaceWithPostgres(c.var.user.id);
+      return c.json(result);
     },
   )
   .get("/career/export/json-resume", (c) => {
@@ -229,12 +231,16 @@ export const nextjobRouter = new Hono()
   .post(
     "/jobs/save",
     validate("json", z.object({ jobId: z.string().min(1) })),
-    (c) => {
-      return c.json(toggleSavedJob(c.var.user.id, c.req.valid("json").jobId));
+    async (c) => {
+      const result = toggleSavedJob(c.var.user.id, c.req.valid("json").jobId);
+      await syncUserWorkspaceWithPostgres(c.var.user.id);
+      return c.json(result);
     },
   )
   .post("/jobs/sync", async (c) => {
-    return c.json(await syncPermittedPublicJobSources(c.var.user.id));
+    const result = await syncPermittedPublicJobSources(c.var.user.id);
+    await syncUserWorkspaceWithPostgres(c.var.user.id);
+    return c.json(result);
   })
   .get("/tailoring", (c) => {
     c.header("Cache-Control", "private, no-cache, no-store, must-revalidate");
@@ -244,10 +250,13 @@ export const nextjobRouter = new Hono()
   .post(
     "/tailoring/generate",
     validate("json", generateTailoredDocumentPayloadSchema),
-    (c) => {
-      return c.json(
-        generateTailoredDocumentForJob(c.var.user.id, c.req.valid("json")),
+    async (c) => {
+      const result = generateTailoredDocumentForJob(
+        c.var.user.id,
+        c.req.valid("json"),
       );
+      await syncUserWorkspaceWithPostgres(c.var.user.id);
+      return c.json(result);
     },
   )
   .post(
@@ -378,9 +387,12 @@ export const nextjobRouter = new Hono()
     "/career/import-ai",
     validate("json", importCareerPayloadSchema),
     async (c) => {
-      return c.json(
-        await importCareerDocumentWithAi(c.var.user.id, c.req.valid("json")),
+      const result = await importCareerDocumentWithAi(
+        c.var.user.id,
+        c.req.valid("json"),
       );
+      await syncUserWorkspaceWithPostgres(c.var.user.id);
+      return c.json(result);
     },
   )
   .post(
@@ -391,13 +403,13 @@ export const nextjobRouter = new Hono()
       const verifiedClaims = store.claims.filter(
         (claim) => claim.verificationStatus === "verified",
       );
-      return c.json(
-        await generateTailoredDocumentWithAi(
-          c.var.user.id,
-          c.req.valid("json"),
-          verifiedClaims,
-        ),
+      const result = await generateTailoredDocumentWithAi(
+        c.var.user.id,
+        c.req.valid("json"),
+        verifiedClaims,
       );
+      await syncUserWorkspaceWithPostgres(c.var.user.id);
+      return c.json(result);
     },
   )
   .get("/extension/autofill-bundle", (c) => {
@@ -436,6 +448,16 @@ export const nextjobRouter = new Hono()
         currentCompany: latestExp?.organization ?? "",
         currentTitle: latestExp?.title ?? store.profile.headline,
         summary: store.profile.summary,
+        workAuthorization:
+          store.preferences.workAuthorizationCountries.length > 0
+            ? "yes"
+            : "no",
+        sponsorship: store.preferences.requiresSponsorship ? "yes" : "no",
+        customAnswers: Object.fromEntries(
+          store.reusableAnswers
+            .filter((a) => a.isApprovedForReuse)
+            .map((a) => [a.questionCategory.toLowerCase(), a.verifiedAnswer]),
+        ),
       },
       automationPaused: store.preferences.dailyApplicationCap <= 0,
       automationMode: store.preferences.automationMode,

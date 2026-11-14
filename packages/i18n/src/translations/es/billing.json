@@ -53,9 +53,27 @@
     "enterprise": {
       "name": "Empresarial",
       "description": "Diseñado para organizaciones y grandes equipos"
+    },
+    "starter": {
+      "name": "Starter",
+      "description": "Emparejamiento estructurado y borradores de postulación respaldados por evidencia",
+      "badge": "Popular"
+    },
+    "pro": {
+      "name": "Pro",
+      "description": "Adaptación prioritaria y revisión visual de cambios para vacantes activas"
+    },
+    "power": {
+      "name": "Power",
+      "description": "Búsqueda de alto volumen con asistencia automática acotada"
     }
   },
   "feature": {
+    "lifetimeLimit": "Hasta 25 borradores de postulación adaptados",
+    "standardReviewMode": "Revisión y aprobación humana antes del envío",
+    "priorityTailoring": "Adaptación prioritaria de CV basada en evidencia",
+    "reviewDiff": "Inspector visual de diferencias punto por punto",
+    "autonomousBoundedAutopilot": "Cola de alta capacidad con puertas estrictas de aprobación",
     "sync": "Sincronización perfecta entre dispositivos",
     "basicSupport": "Soporte básico por correo",
     "limitedStorage": "Almacenamiento en la nube limitado",

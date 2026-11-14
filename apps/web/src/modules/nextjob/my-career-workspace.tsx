@@ -1,5 +1,6 @@
 "use client";
 
+import { useRouter } from "next/navigation";
 import { useState } from "react";
 
 import { Alert, AlertDescription } from "@workspace/ui-web/alert";
@@ -43,7 +44,9 @@ interface CareerCopy {
   readonly yrsExperience: (years: number) => string;
   readonly verifiedItems: (count: number) => string;
   readonly importResume: string;
+  readonly exportJsonResume: string;
   readonly addExperience: string;
+  readonly exportFailed: string;
   readonly dismissError: string;
   readonly dismissNotice: string;
   readonly refreshFailed: string;
@@ -65,7 +68,9 @@ const CAREER_COPY: Record<SupportedLocale, CareerCopy> = {
     yrsExperience: (years) => `${years} yrs experience`,
     verifiedItems: (count) => `${count} verified items`,
     importResume: "Import Resume",
+    exportJsonResume: "JSON Resume",
     addExperience: "Add Experience",
+    exportFailed: "Could not export JSON Resume.",
     dismissError: "Dismiss error",
     dismissNotice: "Dismiss notice",
     refreshFailed: "Could not refresh profile.",
@@ -85,7 +90,9 @@ const CAREER_COPY: Record<SupportedLocale, CareerCopy> = {
     yrsExperience: (years) => `${years} سنوات خبرة`,
     verifiedItems: (count) => `${count} خبرات معتمدة`,
     importResume: "استيراد سيرة ذاتية",
+    exportJsonResume: "تصدير JSON Resume",
     addExperience: "إضافة خبرة",
+    exportFailed: "تعذر تصدير السيرة بصيغة JSON Resume.",
     dismissError: "إغلاق الخطأ",
     dismissNotice: "إغلاق الإشعار",
     refreshFailed: "تعذر تحديث الملف المهني.",
@@ -105,7 +112,9 @@ const CAREER_COPY: Record<SupportedLocale, CareerCopy> = {
     yrsExperience: (years) => `${years} años de experiencia`,
     verifiedItems: (count) => `${count} elementos verificados`,
     importResume: "Importar CV",
+    exportJsonResume: "JSON Resume",
     addExperience: "Agregar experiencia",
+    exportFailed: "No se pudo exportar el JSON Resume.",
     dismissError: "Cerrar error",
     dismissNotice: "Cerrar aviso",
     refreshFailed: "No se pudo actualizar el perfil.",
@@ -125,6 +134,7 @@ export function MyCareerWorkspace({
   initialData,
   locale = "en",
 }: MyCareerWorkspaceProps) {
+  const router = useRouter();
   const resolvedLocale = resolveLocale(locale);
   const copy = CAREER_COPY[resolvedLocale];
   const [data, setData] = useState<CareerWorkspaceData>(initialData);
@@ -132,6 +142,7 @@ export function MyCareerWorkspace({
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [isImportOpen, setIsImportOpen] = useState(false);
   const [isAddClaimOpen, setIsAddClaimOpen] = useState(false);
+  const [isExporting, setIsExporting] = useState(false);
 
   async function refreshWorkspace() {
     const response = await fetch("/api/nextjob/career", { cache: "no-store" });
@@ -140,6 +151,7 @@ export function MyCareerWorkspace({
     }
     const next = (await response.json()) as CareerWorkspaceData;
     setData(next);
+    router.refresh();
   }
 
   async function handleVerifyAction(
@@ -171,6 +183,8 @@ export function MyCareerWorkspace({
     title: string;
     organization?: string;
     location?: string;
+    startDate?: string;
+    endDate?: string;
     description: string;
     skills: string[];
   }): Promise<boolean> {
@@ -192,6 +206,37 @@ export function MyCareerWorkspace({
     } catch {
       setErrorMessage(copy.addNetworkError);
       return false;
+    }
+  }
+
+  async function handleExportJsonResume() {
+    setErrorMessage(null);
+    setStatusMessage(null);
+    setIsExporting(true);
+    try {
+      const response = await fetch("/api/nextjob/career/export/json-resume", {
+        cache: "no-store",
+      });
+      if (!response.ok) {
+        setErrorMessage(copy.exportFailed);
+        return;
+      }
+      const jsonText = JSON.stringify(await response.json(), null, 2);
+      const blob = new Blob([jsonText], {
+        type: "application/json;charset=utf-8",
+      });
+      const url = URL.createObjectURL(blob);
+      const anchor = document.createElement("a");
+      anchor.href = url;
+      anchor.download = "resume.json";
+      document.body.append(anchor);
+      anchor.click();
+      anchor.remove();
+      URL.revokeObjectURL(url);
+    } catch {
+      setErrorMessage(copy.exportFailed);
+    } finally {
+      setIsExporting(false);
     }
   }
 
@@ -251,6 +296,16 @@ export function MyCareerWorkspace({
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            disabled={isExporting}
+            onClick={handleExportJsonResume}
+          >
+            <Icons.Download data-icon="inline-start" />
+            {copy.exportJsonResume}
+          </Button>
           <Button
             type="button"
             variant="outline"

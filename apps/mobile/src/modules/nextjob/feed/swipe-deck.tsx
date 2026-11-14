@@ -1,5 +1,5 @@
 /* oxlint-disable react/immutability, eslint/no-unused-vars, react/capitalized-calls */
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { Pressable, View, useWindowDimensions } from "react-native";
 import { Gesture, GestureDetector } from "react-native-gesture-handler";
@@ -106,15 +106,27 @@ function formatSalary(
   return "Compensation Listed";
 }
 
-function stageJobOnRightSwipe(jobId: string) {
-  void api.nextjob.applications.prepare
-    .$post({ json: { jobId } })
-    .catch(() => undefined);
-}
-
 export function SwipeDeck() {
+  const queryClient = useQueryClient();
   const { width: screenWidth } = useWindowDimensions();
   const swipeThreshold = screenWidth * 0.25;
+
+  const stageJobOnRightSwipe = (jobId: string) => {
+    void api.nextjob.applications.prepare
+      .$post({ json: { jobId } })
+      .then((res) => {
+        if (!res.ok) return;
+        return Promise.all([
+          queryClient.invalidateQueries({
+            queryKey: ["nextjob", "applications", "list"],
+          }),
+          queryClient.invalidateQueries({
+            queryKey: ["nextjob", "today"],
+          }),
+        ]);
+      })
+      .catch(() => undefined);
+  };
 
   const { data: jobs } = useQuery({
     queryKey: ["nextjob", "jobs", "feed"],
@@ -123,7 +135,6 @@ export function SwipeDeck() {
         const res = await api.nextjob.jobs.$get({ query: {} });
         if (!res.ok) return MOCK_JOBS;
         const json = await res.json();
-        if (!json.jobs.length) return MOCK_JOBS;
         return json.jobs.map((job) => ({
           id: job.id,
           company: job.company,
@@ -347,6 +358,23 @@ export function SwipeDeck() {
                 )}
               </View>
             </View>
+
+            {(inspectedJob?.fitAnalysis?.missingRequired?.length ?? 0) > 0 && (
+              <View className="gap-1.5">
+                <Text className="text-sm font-semibold">
+                  Missing Requirements
+                </Text>
+                <View className="flex-row flex-wrap gap-1.5">
+                  {(inspectedJob?.fitAnalysis?.missingRequired ?? []).map(
+                    (req) => (
+                      <Badge key={req} variant="outline">
+                        <Text className="text-xs">{req}</Text>
+                      </Badge>
+                    ),
+                  )}
+                </View>
+              </View>
+            )}
 
             <View className="gap-1.5">
               <Text className="text-sm font-semibold">

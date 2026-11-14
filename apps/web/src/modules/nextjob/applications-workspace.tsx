@@ -206,6 +206,11 @@ interface ApplicationsCopy {
   readonly transitionNetworkError: string;
   readonly bulletSaveFailed: string;
   readonly bulletSaveNetworkError: string;
+  readonly coverLetterTitle: string;
+  readonly exportFailed: string;
+  readonly exportDocx: string;
+  readonly exportPdf: string;
+  readonly exportJson: string;
 }
 
 const APPLICATIONS_COPY: Record<SupportedLocale, ApplicationsCopy> = {
@@ -252,6 +257,11 @@ const APPLICATIONS_COPY: Record<SupportedLocale, ApplicationsCopy> = {
     transitionNetworkError: "Network error while updating stage.",
     bulletSaveFailed: "Could not save tailored bullet update.",
     bulletSaveNetworkError: "Network error while saving edit.",
+    coverLetterTitle: "Tailored Cover Letter",
+    exportFailed: "Could not export tailored document.",
+    exportDocx: "DOCX",
+    exportPdf: "HTML/PDF",
+    exportJson: "JSON",
   },
   ar: {
     title: "مسار الطلبات",
@@ -294,6 +304,11 @@ const APPLICATIONS_COPY: Record<SupportedLocale, ApplicationsCopy> = {
     transitionNetworkError: "حدث خطأ في الاتصال أثناء تحديث المرحلة.",
     bulletSaveFailed: "تعذر تحديث السطر المخصص.",
     bulletSaveNetworkError: "حدث خطأ في الاتصال أثناء حفظ التعديل.",
+    coverLetterTitle: "خطاب التغطية المخصص",
+    exportFailed: "تعذر تصدير المستند المخصص.",
+    exportDocx: "DOCX",
+    exportPdf: "HTML/PDF",
+    exportJson: "JSON",
   },
   es: {
     title: "Postulaciones",
@@ -338,6 +353,11 @@ const APPLICATIONS_COPY: Record<SupportedLocale, ApplicationsCopy> = {
     transitionNetworkError: "Error de red al actualizar la etapa.",
     bulletSaveFailed: "No se pudo guardar el cambio del punto adaptado.",
     bulletSaveNetworkError: "Error de red al guardar el cambio.",
+    coverLetterTitle: "Carta de presentación adaptada",
+    exportFailed: "No se pudo exportar el documento adaptado.",
+    exportDocx: "DOCX",
+    exportPdf: "HTML/PDF",
+    exportJson: "JSON",
   },
 };
 
@@ -389,9 +409,6 @@ export const ApplicationsWorkspace = ({
     setStatusBanner(null);
     setErrorBanner(null);
     const safeUrl = getSafeExternalUrl(app.sourceUrl);
-    if (safeUrl) {
-      window.open(safeUrl, "_blank", "noopener,noreferrer");
-    }
     try {
       const approveRes = await fetch("/api/nextjob/applications/approve", {
         method: "POST",
@@ -403,11 +420,48 @@ export const ApplicationsWorkspace = ({
         setErrorBanner(copy.approveFailed);
         return;
       }
+      if (safeUrl) {
+        window.open(safeUrl, "_blank", "noopener,noreferrer");
+      }
       setStatusBanner(safeUrl ? copy.approvedBanner : copy.approvedNoUrlBanner);
     } catch {
       setErrorBanner(copy.approveNetworkError);
     } finally {
       setIsLoading(false);
+    }
+  };
+
+  const handleExportDocument = async (
+    documentId: string,
+    format: "docx" | "pdf_html" | "json",
+  ) => {
+    setErrorBanner(null);
+    try {
+      const res = await fetch("/api/nextjob/tailoring/export", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ documentId, format }),
+      });
+      if (!res.ok) {
+        setErrorBanner(copy.exportFailed);
+        return;
+      }
+      const data = (await res.json()) as {
+        fileName: string;
+        mimeType: string;
+        content: string;
+      };
+      const blob = new Blob([data.content], { type: data.mimeType });
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = data.fileName;
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      URL.revokeObjectURL(url);
+    } catch {
+      setErrorBanner(copy.exportFailed);
     }
   };
 
@@ -474,7 +528,7 @@ export const ApplicationsWorkspace = ({
   const handleUpdateStatement = async (
     documentId: string,
     statementId: string,
-    action: "edit" | "reject",
+    action: "accept" | "edit" | "reject",
     editedText?: string,
   ) => {
     if (action === "edit" && !editedText?.trim()) return;
@@ -763,6 +817,41 @@ export const ApplicationsWorkspace = ({
                     </Button>
                   )}
 
+                  {selectedDoc && (
+                    <>
+                      <Button
+                        size="xs"
+                        variant="outline"
+                        onClick={() =>
+                          void handleExportDocument(selectedDoc.id, "docx")
+                        }
+                      >
+                        <Icons.Download data-icon="inline-start" />
+                        <span>{copy.exportDocx}</span>
+                      </Button>
+                      <Button
+                        size="xs"
+                        variant="outline"
+                        onClick={() =>
+                          void handleExportDocument(selectedDoc.id, "pdf_html")
+                        }
+                      >
+                        <Icons.Download data-icon="inline-start" />
+                        <span>{copy.exportPdf}</span>
+                      </Button>
+                      <Button
+                        size="xs"
+                        variant="outline"
+                        onClick={() =>
+                          void handleExportDocument(selectedDoc.id, "json")
+                        }
+                      >
+                        <Icons.Download data-icon="inline-start" />
+                        <span>{copy.exportJson}</span>
+                      </Button>
+                    </>
+                  )}
+
                   {safeSelectedSourceUrl && (
                     <Button
                       size="sm"
@@ -813,6 +902,7 @@ export const ApplicationsWorkspace = ({
                     {STAGE_OPTIONS.map((stage) => {
                       const canTransitionToConfirmed =
                         selectedApp.uiStatus === "Ready" ||
+                        selectedApp.uiStatus === "Submission Uncertain" ||
                         selectedApp.receipt !== null;
                       const isStageDisabled =
                         isLoading ||
@@ -830,6 +920,24 @@ export const ApplicationsWorkspace = ({
                     })}
                   </ToggleGroup>
                 </div>
+
+                {selectedApp.uiStatus === "Submission Uncertain" &&
+                  selectedApp.uncertaintyReason && (
+                    <Alert variant="destructive" role="alert">
+                      <Icons.AlertTriangle />
+                      <AlertDescription>
+                        {selectedApp.uncertaintyReason}
+                      </AlertDescription>
+                    </Alert>
+                  )}
+
+                {selectedApp.receipt && (
+                  <div className="flex flex-wrap items-center gap-2">
+                    <Badge variant="outline" className="font-mono text-xs">
+                      SHA-256: {selectedApp.receipt.receiptHash.slice(0, 16)}…
+                    </Badge>
+                  </div>
+                )}
 
                 {selectedDoc && (
                   <>
@@ -859,8 +967,32 @@ export const ApplicationsWorkspace = ({
                           "reject",
                         );
                       }}
+                      onAcceptStatement={(stmtId) => {
+                        void handleUpdateStatement(
+                          selectedDoc.id,
+                          stmtId,
+                          "accept",
+                        );
+                      }}
                       isReadOnly={isSelectedReadOnly}
                     />
+                    {selectedDoc.coverLetter && (
+                      <Card>
+                        <CardHeader className="pb-2">
+                          <CardTitle className="text-sm">
+                            {copy.coverLetterTitle}
+                          </CardTitle>
+                        </CardHeader>
+                        <CardContent>
+                          <p
+                            dir="auto"
+                            className="text-muted-foreground text-xs leading-relaxed whitespace-pre-line"
+                          >
+                            {selectedDoc.coverLetter}
+                          </p>
+                        </CardContent>
+                      </Card>
+                    )}
                   </>
                 )}
               </CardContent>

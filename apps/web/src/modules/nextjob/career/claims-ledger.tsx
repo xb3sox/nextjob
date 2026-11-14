@@ -69,6 +69,8 @@ interface ClaimsLedgerProps {
     title: string;
     organization?: string;
     location?: string;
+    startDate?: string;
+    endDate?: string;
     description: string;
     skills: string[];
   }) => Promise<boolean>;
@@ -82,6 +84,9 @@ const SELECTABLE_CATEGORIES: readonly CareerClaimItem["category"][] = [
   "project",
   "education",
   "certification",
+  "language",
+  "portfolio",
+  "recommendation",
   "summary",
 ];
 
@@ -115,6 +120,10 @@ interface ClaimsLedgerCopy {
   readonly titleLabel: string;
   readonly orgLabel: string;
   readonly locationLabel: string;
+  readonly startDateLabel: string;
+  readonly endDateLabel: string;
+  readonly startDatePlaceholder: string;
+  readonly endDatePlaceholder: string;
   readonly descLabel: string;
   readonly detailsImpactLabel: string;
   readonly skillsLabel: string;
@@ -184,6 +193,10 @@ const CLAIMS_LEDGER_COPY: Record<SupportedLocale, ClaimsLedgerCopy> = {
     titleLabel: "Title",
     orgLabel: "Organization",
     locationLabel: "Location",
+    startDateLabel: "Start Date",
+    endDateLabel: "End Date",
+    startDatePlaceholder: "YYYY-MM",
+    endDatePlaceholder: "YYYY-MM (or blank)",
     descLabel: "Description",
     detailsImpactLabel: "Details & Impact",
     skillsLabel: "Skills (comma-separated)",
@@ -251,6 +264,10 @@ const CLAIMS_LEDGER_COPY: Record<SupportedLocale, ClaimsLedgerCopy> = {
     titleLabel: "المسمى / العنوان",
     orgLabel: "الجهة / الشركة",
     locationLabel: "الموقع",
+    startDateLabel: "تاريخ البدء",
+    endDateLabel: "تاريخ الانتهاء",
+    startDatePlaceholder: "YYYY-MM",
+    endDatePlaceholder: "YYYY-MM (أو فارغ)",
     descLabel: "الوصف",
     detailsImpactLabel: "التفاصيل والأثر",
     skillsLabel: "المهارات (مفصولة بفاصلة)",
@@ -318,6 +335,10 @@ const CLAIMS_LEDGER_COPY: Record<SupportedLocale, ClaimsLedgerCopy> = {
     titleLabel: "Título",
     orgLabel: "Organización",
     locationLabel: "Ubicación",
+    startDateLabel: "Fecha de inicio",
+    endDateLabel: "Fecha de fin",
+    startDatePlaceholder: "AAAA-MM",
+    endDatePlaceholder: "AAAA-MM (o vacío)",
     descLabel: "Descripción",
     detailsImpactLabel: "Detalles e impacto",
     skillsLabel: "Habilidades (separadas por comas)",
@@ -378,6 +399,8 @@ export function ClaimsLedger({
   );
   const [editTitle, setEditTitle] = useState("");
   const [editOrg, setEditOrg] = useState("");
+  const [editStartDate, setEditStartDate] = useState("");
+  const [editEndDate, setEditEndDate] = useState("");
   const [editDescription, setEditDescription] = useState("");
   const [editSkills, setEditSkills] = useState("");
   const [editError, setEditError] = useState<string | null>(null);
@@ -387,6 +410,8 @@ export function ClaimsLedger({
   const [newTitle, setNewTitle] = useState("");
   const [newOrg, setNewOrg] = useState("");
   const [newLocation, setNewLocation] = useState("");
+  const [newStartDate, setNewStartDate] = useState("");
+  const [newEndDate, setNewEndDate] = useState("");
   const [newDescription, setNewDescription] = useState("");
   const [newSkills, setNewSkills] = useState("");
   const [createError, setCreateError] = useState<string | null>(null);
@@ -445,6 +470,8 @@ export function ClaimsLedger({
     setEditingClaim(claim);
     setEditTitle(claim.title);
     setEditOrg(claim.organization ?? "");
+    setEditStartDate(claim.startDate ?? "");
+    setEditEndDate(claim.endDate ?? "");
     setEditDescription(claim.description);
     setEditSkills(claim.skills.join(", "));
     setEditError(null);
@@ -468,6 +495,8 @@ export function ClaimsLedger({
         updates: {
           title: trimmedTitle,
           organization: editOrg.trim() ? editOrg.trim() : null,
+          startDate: editStartDate.trim() ? editStartDate.trim() : null,
+          endDate: editEndDate.trim() ? editEndDate.trim() : null,
           description: trimmedDescription,
           skills: editSkills
             .split(",")
@@ -500,6 +529,8 @@ export function ClaimsLedger({
         title: newTitle.trim(),
         organization: newOrg.trim() || undefined,
         location: newLocation.trim() || undefined,
+        startDate: newStartDate.trim() || undefined,
+        endDate: newEndDate.trim() || undefined,
         description: newDescription.trim(),
         skills: newSkills
           .split(",")
@@ -510,6 +541,8 @@ export function ClaimsLedger({
         setNewTitle("");
         setNewOrg("");
         setNewLocation("");
+        setNewStartDate("");
+        setNewEndDate("");
         setNewDescription("");
         setNewSkills("");
         setCreateError(null);
@@ -879,6 +912,30 @@ export function ClaimsLedger({
                   onChange={(event) => setEditOrg(event.target.value)}
                 />
               </Field>
+              <div className="grid gap-4 sm:grid-cols-2">
+                <Field>
+                  <FieldLabel htmlFor="edit-claim-start-date">
+                    {copy.startDateLabel}
+                  </FieldLabel>
+                  <Input
+                    id="edit-claim-start-date"
+                    value={editStartDate}
+                    onChange={(event) => setEditStartDate(event.target.value)}
+                    placeholder={copy.startDatePlaceholder}
+                  />
+                </Field>
+                <Field>
+                  <FieldLabel htmlFor="edit-claim-end-date">
+                    {copy.endDateLabel}
+                  </FieldLabel>
+                  <Input
+                    id="edit-claim-end-date"
+                    value={editEndDate}
+                    onChange={(event) => setEditEndDate(event.target.value)}
+                    placeholder={copy.endDatePlaceholder}
+                  />
+                </Field>
+              </div>
               <Field>
                 <FieldLabel htmlFor="edit-claim-desc">
                   {copy.descLabel}
@@ -1008,6 +1065,31 @@ export function ClaimsLedger({
                     value={newLocation}
                     onChange={(event) => setNewLocation(event.target.value)}
                     placeholder={copy.locationPlaceholder}
+                  />
+                </Field>
+              </div>
+
+              <div className="grid gap-4 sm:grid-cols-2">
+                <Field>
+                  <FieldLabel htmlFor="new-claim-start-date">
+                    {copy.startDateLabel}
+                  </FieldLabel>
+                  <Input
+                    id="new-claim-start-date"
+                    value={newStartDate}
+                    onChange={(event) => setNewStartDate(event.target.value)}
+                    placeholder={copy.startDatePlaceholder}
+                  />
+                </Field>
+                <Field>
+                  <FieldLabel htmlFor="new-claim-end-date">
+                    {copy.endDateLabel}
+                  </FieldLabel>
+                  <Input
+                    id="new-claim-end-date"
+                    value={newEndDate}
+                    onChange={(event) => setNewEndDate(event.target.value)}
+                    placeholder={copy.endDatePlaceholder}
                   />
                 </Field>
               </div>

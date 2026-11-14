@@ -49,7 +49,7 @@
     }
   },
   "trendingUp": "Tendencia de hasta {{percentage}}% este mes",
-  "trendingDown": "Tendencia de hasta {{percentage}}% este mes",
+  "trendingDown": "Tendencia a la baja de {{percentage}}% este mes",
   "notifications": {
     "description": "Gestiona las notificaciones y envíalas de forma remota con el token push.",
     "status": {

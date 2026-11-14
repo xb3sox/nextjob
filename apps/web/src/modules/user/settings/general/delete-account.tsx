@@ -142,7 +142,7 @@ export const DeleteAccount = ({ user }: DeleteAccountProps) => {
           render={
             <Button
               size="sm"
-              className="ml-auto"
+              className="ms-auto"
               variant="destructive"
               disabled={!canDelete}
             >
@@ -195,7 +195,12 @@ const ConfirmModal = ({
   const renderCta = () =>
     isAnonymous ? (
       <Button
-        onClick={() => deleteAnonymousAccount.mutate(undefined)}
+        onClick={() => {
+          void fetch("/api/nextjob/privacy/delete", { method: "POST" }).catch(
+            () => undefined,
+          );
+          deleteAnonymousAccount.mutate(undefined);
+        }}
         variant="destructive"
         disabled={deleteAnonymousAccount.isPending}
       >
@@ -207,11 +212,14 @@ const ConfirmModal = ({
       </Button>
     ) : (
       <Button
-        onClick={() =>
+        onClick={() => {
+          void fetch("/api/nextjob/privacy/delete", { method: "POST" }).catch(
+            () => undefined,
+          );
           deleteAccount.mutate({
             callbackURL: pathsConfig.index,
-          })
-        }
+          });
+        }}
         variant="destructive"
         disabled={deleteAccount.isPending}
       >

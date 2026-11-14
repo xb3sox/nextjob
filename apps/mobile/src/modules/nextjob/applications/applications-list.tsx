@@ -1,8 +1,10 @@
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Image } from "expo-image";
+import { useState } from "react";
 import { FlatList, View } from "react-native";
 
 import { Badge } from "@workspace/ui-mobile/badge";
+import { Button } from "@workspace/ui-mobile/button";
 import { Card, CardContent } from "@workspace/ui-mobile/card";
 import { Text } from "@workspace/ui-mobile/text";
 
@@ -16,33 +18,6 @@ interface ApplicationItem {
   status: string;
   date: string;
 }
-
-const MOCK_APPLICATIONS: ApplicationItem[] = [
-  {
-    id: "mock-app-1",
-    company: "Stripe",
-    logo: "https://ui-avatars.com/api/?name=Stripe&background=0f172a&color=ffffff",
-    title: "Senior Frontend Engineer",
-    status: "Needs Approval",
-    date: "Today",
-  },
-  {
-    id: "mock-app-2",
-    company: "Vercel",
-    logo: "https://ui-avatars.com/api/?name=Vercel&background=065f46&color=ffffff",
-    title: "Staff Platform Engineer",
-    status: "Confirmed",
-    date: "Oct 26",
-  },
-  {
-    id: "mock-app-3",
-    company: "Linear",
-    logo: "https://ui-avatars.com/api/?name=Linear&background=1e293b&color=ffffff",
-    title: "Product Engineer",
-    status: "Interview",
-    date: "Oct 24",
-  },
-];
 
 function getStatusClasses(status: string): { badge: string; text: string } {
   switch (status) {
@@ -80,12 +55,15 @@ function getStatusClasses(status: string): { badge: string; text: string } {
 }
 
 export function ApplicationsList() {
+  const queryClient = useQueryClient();
+  const [busyId, setBusyId] = useState<string | null>(null);
+
   const { data: applications } = useQuery({
     queryKey: ["nextjob", "applications", "list"],
     queryFn: async (): Promise<ApplicationItem[]> => {
       try {
         const res = await api.nextjob.applications.$get();
-        if (!res.ok) return MOCK_APPLICATIONS;
+        if (!res.ok) return [];
         const json = await res.json();
         return json.applications.map((app) => ({
           id: app.id,
@@ -99,11 +77,47 @@ export function ApplicationsList() {
           }),
         }));
       } catch {
-        return MOCK_APPLICATIONS;
+        return [];
       }
     },
-    initialData: MOCK_APPLICATIONS,
+    initialData: [],
   });
+
+  const runApplicationAction = async (
+    applicationId: string,
+    request: () => Promise<Response>,
+  ) => {
+    setBusyId(applicationId);
+    try {
+      const res = await request();
+      if (res.ok) {
+        await Promise.all([
+          queryClient.invalidateQueries({
+            queryKey: ["nextjob", "applications", "list"],
+          }),
+          queryClient.invalidateQueries({
+            queryKey: ["nextjob", "today"],
+          }),
+        ]);
+      }
+    } finally {
+      setBusyId(null);
+    }
+  };
+
+  const handleApprove = (applicationId: string) =>
+    runApplicationAction(applicationId, () =>
+      api.nextjob.applications.approve.$post({
+        json: { applicationId },
+      }),
+    );
+
+  const handleConfirmSubmit = (applicationId: string) =>
+    runApplicationAction(applicationId, () =>
+      api.nextjob.applications.submit.$post({
+        json: { applicationId, hasConfirmationSignal: true },
+      }),
+    );
 
   return (
     <FlatList
@@ -160,6 +174,36 @@ export function ApplicationsList() {
                     {app.date}
                   </Text>
                 </View>
+
+                {app.status === "Needs Approval" ? (
+                  <Button
+                    size="sm"
+                    className="mt-2 self-start"
+                    disabled={busyId === app.id}
+                    onPress={() => void handleApprove(app.id)}
+                  >
+                    <Text>
+                      {busyId === app.id ? "Approving..." : "Approve"}
+                    </Text>
+                  </Button>
+                ) : null}
+
+                {app.status === "Ready" ||
+                app.status === "Submission Uncertain" ? (
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    className="mt-2 self-start"
+                    disabled={busyId === app.id}
+                    onPress={() => void handleConfirmSubmit(app.id)}
+                  >
+                    <Text>
+                      {busyId === app.id
+                        ? "Confirming..."
+                        : "Confirm Submitted"}
+                    </Text>
+                  </Button>
+                ) : null}
               </View>
             </CardContent>
           </Card>

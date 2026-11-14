@@ -21,6 +21,8 @@ interface MobileCopilotMessage {
   id: string;
   role: "assistant" | "user";
   text: string;
+  proposedClaimId?: string;
+  confirmed?: boolean;
 }
 
 const CAREER_EXAMPLES = [
@@ -42,6 +44,7 @@ export default function AI() {
   const { t } = useTranslation("marketing");
   const [input, setInput] = useState("");
   const [isLoading, setIsLoading] = useState(false);
+  const [confirmingId, setConfirmingId] = useState<string | null>(null);
   const [messages, setMessages] = useState<MobileCopilotMessage[]>([]);
   const msgCounterRef = useRef(0);
 
@@ -77,6 +80,7 @@ export default function AI() {
             id: createMessageId("assistant"),
             role: "assistant",
             text: data.assistantReply,
+            proposedClaimId: data.proposedClaim?.id,
           },
         ]);
       } else {
@@ -100,6 +104,24 @@ export default function AI() {
       ]);
     } finally {
       setIsLoading(false);
+    }
+  };
+
+  const handleConfirmClaim = async (messageId: string, claimId: string) => {
+    setConfirmingId(messageId);
+    try {
+      const response = await api.nextjob.career.claims.verify.$post({
+        json: { claimId, action: "confirm" },
+      });
+      if (response.ok) {
+        setMessages((prev) =>
+          prev.map((msg) =>
+            msg.id === messageId ? { ...msg, confirmed: true } : msg,
+          ),
+        );
+      }
+    } finally {
+      setConfirmingId(null);
     }
   };
 
@@ -127,13 +149,37 @@ export default function AI() {
               })}
             >
               {message.role === "assistant" ? (
-                <Markdown
-                  value={message.text.trim()}
-                  flatListProps={{
-                    scrollEnabled: false,
-                    style: { flexGrow: 0 },
-                  }}
-                />
+                <View className="gap-2">
+                  <Markdown
+                    value={message.text.trim()}
+                    flatListProps={{
+                      scrollEnabled: false,
+                      style: { flexGrow: 0 },
+                    }}
+                  />
+                  {message.proposedClaimId && !message.confirmed ? (
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      className="self-start"
+                      disabled={confirmingId === message.id}
+                      onPress={() => {
+                        if (message.proposedClaimId) {
+                          void handleConfirmClaim(
+                            message.id,
+                            message.proposedClaimId,
+                          );
+                        }
+                      }}
+                    >
+                      <Text>
+                        {confirmingId === message.id
+                          ? "Confirming..."
+                          : "Confirm in Profile"}
+                      </Text>
+                    </Button>
+                  ) : null}
+                </View>
               ) : (
                 <Text>{message.text}</Text>
               )}

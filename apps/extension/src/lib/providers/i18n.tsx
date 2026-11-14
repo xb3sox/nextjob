@@ -1,6 +1,9 @@
 import { useEffect } from "react";
 
-import { I18nProvider as I18nClientProvider } from "@workspace/i18n";
+import {
+  I18nProvider as I18nClientProvider,
+  getLanguageDirection,
+} from "@workspace/i18n";
 
 import { appConfig } from "~/config/app";
 import { useLocale } from "~/lib/i18n";
@@ -11,6 +14,7 @@ export const I18nProvider = ({ children }: { children: React.ReactNode }) => {
   useEffect(() => {
     if (locale) {
       document.documentElement.lang = locale;
+      document.documentElement.dir = getLanguageDirection(locale);
     }
   }, [locale]);
 

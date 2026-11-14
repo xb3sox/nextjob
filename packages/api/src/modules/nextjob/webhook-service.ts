@@ -248,6 +248,7 @@ export const createAtsWebhookSignature = (
 export const processAtsWebhookEvent = (
   provider: AtsProvider,
   payload: Record<string, unknown> | null,
+  applicationId?: string,
 ): AtsWebhookProcessResult => {
   if (!payload) {
     return {
@@ -257,6 +258,12 @@ export const processAtsWebhookEvent = (
       handled: false,
     };
   }
+
+  const resolvedApplicationId =
+    applicationId ??
+    (typeof payload.applicationId === "string"
+      ? payload.applicationId
+      : undefined);
 
   if (provider === "greenhouse") {
     const eventType =
@@ -268,6 +275,9 @@ export const processAtsWebhookEvent = (
       handled: true,
       details: {
         action: eventType,
+        ...(resolvedApplicationId
+          ? { applicationId: resolvedApplicationId }
+          : {}),
         hasCandidate:
           Boolean(payload.payload) &&
           typeof payload.payload === "object" &&
@@ -279,6 +289,14 @@ export const processAtsWebhookEvent = (
   if (provider === "lever") {
     const eventType =
       typeof payload.event === "string" ? payload.event : "unknown";
+    const dataObj =
+      payload.data && typeof payload.data === "object"
+        ? (payload.data as Record<string, unknown>)
+        : null;
+    const candidateId =
+      typeof dataObj?.candidateId === "string"
+        ? dataObj.candidateId
+        : undefined;
     return {
       success: true,
       provider,
@@ -286,6 +304,10 @@ export const processAtsWebhookEvent = (
       handled: true,
       details: {
         event: eventType,
+        ...(resolvedApplicationId
+          ? { applicationId: resolvedApplicationId }
+          : {}),
+        ...(candidateId ? { candidateId } : {}),
         hasData: Boolean(payload.data),
       },
     };

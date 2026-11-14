@@ -9,6 +9,10 @@ import {
 } from "@workspace/db/schema";
 
 import {
+  applicationInternalStateSchema,
+  applicationUiStatusSchema,
+} from "../../schema/nextjob";
+import {
   computeJobFingerprint,
   getGlobalJobCatalog,
   getUserStore,
@@ -110,6 +114,9 @@ export const syncUserWorkspaceWithPostgres = async (
           locationCountry: store.profile.location,
           workAuthorizations: store.preferences.workAuthorizationCountries,
           needsSponsorship: store.preferences.requiresSponsorship,
+          automationMode: store.preferences.requireApprovalBeforeSubmit
+            ? "approve_and_apply"
+            : "assist",
           updatedAt: new Date(),
         },
       });
@@ -123,8 +130,12 @@ export const syncUserWorkspaceWithPostgres = async (
         locations: store.preferences.locations,
         workMode: store.preferences.workModes[0] ?? "remote",
         salaryMin: store.preferences.minSalary,
+        salaryMax: store.preferences.maxSalary ?? undefined,
         salaryCurrency: store.preferences.currency,
+        seniorityLevels: store.preferences.seniorityLevels,
+        employmentTypes: store.preferences.employmentTypes,
         excludedCompanies: store.preferences.excludedCompanies,
+        excludedKeywords: store.preferences.excludedKeywords,
       })
       .onConflictDoUpdate({
         target: careerPreference.userId,
@@ -133,8 +144,12 @@ export const syncUserWorkspaceWithPostgres = async (
           locations: store.preferences.locations,
           workMode: store.preferences.workModes[0] ?? "remote",
           salaryMin: store.preferences.minSalary,
+          salaryMax: store.preferences.maxSalary ?? undefined,
           salaryCurrency: store.preferences.currency,
+          seniorityLevels: store.preferences.seniorityLevels,
+          employmentTypes: store.preferences.employmentTypes,
           excludedCompanies: store.preferences.excludedCompanies,
+          excludedKeywords: store.preferences.excludedKeywords,
           updatedAt: new Date(),
         },
       });
@@ -164,6 +179,7 @@ export const syncUserWorkspaceWithPostgres = async (
             location: claim.location,
             startDate: claim.startDate,
             endDate: claim.endDate,
+            isCurrent: claim.isCurrent,
             skills: claim.skills,
             metrics: claim.metrics,
           },
@@ -178,6 +194,15 @@ export const syncUserWorkspaceWithPostgres = async (
           set: {
             title: claim.title,
             description: claim.description,
+            content: {
+              organization: claim.organization,
+              location: claim.location,
+              startDate: claim.startDate,
+              endDate: claim.endDate,
+              isCurrent: claim.isCurrent,
+              skills: claim.skills,
+              metrics: claim.metrics,
+            },
             verificationStatus: dbStatus,
             archived: claim.verificationStatus === "archived",
             updatedAt: new Date(),
@@ -303,10 +328,53 @@ export const hydrateWorkspaceFromPostgres = async (
     const { db } = await import("@workspace/db/server");
     const store = getUserStore(userId);
 
+    const dbProfiles = await db
+      .select()
+      .from(careerProfile)
+      .where(eq(careerProfile.userId, userId));
+    const dbProfile = dbProfiles[0];
+    if (dbProfile) {
+      store.profile.headline = dbProfile.headline ?? store.profile.headline;
+      store.profile.summary = dbProfile.summary ?? store.profile.summary;
+      store.profile.location =
+        dbProfile.locationCountry ?? store.profile.location;
+      store.preferences.workAuthorizationCountries =
+        dbProfile.workAuthorizations;
+      store.preferences.requiresSponsorship = dbProfile.needsSponsorship;
+    }
+
+    const dbPrefs = await db
+      .select()
+      .from(careerPreference)
+      .where(eq(careerPreference.userId, userId));
+    const dbPref = dbPrefs[0];
+    if (dbPref) {
+      store.preferences.targetRoles = dbPref.targetRoles;
+      store.preferences.locations = dbPref.locations;
+      if (
+        dbPref.workMode === "remote" ||
+        dbPref.workMode === "hybrid" ||
+        dbPref.workMode === "on-site"
+      ) {
+        store.preferences.workModes = [dbPref.workMode];
+      }
+      store.preferences.minSalary = dbPref.salaryMin ?? null;
+      store.preferences.maxSalary = dbPref.salaryMax ?? null;
+      store.preferences.currency = dbPref.salaryCurrency;
+      store.preferences.seniorityLevels = dbPref.seniorityLevels;
+      store.preferences.employmentTypes = dbPref.employmentTypes;
+      store.preferences.excludedCompanies = dbPref.excludedCompanies;
+      store.preferences.excludedKeywords = dbPref.excludedKeywords;
+    }
+
     const dbClaims = await db
       .select()
       .from(careerClaim)
       .where(eq(careerClaim.userId, userId));
+
+    if (dbClaims.length > 0) {
+      store.claims = store.claims.filter((c) => !c.id.endsWith(`-${userId}`));
+    }
 
     const existingClaimIds = new Set(store.claims.map((c) => c.id));
     let hydratedClaims = 0;
@@ -335,7 +403,7 @@ export const hydrateWorkspaceFromPostgres = async (
               : null,
           endDate:
             typeof contentObj.endDate === "string" ? contentObj.endDate : null,
-          isCurrent: false,
+          isCurrent: Boolean(contentObj.isCurrent),
           description: row.description ?? "",
           skills: Array.isArray(contentObj.skills)
             ? contentObj.skills.filter(
@@ -347,10 +415,15 @@ export const hydrateWorkspaceFromPostgres = async (
                 (m): m is string => typeof m === "string",
               )
             : [],
-          verificationStatus:
-            row.verificationStatus === "verified"
+          verificationStatus: row.archived
+            ? "archived"
+            : row.verificationStatus === "verified"
               ? "verified"
-              : "pending_review",
+              : row.verificationStatus === "rejected"
+                ? "rejected"
+                : row.verificationStatus === "unverified"
+                  ? "unverified"
+                  : "pending_review",
           confidence: row.confidence,
           conflictWithClaimId: null,
           conflictDetails: null,
@@ -392,6 +465,71 @@ export const hydrateWorkspaceFromPostgres = async (
     }));
 
     const hydratedJobs = upsertGlobalJobListings(normalizedJobs);
+
+    const dbReceipts = await db
+      .select()
+      .from(submissionReceiptTable)
+      .where(eq(submissionReceiptTable.userId, userId));
+    const receiptByAppId = new Map(dbReceipts.map((r) => [r.applicationId, r]));
+
+    const dbApps = await db
+      .select()
+      .from(jobApplication)
+      .where(eq(jobApplication.userId, userId));
+    const jobMap = new Map(getGlobalJobCatalog().map((j) => [j.id, j]));
+    const existingAppIds = new Set(store.applications.map((a) => a.id));
+
+    for (const row of dbApps) {
+      if (existingAppIds.has(row.id)) continue;
+      const parsedStatus = applicationUiStatusSchema.safeParse(row.status);
+      const parsedState = applicationInternalStateSchema.safeParse(
+        row.machineState,
+      );
+      const job = jobMap.get(row.jobId);
+      const dbReceipt = receiptByAppId.get(row.id);
+
+      store.applications.push({
+        id: row.id,
+        userId,
+        jobId: row.jobId,
+        tailoredDocumentId: row.documentId ?? null,
+        company: job?.company ?? "Company",
+        roleTitle: job?.title ?? "Role",
+        sourceUrl: job?.sourceUrl ?? "",
+        uiStatus: parsedStatus.success ? parsedStatus.data : "Saved",
+        internalState: parsedState.success ? parsedState.data : "SAVED",
+        approvedPayloadHash: null,
+        approvedAt: null,
+        approvedByUserId: null,
+        submittedAt: row.submittedAt ? row.submittedAt.toISOString() : null,
+        uncertaintyReason: null,
+        followUpDueAt: null,
+        interviewScheduledAt: null,
+        offerDetails: null,
+        notes: row.notes ?? null,
+        receipt: dbReceipt
+          ? {
+              id: dbReceipt.id,
+              applicationId: row.id,
+              userId,
+              jobId: row.jobId,
+              tailoredDocumentId: row.documentId ?? null,
+              verificationStatus:
+                dbReceipt.verificationStatus === "verified"
+                  ? "SUBMITTED_VERIFIED"
+                  : "SUBMITTED_UNVERIFIED",
+              confirmationCode: dbReceipt.confirmationEvidenceId ?? null,
+              confirmationText: null,
+              submittedUrl: job?.sourceUrl ?? null,
+              payloadHash: dbReceipt.fieldHashes.payloadHash ?? "",
+              receiptHash: dbReceipt.contentHash,
+              submittedAt: dbReceipt.submittedAt.toISOString(),
+            }
+          : null,
+        events: [],
+        updatedAt: row.updatedAt.toISOString(),
+      });
+    }
 
     return { hydratedClaims, hydratedJobs };
   } catch {

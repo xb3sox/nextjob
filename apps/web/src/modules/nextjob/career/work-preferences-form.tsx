@@ -429,6 +429,14 @@ export function WorkPreferencesForm({
                 </dd>
               </div>
             </div>
+            <div className="flex flex-col gap-0.5">
+              <dt className="text-muted-foreground font-medium">
+                {copy.excludedCompaniesLabel}
+              </dt>
+              <dd>
+                {preferences.excludedCompanies.join(", ") || copy.unspecified}
+              </dd>
+            </div>
           </dl>
         </CardContent>
       </Card>

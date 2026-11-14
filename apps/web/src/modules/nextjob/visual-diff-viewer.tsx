@@ -38,6 +38,7 @@ export interface VisualDiffViewerProps {
   readonly statements: VisualDiffStatement[];
   readonly onEditStatement?: (id: string, newText: string) => void;
   readonly onRejectStatement?: (id: string) => void;
+  readonly onAcceptStatement?: (id: string) => void;
   readonly isReadOnly?: boolean;
   readonly locale?: string;
 }
@@ -54,6 +55,7 @@ interface VisualDiffCopy {
   readonly copied: string;
   readonly edit: string;
   readonly reject: string;
+  readonly restore: string;
   readonly cancel: string;
   readonly save: string;
   readonly statusEdited: string;
@@ -72,6 +74,7 @@ const VISUAL_DIFF_COPY: Record<SupportedLocale, VisualDiffCopy> = {
     copied: "Copied",
     edit: "Edit",
     reject: "Reject",
+    restore: "Restore",
     cancel: "Cancel",
     save: "Save",
     statusEdited: "Edited",
@@ -88,6 +91,7 @@ const VISUAL_DIFF_COPY: Record<SupportedLocale, VisualDiffCopy> = {
     copied: "تم النسخ",
     edit: "تعديل",
     reject: "رفض",
+    restore: "استعادة",
     cancel: "إلغاء",
     save: "حفظ",
     statusEdited: "معدّل",
@@ -104,6 +108,7 @@ const VISUAL_DIFF_COPY: Record<SupportedLocale, VisualDiffCopy> = {
     copied: "Copiado",
     edit: "Editar",
     reject: "Rechazar",
+    restore: "Restaurar",
     cancel: "Cancelar",
     save: "Guardar",
     statusEdited: "Editado",
@@ -139,6 +144,7 @@ export const VisualDiffViewer = ({
   statements,
   onEditStatement,
   onRejectStatement,
+  onAcceptStatement,
   isReadOnly = false,
   locale = "en",
 }: VisualDiffViewerProps) => {
@@ -288,13 +294,20 @@ export const VisualDiffViewer = ({
                     {!isReadOnly && (
                       <StatementActions
                         onEdit={onEditStatement ? handleStartEdit : undefined}
+                        isRejected={stmt.status === "rejected"}
                         onReject={
                           onRejectStatement
                             ? () => onRejectStatement(stmt.id)
                             : undefined
                         }
+                        onRestore={
+                          onAcceptStatement
+                            ? () => onAcceptStatement(stmt.id)
+                            : undefined
+                        }
                         editLabel={copy.edit}
                         rejectLabel={copy.reject}
+                        restoreLabel={copy.restore}
                       />
                     )}
                   </div>
@@ -317,13 +330,20 @@ export const VisualDiffViewer = ({
                   <StatementActions
                     className="justify-end"
                     onEdit={onEditStatement ? handleStartEdit : undefined}
+                    isRejected={stmt.status === "rejected"}
                     onReject={
                       onRejectStatement
                         ? () => onRejectStatement(stmt.id)
                         : undefined
                     }
+                    onRestore={
+                      onAcceptStatement
+                        ? () => onAcceptStatement(stmt.id)
+                        : undefined
+                    }
                     editLabel={copy.edit}
                     rejectLabel={copy.reject}
+                    restoreLabel={copy.restore}
                   />
                 )}
               </div>
@@ -379,18 +399,24 @@ const StatementEditor = ({
 
 interface StatementActionsProps {
   readonly className?: string;
+  readonly isRejected?: boolean;
   readonly onEdit?: () => void;
   readonly onReject?: () => void;
+  readonly onRestore?: () => void;
   readonly editLabel: string;
   readonly rejectLabel: string;
+  readonly restoreLabel: string;
 }
 
 const StatementActions = ({
   className,
+  isRejected = false,
   onEdit,
   onReject,
+  onRestore,
   editLabel,
   rejectLabel,
+  restoreLabel,
 }: StatementActionsProps) => (
   <div className={`flex shrink-0 items-center gap-1 ${className ?? ""}`}>
     {onEdit && (
@@ -399,11 +425,18 @@ const StatementActions = ({
         {editLabel}
       </Button>
     )}
-    {onReject && (
-      <Button type="button" size="xs" variant="ghost" onClick={onReject}>
-        <Icons.X data-icon="inline-start" />
-        {rejectLabel}
-      </Button>
-    )}
+    {isRejected
+      ? onRestore && (
+          <Button type="button" size="xs" variant="ghost" onClick={onRestore}>
+            <Icons.Undo2 data-icon="inline-start" />
+            {restoreLabel}
+          </Button>
+        )
+      : onReject && (
+          <Button type="button" size="xs" variant="ghost" onClick={onReject}>
+            <Icons.X data-icon="inline-start" />
+            {rejectLabel}
+          </Button>
+        )}
   </div>
 );

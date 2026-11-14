@@ -585,11 +585,26 @@ export const verifyOrUpdateCareerClaim = (
       claim.conflictWithClaimId = null;
       claim.conflictDetails = null;
       break;
-    case "edit":
+    case "edit": {
+      if (claim.conflictWithClaimId) {
+        const existingClaim = store.claims.find(
+          (c) => c.id === claim.conflictWithClaimId,
+        );
+        if (existingClaim) {
+          assertResourceOwnership(
+            userId,
+            existingClaim.userId,
+            "existing career claim",
+          );
+          existingClaim.verificationStatus = "archived";
+          existingClaim.updatedAt = now;
+        }
+      }
       claim.verificationStatus = "verified";
       claim.conflictWithClaimId = null;
       claim.conflictDetails = null;
       break;
+    }
     case "reject":
       claim.verificationStatus = "rejected";
       break;
