@@ -27,6 +27,7 @@ export const ThemeFont = {
 } as const;
 
 export const ThemeColor = {
+  EMERALD: "emerald",
   ORANGE: "orange",
   ROSE: "rose",
   RED: "red",

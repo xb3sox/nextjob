@@ -138,8 +138,8 @@ export const careerPreferencesSchema = z.object({
   targetRoles: z.array(z.string()),
   locations: z.array(z.string()),
   workModes: z.array(workModeSchema),
-  minSalary: z.number().nullable(),
-  maxSalary: z.number().nullable(),
+  minSalary: z.number().min(0).nullable(),
+  maxSalary: z.number().min(0).nullable(),
   currency: z.string(),
   seniorityLevels: z.array(z.string()),
   employmentTypes: z.array(z.string()),
@@ -187,13 +187,13 @@ export const verifyClaimPayloadSchema = z.object({
   reason: z.string().optional(),
   updates: z
     .object({
-      title: z.string().optional(),
+      title: z.string().trim().min(1).optional(),
       organization: z.string().nullable().optional(),
       location: z.string().nullable().optional(),
       startDate: z.string().nullable().optional(),
       endDate: z.string().nullable().optional(),
       isCurrent: z.boolean().optional(),
-      description: z.string().optional(),
+      description: z.string().trim().min(1).optional(),
       skills: z.array(z.string()).optional(),
       metrics: z.array(z.string()).optional(),
     })
@@ -434,6 +434,9 @@ export const todayDashboardResponseSchema = z.object({
   }),
   recommendedJobs: z.array(jobWithFitSchema),
   applicationsNeedingAction: z.array(applicationItemSchema),
+  applications: z.array(applicationItemSchema),
+  documents: z.array(tailoredDocumentItemSchema),
+  preferences: careerPreferencesSchema,
   pendingClaims: z.array(careerClaimItemSchema),
   recentActivity: z.array(
     z.object({

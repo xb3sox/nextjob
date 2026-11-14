@@ -15,43 +15,12 @@ import type { Session } from "~/lib/auth/client";
 
 const links = [
   {
-    label: "common:today",
-    href: pathsConfig.dashboard.user.index,
-  },
-  {
     label: "common:findJobs",
     href: pathsConfig.dashboard.user.jobs,
   },
   {
-    label: "common:myCareer",
-    href: pathsConfig.dashboard.user.career,
-  },
-  {
-    label: "common:applications",
-    href: pathsConfig.dashboard.user.applications,
-  },
-  {
-    label: "resources",
-    items: [
-      {
-        title: "common:ai",
-        description: "marketing:ai.description",
-        href: pathsConfig.dashboard.user.ai,
-        icon: Icons.Brain,
-      },
-      {
-        title: "marketing:blog.label",
-        description: "marketing:blog.description",
-        href: pathsConfig.marketing.blog.index,
-        icon: Icons.BookOpen,
-      },
-      {
-        title: "marketing:contact.label",
-        description: "marketing:contact.description",
-        href: pathsConfig.marketing.contact,
-        icon: Icons.SendHorizontal,
-      },
-    ],
+    label: "billing:pricing.label",
+    href: pathsConfig.marketing.pricing,
   },
 ] as const;
 

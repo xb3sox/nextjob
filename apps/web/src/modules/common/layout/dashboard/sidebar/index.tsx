@@ -7,9 +7,9 @@ import { cn } from "@workspace/ui";
 import { Icons } from "@workspace/ui-web/icons";
 import {
   SidebarGroup,
-  SidebarGroupContent,
   SidebarGroupLabel,
   SidebarMenuAction,
+  SidebarMenuBadge,
   SidebarMenuButton,
   SidebarMenuItem,
   SidebarRail,
@@ -24,25 +24,23 @@ import {
 import { Sidebar } from "@workspace/ui-web/sidebar";
 
 import { pathsConfig } from "~/config/paths";
-import { BuyCta } from "~/modules/common/layout/dashboard/buy-cta";
 import { TurboLink } from "~/modules/common/turbo-link";
-import { AccountSwitcher } from "~/modules/organization/account-switcher";
 import { UserNavigation } from "~/modules/user/user-navigation";
 
-import { ROOT_MENU_HREF } from "./types";
 import { useMenu } from "./use-menu";
 
-import type { Menu } from "./types";
+import type { Menu, SidebarCounts } from "./types";
 import type { User } from "@workspace/auth";
 
 interface DashboardSidebarProps {
   readonly header?: React.ReactNode;
   readonly user: User;
   readonly menu: Menu;
+  readonly counts?: SidebarCounts;
 }
 
 export const DashboardSidebar = memo<DashboardSidebarProps>(
-  ({ header, user, menu }) => {
+  ({ header, user, menu, counts }) => {
     const { t, i18n } = useTranslation("common");
     const { setOpenMobile } = useSidebar();
     const {
@@ -61,7 +59,17 @@ export const DashboardSidebar = memo<DashboardSidebarProps>(
         className="top-(--banner-height,0px) h-[calc(100svh-var(--banner-height,0px))]"
       >
         <SidebarHeader>
-          {header ?? <AccountSwitcher user={user} />}
+          {header ?? (
+            <TurboLink
+              href={pathsConfig.dashboard.user.jobs}
+              className="flex items-center gap-2.5 p-2 transition-[padding] group-data-[collapsible=icon]:p-0.5"
+            >
+              <Icons.Logo className="text-primary size-6 shrink-0" />
+              <span className="text-foreground truncate text-sm font-semibold tracking-tight group-data-[collapsible=icon]:hidden">
+                NextJob
+              </span>
+            </TurboLink>
+          )}
         </SidebarHeader>
 
         <div className="relative h-full overflow-clip">
@@ -80,9 +88,9 @@ export const DashboardSidebar = memo<DashboardSidebarProps>(
                   className={cn("h-full", {
                     "pointer-events-none absolute inset-x-0 top-0 opacity-0 blur-xs":
                       href !== currentHref,
-                    "translate-x-4":
+                    "translate-x-4 rtl:-translate-x-4":
                       href !== currentHref && href === history.next,
-                    "-translate-x-4":
+                    "-translate-x-4 rtl:translate-x-4":
                       href !== currentHref && href === history.previous,
                   })}
                   style={{
@@ -107,7 +115,7 @@ export const DashboardSidebar = memo<DashboardSidebarProps>(
                             className="-mb-3 justify-between"
                             tooltip={title}
                           >
-                            <Icons.ChevronLeft />
+                            <Icons.ChevronLeft className="rtl:rotate-180" />
                             {title}
                             <div className="size-4 flex-none"></div>
                           </SidebarMenuButton>
@@ -149,6 +157,10 @@ export const DashboardSidebar = memo<DashboardSidebarProps>(
                             isActive: active,
                           };
 
+                          const badgeCount = item.badgeKey
+                            ? (counts?.[item.badgeKey] ?? 0)
+                            : 0;
+
                           return (
                             <SidebarMenuItem key={item.href}>
                               <SidebarMenuButton
@@ -159,61 +171,27 @@ export const DashboardSidebar = memo<DashboardSidebarProps>(
                                 <span>{title}</span>
                                 {item.menu && (
                                   <SidebarMenuAction>
-                                    <Icons.ChevronRight />
+                                    <Icons.ChevronRight className="rtl:rotate-180" />
                                   </SidebarMenuAction>
                                 )}
                               </SidebarMenuButton>
+                              {!item.menu && badgeCount > 0 && (
+                                <SidebarMenuBadge className="bg-emerald-500/15 text-emerald-700 tabular-nums dark:text-emerald-300">
+                                  {badgeCount}
+                                </SidebarMenuBadge>
+                              )}
                             </SidebarMenuItem>
                           );
                         })}
                       </SidebarMenu>
                     </SidebarGroup>
                   ))}
-
-                  {href === ROOT_MENU_HREF && (
-                    <SidebarGroup className="mt-auto">
-                      <SidebarGroupContent>
-                        <SidebarMenu>
-                          <SidebarMenuItem>
-                            <SidebarMenuButton
-                              tooltip={t("support")}
-                              onClick={() => setOpenMobile(false)}
-                              render={
-                                <TurboLink
-                                  href={pathsConfig.marketing.contact}
-                                />
-                              }
-                            >
-                              <Icons.LifeBuoy />
-                              <span>{t("support")}</span>
-                            </SidebarMenuButton>
-                          </SidebarMenuItem>
-
-                          <SidebarMenuItem>
-                            <SidebarMenuButton
-                              tooltip={t("feedback")}
-                              onClick={() => setOpenMobile(false)}
-                              render={
-                                <TurboLink
-                                  href={pathsConfig.marketing.contact}
-                                />
-                              }
-                            >
-                              <Icons.MessageCircle />
-                              <span>{t("feedback")}</span>
-                            </SidebarMenuButton>
-                          </SidebarMenuItem>
-                        </SidebarMenu>
-                      </SidebarGroupContent>
-                    </SidebarGroup>
-                  )}
                 </SidebarContent>
               );
             })}
         </div>
 
         <SidebarFooter>
-          <BuyCta className="mt-auto" />
           <SidebarMenu>
             <SidebarMenuItem>
               <UserNavigation user={user} />

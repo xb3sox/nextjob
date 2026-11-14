@@ -80,7 +80,7 @@ export const normalizeToken = (value: string): string => {
   return value
     .trim()
     .toLowerCase()
-    .replace(/[^a-z0-9+#.\s-]/g, "");
+    .replace(/[^\p{L}\p{N}+#.\s-]/gu, "");
 };
 
 export const computeJobFingerprint = (
@@ -92,7 +92,7 @@ export const computeJobFingerprint = (
   return computeSha256(canonical);
 };
 
-const INITIAL_PUBLIC_JOB_LISTINGS: RawJobListing[] = [
+const createInitialPublicJobListings = (): RawJobListing[] => [
   {
     id: "job-remotive-101",
     externalId: "remotive-101",
@@ -255,8 +255,24 @@ const INITIAL_PUBLIC_JOB_LISTINGS: RawJobListing[] = [
   },
 ];
 
-const userStores = new Map<string, UserCareerStore>();
-let globalJobCatalog: RawJobListing[] = [...INITIAL_PUBLIC_JOB_LISTINGS];
+interface NextJobGlobalStore {
+  userStores: Map<string, UserCareerStore>;
+  globalJobCatalog: RawJobListing[];
+}
+
+const globalForNextJob = globalThis as typeof globalThis & {
+  __nextjobGlobalStore?: NextJobGlobalStore;
+};
+
+const getGlobalStoreState = (): NextJobGlobalStore => {
+  if (!globalForNextJob.__nextjobGlobalStore) {
+    globalForNextJob.__nextjobGlobalStore = {
+      userStores: new Map<string, UserCareerStore>(),
+      globalJobCatalog: createInitialPublicJobListings(),
+    };
+  }
+  return globalForNextJob.__nextjobGlobalStore;
+};
 
 const createDefaultSeedForUser = (userId: string): UserCareerStore => {
   const profileId = `prof-${userId}`;
@@ -365,7 +381,7 @@ const createDefaultSeedForUser = (userId: string): UserCareerStore => {
       evidenceId: initialEvidenceId,
       category: "education",
       title: "B.Sc. in Computer Science",
-      organization: " Cairo University",
+      organization: "Cairo University",
       location: "Cairo, Egypt",
       startDate: "2015-09",
       endDate: "2019-05",
@@ -386,8 +402,8 @@ const createDefaultSeedForUser = (userId: string): UserCareerStore => {
       profileId,
       evidenceId: initialEvidenceId,
       category: "project",
-      title: "Open-Source AI Evaluation & Policy Engine",
-      organization: "Open Source",
+      title: "Automated AI Evaluation & Policy Engine",
+      organization: "Platform Engineering",
       location: "Remote",
       startDate: "2024-01",
       endDate: null,
@@ -539,6 +555,7 @@ export const getUserStore = (userId: string): UserCareerStore => {
     });
   }
 
+  const { userStores } = getGlobalStoreState();
   let store = userStores.get(userId);
   if (!store) {
     store = createDefaultSeedForUser(userId);
@@ -565,10 +582,11 @@ export const assertResourceOwnership = (
 };
 
 export const getGlobalJobCatalog = (): RawJobListing[] => {
-  return globalJobCatalog;
+  return getGlobalStoreState().globalJobCatalog;
 };
 
 export const upsertGlobalJobListings = (listings: RawJobListing[]): number => {
+  const { globalJobCatalog } = getGlobalStoreState();
   let addedCount = 0;
   for (const listing of listings) {
     const existingIndex = globalJobCatalog.findIndex(
@@ -586,12 +604,13 @@ export const upsertGlobalJobListings = (listings: RawJobListing[]): number => {
 };
 
 export const resetStoreForTesting = (): void => {
-  userStores.clear();
-  globalJobCatalog = [...INITIAL_PUBLIC_JOB_LISTINGS];
+  const state = getGlobalStoreState();
+  state.userStores.clear();
+  state.globalJobCatalog = createInitialPublicJobListings();
 };
 
 export const deleteUserStore = (userId: string): boolean => {
-  return userStores.delete(userId);
+  return getGlobalStoreState().userStores.delete(userId);
 };
 
 export const createId = (prefix: string): string => {

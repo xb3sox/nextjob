@@ -1,4 +1,5 @@
 import { redirect } from "next/navigation";
+import { Suspense } from "react";
 
 import { getCareerWorkspace } from "@workspace/api/nextjob";
 
@@ -6,7 +7,10 @@ import { pathsConfig } from "~/config/paths";
 import { getSession } from "~/lib/auth/server";
 import { getLocale } from "~/lib/i18n";
 import { getMetadata } from "~/lib/metadata";
-import { MyCareerWorkspace } from "~/modules/nextjob/my-career-workspace";
+import {
+  MyCareerWorkspace,
+  MyCareerWorkspaceSkeleton,
+} from "~/modules/nextjob/my-career-workspace";
 
 export const generateMetadata = getMetadata({
   title: "common:myCareer",
@@ -22,5 +26,9 @@ export default async function MyCareerPage() {
 
   const initialData = getCareerWorkspace(session.user.id);
 
-  return <MyCareerWorkspace initialData={initialData} locale={locale} />;
+  return (
+    <Suspense fallback={<MyCareerWorkspaceSkeleton />}>
+      <MyCareerWorkspace initialData={initialData} locale={locale} />
+    </Suspense>
+  );
 }

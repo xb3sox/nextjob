@@ -1,6 +1,28 @@
+"use client";
+
+import { useState } from "react";
+
 import { Badge } from "@workspace/ui-web/badge";
 import { Button } from "@workspace/ui-web/button";
+import { Card, CardContent } from "@workspace/ui-web/card";
+import {
+  CodeBlock,
+  CodeBlockActions,
+  CodeBlockContent,
+  CodeBlockCopyButton,
+  CodeBlockHeader,
+  CodeBlockLine,
+  CodeBlockTitle,
+} from "@workspace/ui-web/code-block";
 import { Icons } from "@workspace/ui-web/icons";
+import { Textarea } from "@workspace/ui-web/textarea";
+import { Toggle } from "@workspace/ui-web/toggle";
+import {
+  Trace,
+  TraceIcon,
+  TraceLine,
+  TraceTitle,
+} from "@workspace/ui-web/trace";
 
 export interface VisualDiffStatement {
   id: string;
@@ -13,198 +35,375 @@ export interface VisualDiffStatement {
 }
 
 export interface VisualDiffViewerProps {
-  statements: VisualDiffStatement[];
-  targetCompany?: string;
-  targetRole?: string;
-  onApproveAll?: () => void;
-  onEditStatement?: (id: string, newText: string) => void;
-  onRejectStatement?: (id: string) => void;
-  isReadOnly?: boolean;
+  readonly statements: VisualDiffStatement[];
+  readonly onEditStatement?: (id: string, newText: string) => void;
+  readonly onRejectStatement?: (id: string) => void;
+  readonly isReadOnly?: boolean;
+  readonly locale?: string;
 }
 
-/**
- * Computes word-level diff segments between original bullet and tailored bullet.
- */
-function computeWordDiff(
-  original: string,
-  proposed: string,
-): { added: string[]; removed: string[] } {
+type SupportedLocale = "en" | "ar" | "es";
+
+interface VisualDiffCopy {
+  readonly heading: string;
+  readonly hideOriginal: string;
+  readonly compareOriginal: string;
+  readonly customDiff: string;
+  readonly originalToTailored: string;
+  readonly copy: string;
+  readonly copied: string;
+  readonly edit: string;
+  readonly reject: string;
+  readonly cancel: string;
+  readonly save: string;
+  readonly statusEdited: string;
+  readonly statusRejected: string;
+  readonly editBulletPrefix: string;
+}
+
+const VISUAL_DIFF_COPY: Record<SupportedLocale, VisualDiffCopy> = {
+  en: {
+    heading: "Tailored Resume",
+    hideOriginal: "Hide original",
+    compareOriginal: "Compare original",
+    customDiff: "Custom Tailored Diff",
+    originalToTailored: "Original → Tailored Diff",
+    copy: "Copy",
+    copied: "Copied",
+    edit: "Edit",
+    reject: "Reject",
+    cancel: "Cancel",
+    save: "Save",
+    statusEdited: "Edited",
+    statusRejected: "Rejected",
+    editBulletPrefix: "Edit bullet",
+  },
+  ar: {
+    heading: "السيرة المخصصة",
+    hideOriginal: "إخفاء الأصل",
+    compareOriginal: "مقارنة بالأصل",
+    customDiff: "تعديل مخصص على السطر",
+    originalToTailored: "الأصل ← الصياغة المخصصة",
+    copy: "نسخ",
+    copied: "تم النسخ",
+    edit: "تعديل",
+    reject: "رفض",
+    cancel: "إلغاء",
+    save: "حفظ",
+    statusEdited: "معدّل",
+    statusRejected: "مرفوض",
+    editBulletPrefix: "تعديل البند",
+  },
+  es: {
+    heading: "Currículum adaptado",
+    hideOriginal: "Ocultar original",
+    compareOriginal: "Comparar original",
+    customDiff: "Diferencia personalizada",
+    originalToTailored: "Original → Adaptado",
+    copy: "Copiar",
+    copied: "Copiado",
+    edit: "Editar",
+    reject: "Rechazar",
+    cancel: "Cancelar",
+    save: "Guardar",
+    statusEdited: "Editado",
+    statusRejected: "Rechazado",
+    editBulletPrefix: "Editar punto",
+  },
+};
+
+function resolveLocale(locale?: string): SupportedLocale {
+  if (locale === "ar" || locale === "es") return locale;
+  return "en";
+}
+
+function computeAddedWords(original: string, proposed: string): string[] {
   const origWords = new Set(
     original
       .toLowerCase()
       .split(/\s+/)
-      .map((w) => w.replace(/[^a-z0-9]/g, "")),
+      .map((word) => word.replace(/[^\p{L}\p{N}]/gu, "")),
   );
-  const propWords = proposed.split(/\s+/);
 
   const added: string[] = [];
-  for (const word of propWords) {
-    const clean = word.toLowerCase().replace(/[^a-z0-9]/g, "");
+  for (const word of proposed.split(/\s+/)) {
+    const clean = word.toLowerCase().replace(/[^\p{L}\p{N}]/gu, "");
     if (clean.length > 2 && !origWords.has(clean)) {
       added.push(word);
     }
   }
-
-  return { added, removed: [] };
+  return added;
 }
 
 export const VisualDiffViewer = ({
   statements,
-  targetCompany = "Target Company",
-  targetRole = "Role",
-  onApproveAll,
   onEditStatement,
   onRejectStatement,
   isReadOnly = false,
+  locale = "en",
 }: VisualDiffViewerProps) => {
-  const verifiedCount = statements.filter(
-    (s) => s.status === "verified",
-  ).length;
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const [draftText, setDraftText] = useState("");
+  const [showOriginalDiff, setShowOriginalDiff] = useState(false);
+  const copy = VISUAL_DIFF_COPY[resolveLocale(locale)];
 
   return (
-    <div className="text-foreground flex flex-col gap-4 font-sans text-xs">
-      {/* Header Bar */}
-      <div className="border-border/50 bg-muted/20 flex flex-wrap items-center justify-between gap-2 rounded-xl border px-4 py-2.5">
-        <div className="flex items-center gap-2">
-          <span className="bg-foreground text-background flex h-6 w-6 items-center justify-center rounded-md">
-            <Icons.Check className="h-3.5 w-3.5" />
-          </span>
-          <div>
-            <div className="flex items-center gap-2">
-              <span className="text-foreground font-semibold">
-                Tailoring Diff View
-              </span>
-              <Badge
-                variant="outline"
-                className="border-emerald-500/20 bg-emerald-500/10 font-mono text-[10px] text-emerald-600 dark:text-emerald-400"
-              >
-                Tsenta Diff Engine
-              </Badge>
-            </div>
-            <p className="text-muted-foreground mt-0.5 text-[11px]">
-              Customized for {targetRole} at {targetCompany}
-            </p>
-          </div>
-        </div>
-
-        {!isReadOnly && onApproveAll && (
-          <Button
-            size="sm"
-            onClick={onApproveAll}
-            className="h-7 gap-1.5 px-3 text-xs"
-          >
-            <Icons.Check className="h-3 w-3" />
-            Approve All Diffs ({verifiedCount}/{statements.length})
-          </Button>
-        )}
+    <div className="flex flex-col gap-3">
+      <div className="flex items-center justify-between gap-2">
+        <span className="text-sm font-medium">{copy.heading}</span>
+        <Toggle
+          size="sm"
+          variant="outline"
+          pressed={showOriginalDiff}
+          onPressedChange={setShowOriginalDiff}
+        >
+          {showOriginalDiff ? copy.hideOriginal : copy.compareOriginal}
+        </Toggle>
       </div>
 
-      {/* Statement Diff Items */}
-      <div className="space-y-3">
-        {statements.map((stmt, idx) => {
-          const { added } = computeWordDiff(
-            stmt.originalText,
-            stmt.proposedText,
-          );
+      <Card>
+        <CardContent className="divide-y p-0">
+          {statements.map((stmt, idx) => {
+            const added = showOriginalDiff
+              ? computeAddedWords(stmt.originalText, stmt.proposedText)
+              : [];
+            const isEditing = editingId === stmt.id;
+            const handleStartEdit = () => {
+              setEditingId(stmt.id);
+              setDraftText(stmt.proposedText);
+            };
+            const handleCancelEdit = () => {
+              setEditingId(null);
+              setDraftText("");
+            };
+            const handleSaveEdit = () => {
+              const cleaned = draftText.trim();
+              if (cleaned && onEditStatement) {
+                onEditStatement(stmt.id, cleaned);
+              }
+              handleCancelEdit();
+            };
 
-          return (
-            <div
-              key={stmt.id}
-              className="border-border/60 bg-card hover:border-foreground/20 space-y-3 rounded-xl border p-4 shadow-2xs transition-all"
-            >
-              {/* Bullet Metadata */}
-              <div className="text-muted-foreground flex items-center justify-between text-[11px]">
-                <span className="text-foreground font-mono font-medium">
-                  Bullet #{idx + 1}
-                </span>
-                <div className="flex items-center gap-2">
-                  <span className="inline-flex items-center gap-1 rounded border border-emerald-500/20 bg-emerald-500/5 px-2 py-0.5 font-mono text-[10px] text-emerald-600 dark:text-emerald-400">
-                    <Icons.BadgeCheck className="h-3 w-3" />
-                    Zero-Fabrication Grounded
-                  </span>
-                  <Badge
-                    variant={
-                      stmt.status === "verified" ? "secondary" : "outline"
-                    }
-                    className="text-[10px] uppercase"
-                  >
-                    {stmt.status}
-                  </Badge>
-                </div>
-              </div>
-
-              {/* Side-by-side or stacked diff */}
-              <div className="grid grid-cols-1 gap-3 text-xs md:grid-cols-2">
-                {/* Original */}
-                <div className="border-border/40 bg-muted/20 space-y-1 rounded-lg border p-3">
-                  <span className="text-muted-foreground block text-[10px] font-semibold tracking-wider uppercase">
-                    Original Master Bullet
-                  </span>
-                  <p className="text-muted-foreground decoration-destructive/60 leading-relaxed line-through decoration-1">
-                    {stmt.originalText}
-                  </p>
-                </div>
-
-                {/* Proposed / Tailored */}
-                <div className="space-y-1 rounded-lg border border-emerald-500/30 bg-emerald-500/[0.04] p-3">
-                  <span className="block text-[10px] font-semibold tracking-wider text-emerald-600 uppercase dark:text-emerald-400">
-                    Tailored for ATS Match
-                  </span>
-                  <p className="text-foreground leading-relaxed">
-                    {stmt.proposedText}
-                  </p>
-                </div>
-              </div>
-
-              {/* Keyword Alignment Highlights */}
-              {added.length > 0 && (
-                <div className="flex flex-wrap items-center gap-1.5 pt-1 text-[11px]">
-                  <span className="text-muted-foreground font-medium">
-                    Keywords Aligned:
-                  </span>
-                  {added.slice(0, 5).map((kw, kIdx) => (
-                    <span
-                      key={`${kw}-${kIdx}`}
-                      className="inline-flex items-center rounded border border-emerald-500/20 bg-emerald-500/10 px-1.5 py-0.5 font-mono text-[10px] font-medium text-emerald-600 dark:text-emerald-400"
-                    >
-                      +{kw}
-                    </span>
-                  ))}
-                </div>
-              )}
-
-              {/* Action buttons */}
-              {!isReadOnly && (
-                <div className="border-border/40 flex items-center justify-end gap-2 border-t pt-2">
-                  {onEditStatement && (
-                    <Button
-                      size="sm"
-                      variant="ghost"
-                      className="text-muted-foreground hover:text-foreground h-7 px-2.5 text-xs"
-                      onClick={() =>
-                        onEditStatement(stmt.id, stmt.proposedText)
+            return (
+              <div key={stmt.id} className="flex flex-col gap-3 p-4">
+                {(stmt.status === "edited" || stmt.status === "rejected") && (
+                  <div className="flex items-center gap-2">
+                    <Badge
+                      variant={
+                        stmt.status === "rejected" ? "destructive" : "secondary"
                       }
+                      className="text-xs"
                     >
-                      <Icons.Edit className="me-1 h-3 w-3" />
-                      Edit Wording
-                    </Button>
-                  )}
-                  {onRejectStatement && (
-                    <Button
-                      size="sm"
-                      variant="ghost"
-                      className="text-destructive hover:bg-destructive/10 h-7 px-2.5 text-xs"
-                      onClick={() => onRejectStatement(stmt.id)}
-                    >
-                      Revert Original
-                    </Button>
-                  )}
-                </div>
-              )}
-            </div>
-          );
-        })}
-      </div>
+                      {stmt.status === "rejected"
+                        ? copy.statusRejected
+                        : copy.statusEdited}
+                    </Badge>
+                  </div>
+                )}
+                {showOriginalDiff ? (
+                  <>
+                    {isEditing ? (
+                      <div className="flex flex-col gap-3">
+                        <CodeBlock size="sm" className="bg-muted/25">
+                          <CodeBlockContent
+                            wrap
+                            dir="auto"
+                            className="py-2 text-xs"
+                          >
+                            <CodeBlockLine variant="removed">
+                              {stmt.originalText}
+                            </CodeBlockLine>
+                          </CodeBlockContent>
+                        </CodeBlock>
+                        <StatementEditor
+                          index={idx}
+                          value={draftText}
+                          onChange={setDraftText}
+                          onCancel={handleCancelEdit}
+                          onSave={handleSaveEdit}
+                          textareaClassName="bg-background text-xs leading-relaxed"
+                          ariaLabelPrefix={copy.editBulletPrefix}
+                          cancelLabel={copy.cancel}
+                          saveLabel={copy.save}
+                        />
+                      </div>
+                    ) : (
+                      <CodeBlock size="sm" className="bg-muted/25">
+                        <CodeBlockHeader className="border-b pb-2">
+                          <CodeBlockTitle className="text-xs">
+                            {stmt.status === "edited"
+                              ? copy.customDiff
+                              : copy.originalToTailored}
+                          </CodeBlockTitle>
+                          <CodeBlockActions>
+                            <CodeBlockCopyButton
+                              value={stmt.proposedText}
+                              copyLabel={copy.copy}
+                              copiedLabel={copy.copied}
+                            />
+                          </CodeBlockActions>
+                        </CodeBlockHeader>
+                        <CodeBlockContent
+                          wrap
+                          dir="auto"
+                          className="py-2.5 text-xs"
+                        >
+                          <CodeBlockLine variant="removed">
+                            {stmt.originalText}
+                          </CodeBlockLine>
+                          <CodeBlockLine variant="added">
+                            {stmt.proposedText}
+                          </CodeBlockLine>
+                        </CodeBlockContent>
+                      </CodeBlock>
+                    )}
+
+                    {added.length > 0 && (
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        {added.slice(0, 5).map((kw, kIdx) => (
+                          <Badge key={`${kw}-${kIdx}`} variant="secondary">
+                            +{kw}
+                          </Badge>
+                        ))}
+                      </div>
+                    )}
+                  </>
+                ) : isEditing ? (
+                  <StatementEditor
+                    index={idx}
+                    value={draftText}
+                    onChange={setDraftText}
+                    onCancel={handleCancelEdit}
+                    onSave={handleSaveEdit}
+                    textareaClassName="text-sm leading-relaxed"
+                    ariaLabelPrefix={copy.editBulletPrefix}
+                    cancelLabel={copy.cancel}
+                    saveLabel={copy.save}
+                  />
+                ) : (
+                  <div className="flex items-start justify-between gap-3">
+                    <p className="text-foreground text-sm leading-relaxed">
+                      {stmt.proposedText}
+                    </p>
+                    {!isReadOnly && (
+                      <StatementActions
+                        onEdit={onEditStatement ? handleStartEdit : undefined}
+                        onReject={
+                          onRejectStatement
+                            ? () => onRejectStatement(stmt.id)
+                            : undefined
+                        }
+                        editLabel={copy.edit}
+                        rejectLabel={copy.reject}
+                      />
+                    )}
+                  </div>
+                )}
+
+                {stmt.explanation && (
+                  <Trace>
+                    <TraceLine className="text-xs">
+                      <TraceIcon className="text-success">
+                        <Icons.BadgeCheck />
+                      </TraceIcon>
+                      <TraceTitle className="overflow-visible whitespace-normal">
+                        {stmt.explanation}
+                      </TraceTitle>
+                    </TraceLine>
+                  </Trace>
+                )}
+
+                {!isReadOnly && !isEditing && showOriginalDiff && (
+                  <StatementActions
+                    className="justify-end"
+                    onEdit={onEditStatement ? handleStartEdit : undefined}
+                    onReject={
+                      onRejectStatement
+                        ? () => onRejectStatement(stmt.id)
+                        : undefined
+                    }
+                    editLabel={copy.edit}
+                    rejectLabel={copy.reject}
+                  />
+                )}
+              </div>
+            );
+          })}
+        </CardContent>
+      </Card>
     </div>
   );
 };
+
+interface StatementEditorProps {
+  readonly index: number;
+  readonly value: string;
+  readonly onChange: (value: string) => void;
+  readonly onCancel: () => void;
+  readonly onSave: () => void;
+  readonly textareaClassName?: string;
+  readonly ariaLabelPrefix: string;
+  readonly cancelLabel: string;
+  readonly saveLabel: string;
+}
+
+const StatementEditor = ({
+  index,
+  value,
+  onChange,
+  onCancel,
+  onSave,
+  textareaClassName,
+  ariaLabelPrefix,
+  cancelLabel,
+  saveLabel,
+}: StatementEditorProps) => (
+  <div className="flex w-full flex-col gap-2">
+    <Textarea
+      value={value}
+      onChange={(e) => onChange(e.target.value)}
+      rows={3}
+      className={textareaClassName}
+      aria-label={`${ariaLabelPrefix} ${index + 1}`}
+    />
+    <div className="flex justify-end gap-1.5">
+      <Button type="button" size="xs" variant="outline" onClick={onCancel}>
+        {cancelLabel}
+      </Button>
+      <Button type="button" size="xs" disabled={!value.trim()} onClick={onSave}>
+        {saveLabel}
+      </Button>
+    </div>
+  </div>
+);
+
+interface StatementActionsProps {
+  readonly className?: string;
+  readonly onEdit?: () => void;
+  readonly onReject?: () => void;
+  readonly editLabel: string;
+  readonly rejectLabel: string;
+}
+
+const StatementActions = ({
+  className,
+  onEdit,
+  onReject,
+  editLabel,
+  rejectLabel,
+}: StatementActionsProps) => (
+  <div className={`flex shrink-0 items-center gap-1 ${className ?? ""}`}>
+    {onEdit && (
+      <Button type="button" size="xs" variant="ghost" onClick={onEdit}>
+        <Icons.Edit data-icon="inline-start" />
+        {editLabel}
+      </Button>
+    )}
+    {onReject && (
+      <Button type="button" size="xs" variant="ghost" onClick={onReject}>
+        <Icons.X data-icon="inline-start" />
+        {rejectLabel}
+      </Button>
+    )}
+  </div>
+);

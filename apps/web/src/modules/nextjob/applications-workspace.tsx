@@ -1,18 +1,58 @@
-/* oxlint-disable i18next/no-literal-string */
 "use client";
 
-import dynamic from "next/dynamic";
+import { useTable } from "@tanstack/react-table";
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { parseAsString, useQueryState } from "nuqs";
+import { useMemo, useState } from "react";
 
+import { Alert, AlertDescription } from "@workspace/ui-web/alert";
 import { Badge } from "@workspace/ui-web/badge";
+import { BorderBeam } from "@workspace/ui-web/border-beam";
 import { Button } from "@workspace/ui-web/button";
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from "@workspace/ui-web/card";
+import {
+  DataTable,
+  features,
+  type DataTableFeatures,
+} from "@workspace/ui-web/data-table";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@workspace/ui-web/dialog";
+import {
+  Empty,
+  EmptyContent,
+  EmptyDescription,
+  EmptyHeader,
+  EmptyMedia,
+  EmptyTitle,
+} from "@workspace/ui-web/empty";
 import { Icons } from "@workspace/ui-web/icons";
-import { Skeleton } from "@workspace/ui-web/skeleton";
+import { Separator } from "@workspace/ui-web/separator";
+import { Spinner } from "@workspace/ui-web/spinner";
+import { ToggleGroup, ToggleGroupItem } from "@workspace/ui-web/toggle-group";
 
 import { pathsConfig } from "~/config/paths";
+import {
+  DashboardHeader,
+  DashboardHeaderTitle,
+} from "~/modules/common/layout/dashboard/header";
 import { TurboLink } from "~/modules/common/turbo-link";
 
+import { getSafeExternalUrl } from "./safe-url";
+import { VisualDiffViewer } from "./visual-diff-viewer";
+
+import type { ColumnDef } from "@tanstack/react-table";
 import type {
   applicationItemSchema,
   applicationUiStatusSchema,
@@ -20,50 +60,286 @@ import type {
 } from "@workspace/api/schema";
 import type * as z from "zod";
 
-const VisualDiffViewer = dynamic(
-  () => import("./visual-diff-viewer").then((mod) => mod.VisualDiffViewer),
-  {
-    ssr: false,
-    loading: () => (
-      <div className="space-y-3">
-        <Skeleton className="h-12 w-full rounded-xl" />
-        <Skeleton className="h-28 w-full rounded-xl" />
-        <Skeleton className="h-28 w-full rounded-xl" />
-      </div>
-    ),
-  },
-);
-
 type ApplicationItem = z.infer<typeof applicationItemSchema>;
 type TailoredDocumentItem = z.infer<typeof tailoredDocumentItemSchema>;
 type ApplicationUiStatus = z.infer<typeof applicationUiStatusSchema>;
 
-const PIPELINE_STATUS_GROUPS: {
-  id: string;
-  labelEn: string;
-  labelAr: string;
-  statuses: ApplicationUiStatus[];
-}[] = [
-  { id: "all", labelEn: "All", labelAr: "الكل", statuses: [] },
+function getStatusBadgeVariant(status: ApplicationUiStatus) {
+  if (status === "Confirmed" || status === "Offer") return "success";
+  if (status === "Rejected") return "destructive";
+  if (
+    status === "Needs Approval" ||
+    status === "Preparing" ||
+    status === "Interview" ||
+    status === "Ready"
+  ) {
+    return "secondary";
+  }
+  return "outline";
+}
+
+const POST_SUBMISSION_READONLY_STATUSES: ReadonlySet<ApplicationUiStatus> =
+  new Set<ApplicationUiStatus>([
+    "Confirmed",
+    "Submission Uncertain",
+    "Interview",
+    "Offer",
+    "Rejected",
+    "Withdrawn",
+    "Failed",
+  ]);
+
+type SupportedLocale = "en" | "ar" | "es";
+
+function resolveLocale(locale: string): SupportedLocale {
+  if (locale === "ar" || locale === "es") return locale;
+  return "en";
+}
+
+interface PipelineStatusGroup {
+  readonly id: string;
+  readonly labels: Record<SupportedLocale, string>;
+  readonly statuses: ApplicationUiStatus[];
+}
+
+const PIPELINE_STATUS_GROUPS: PipelineStatusGroup[] = [
+  {
+    id: "all",
+    labels: { en: "All", ar: "الكل", es: "Todas" },
+    statuses: [],
+  },
   {
     id: "review",
-    labelEn: "Needs Review",
-    labelAr: "بانتظار المراجعة",
-    statuses: ["Preparing", "Needs Approval", "Ready"],
+    labels: {
+      en: "Needs Review",
+      ar: "بانتظار المراجعة",
+      es: "Por revisar",
+    },
+    statuses: [
+      "Saved",
+      "Preparing",
+      "Needs Approval",
+      "Ready",
+      "Submission Uncertain",
+    ],
   },
   {
     id: "active",
-    labelEn: "Active",
-    labelAr: "نشطة",
+    labels: { en: "Active", ar: "نشطة", es: "Activas" },
     statuses: ["Submitting", "Confirmed", "Interview", "Offer"],
   },
   {
     id: "closed",
-    labelEn: "Closed",
-    labelAr: "مغلقة",
+    labels: { en: "Closed", ar: "مغلقة", es: "Cerradas" },
     statuses: ["Rejected", "Withdrawn", "Failed"],
   },
 ];
+
+const STAGE_OPTIONS: readonly ApplicationUiStatus[] = [
+  "Confirmed",
+  "Interview",
+  "Offer",
+  "Rejected",
+  "Withdrawn",
+];
+
+const STATUS_LABELS: Record<
+  ApplicationUiStatus,
+  Record<SupportedLocale, string>
+> = {
+  Saved: { en: "Saved", ar: "محفوظ", es: "Guardada" },
+  Preparing: { en: "Preparing", ar: "قيد التجهيز", es: "Preparando" },
+  "Needs Approval": {
+    en: "Needs Approval",
+    ar: "بانتظار الاعتماد",
+    es: "Requiere aprobación",
+  },
+  Ready: { en: "Ready", ar: "جاهز للتقديم", es: "Lista" },
+  Submitting: { en: "Submitting", ar: "جارٍ الإرسال", es: "Enviando" },
+  "Submission Uncertain": {
+    en: "Submission Uncertain",
+    ar: "إرسال غير مؤكد",
+    es: "Envío incierto",
+  },
+  Confirmed: { en: "Confirmed", ar: "مؤكد", es: "Confirmada" },
+  Interview: { en: "Interview", ar: "مقابلة", es: "Entrevista" },
+  Offer: { en: "Offer", ar: "عرض عمل", es: "Oferta" },
+  Rejected: { en: "Rejected", ar: "مرفوض", es: "Rechazada" },
+  Withdrawn: { en: "Withdrawn", ar: "منسحب", es: "Retirada" },
+  Failed: { en: "Failed", ar: "فشل", es: "Fallida" },
+};
+
+interface ApplicationsCopy {
+  readonly title: string;
+  readonly findJobs: string;
+  readonly applicationColumn: string;
+  readonly statusColumn: string;
+  readonly selectAppAria: (role: string, company: string) => string;
+  readonly dismissError: string;
+  readonly dismiss: string;
+  readonly noAppsTitle: string;
+  readonly noAppsDesc: string;
+  readonly exploreJobs: string;
+  readonly noFilteredTitle: string;
+  readonly noFilteredDesc: string;
+  readonly noSelectionTitle: string;
+  readonly noSelectionDesc: string;
+  readonly approveAndOpen: string;
+  readonly approve: string;
+  readonly approving: string;
+  readonly confirmSubmitted: string;
+  readonly confirming: string;
+  readonly confirmDialogTitle: string;
+  readonly confirmDialogDescription: (role: string, company: string) => string;
+  readonly cancel: string;
+  readonly jobPosting: string;
+  readonly opensInNewTab: string;
+  readonly stageLabel: string;
+  readonly approveFailed: string;
+  readonly approveNetworkError: string;
+  readonly approvedBanner: string;
+  readonly approvedNoUrlBanner: string;
+  readonly submitFailed: string;
+  readonly submitNetworkError: string;
+  readonly submittedBanner: string;
+  readonly transitionFailed: string;
+  readonly transitionNetworkError: string;
+  readonly bulletSaveFailed: string;
+  readonly bulletSaveNetworkError: string;
+}
+
+const APPLICATIONS_COPY: Record<SupportedLocale, ApplicationsCopy> = {
+  en: {
+    title: "Applications",
+    findJobs: "Find Jobs",
+    applicationColumn: "Application",
+    statusColumn: "Status",
+    selectAppAria: (role, company) =>
+      `Select application for ${role} at ${company}`,
+    dismissError: "Dismiss error",
+    dismiss: "Dismiss",
+    noAppsTitle: "No applications yet",
+    noAppsDesc:
+      "Discover a matched role and prepare your first evidence-grounded application.",
+    exploreJobs: "Explore Jobs",
+    noFilteredTitle: "No matching applications",
+    noFilteredDesc: "Switch filter tabs above to view other stages.",
+    noSelectionTitle: "No application selected",
+    noSelectionDesc:
+      "Choose an application row to inspect tailored bullets and submit.",
+    approveAndOpen: "Approve & Open",
+    approve: "Approve",
+    approving: "Approving...",
+    confirmSubmitted: "Confirm Submitted",
+    confirming: "Confirming...",
+    confirmDialogTitle: "Confirm submission",
+    confirmDialogDescription: (role, company) =>
+      `Confirm that you submitted your application for ${role} at ${company}. This records a submission receipt.`,
+    cancel: "Cancel",
+    jobPosting: "Job Posting",
+    opensInNewTab: "opens in new tab",
+    stageLabel: "Stage:",
+    approveFailed: "Could not approve application.",
+    approveNetworkError: "Network error while approving application.",
+    approvedBanner:
+      "Application approved. Complete submission in the job tab, then click Confirm Submitted.",
+    approvedNoUrlBanner:
+      "Application approved and marked Ready. Click Confirm Submitted once submitted.",
+    submitFailed: "Could not record submission.",
+    submitNetworkError: "Network error while recording submission.",
+    submittedBanner: "Application submission confirmed.",
+    transitionFailed: "Could not update application stage.",
+    transitionNetworkError: "Network error while updating stage.",
+    bulletSaveFailed: "Could not save tailored bullet update.",
+    bulletSaveNetworkError: "Network error while saving edit.",
+  },
+  ar: {
+    title: "مسار الطلبات",
+    findJobs: "وظيفة جديدة",
+    applicationColumn: "الدور الوظيفي",
+    statusColumn: "الحالة",
+    selectAppAria: (role, company) => `اختيار طلب ${role} لدى ${company}`,
+    dismissError: "إغلاق الخطأ",
+    dismiss: "إغلاق",
+    noAppsTitle: "لا توجد طلبات بعد",
+    noAppsDesc:
+      "اختر وظيفة مناسبة من قائمة الوظائف للبدء في تجهيز سيرتك المخصصة.",
+    exploreJobs: "استكشاف الوظائف",
+    noFilteredTitle: "لا توجد طلبات في هذا التصفية",
+    noFilteredDesc: "اختر تبويباً آخر لعرض الطلبات.",
+    noSelectionTitle: "لم يتم تحديد طلب",
+    noSelectionDesc: "اختر طلباً من الجدول لمراجعة السيرة المخصصة أو التقديم.",
+    approveAndOpen: "اعتماد وفتح الرابط",
+    approve: "اعتماد",
+    approving: "جارٍ الاعتماد...",
+    confirmSubmitted: "تأكيد التقديم",
+    confirming: "جارٍ التأكيد...",
+    confirmDialogTitle: "تأكيد إرسال الطلب",
+    confirmDialogDescription: (role, company) =>
+      `هل أتممت إرسال طلبك لوظيفة ${role} لدى ${company}؟ سيتم تسجيل إيصال تأكيد التقديم.`,
+    cancel: "إلغاء",
+    jobPosting: "الإعلان",
+    opensInNewTab: "يفتح في علامة تبويب جديدة",
+    stageLabel: "المرحلة:",
+    approveFailed: "تعذر اعتماد الطلب.",
+    approveNetworkError: "حدث خطأ في الاتصال أثناء اعتماد الطلب.",
+    approvedBanner:
+      "تم اعتماد الطلب وتجهيزه. أكمل التقديم في الصفحة المفتوحة ثم اضغط تأكيد التقديم.",
+    approvedNoUrlBanner:
+      "تم اعتماد الطلب وتجهيزه للتقديم. اضغط تأكيد التقديم بعد الإرسال.",
+    submitFailed: "تعذر تسجيل التقديم.",
+    submitNetworkError: "حدث خطأ في الاتصال أثناء تسجيل التقديم.",
+    submittedBanner: "تم تأكيد إرسال الطلب بنجاح.",
+    transitionFailed: "تعذر تحديث مرحلة الطلب.",
+    transitionNetworkError: "حدث خطأ في الاتصال أثناء تحديث المرحلة.",
+    bulletSaveFailed: "تعذر تحديث السطر المخصص.",
+    bulletSaveNetworkError: "حدث خطأ في الاتصال أثناء حفظ التعديل.",
+  },
+  es: {
+    title: "Postulaciones",
+    findJobs: "Buscar empleos",
+    applicationColumn: "Postulación",
+    statusColumn: "Estado",
+    selectAppAria: (role, company) =>
+      `Seleccionar postulación para ${role} en ${company}`,
+    dismissError: "Cerrar error",
+    dismiss: "Cerrar",
+    noAppsTitle: "Aún no hay postulaciones",
+    noAppsDesc:
+      "Encuentra una vacante compatible y prepara tu primera postulación basada en evidencia.",
+    exploreJobs: "Explorar empleos",
+    noFilteredTitle: "Sin postulaciones en esta etapa",
+    noFilteredDesc: "Cambia el filtro superior para ver otras etapas.",
+    noSelectionTitle: "Ninguna postulación seleccionada",
+    noSelectionDesc:
+      "Elige una fila de la tabla para revisar los puntos adaptados y confirmar el envío.",
+    approveAndOpen: "Aprobar y abrir",
+    approve: "Aprobar",
+    approving: "Aprobando...",
+    confirmSubmitted: "Confirmar envío",
+    confirming: "Confirmando...",
+    confirmDialogTitle: "Confirmar postulación enviada",
+    confirmDialogDescription: (role, company) =>
+      `Confirma que enviaste tu postulación para ${role} en ${company}. Esto registrará un comprobante de envío.`,
+    cancel: "Cancelar",
+    jobPosting: "Oferta",
+    opensInNewTab: "se abre en una nueva pestaña",
+    stageLabel: "Etapa:",
+    approveFailed: "No se pudo aprobar la postulación.",
+    approveNetworkError: "Error de red al aprobar la postulación.",
+    approvedBanner:
+      "Postulación aprobada. Completa el envío en la pestaña abierta y luego pulsa Confirmar envío.",
+    approvedNoUrlBanner:
+      "Postulación aprobada y lista. Pulsa Confirmar envío cuando termines de postularte.",
+    submitFailed: "No se pudo registrar el envío.",
+    submitNetworkError: "Error de red al registrar el envío.",
+    submittedBanner: "Envío de postulación confirmado.",
+    transitionFailed: "No se pudo actualizar la etapa.",
+    transitionNetworkError: "Error de red al actualizar la etapa.",
+    bulletSaveFailed: "No se pudo guardar el cambio del punto adaptado.",
+    bulletSaveNetworkError: "Error de red al guardar el cambio.",
+  },
+};
 
 interface ApplicationsWorkspaceProps {
   readonly initialApplications: ApplicationItem[];
@@ -82,13 +358,14 @@ export const ApplicationsWorkspace = ({
   const [documents, setDocuments] =
     useState<TailoredDocumentItem[]>(initialDocuments);
   const [activeGroupFilter, setActiveGroupFilter] = useState<string>("all");
-  const [selectedAppId, setSelectedAppId] = useState<string | null>(
-    initialApplications[0]?.id ?? null,
-  );
+  const [selectedAppId, setSelectedAppId] = useQueryState("id", parseAsString);
   const [statusBanner, setStatusBanner] = useState<string | null>(null);
+  const [errorBanner, setErrorBanner] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(false);
+  const [confirmApp, setConfirmApp] = useState<ApplicationItem | null>(null);
 
-  const isArabic = locale === "ar";
+  const resolvedLocale = resolveLocale(locale);
+  const copy = APPLICATIONS_COPY[resolvedLocale];
 
   const refreshApplications = async () => {
     const res = await fetch("/api/nextjob/applications", { cache: "no-store" });
@@ -100,62 +377,66 @@ export const ApplicationsWorkspace = ({
       setApplications(payload.applications);
       setDocuments(payload.documents);
       if (!selectedAppId && payload.applications[0]) {
-        setSelectedAppId(payload.applications[0].id);
+        void setSelectedAppId(payload.applications[0].id);
       }
     }
     router.refresh();
   };
 
-  const handleApproveApplication = async (applicationId: string) => {
+  const handleApproveApplication = async (app: ApplicationItem) => {
+    if (isLoading) return;
     setIsLoading(true);
     setStatusBanner(null);
+    setErrorBanner(null);
+    const safeUrl = getSafeExternalUrl(app.sourceUrl);
+    if (safeUrl) {
+      window.open(safeUrl, "_blank", "noopener,noreferrer");
+    }
     try {
-      const res = await fetch("/api/nextjob/applications/approve", {
+      const approveRes = await fetch("/api/nextjob/applications/approve", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ applicationId }),
+        body: JSON.stringify({ applicationId: app.id }),
       });
-      if (res.ok) {
-        setStatusBanner(
-          isArabic
-            ? "تم اعتماد الطلب وتوثيق بصمة المستند بنجاح."
-            : "Application approved and ready for automated submission.",
-        );
-        await refreshApplications();
+      await refreshApplications();
+      if (!approveRes.ok) {
+        setErrorBanner(copy.approveFailed);
+        return;
       }
+      setStatusBanner(safeUrl ? copy.approvedBanner : copy.approvedNoUrlBanner);
+    } catch {
+      setErrorBanner(copy.approveNetworkError);
     } finally {
       setIsLoading(false);
     }
   };
 
-  const handleRecordSubmission = async (
-    applicationId: string,
-    confirmed: boolean,
-  ) => {
+  const handleConfirmSubmitted = async (app: ApplicationItem) => {
+    if (isLoading) return;
     setIsLoading(true);
     setStatusBanner(null);
+    setErrorBanner(null);
+    const safeUrl = getSafeExternalUrl(app.sourceUrl);
     try {
-      const res = await fetch("/api/nextjob/applications/submit", {
+      const submitRes = await fetch("/api/nextjob/applications/submit", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          applicationId,
-          hasConfirmationSignal: confirmed,
-          confirmationCode: `CONF-${Date.now().toString().slice(-4)}`,
+          applicationId: app.id,
+          hasConfirmationSignal: true,
+          confirmationText: "Confirmed by candidate",
+          submittedUrl: safeUrl ?? undefined,
         }),
       });
-      if (res.ok) {
-        setStatusBanner(
-          confirmed
-            ? isArabic
-              ? "تم إرسال الطلب وإصدار إيصال تقديم موثق (SHA-256)."
-              : "Application submitted! Cryptographic receipt generated."
-            : isArabic
-              ? "التقديم قيد التدقيق (Uncertain) بانتظار إشعار صاحب العمل."
-              : "Submission in progress. Verification pending employer signal.",
-        );
-        await refreshApplications();
+      await refreshApplications();
+      if (!submitRes.ok) {
+        setErrorBanner(copy.submitFailed);
+        return;
       }
+      setConfirmApp(null);
+      setStatusBanner(copy.submittedBanner);
+    } catch {
+      setErrorBanner(copy.submitNetworkError);
     } finally {
       setIsLoading(false);
     }
@@ -167,6 +448,7 @@ export const ApplicationsWorkspace = ({
     reason?: string,
   ) => {
     setIsLoading(true);
+    setErrorBanner(null);
     try {
       const res = await fetch("/api/nextjob/applications/transition", {
         method: "POST",
@@ -179,19 +461,25 @@ export const ApplicationsWorkspace = ({
       });
       if (res.ok) {
         await refreshApplications();
+      } else {
+        setErrorBanner(copy.transitionFailed);
       }
+    } catch {
+      setErrorBanner(copy.transitionNetworkError);
     } finally {
       setIsLoading(false);
     }
   };
 
-  const handleSaveStatementEdit = async (
+  const handleUpdateStatement = async (
     documentId: string,
     statementId: string,
-    newText: string,
+    action: "edit" | "reject",
+    editedText?: string,
   ) => {
-    if (!newText.trim()) return;
+    if (action === "edit" && !editedText?.trim()) return;
     setIsLoading(true);
+    setErrorBanner(null);
     try {
       const res = await fetch("/api/nextjob/tailoring/statement", {
         method: "POST",
@@ -199,417 +487,442 @@ export const ApplicationsWorkspace = ({
         body: JSON.stringify({
           documentId,
           statementId,
-          action: "edit",
-          editedText: newText,
+          action,
+          editedText: action === "edit" ? editedText?.trim() : undefined,
         }),
       });
       if (res.ok) {
         await refreshApplications();
+      } else {
+        setErrorBanner(copy.bulletSaveFailed);
       }
+    } catch {
+      setErrorBanner(copy.bulletSaveNetworkError);
     } finally {
       setIsLoading(false);
     }
   };
 
-  const filteredApplications = applications.filter((app) => {
-    if (activeGroupFilter === "all") return true;
-    const group = PIPELINE_STATUS_GROUPS.find(
-      (g) => g.id === activeGroupFilter,
-    );
-    return group ? group.statuses.includes(app.uiStatus) : true;
-  });
+  const filteredApplications = useMemo(
+    () =>
+      applications.filter((app) => {
+        if (activeGroupFilter === "all") return true;
+        const group = PIPELINE_STATUS_GROUPS.find(
+          (g) => g.id === activeGroupFilter,
+        );
+        return group ? group.statuses.includes(app.uiStatus) : true;
+      }),
+    [applications, activeGroupFilter],
+  );
 
   const selectedApp =
-    applications.find((a) => a.id === selectedAppId) ??
+    filteredApplications.find((a) => a.id === selectedAppId) ??
     filteredApplications[0] ??
     null;
+
+  const safeSelectedSourceUrl = selectedApp
+    ? getSafeExternalUrl(selectedApp.sourceUrl)
+    : null;
 
   const selectedDoc = selectedApp?.tailoredDocumentId
     ? (documents.find((d) => d.id === selectedApp.tailoredDocumentId) ?? null)
     : null;
 
-  return (
-    <div className="mx-auto flex w-full max-w-6xl flex-col gap-5 pb-16">
-      {/* Clean Header */}
-      <div className="flex flex-col justify-between gap-3 border-b pb-4 sm:flex-row sm:items-center">
-        <div>
-          <div className="flex items-center gap-2">
-            <h1 className="text-foreground text-2xl font-semibold tracking-tight">
-              {isArabic ? "مسار الطلبات" : "Applications"}
-            </h1>
-            <Badge
-              variant="outline"
-              className="font-mono text-[11px] font-normal"
+  const isSelectedReadOnly = selectedApp
+    ? POST_SUBMISSION_READONLY_STATUSES.has(selectedApp.uiStatus)
+    : false;
+
+  const tableColumns = useMemo<ColumnDef<DataTableFeatures, ApplicationItem>[]>(
+    () => [
+      {
+        id: "role",
+        header: copy.applicationColumn,
+        cell: ({ row }) => {
+          const app = row.original;
+          const isSelected = selectedApp?.id === app.id;
+          return (
+            <button
+              type="button"
+              onClick={() => void setSelectedAppId(app.id)}
+              aria-label={copy.selectAppAria(app.roleTitle, app.company)}
+              className={`w-full cursor-pointer text-start ${
+                isSelected ? "font-semibold" : ""
+              }`}
             >
-              <span className="tabular-nums">{applications.length}</span>{" "}
-              {isArabic ? "طلب" : "tracked"}
+              <div className="text-foreground truncate text-xs font-medium">
+                {app.roleTitle}
+              </div>
+              <div className="text-muted-foreground truncate text-[11px]">
+                {app.company}
+              </div>
+            </button>
+          );
+        },
+      },
+      {
+        id: "status",
+        header: copy.statusColumn,
+        cell: ({ row }) => {
+          const app = row.original;
+          return (
+            <Badge variant={getStatusBadgeVariant(app.uiStatus)}>
+              {STATUS_LABELS[app.uiStatus][resolvedLocale]}
             </Badge>
-          </div>
-          <p className="text-muted-foreground text-xs">
-            {isArabic
-              ? "متابعة الطلبات، مراجعة السير المخصصة، والموافقة على التقديم."
-              : "Review tailored CV drafts, approve submissions, and track statuses."}
-          </p>
+          );
+        },
+      },
+    ],
+    [selectedApp?.id, resolvedLocale, copy, setSelectedAppId],
+  );
+
+  const table = useTable({
+    features,
+    data: filteredApplications,
+    columns: tableColumns,
+  });
+
+  return (
+    <div className="flex w-full flex-col gap-6">
+      <DashboardHeader>
+        <div className="flex flex-wrap items-center gap-2">
+          <DashboardHeaderTitle>{copy.title}</DashboardHeaderTitle>
+          <Badge variant="secondary" className="tabular-nums">
+            {applications.length}
+          </Badge>
         </div>
 
         <Button
           size="sm"
-          className="h-8 cursor-pointer text-xs"
+          variant="outline"
           render={<TurboLink href={pathsConfig.dashboard.user.jobs} />}
         >
-          <Icons.Plus className="size-3.5" />
-          <span>{isArabic ? "وظيفة جديدة" : "Find More Jobs"}</span>
+          <Icons.Plus data-icon="inline-start" />
+          <span>{copy.findJobs}</span>
         </Button>
-      </div>
+      </DashboardHeader>
 
-      {statusBanner && (
-        <div
-          role="status"
-          className="bg-muted/40 border-border/80 text-foreground flex items-center justify-between gap-3 rounded-lg border px-4 py-2.5 text-xs shadow-2xs"
-        >
-          <div className="flex items-center gap-2">
-            <Icons.CheckCircle2 className="size-4 shrink-0 text-emerald-500" />
-            <span>{statusBanner}</span>
-          </div>
-          <button
-            type="button"
-            onClick={() => setStatusBanner(null)}
-            className="text-muted-foreground hover:text-foreground cursor-pointer"
-            aria-label="Dismiss"
-          >
-            <Icons.X className="size-3.5" />
-          </button>
-        </div>
+      {errorBanner && (
+        <Alert variant="destructive" role="alert">
+          <Icons.AlertCircle />
+          <AlertDescription className="flex w-full items-center justify-between gap-3">
+            <span>{errorBanner}</span>
+            <Button
+              type="button"
+              size="icon-xs"
+              variant="ghost"
+              onClick={() => setErrorBanner(null)}
+              aria-label={copy.dismissError}
+            >
+              <Icons.X />
+            </Button>
+          </AlertDescription>
+        </Alert>
       )}
 
-      {/* Segmented Pipeline Filter */}
-      <div className="flex items-center gap-1 border-b pb-3">
+      {statusBanner && (
+        <Alert variant="success" role="status">
+          <Icons.CheckCircle2 />
+          <AlertDescription className="flex w-full items-center justify-between gap-3">
+            <span>{statusBanner}</span>
+            <Button
+              type="button"
+              size="icon-xs"
+              variant="ghost"
+              onClick={() => setStatusBanner(null)}
+              aria-label={copy.dismiss}
+            >
+              <Icons.X />
+            </Button>
+          </AlertDescription>
+        </Alert>
+      )}
+
+      <ToggleGroup
+        variant="outline"
+        size="sm"
+        multiple={false}
+        value={[activeGroupFilter]}
+        onValueChange={(values) => {
+          const next = values[0];
+          if (next) setActiveGroupFilter(next);
+        }}
+      >
         {PIPELINE_STATUS_GROUPS.map((group) => {
           const count =
             group.id === "all"
               ? applications.length
               : applications.filter((a) => group.statuses.includes(a.uiStatus))
                   .length;
-
-          const isActive = activeGroupFilter === group.id;
-
           return (
-            <button
+            <ToggleGroupItem
               key={group.id}
-              type="button"
-              onClick={() => setActiveGroupFilter(group.id)}
-              className={`inline-flex cursor-pointer items-center gap-1.5 rounded-lg px-2.5 py-1 text-xs font-medium transition-colors ${
-                isActive
-                  ? "bg-foreground text-background"
-                  : "text-muted-foreground hover:text-foreground hover:bg-muted/40"
-              }`}
+              value={group.id}
+              className="gap-1.5 text-xs"
             >
-              <span>{isArabic ? group.labelAr : group.labelEn}</span>
-              <span
-                className={`rounded-full px-1.5 font-mono text-[10px] tabular-nums ${
-                  isActive
-                    ? "bg-background/20 text-background"
-                    : "bg-muted text-muted-foreground"
-                }`}
-              >
+              <span>{group.labels[resolvedLocale]}</span>
+              <span className="font-mono text-[10px] tabular-nums opacity-75">
                 {count}
               </span>
-            </button>
+            </ToggleGroupItem>
           );
         })}
-      </div>
+      </ToggleGroup>
 
       {applications.length === 0 ? (
-        <div className="bg-card border-border/60 space-y-2 rounded-xl border py-16 text-center">
-          <Icons.FileText className="text-muted-foreground/40 mx-auto size-8" />
-          <h3 className="text-foreground text-sm font-semibold">
-            {isArabic ? "لا توجد طلبات بعد" : "No applications yet"}
-          </h3>
-          <p className="text-muted-foreground mx-auto max-w-xs text-xs">
-            {isArabic
-              ? "اختر وظيفة مناسبة من قائمة الوظائف للبدء في تجهيز سيرتك المخصصة."
-              : "Discover a matched role and tailor your first application with one click."}
-          </p>
-          <Button
-            size="sm"
-            className="mt-2 h-8 cursor-pointer text-xs"
-            render={<TurboLink href={pathsConfig.dashboard.user.jobs} />}
-          >
-            <Icons.Search className="size-3.5" />
-            <span>{isArabic ? "استكشاف الوظائف" : "Explore Jobs"}</span>
-          </Button>
-        </div>
+        <Empty className="py-16">
+          <EmptyHeader>
+            <EmptyMedia variant="icon">
+              <Icons.FileText />
+            </EmptyMedia>
+            <EmptyTitle>{copy.noAppsTitle}</EmptyTitle>
+            <EmptyDescription>{copy.noAppsDesc}</EmptyDescription>
+          </EmptyHeader>
+          <EmptyContent>
+            <Button
+              size="sm"
+              render={<TurboLink href={pathsConfig.dashboard.user.jobs} />}
+            >
+              <Icons.Search data-icon="inline-start" />
+              <span>{copy.exploreJobs}</span>
+            </Button>
+          </EmptyContent>
+        </Empty>
       ) : (
         <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
-          {/* Left Column: Application Master List */}
-          <div className="flex flex-col gap-1.5 lg:col-span-5">
-            {filteredApplications.map((app) => {
-              const isSelected = selectedApp?.id === app.id;
-              const isNeedsApproval =
-                app.uiStatus === "Needs Approval" ||
-                app.uiStatus === "Preparing";
-              const isReady = app.uiStatus === "Ready";
-              const isConfirmed =
-                app.uiStatus === "Confirmed" || app.uiStatus === "Offer";
-
-              return (
-                <div
-                  key={app.id}
-                  onClick={() => setSelectedAppId(app.id)}
-                  onKeyDown={(e) => {
-                    if (e.key === "Enter" || e.key === " ") {
-                      setSelectedAppId(app.id);
-                    }
-                  }}
-                  role="button"
-                  aria-label={`Select application for ${app.roleTitle} at ${app.company}`}
-                  tabIndex={0}
-                  className={`group relative flex cursor-pointer flex-col rounded-xl border p-3.5 text-start transition-all duration-150 ${
-                    isSelected
-                      ? "border-foreground/40 bg-accent/40 shadow-2xs"
-                      : "border-border/60 bg-card hover:border-border hover:bg-accent/20"
-                  }`}
-                >
-                  <div className="flex items-start justify-between gap-2">
-                    <div className="min-w-0 space-y-0.5">
-                      <div className="flex items-center gap-1.5">
-                        <span className="text-foreground truncate text-sm font-medium">
-                          {app.roleTitle}
-                        </span>
-                      </div>
-                      <p className="text-muted-foreground truncate text-xs">
-                        {app.company}
-                      </p>
-                    </div>
-
-                    <span
-                      className={`inline-flex shrink-0 items-center rounded-full px-2 py-0.5 text-[10px] font-medium ${
-                        isConfirmed
-                          ? "bg-emerald-500/10 font-semibold text-emerald-600 dark:text-emerald-400"
-                          : isReady
-                            ? "bg-blue-500/10 font-semibold text-blue-600 dark:text-blue-400"
-                            : isNeedsApproval
-                              ? "bg-amber-500/10 font-semibold text-amber-600 dark:text-amber-400"
-                              : "bg-muted text-muted-foreground"
-                      }`}
-                    >
-                      {app.uiStatus}
-                    </span>
-                  </div>
-
-                  <div className="text-muted-foreground mt-2.5 flex items-center justify-between font-mono text-[11px]">
-                    <span>{app.internalState}</span>
-                    <span className="tabular-nums">
-                      {new Date(app.updatedAt).toLocaleDateString()}
-                    </span>
-                  </div>
-                </div>
-              );
-            })}
+          {/* Left Column: Pipeline DataTable */}
+          <div className="lg:col-span-5">
+            {filteredApplications.length === 0 ? (
+              <Empty className="py-12">
+                <EmptyHeader>
+                  <EmptyTitle>{copy.noFilteredTitle}</EmptyTitle>
+                  <EmptyDescription>{copy.noFilteredDesc}</EmptyDescription>
+                </EmptyHeader>
+              </Empty>
+            ) : (
+              <DataTable table={table} showPagination={false} />
+            )}
           </div>
 
           {/* Right Column: Detail Studio & Diff Inspector */}
-          {selectedApp && (
-            <div className="space-y-4 lg:col-span-7">
-              {/* Application Top Summary & Actions */}
-              <div className="bg-card border-border/60 space-y-4 rounded-xl border p-5 shadow-2xs">
-                <div className="flex flex-wrap items-center justify-between gap-3 border-b pb-4">
-                  <div className="space-y-1">
-                    <div className="flex items-center gap-2">
-                      <h2 className="text-foreground text-lg font-semibold">
-                        {selectedApp.roleTitle}
-                      </h2>
-                      <Badge
-                        variant={
-                          selectedApp.uiStatus === "Confirmed"
-                            ? "default"
-                            : selectedApp.uiStatus === "Ready"
-                              ? "secondary"
-                              : "outline"
-                        }
-                        className="text-xs font-medium"
-                      >
-                        {selectedApp.uiStatus}
-                      </Badge>
-                    </div>
-                    <p className="text-muted-foreground text-xs">
-                      <span className="text-foreground font-medium">
-                        {selectedApp.company}
-                      </span>
-                      {" • "}
-                      <span>{selectedApp.internalState} mode</span>
-                    </p>
-                  </div>
-
-                  {/* Contextual Action Buttons */}
-                  <div className="flex items-center gap-2">
-                    {selectedApp.uiStatus === "Needs Approval" && (
-                      <Button
-                        size="sm"
-                        disabled={isLoading}
-                        onClick={() =>
-                          void handleApproveApplication(selectedApp.id)
-                        }
-                        className="h-8 cursor-pointer text-xs shadow-xs"
-                      >
-                        <Icons.Check className="size-3.5" />
-                        <span>
-                          {isArabic ? "اعتماد السيرة والطلب" : "Approve Draft"}
-                        </span>
-                      </Button>
-                    )}
-
-                    {selectedApp.uiStatus === "Ready" && (
-                      <Button
-                        size="sm"
-                        disabled={isLoading}
-                        onClick={() =>
-                          void handleRecordSubmission(selectedApp.id, true)
-                        }
-                        className="h-8 cursor-pointer text-xs shadow-xs"
-                      >
-                        <Icons.Send className="size-3.5" />
-                        <span>{isArabic ? "تقديم الآن" : "Submit Now"}</span>
-                      </Button>
-                    )}
-
-                    <a
-                      href={selectedApp.sourceUrl}
-                      target="_blank"
-                      rel="noreferrer"
-                      aria-label={`${isArabic ? "الإعلان" : "Job URL"} (${isArabic ? "يفتح في علامة تبويب جديدة" : "opens in new tab"})`}
-                      className="text-muted-foreground hover:text-foreground inline-flex items-center gap-1 px-2 py-1 text-xs font-medium"
+          {selectedApp ? (
+            <Card className="relative overflow-hidden lg:col-span-7">
+              {selectedApp.uiStatus === "Needs Approval" && (
+                <BorderBeam size={160} duration={9} />
+              )}
+              <CardHeader className="flex flex-row flex-wrap items-start justify-between gap-3 space-y-0 border-b">
+                <div className="flex flex-col gap-1">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <CardTitle className="text-xl">
+                      {selectedApp.roleTitle}
+                    </CardTitle>
+                    <Badge
+                      variant={getStatusBadgeVariant(selectedApp.uiStatus)}
                     >
-                      <span>{isArabic ? "الإعلان" : "Job URL"}</span>
-                      <Icons.ArrowUpRight className="size-3" />
-                    </a>
-                  </div>
-                </div>
-
-                {/* Status Transitions */}
-                <div className="flex flex-wrap items-center gap-1.5 text-xs">
-                  <span className="text-muted-foreground me-1 text-[11px]">
-                    {isArabic ? "تحديث المرحلة:" : "Move stage:"}
-                  </span>
-                  {(
-                    [
-                      "Interview",
-                      "Offer",
-                      "Rejected",
-                      "Withdrawn",
-                    ] as ApplicationUiStatus[]
-                  ).map((stage) => (
-                    <button
-                      key={stage}
-                      type="button"
-                      disabled={isLoading}
-                      onClick={() =>
-                        void handleTransitionStatus(
-                          selectedApp.id,
-                          stage,
-                          `User changed stage to ${stage}`,
-                        )
-                      }
-                      className="text-muted-foreground hover:text-foreground hover:bg-muted/40 cursor-pointer rounded px-2 py-0.5 text-[11px] font-medium transition-colors"
-                    >
-                      {stage}
-                    </button>
-                  ))}
-                </div>
-
-                {/* Submission Receipt */}
-                {selectedApp.receipt && (
-                  <div className="space-y-1 rounded-lg border border-emerald-500/20 bg-emerald-500/[0.04] p-3 text-xs">
-                    <div className="flex items-center justify-between">
-                      <span className="font-semibold text-emerald-600 dark:text-emerald-400">
-                        {isArabic
-                          ? "إيصال التقديم الموثق (SHA-256)"
-                          : "Verified Submission Receipt"}
-                      </span>
-                      <span className="text-muted-foreground font-mono text-[10px]">
-                        {new Date(
-                          selectedApp.receipt.submittedAt,
-                        ).toLocaleString()}
-                      </span>
-                    </div>
-                    <p className="text-muted-foreground font-mono text-[10px] break-all">
-                      {selectedApp.receipt.payloadHash}
-                    </p>
-                  </div>
-                )}
-              </div>
-
-              {/* Tailored CV Review Studio */}
-              {selectedDoc && (
-                <div className="bg-card border-border/60 space-y-4 rounded-xl border p-5 shadow-2xs">
-                  <div className="flex items-center justify-between border-b pb-3">
-                    <div>
-                      <h3 className="text-foreground text-sm font-semibold">
-                        {isArabic
-                          ? "السيرة الذاتية المخصصة للوظيفة"
-                          : "Tailored Resume Draft"}
-                      </h3>
-                      <p className="text-muted-foreground text-xs">
-                        {isArabic
-                          ? "صياغة مخصصة بدقة ومقيدة فقط بالحقائق المهنية الموثقة."
-                          : "Evidence-grounded statements matching role keywords."}
-                      </p>
-                    </div>
-                    <Badge variant="outline" className="font-mono text-[10px]">
-                      Zero Hallucination
+                      {STATUS_LABELS[selectedApp.uiStatus][resolvedLocale]}
                     </Badge>
                   </div>
+                  <CardDescription>{selectedApp.company}</CardDescription>
+                </div>
 
-                  {/* Summary */}
-                  {selectedDoc.summary && (
-                    <div className="bg-muted/20 space-y-1 rounded-lg p-3 text-xs">
-                      <span className="text-muted-foreground text-[10px] font-semibold tracking-wider uppercase">
-                        {isArabic
-                          ? "الملخص المهني المخصص"
-                          : "Tailored Executive Summary"}
+                <div className="flex flex-wrap items-center gap-2">
+                  {selectedApp.uiStatus === "Needs Approval" && (
+                    <Button
+                      size="sm"
+                      disabled={isLoading}
+                      onClick={() => void handleApproveApplication(selectedApp)}
+                    >
+                      {isLoading ? (
+                        <Spinner data-icon="inline-start" />
+                      ) : (
+                        <Icons.CheckCircle2 data-icon="inline-start" />
+                      )}
+                      <span>
+                        {isLoading
+                          ? copy.approving
+                          : safeSelectedSourceUrl
+                            ? copy.approveAndOpen
+                            : copy.approve}
                       </span>
-                      <p className="text-foreground leading-relaxed">
-                        {selectedDoc.summary}
-                      </p>
-                    </div>
+                    </Button>
                   )}
 
-                  {/* Statements & Tsenta-Style Visual Diff */}
-                  <div className="space-y-3">
+                  {selectedApp.uiStatus === "Ready" && (
+                    <Button
+                      size="sm"
+                      disabled={isLoading}
+                      onClick={() => setConfirmApp(selectedApp)}
+                    >
+                      {isLoading ? (
+                        <Spinner data-icon="inline-start" />
+                      ) : (
+                        <Icons.Send data-icon="inline-start" />
+                      )}
+                      <span>
+                        {isLoading ? copy.confirming : copy.confirmSubmitted}
+                      </span>
+                    </Button>
+                  )}
+
+                  {safeSelectedSourceUrl && (
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      render={
+                        <a
+                          href={safeSelectedSourceUrl}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          aria-label={`${copy.jobPosting} (${copy.opensInNewTab})`}
+                        />
+                      }
+                    >
+                      <span>{copy.jobPosting}</span>
+                      <Icons.ArrowUpRight data-icon="inline-end" />
+                    </Button>
+                  )}
+                </div>
+              </CardHeader>
+
+              <CardContent className="flex flex-col gap-6 pt-6">
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="text-muted-foreground text-xs font-medium">
+                    {copy.stageLabel}
+                  </span>
+                  <ToggleGroup
+                    variant="outline"
+                    size="sm"
+                    multiple={false}
+                    value={[selectedApp.uiStatus]}
+                    onValueChange={(values) => {
+                      const next = STAGE_OPTIONS.find((s) => s === values[0]);
+                      if (!next || next === selectedApp.uiStatus) return;
+                      if (
+                        next === "Confirmed" &&
+                        selectedApp.uiStatus === "Ready"
+                      ) {
+                        setConfirmApp(selectedApp);
+                        return;
+                      }
+                      void handleTransitionStatus(
+                        selectedApp.id,
+                        next,
+                        `User changed stage to ${next}`,
+                      );
+                    }}
+                  >
+                    {STAGE_OPTIONS.map((stage) => {
+                      const canTransitionToConfirmed =
+                        selectedApp.uiStatus === "Ready" ||
+                        selectedApp.receipt !== null;
+                      const isStageDisabled =
+                        isLoading ||
+                        selectedApp.uiStatus === stage ||
+                        (stage === "Confirmed" && !canTransitionToConfirmed);
+                      return (
+                        <ToggleGroupItem
+                          key={stage}
+                          value={stage}
+                          disabled={isStageDisabled}
+                        >
+                          {STATUS_LABELS[stage][resolvedLocale]}
+                        </ToggleGroupItem>
+                      );
+                    })}
+                  </ToggleGroup>
+                </div>
+
+                {selectedDoc && (
+                  <>
+                    <Separator />
                     <VisualDiffViewer
+                      locale={locale}
                       statements={selectedDoc.statements.map((s) => ({
                         id: s.id,
-                        originalText:
-                          s.proposedText.length > 50
-                            ? `${s.proposedText.slice(0, 45)}... [Master Fact]`
-                            : s.proposedText,
+                        originalText: s.originalText,
                         proposedText: s.proposedText,
                         status: s.status,
                         sourceClaimIds: s.sourceClaimIds,
+                        explanation: s.relevanceReason,
                       }))}
-                      targetCompany={selectedApp.company}
-                      targetRole={selectedApp.roleTitle}
-                      onApproveAll={() => {
-                        if (selectedApp.uiStatus === "Needs Approval") {
-                          void handleApproveApplication(selectedApp.id);
-                        }
-                      }}
                       onEditStatement={(stmtId, text) => {
-                        void handleSaveStatementEdit(
+                        void handleUpdateStatement(
                           selectedDoc.id,
                           stmtId,
+                          "edit",
                           text,
                         );
                       }}
-                      isReadOnly={selectedApp.uiStatus === "Confirmed"}
+                      onRejectStatement={(stmtId) => {
+                        void handleUpdateStatement(
+                          selectedDoc.id,
+                          stmtId,
+                          "reject",
+                        );
+                      }}
+                      isReadOnly={isSelectedReadOnly}
                     />
-                  </div>
-                </div>
-              )}
-            </div>
+                  </>
+                )}
+              </CardContent>
+            </Card>
+          ) : (
+            <Card className="flex min-h-[260px] items-center justify-center lg:col-span-7">
+              <Empty className="border-0 py-10">
+                <EmptyHeader>
+                  <EmptyMedia variant="icon">
+                    <Icons.FileText />
+                  </EmptyMedia>
+                  <EmptyTitle>{copy.noSelectionTitle}</EmptyTitle>
+                  <EmptyDescription>{copy.noSelectionDesc}</EmptyDescription>
+                </EmptyHeader>
+              </Empty>
+            </Card>
           )}
         </div>
       )}
+
+      <Dialog
+        open={Boolean(confirmApp)}
+        onOpenChange={(open) => {
+          if (!open && !isLoading) setConfirmApp(null);
+        }}
+      >
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>{copy.confirmDialogTitle}</DialogTitle>
+            {confirmApp && (
+              <DialogDescription>
+                {copy.confirmDialogDescription(
+                  confirmApp.roleTitle,
+                  confirmApp.company,
+                )}
+              </DialogDescription>
+            )}
+          </DialogHeader>
+          <DialogFooter>
+            <Button
+              type="button"
+              variant="outline"
+              disabled={isLoading}
+              onClick={() => setConfirmApp(null)}
+            >
+              {copy.cancel}
+            </Button>
+            <Button
+              type="button"
+              disabled={isLoading || !confirmApp}
+              onClick={() => {
+                if (confirmApp) {
+                  void handleConfirmSubmitted(confirmApp);
+                }
+              }}
+            >
+              {isLoading && <Spinner data-icon="inline-start" />}
+              <span>{isLoading ? copy.confirming : copy.confirmSubmitted}</span>
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 };

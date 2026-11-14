@@ -11,8 +11,6 @@ import {
   BreadcrumbPage,
   BreadcrumbSeparator,
 } from "@workspace/ui-web/breadcrumb";
-import { buttonVariants } from "@workspace/ui-web/button";
-import { Icons } from "@workspace/ui-web/icons";
 import { SidebarTrigger } from "@workspace/ui-web/sidebar";
 
 import { I18nControls } from "~/modules/common/i18n/controls";
@@ -54,75 +52,61 @@ const findActivePath = (
   return null;
 };
 
-export const DashboardActionBar = ({ menu }: { menu: Menu }) => {
+export const DashboardActionBar = ({ menu }: { readonly menu: Menu }) => {
   const { t, i18n } = useTranslation("common");
   const { isActive } = useMenu(menu);
 
   const breadcrumbs = findActivePath(menu, isActive);
-
   const last = breadcrumbs?.at(-1);
 
   return (
-    <header className="bg-background sticky top-(--banner-height,0px) z-10 flex h-14 w-full shrink-0 items-center justify-between gap-3 border-b px-4 transition-[width,height] ease-linear md:px-6 lg:px-7">
-      <div className="flex items-center gap-2">
+    <header className="bg-background/95 sticky top-(--banner-height,0px) z-10 flex h-14 w-full shrink-0 items-center justify-between gap-3 border-b px-4 backdrop-blur-sm transition-[width,height] ease-linear md:px-6 lg:px-7">
+      <div className="flex shrink-0 items-center gap-3">
         <SidebarTrigger className="md:-ms-1" />
-      </div>
 
-      <div className="hidden items-center sm:flex">
-        {breadcrumbs ? (
-          <Breadcrumb>
-            <BreadcrumbList>
-              {breadcrumbs.length > 1 &&
-                breadcrumbs.slice(0, -1).map((item, index, array) => (
-                  <Fragment key={item.href}>
+        <div className="hidden items-center sm:flex">
+          {breadcrumbs ? (
+            <Breadcrumb>
+              <BreadcrumbList>
+                {breadcrumbs.length > 1 &&
+                  breadcrumbs.slice(0, -1).map((item, index, array) => (
+                    <Fragment key={item.href}>
+                      <BreadcrumbItem>
+                        <BreadcrumbLink
+                          render={
+                            <TurboLink href={item.href}>
+                              {isKey(item.title, i18n, "common")
+                                ? t(item.title)
+                                : item.title}
+                            </TurboLink>
+                          }
+                        />
+                      </BreadcrumbItem>
+                      {index < array.length - 1 && <BreadcrumbSeparator />}
+                    </Fragment>
+                  ))}
+
+                {last && (
+                  <>
+                    {breadcrumbs.length > 1 && <BreadcrumbSeparator />}
                     <BreadcrumbItem>
-                      <BreadcrumbLink
-                        render={
-                          <TurboLink href={item.href}>
-                            {isKey(item.title, i18n, "common")
-                              ? t(item.title)
-                              : item.title}
-                          </TurboLink>
-                        }
-                      />
+                      <BreadcrumbPage className="whitespace-nowrap">
+                        {isKey(last.title, i18n, "common")
+                          ? t(last.title)
+                          : last.title}
+                      </BreadcrumbPage>
                     </BreadcrumbItem>
-                    {index < array.length - 1 && <BreadcrumbSeparator />}
-                  </Fragment>
-                ))}
-
-              {last && (
-                <>
-                  {breadcrumbs.length > 1 && <BreadcrumbSeparator />}
-                  <BreadcrumbItem>
-                    <BreadcrumbPage>
-                      {isKey(last.title, i18n, "common")
-                        ? t(last.title)
-                        : last.title}
-                    </BreadcrumbPage>
-                  </BreadcrumbItem>
-                </>
-              )}
-            </BreadcrumbList>
-          </Breadcrumb>
-        ) : null}
+                  </>
+                )}
+              </BreadcrumbList>
+            </Breadcrumb>
+          ) : null}
+        </div>
       </div>
 
-      <div className="ms-auto flex items-center gap-1.5">
+      <div className="ms-auto flex shrink-0 items-center gap-1.5">
         <ThemeControls />
         <I18nControls />
-        <a
-          href="https://github.com/xb3sox/nextjob"
-          rel="noopener noreferrer"
-          target="_blank"
-          aria-label="GitHub Repository"
-          className={buttonVariants({
-            variant: "ghost",
-            size: "icon",
-            className: "text-muted-foreground hover:text-foreground",
-          })}
-        >
-          <Icons.Github className="size-4" />
-        </a>
       </div>
     </header>
   );

@@ -5,6 +5,7 @@ import { cn } from "@workspace/ui";
 import { Icons } from "@workspace/ui-web/icons";
 import { Skeleton } from "@workspace/ui-web/skeleton";
 
+import { getApiBaseUrl } from "~/config/app";
 import { Message, sendMessage } from "~/lib/messaging";
 
 interface MainProps {
@@ -41,7 +42,7 @@ export const Main = ({ className, filename }: MainProps) => {
         <Skeleton className="h-5 w-64" />
       )}
       <a
-        href="https://www.turbostarter.dev/docs/extension"
+        href={`${getApiBaseUrl()}/dashboard`}
         target="_blank"
         rel="noopener noreferrer"
         className="text-primary cursor-pointer text-sm underline underline-offset-4 hover:no-underline"

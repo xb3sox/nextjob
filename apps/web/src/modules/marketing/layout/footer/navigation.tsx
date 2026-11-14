@@ -14,30 +14,22 @@ const links = [
     label: "common:product",
     items: [
       {
-        title: "common:today",
-        href: pathsConfig.dashboard.user.index,
-      },
-      {
         title: "common:findJobs",
         href: pathsConfig.dashboard.user.jobs,
       },
       {
-        title: "common:myCareer",
-        href: pathsConfig.dashboard.user.career,
-      },
-      {
         title: "common:applications",
         href: pathsConfig.dashboard.user.applications,
+      },
+      {
+        title: "common:myCareer",
+        href: pathsConfig.dashboard.user.career,
       },
     ],
   },
   {
     label: "resources",
     items: [
-      {
-        title: "common:ai",
-        href: pathsConfig.dashboard.user.ai,
-      },
       {
         title: "marketing:blog.label",
         href: pathsConfig.marketing.blog.index,

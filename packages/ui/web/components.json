@@ -16,5 +16,15 @@
     "lib": "@workspace/ui",
     "ui": "#components",
     "utils": "@workspace/ui"
+  },
+  "registries": {
+    "@aceternity": "https://ui.aceternity.com/registry/{name}.json",
+    "@beautiful-ui": "https://beautiful-ui.dev/r/{style}/{name}.json",
+    "@coss": "https://coss.com/ui/r/{name}.json",
+    "@magicui": "https://magicui.design/r/{name}.json",
+    "@motion-primitives": "https://motion-primitives.com/c/{name}.json",
+    "@prompt-kit": "https://www.prompt-kit.com/c/{name}.json",
+    "@shadcn-studio": "https://shadcnstudio.com/r/styles/{style}/{name}.json",
+    "@tailark": "https://tailark.com/r/{name}.json"
   }
 }

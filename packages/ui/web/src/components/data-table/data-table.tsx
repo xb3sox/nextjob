@@ -22,10 +22,12 @@ interface DataTableProps<
   TData extends RowData,
 > extends React.ComponentProps<"div"> {
   table: ReactTable<DataTableFeatures, TData>;
+  showPagination?: boolean;
 }
 
 export function DataTable<TData extends RowData>({
   table,
+  showPagination = true,
   children,
   className,
   ...props
@@ -79,7 +81,7 @@ export function DataTable<TData extends RowData>({
           </TableBody>
         </Table>
       </div>
-      <DataTablePagination table={table} />
+      {showPagination ? <DataTablePagination table={table} /> : null}
     </div>
   );
 }

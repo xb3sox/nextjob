@@ -1,4 +1,5 @@
 import { blue } from "./colors/blue";
+import { emerald } from "./colors/emerald";
 import { gray } from "./colors/gray";
 import { green } from "./colors/green";
 import { orange } from "./colors/orange";
@@ -11,6 +12,7 @@ import { yellow } from "./colors/yellow";
 import type { ThemeColor, ThemeColors } from "../../types";
 
 export const themes: Record<ThemeColor, ThemeColors> = {
+  emerald,
   orange,
   blue,
   gray,

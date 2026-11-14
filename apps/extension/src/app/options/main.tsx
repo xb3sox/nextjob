@@ -3,6 +3,7 @@ import { useTranslation } from "@workspace/i18n";
 import { cn } from "@workspace/ui";
 import { badgeVariants } from "@workspace/ui-web/badge";
 
+import { getApiBaseUrl } from "~/config/app";
 import { Layout, render } from "~/modules/common/layout/layout";
 import { Main } from "~/modules/common/main";
 
@@ -17,7 +18,9 @@ const DemoBanner = () => {
   return (
     <a
       className={cn(badgeVariants({ variant: "secondary" }))}
-      href="https://www.turbostarter.dev/docs/extension/flags/overview"
+      href={`${getApiBaseUrl()}/dashboard/career`}
+      target="_blank"
+      rel="noopener noreferrer"
     >
       {t("featureFlags.demo.banner", { flag: Flag.DEMO })}
     </a>

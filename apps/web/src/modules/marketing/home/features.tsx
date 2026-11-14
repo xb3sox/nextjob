@@ -1,6 +1,30 @@
 /* oxlint-disable i18next/no-literal-string */
+import {
+  Attachment,
+  AttachmentContent,
+  AttachmentDescription,
+  AttachmentMedia,
+  AttachmentTitle,
+} from "@workspace/ui-web/attachment";
 import { Badge } from "@workspace/ui-web/badge";
+import { BlurFade } from "@workspace/ui-web/blur-fade";
+import { Button } from "@workspace/ui-web/button";
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardFooter,
+  CardHeader,
+  CardTitle,
+} from "@workspace/ui-web/card";
+import { CircularProgress } from "@workspace/ui-web/circular-progress";
 import { Icons } from "@workspace/ui-web/icons";
+import {
+  Trace,
+  TraceIcon,
+  TraceLine,
+  TraceTitle,
+} from "@workspace/ui-web/trace";
 
 import { pathsConfig } from "~/config/paths";
 import { getTranslation } from "~/lib/i18n";
@@ -13,352 +37,247 @@ import {
   SectionTitle,
 } from "~/modules/marketing/layout/section";
 
+interface FeaturesLocaleCopy {
+  badge: string;
+  title: string;
+  description: string;
+  fileName: string;
+  fileSummary: string;
+  jobTitle: string;
+  jobMatchLabel: string;
+  jobScoreAriaLabel: string;
+  trace1: string;
+  trace2: string;
+  steps: {
+    step1Title: string;
+    step1Desc: string;
+    step1Cta: string;
+    step2Title: string;
+    step2Desc: string;
+    step2Cta: string;
+    step3Title: string;
+    step3Desc: string;
+    step3Cta: string;
+  };
+}
+
+const FEATURES_COPY: Record<"en" | "ar" | "es", FeaturesLocaleCopy> = {
+  en: {
+    badge: "How It Works",
+    title: "From resume to submitted in three steps",
+    description: "A straightforward workflow built on your real experience.",
+    fileName: "Career_Ledger.pdf",
+    fileSummary: "12 verified claims",
+    jobTitle: "Senior Eng · Remote",
+    jobMatchLabel: "Eligible ATS match",
+    jobScoreAriaLabel: "Eligible ATS match 92%",
+    trace1: "3 verified bullet diffs",
+    trace2: "Approved & ready",
+    steps: {
+      step1Title: "Import Your Resume",
+      step1Desc: "Upload or paste your resume once and confirm key experience.",
+      step1Cta: "Set Up Profile",
+      step2Title: "Pick a Matching Job",
+      step2Desc: "Filter open roles matched to your skills, location, and pay.",
+      step2Cta: "Explore Jobs",
+      step3Title: "Tailor & Apply",
+      step3Desc:
+        "Review tailored resume bullets, approve, and submit in one step.",
+      step3Cta: "View Applications",
+    },
+  },
+  ar: {
+    badge: "كيف يعمل",
+    title: "من السيرة الذاتية إلى التقديم في ثلاث خطوات",
+    description: "سير عمل واضح يعتمد على خبرتك الحقيقية دون تعقيد.",
+    fileName: "سيرة_مهنية.pdf",
+    fileSummary: "١٢ نقطة موثقة",
+    jobTitle: "مهندس أول · عن بُعد",
+    jobMatchLabel: "مؤهل للتقديم",
+    jobScoreAriaLabel: "تطابق بنسبة 92%",
+    trace1: "٣ تعديلات موثقة",
+    trace2: "جاهز للاعتماد",
+    steps: {
+      step1Title: "استورد سيرتك الذاتية",
+      step1Desc: "ارفع سيرتك الذاتية وثبت تفضيلات العمل مرة واحدة.",
+      step1Cta: "إعداد الملف",
+      step2Title: "اختر الوظيفة المناسبة",
+      step2Desc: "تصفح الوظائف المطابقة لمهاراتك وموقعك وتفضيلاتك.",
+      step2Cta: "استكشف الوظائف",
+      step3Title: "خصص وقدّم بنقرة",
+      step3Desc: "راجع نقاط سيرتك المخصصة واعتمد التقديم في خطوة واحدة.",
+      step3Cta: "اعرض الطلبات",
+    },
+  },
+  es: {
+    badge: "Cómo funciona",
+    title: "De tu currículum al envío en tres pasos",
+    description: "Un flujo directo basado en tu experiencia real.",
+    fileName: "Historial_Profesional.pdf",
+    fileSummary: "12 logros verificados",
+    jobTitle: "Ing. Sénior · Remoto",
+    jobMatchLabel: "Ajuste ATS elegible",
+    jobScoreAriaLabel: "Compatibilidad ATS 92%",
+    trace1: "3 diferencias verificadas",
+    trace2: "Aprobado y listo",
+    steps: {
+      step1Title: "Importa tu currículum",
+      step1Desc:
+        "Sube o pega tu currículum una vez y confirma tu experiencia clave.",
+      step1Cta: "Configurar perfil",
+      step2Title: "Elige una vacante compatible",
+      step2Desc:
+        "Filtra vacantes acordes a tus habilidades, ubicación y salario.",
+      step2Cta: "Explorar empleos",
+      step3Title: "Adapta y postula",
+      step3Desc:
+        "Revisa los puntos adaptados, aprueba y envía en un solo paso.",
+      step3Cta: "Ver postulaciones",
+    },
+  },
+};
+
 export const Features = async () => {
-  const { t, i18n } = await getTranslation({ ns: "marketing" });
-  const isArabic = i18n.language === "ar";
+  const { i18n } = await getTranslation({ ns: "marketing" });
+  const localeKey =
+    i18n.language === "ar" || i18n.language === "es" ? i18n.language : "en";
+  const copy = FEATURES_COPY[localeKey];
+
+  const steps = [
+    {
+      step: "01",
+      title: copy.steps.step1Title,
+      description: copy.steps.step1Desc,
+      href: pathsConfig.dashboard.user.career,
+      cta: copy.steps.step1Cta,
+      icon: Icons.FileText,
+      preview: "profile" as const,
+    },
+    {
+      step: "02",
+      title: copy.steps.step2Title,
+      description: copy.steps.step2Desc,
+      href: pathsConfig.dashboard.user.jobs,
+      cta: copy.steps.step2Cta,
+      icon: Icons.Search,
+      preview: "job" as const,
+    },
+    {
+      step: "03",
+      title: copy.steps.step3Title,
+      description: copy.steps.step3Desc,
+      href: pathsConfig.dashboard.user.applications,
+      cta: copy.steps.step3Cta,
+      icon: Icons.Send,
+      preview: "tailor" as const,
+    },
+  ] as const;
 
   return (
-    <Section id="features" className="gap-8 sm:gap-12 md:gap-16">
+    <Section id="features" className="gap-8 sm:gap-12">
       <SectionHeader>
-        <SectionBadge>{t("features.label")}</SectionBadge>
-        <SectionTitle>{t("features.title")}</SectionTitle>
-        <SectionDescription>{t("features.description")}</SectionDescription>
+        <SectionBadge>{copy.badge}</SectionBadge>
+        <SectionTitle>{copy.title}</SectionTitle>
+        <SectionDescription>{copy.description}</SectionDescription>
       </SectionHeader>
 
-      {/* Bento Grid Layout matching 4 Core Commercial Pillars */}
-      <div className="grid w-full grid-cols-1 gap-5 md:grid-cols-12">
-        {/* Pillar 1: Visual Diff Studio (Spans 7 cols on desktop) */}
-        <div className="flex md:col-span-7">
-          <div className="bg-card/90 hover:border-primary/40 border-border/60 group relative flex w-full flex-col justify-between overflow-hidden rounded-2xl border p-6 shadow-xs transition-all duration-300 sm:p-8">
-            <div>
-              <div className="flex items-center justify-between">
-                <Badge
-                  variant="outline"
-                  className="border-primary/30 text-primary bg-primary/5 font-mono text-xs"
-                >
-                  {isArabic
-                    ? "الركيزة 1: شفافية التدقيق"
-                    : "Pillar 1: Auditable AI"}
-                </Badge>
-                <Icons.FileText className="text-primary size-5" />
-              </div>
-
-              <h3 className="text-foreground mt-4 text-xl font-semibold tracking-tight sm:text-2xl">
-                {t("features.feature.core.title")}
-              </h3>
-              <p className="text-muted-foreground mt-2 text-sm leading-relaxed sm:text-base">
-                {t("features.feature.core.description")}
-              </p>
-
-              {/* Visual Diff Mockup Artifact */}
-              <div className="border-border/60 bg-muted/20 mt-6 overflow-hidden rounded-xl border font-mono text-xs">
-                <div className="bg-muted/40 border-border/50 text-muted-foreground flex items-center justify-between border-b px-3.5 py-2 text-[11px]">
-                  <div className="flex items-center gap-1.5">
-                    <span className="size-2 rounded-full bg-emerald-500" />
-                    <span className="text-foreground font-medium">
-                      resume-diff-preview.pdf
-                    </span>
-                  </div>
-                  <span className="font-semibold text-emerald-600 dark:text-emerald-400">
-                    {isArabic
-                      ? "مراجعة الفروقات نشطة"
-                      : "Word-Level Diff Active"}
-                  </span>
-                </div>
-                <div className="space-y-2 p-3.5 text-[11px] sm:text-xs">
-                  <div className="bg-destructive/10 border-destructive/20 text-destructive rounded border p-2">
-                    <span className="me-1 font-bold">-</span>
-                    <span className="line-through">
-                      {isArabic
-                        ? "إدارة خدمات سحابية وبناء خطوط أنابيب CI/CD عادية للأنظمة."
-                        : "Managed standard cloud services and built basic CI/CD pipelines for backend."}
-                    </span>
-                  </div>
-                  <div className="text-foreground rounded border border-emerald-500/20 bg-emerald-500/10 p-2">
-                    <span className="me-1 font-bold text-emerald-600 dark:text-emerald-400">
-                      +
-                    </span>
-                    <span>
-                      {isArabic
-                        ? "هندسة خطوط GitOps على كوبرنيتيز عبر 3 مناطق جغرافية بنسبة استقرار 99.99% وخفض التأخير بنسبة 42% [إثبات #104]."
-                        : "Architected multi-region GitOps on AWS EKS with 99.99% uptime, cutting API p99 latency by 42% [Claim #104]."}
-                    </span>
-                  </div>
-                </div>
-              </div>
-            </div>
-
-            <div className="border-border/40 mt-6 flex items-center justify-between border-t pt-4">
-              <span className="text-muted-foreground font-mono text-xs">
-                {isArabic
-                  ? "فروقات دقيقة كلمة بكلمة"
-                  : "Exact red/green word diffs"}
-              </span>
-              <TurboLink
-                href={pathsConfig.dashboard.user.career}
-                className="text-primary inline-flex items-center gap-1.5 text-xs font-semibold group-hover:underline"
-              >
-                <span>
-                  {isArabic ? "فتح استوديو الفروقات" : "Open Diff Studio"}
-                </span>
-                <Icons.ArrowRight className="size-3.5 transition-transform group-hover:translate-x-1 rtl:rotate-180 rtl:group-hover:-translate-x-1" />
-              </TurboLink>
-            </div>
-          </div>
-        </div>
-
-        {/* Pillar 2: Zero-Fabrication Engine (Spans 5 cols on desktop) */}
-        <div className="flex md:col-span-5">
-          <div className="bg-card/90 border-border/60 group relative flex w-full flex-col justify-between overflow-hidden rounded-2xl border p-6 shadow-xs transition-all duration-300 hover:border-emerald-500/40 sm:p-8">
-            <div>
-              <div className="flex items-center justify-between">
-                <Badge
-                  variant="outline"
-                  className="border-emerald-500/30 bg-emerald-500/5 font-mono text-xs text-emerald-600 dark:text-emerald-400"
-                >
-                  {isArabic
-                    ? "الركيزة 2: إثبات تشفيري"
-                    : "Pillar 2: Cryptographic Truth"}
-                </Badge>
-                <Icons.ShieldCheck className="size-5 text-emerald-600 dark:text-emerald-400" />
-              </div>
-
-              <h3 className="text-foreground mt-4 text-xl font-semibold tracking-tight sm:text-2xl">
-                {t("features.feature.ai.title")}
-              </h3>
-              <p className="text-muted-foreground mt-2 text-sm leading-relaxed sm:text-base">
-                {t("features.feature.ai.description")}
-              </p>
-
-              {/* Cryptographic Proof Card */}
-              <div className="mt-6 space-y-2.5">
-                <div className="bg-muted/30 border-border/50 space-y-2 rounded-xl border p-3 text-xs">
-                  <div className="flex items-center justify-between">
-                    <span className="text-muted-foreground font-mono text-[11px]">
-                      {isArabic ? "بوابة الأمان:" : "Safety Gate:"}
-                    </span>
-                    <Badge
-                      variant="default"
-                      className="bg-emerald-600 font-mono text-[10px]"
-                    >
-                      {isArabic ? "اجتياز 100%" : "PASSED (1.00)"}
+      <div className="grid w-full grid-cols-1 gap-5 md:grid-cols-3">
+        {steps.map((item, index) => {
+          const Icon = item.icon;
+          return (
+            <BlurFade
+              key={item.step}
+              delay={index * 0.08}
+              inView
+              className="h-full"
+            >
+              <Card className="flex h-full flex-col justify-between">
+                <CardHeader className="flex flex-col gap-3">
+                  <div className="flex w-full items-center justify-between">
+                    <Badge variant="outline" className="font-mono tabular-nums">
+                      {item.step}
                     </Badge>
+                    <Icon className="text-muted-foreground size-4" />
                   </div>
-                  <div className="text-muted-foreground truncate font-mono text-[11px]">
-                    SHA-256: 8f9c2d7e4b1a3c5f...
+                  <div className="flex flex-col gap-1.5">
+                    <CardTitle className="text-base">{item.title}</CardTitle>
+                    <CardDescription>{item.description}</CardDescription>
                   </div>
-                </div>
+                </CardHeader>
 
-                <ul className="text-muted-foreground space-y-1.5 text-xs font-medium">
-                  <li className="flex items-center gap-2">
-                    <Icons.Check className="size-3.5 shrink-0 text-emerald-600 dark:text-emerald-400" />
-                    <span>
-                      {isArabic
-                        ? "استخدام الحقائق الموثقة فقط (ثقة >= 0.80)"
-                        : "Only verified claims (confidence >= 0.80)"}
-                    </span>
-                  </li>
-                  <li className="flex items-center gap-2">
-                    <Icons.Check className="size-3.5 shrink-0 text-emerald-600 dark:text-emerald-400" />
-                    <span>
-                      {isArabic
-                        ? "قفل أسماء الشركات والتواريخ رسمياً"
-                        : "Exact employer names & dates locked"}
-                    </span>
-                  </li>
-                  <li className="flex items-center gap-2">
-                    <Icons.Check className="size-3.5 shrink-0 text-emerald-600 dark:text-emerald-400" />
-                    <span>
-                      {isArabic
-                        ? "حظر أي مهارة غير مدعومة بدليل"
-                        : "Zero ungrounded hallucinations"}
-                    </span>
-                  </li>
-                </ul>
-              </div>
-            </div>
+                <CardContent className="pt-0">
+                  {item.preview === "profile" ? (
+                    <Attachment size="sm" className="bg-muted/30 w-full">
+                      <AttachmentMedia>
+                        <Icons.FileText className="text-primary" />
+                      </AttachmentMedia>
+                      <AttachmentContent>
+                        <AttachmentTitle>{copy.fileName}</AttachmentTitle>
+                        <AttachmentDescription>
+                          {copy.fileSummary}
+                        </AttachmentDescription>
+                      </AttachmentContent>
+                    </Attachment>
+                  ) : null}
 
-            <div className="border-border/40 mt-6 flex items-center justify-between border-t pt-4">
-              <span className="text-muted-foreground font-mono text-xs">
-                {isArabic ? "إثباتات مشفرة" : "Payload-bound proof"}
-              </span>
-              <TurboLink
-                href={pathsConfig.dashboard.user.career}
-                className="text-primary inline-flex items-center gap-1.5 text-xs font-semibold group-hover:underline"
-              >
-                <span>{isArabic ? "عرض سجل الحقائق" : "Verify Claims"}</span>
-                <Icons.ArrowRight className="size-3.5 transition-transform group-hover:translate-x-1 rtl:rotate-180 rtl:group-hover:-translate-x-1" />
-              </TurboLink>
-            </div>
-          </div>
-        </div>
+                  {item.preview === "job" ? (
+                    <div className="bg-muted/30 flex items-center justify-between gap-3 rounded-xl border px-3 py-2">
+                      <div className="min-w-0">
+                        <p className="truncate text-xs font-medium">
+                          {copy.jobTitle}
+                        </p>
+                        <p className="text-muted-foreground text-[11px]">
+                          {copy.jobMatchLabel}
+                        </p>
+                      </div>
+                      <CircularProgress
+                        value={92}
+                        size={36}
+                        strokeWidth={3.5}
+                        aria-label={copy.jobScoreAriaLabel}
+                        progressClassName="text-success"
+                      />
+                    </div>
+                  ) : null}
 
-        {/* Pillar 3: Live ATS Career Page Monitoring (Spans 5 cols on desktop) */}
-        <div className="flex md:col-span-5">
-          <div className="bg-card/90 border-border/60 group relative flex w-full flex-col justify-between overflow-hidden rounded-2xl border p-6 shadow-xs transition-all duration-300 hover:border-blue-500/40 sm:p-8">
-            <div>
-              <div className="flex items-center justify-between">
-                <Badge
-                  variant="outline"
-                  className="border-blue-500/30 bg-blue-500/5 font-mono text-xs text-blue-600 dark:text-blue-400"
-                >
-                  {isArabic
-                    ? "الركيزة 3: رصد ATS فوري"
-                    : "Pillar 3: Direct ATS Feeds"}
-                </Badge>
-                <Icons.Briefcase className="size-5 text-blue-600 dark:text-blue-400" />
-              </div>
+                  {item.preview === "tailor" ? (
+                    <div className="bg-muted/30 rounded-xl border px-3 py-2.5">
+                      <Trace className="gap-1.5">
+                        <TraceLine className="text-xs">
+                          <TraceIcon className="text-success">
+                            <Icons.BadgeCheck />
+                          </TraceIcon>
+                          <TraceTitle>{copy.trace1}</TraceTitle>
+                        </TraceLine>
+                        <TraceLine className="text-xs">
+                          <TraceIcon className="text-primary">
+                            <Icons.Send />
+                          </TraceIcon>
+                          <TraceTitle>{copy.trace2}</TraceTitle>
+                        </TraceLine>
+                      </Trace>
+                    </div>
+                  ) : null}
+                </CardContent>
 
-              <h3 className="text-foreground mt-4 text-xl font-semibold tracking-tight sm:text-2xl">
-                {t("features.feature.mobile.title")}
-              </h3>
-              <p className="text-muted-foreground mt-2 text-sm leading-relaxed sm:text-base">
-                {t("features.feature.mobile.description")}
-              </p>
-
-              {/* Live ATS Platform Grid */}
-              <div className="mt-6 grid grid-cols-2 gap-2 font-mono text-xs">
-                <div className="bg-muted/30 border-border/50 rounded-lg border p-2.5">
-                  <div className="text-foreground flex items-center gap-1.5 font-semibold">
-                    <span className="size-1.5 rounded-full bg-emerald-500" />
-                    <span>Ashby Direct</span>
-                  </div>
-                  <span className="text-muted-foreground text-[10px]">
-                    {isArabic ? "تحديث فوري < 60ث" : "Feed sync < 60s"}
-                  </span>
-                </div>
-                <div className="bg-muted/30 border-border/50 rounded-lg border p-2.5">
-                  <div className="text-foreground flex items-center gap-1.5 font-semibold">
-                    <span className="size-1.5 rounded-full bg-emerald-500" />
-                    <span>Greenhouse</span>
-                  </div>
-                  <span className="text-muted-foreground text-[10px]">
-                    {isArabic ? "ربط برمجى مباشر" : "Direct API parser"}
-                  </span>
-                </div>
-                <div className="bg-muted/30 border-border/50 rounded-lg border p-2.5">
-                  <div className="text-foreground flex items-center gap-1.5 font-semibold">
-                    <span className="size-1.5 rounded-full bg-emerald-500" />
-                    <span>Lever Direct</span>
-                  </div>
-                  <span className="text-muted-foreground text-[10px]">
-                    {isArabic ? "إزالة التكرار" : "De-duplicated"}
-                  </span>
-                </div>
-                <div className="bg-muted/30 border-border/50 rounded-lg border p-2.5">
-                  <div className="text-foreground flex items-center gap-1.5 font-semibold">
-                    <span className="size-1.5 rounded-full bg-emerald-500" />
-                    <span>Workday</span>
-                  </div>
-                  <span className="text-muted-foreground text-[10px]">
-                    {isArabic ? "أتمتة متعددة الخطوات" : "Multi-step mapper"}
-                  </span>
-                </div>
-              </div>
-            </div>
-
-            <div className="border-border/40 mt-6 flex items-center justify-between border-t pt-4">
-              <span className="text-muted-foreground font-mono text-xs">
-                {isArabic
-                  ? "15 دقيقة قبل المواقع الأخرى"
-                  : "15m before aggregators"}
-              </span>
-              <TurboLink
-                href={pathsConfig.dashboard.user.jobs}
-                className="text-primary inline-flex items-center gap-1.5 text-xs font-semibold group-hover:underline"
-              >
-                <span>
-                  {isArabic ? "استكشاف الوظائف المباشرة" : "Browse Live Feeds"}
-                </span>
-                <Icons.ArrowRight className="size-3.5 transition-transform group-hover:translate-x-1 rtl:rotate-180 rtl:group-hover:-translate-x-1" />
-              </TurboLink>
-            </div>
-          </div>
-        </div>
-
-        {/* Pillar 4: Bounded Auto-Apply Engine (Spans 7 cols on desktop) */}
-        <div className="flex md:col-span-7">
-          <div className="bg-card/90 border-border/60 group relative flex w-full flex-col justify-between overflow-hidden rounded-2xl border p-6 shadow-xs transition-all duration-300 hover:border-amber-500/40 sm:p-8">
-            <div>
-              <div className="flex items-center justify-between">
-                <Badge
-                  variant="outline"
-                  className="border-amber-500/30 bg-amber-500/5 font-mono text-xs text-amber-600 dark:text-amber-400"
-                >
-                  {isArabic
-                    ? "الركيزة 4: أتمتة منضبطة وآمنة"
-                    : "Pillar 4: Safe Bounded Autonomy"}
-                </Badge>
-                <Icons.BadgeCheck className="size-5 text-amber-600 dark:text-amber-400" />
-              </div>
-
-              <h3 className="text-foreground mt-4 text-xl font-semibold tracking-tight sm:text-2xl">
-                {t("features.feature.extension.title")}
-              </h3>
-              <p className="text-muted-foreground mt-2 text-sm leading-relaxed sm:text-base">
-                {t("features.feature.extension.description")}
-              </p>
-
-              {/* Bounded Controls Console */}
-              <div className="border-border/60 bg-muted/20 mt-6 space-y-3 rounded-xl border p-4 font-mono text-xs">
-                <div className="space-y-1.5">
-                  <div className="text-muted-foreground flex justify-between">
-                    <span>
-                      {isArabic
-                        ? "الحد اليومي المطبق:"
-                        : "Daily Application Budget:"}
-                    </span>
-                    <span className="text-foreground font-semibold">
-                      18 / 25 applied
-                    </span>
-                  </div>
-                  <div className="bg-muted h-2 w-full overflow-hidden rounded-full">
-                    <div
-                      className="bg-primary h-full rounded-full transition-all duration-500"
-                      style={{ width: "72%" }}
+                <CardFooter className="border-t pt-4">
+                  <Button
+                    variant="link"
+                    size="sm"
+                    className="h-auto p-0"
+                    render={<TurboLink href={item.href} />}
+                  >
+                    <span>{item.cta}</span>
+                    <Icons.ArrowRight
+                      data-icon="inline-end"
+                      className="rtl:rotate-180"
                     />
-                  </div>
-                </div>
-
-                <div className="grid grid-cols-2 gap-2 pt-1">
-                  <div className="bg-card/70 border-border/40 rounded border p-2 text-[11px]">
-                    <span className="text-muted-foreground block">
-                      {isArabic ? "عتبة الملاءمة:" : "Fit Threshold:"}
-                    </span>
-                    <span className="text-foreground font-bold">
-                      &gt;= 85% Match
-                    </span>
-                  </div>
-                  <div className="bg-card/70 border-border/40 rounded border p-2 text-[11px]">
-                    <span className="text-muted-foreground block">
-                      {isArabic ? "بوابة الأمان:" : "Human Gate:"}
-                    </span>
-                    <span className="font-bold text-emerald-600 dark:text-emerald-400">
-                      {isArabic ? "إيقاف عند الغموض" : "Pause on Ambiguity"}
-                    </span>
-                  </div>
-                </div>
-              </div>
-            </div>
-
-            <div className="border-border/40 mt-6 flex items-center justify-between border-t pt-4">
-              <span className="text-muted-foreground font-mono text-xs">
-                {isArabic
-                  ? "إيصالات مؤكدة وواضحة"
-                  : "No spam, confirmed receipts"}
-              </span>
-              <TurboLink
-                href={pathsConfig.dashboard.user.applications}
-                className="text-primary inline-flex items-center gap-1.5 text-xs font-semibold group-hover:underline"
-              >
-                <span>
-                  {isArabic ? "مراجعة لوحة الطلبات" : "Manage Applications"}
-                </span>
-                <Icons.ArrowRight className="size-3.5 transition-transform group-hover:translate-x-1 rtl:rotate-180 rtl:group-hover:-translate-x-1" />
-              </TurboLink>
-            </div>
-          </div>
-        </div>
+                  </Button>
+                </CardFooter>
+              </Card>
+            </BlurFade>
+          );
+        })}
       </div>
     </Section>
   );

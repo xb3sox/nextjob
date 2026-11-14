@@ -41,15 +41,13 @@
 - [`packages/api/src/modules/nextjob/applications-service.ts`](./packages/api/src/modules/nextjob/applications-service.ts): 12-state pipeline tracker, duplicate application prevention, payload-hash-bound human approval gate, `Confirmed` (`SUBMITTED_VERIFIED`) vs `Submission Uncertain` (`SUBMITTED_UNVERIFIED`) handling with automatic retry blocking, and SHA-256 `SubmissionReceipt` verification.
 - [`packages/api/src/modules/nextjob/router.ts`](./packages/api/src/modules/nextjob/router.ts): Mounted at `/api/nextjob` in [`packages/api/src/index.ts`](./packages/api/src/index.ts).
 
-### Phase 4: Web Application Screens & Bilingual RTL Support (`apps/web` & `@workspace/i18n` — `VERIFIED`)
+### Phase 4: Web Application Workspaces & Multilingual RTL Support (`apps/web` & `@workspace/i18n` — `VERIFIED`)
 
-- Added Arabic (`ar`) locale, translations (`packages/i18n/src/translations/ar/*`), and `getLanguageDirection(locale)` (`dir="rtl"`) in [`packages/i18n/src/config.ts`](./packages/i18n/src/config.ts) and [`apps/web/src/modules/common/layout/base.tsx`](./apps/web/src/modules/common/layout/base.tsx).
-- Implemented the 4 primary screens + Persistent AI Career Assistant:
-  1. **Today** ([`today-dashboard.tsx`](./apps/web/src/modules/nextjob/today-dashboard.tsx))
-  2. **Find Jobs** ([`find-jobs-workspace.tsx`](./apps/web/src/modules/nextjob/find-jobs-workspace.tsx))
-  3. **My Career** ([`my-career-workspace.tsx`](./apps/web/src/modules/nextjob/my-career-workspace.tsx))
-  4. **Applications** ([`applications-workspace.tsx`](./apps/web/src/modules/nextjob/applications-workspace.tsx))
-  5. **Persistent Career Assistant** ([`persistent-assistant.tsx`](./apps/web/src/modules/nextjob/persistent-assistant.tsx))
+- Added Arabic (`ar`) alongside English (`en`) and Spanish (`es`), translations (`packages/i18n/src/translations/{en,ar,es}/*`), and `getLanguageDirection(locale)` (`dir="rtl"`) in [`packages/i18n/src/config.ts`](./packages/i18n/src/config.ts) and [`apps/web/src/modules/common/layout/base.tsx`](./apps/web/src/modules/common/layout/base.tsx).
+- Streamlined the web experience around 3 core workspaces (`/dashboard` redirects to `/dashboard/jobs`; `/dashboard/ai` redirects to `/dashboard/career`):
+  1. **Find Jobs** ([`find-jobs-workspace.tsx`](./apps/web/src/modules/nextjob/find-jobs-workspace.tsx))
+  2. **Applications & Tailored Resume Studio** ([`applications-workspace.tsx`](./apps/web/src/modules/nextjob/applications-workspace.tsx), [`visual-diff-viewer.tsx`](./apps/web/src/modules/nextjob/visual-diff-viewer.tsx))
+  3. **My Career** ([`my-career-workspace.tsx`](./apps/web/src/modules/nextjob/my-career-workspace.tsx), [`career/career-import-panel.tsx`](./apps/web/src/modules/nextjob/career/career-import-panel.tsx), [`career/claims-ledger.tsx`](./apps/web/src/modules/nextjob/career/claims-ledger.tsx), [`career/work-preferences-form.tsx`](./apps/web/src/modules/nextjob/career/work-preferences-form.tsx))
 
 ---
 

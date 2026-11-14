@@ -1,5 +1,4 @@
 import { Hono } from "hono";
-import { createMiddleware } from "hono/factory";
 import * as z from "zod";
 
 import { getActivePlan, checkPlanLimit } from "@workspace/billing";
@@ -71,8 +70,7 @@ import {
 } from "./tailoring-service";
 import { atsWebhookRouter } from "./webhook-router";
 
-const enforceQuota = createMiddleware(async (c, next) => {
-  const userId = c.var.user.id;
+const assertApplicationQuota = async (userId: string) => {
   const store = getUserStore(userId);
   const customers = await getCustomersWithPurchasesByReferenceId(userId);
   const activePlanId = getActivePlan(customers);
@@ -91,9 +89,13 @@ const enforceQuota = createMiddleware(async (c, next) => {
       message: "Application quota exceeded. Please upgrade your billing plan.",
     });
   }
+};
 
-  await next();
-});
+const parseOptionalNum = (raw?: string): number | undefined => {
+  if (!raw || raw.trim() === "") return undefined;
+  const parsed = Number(raw);
+  return Number.isFinite(parsed) ? parsed : undefined;
+};
 
 const consentPayloadSchema = z.object({
   dataProcessingConsent: z.boolean().optional(),
@@ -113,47 +115,67 @@ export const nextjobRouter = new Hono()
     c.header("Cache-Control", "private, no-cache, no-store, must-revalidate");
     return c.json(getCareerWorkspace(c.var.user.id));
   })
-  .post("/career/import", validate("json", importCareerPayloadSchema), (c) => {
-    return c.json(importCareerDocument(c.var.user.id, c.req.valid("json")));
-  })
+  .post(
+    "/career/import",
+    validate("json", importCareerPayloadSchema),
+    async (c) => {
+      const result = importCareerDocument(c.var.user.id, c.req.valid("json"));
+      await syncUserWorkspaceWithPostgres(c.var.user.id);
+      return c.json(result);
+    },
+  )
   .post(
     "/career/claims/verify",
     validate("json", verifyClaimPayloadSchema),
-    (c) => {
-      return c.json(
-        verifyOrUpdateCareerClaim(c.var.user.id, c.req.valid("json")),
+    async (c) => {
+      const result = verifyOrUpdateCareerClaim(
+        c.var.user.id,
+        c.req.valid("json"),
       );
+      await syncUserWorkspaceWithPostgres(c.var.user.id);
+      return c.json(result);
     },
   )
   .post(
     "/career/claims/manual",
     validate("json", createManualClaimPayloadSchema),
-    (c) => {
-      return c.json(
-        createManualCareerClaim(c.var.user.id, c.req.valid("json")),
+    async (c) => {
+      const result = createManualCareerClaim(
+        c.var.user.id,
+        c.req.valid("json"),
       );
+      await syncUserWorkspaceWithPostgres(c.var.user.id);
+      return c.json(result);
     },
   )
   .post(
     "/career/conversational",
     validate("json", conversationalUpdatePayloadSchema),
-    (c) => {
-      return c.json(
-        proposeConversationalCareerUpdate(c.var.user.id, c.req.valid("json")),
+    async (c) => {
+      const result = proposeConversationalCareerUpdate(
+        c.var.user.id,
+        c.req.valid("json"),
       );
+      await syncUserWorkspaceWithPostgres(c.var.user.id);
+      return c.json(result);
     },
   )
   .put(
     "/career/preferences",
     validate("json", careerPreferencesSchema),
-    (c) => {
-      return c.json(
-        updateCareerPreferences(c.var.user.id, c.req.valid("json")),
+    async (c) => {
+      const result = updateCareerPreferences(
+        c.var.user.id,
+        c.req.valid("json"),
       );
+      await syncUserWorkspaceWithPostgres(c.var.user.id);
+      return c.json(result);
     },
   )
-  .post("/career/preferences/reset", (c) => {
-    return c.json(resetCareerPreferences(c.var.user.id));
+  .post("/career/preferences/reset", async (c) => {
+    const result = resetCareerPreferences(c.var.user.id);
+    await syncUserWorkspaceWithPostgres(c.var.user.id);
+    return c.json(result);
   })
   .post(
     "/career/answers",
@@ -173,6 +195,11 @@ export const nextjobRouter = new Hono()
       z.object({
         search: z.string().optional(),
         workMode: z.string().optional(),
+        employmentType: z.string().optional(),
+        salaryMin: z.string().optional(),
+        salaryMax: z.string().optional(),
+        maxExperienceYears: z.string().optional(),
+        sponsorshipOnly: z.string().optional(),
         eligibility: z.string().optional(),
         includeDuplicates: z.string().optional(),
         includeExpired: z.string().optional(),
@@ -186,6 +213,11 @@ export const nextjobRouter = new Hono()
         jobs: listJobsWithFitForUser(c.var.user.id, {
           search: q.search,
           workMode: q.workMode,
+          employmentType: q.employmentType,
+          salaryMin: parseOptionalNum(q.salaryMin),
+          salaryMax: parseOptionalNum(q.salaryMax),
+          maxExperienceYears: parseOptionalNum(q.maxExperienceYears),
+          sponsorshipOnly: q.sponsorshipOnly === "true",
           eligibility: q.eligibility,
           includeDuplicates: q.includeDuplicates === "true",
           includeExpired: q.includeExpired === "true",
@@ -211,7 +243,6 @@ export const nextjobRouter = new Hono()
   })
   .post(
     "/tailoring/generate",
-    enforceQuota,
     validate("json", generateTailoredDocumentPayloadSchema),
     (c) => {
       return c.json(
@@ -222,10 +253,13 @@ export const nextjobRouter = new Hono()
   .post(
     "/tailoring/statement",
     validate("json", updateTailoredStatementPayloadSchema),
-    (c) => {
-      return c.json(
-        updateTailoredStatement(c.var.user.id, c.req.valid("json")),
+    async (c) => {
+      const result = updateTailoredStatement(
+        c.var.user.id,
+        c.req.valid("json"),
       );
+      await syncUserWorkspaceWithPostgres(c.var.user.id);
+      return c.json(result);
     },
   )
   .post(
@@ -253,38 +287,55 @@ export const nextjobRouter = new Hono()
   .post(
     "/applications/prepare",
     validate("json", createApplicationPayloadSchema),
-    (c) => {
-      return c.json(
-        createOrPrepareApplication(c.var.user.id, c.req.valid("json")),
+    async (c) => {
+      const userId = c.var.user.id;
+      const payload = c.req.valid("json");
+      const store = getUserStore(userId);
+      const exists = store.applications.some(
+        (app) => app.jobId === payload.jobId,
       );
+      if (!exists) {
+        await assertApplicationQuota(userId);
+      }
+      const result = createOrPrepareApplication(userId, payload);
+      await syncUserWorkspaceWithPostgres(userId);
+      return c.json(result);
     },
   )
   .post(
     "/applications/approve",
     validate("json", approveApplicationPayloadSchema),
-    (c) => {
-      return c.json(
-        approveApplicationForSubmission(c.var.user.id, c.req.valid("json")),
+    async (c) => {
+      const result = approveApplicationForSubmission(
+        c.var.user.id,
+        c.req.valid("json"),
       );
+      await syncUserWorkspaceWithPostgres(c.var.user.id);
+      return c.json(result);
     },
   )
   .post(
     "/applications/submit",
-    enforceQuota,
     validate("json", submitApplicationPayloadSchema),
-    (c) => {
-      return c.json(
-        recordApplicationSubmission(c.var.user.id, c.req.valid("json")),
+    async (c) => {
+      const result = recordApplicationSubmission(
+        c.var.user.id,
+        c.req.valid("json"),
       );
+      await syncUserWorkspaceWithPostgres(c.var.user.id);
+      return c.json(result);
     },
   )
   .post(
     "/applications/transition",
     validate("json", transitionApplicationPayloadSchema),
-    (c) => {
-      return c.json(
-        transitionApplicationStatus(c.var.user.id, c.req.valid("json")),
+    async (c) => {
+      const result = transitionApplicationStatus(
+        c.var.user.id,
+        c.req.valid("json"),
       );
+      await syncUserWorkspaceWithPostgres(c.var.user.id);
+      return c.json(result);
     },
   )
   .post(
@@ -386,9 +437,12 @@ export const nextjobRouter = new Hono()
         currentTitle: latestExp?.title ?? store.profile.headline,
         summary: store.profile.summary,
       },
-      automationPaused: false,
+      automationPaused: store.preferences.dailyApplicationCap <= 0,
+      automationMode: store.preferences.automationMode,
       requireApprovalBeforeSubmit:
         store.preferences.requireApprovalBeforeSubmit,
+      workAuthorizationCountries: store.preferences.workAuthorizationCountries,
+      requiresSponsorship: store.preferences.requiresSponsorship,
       reusableAnswers: store.reusableAnswers,
       policyPreview: standardFields,
     });

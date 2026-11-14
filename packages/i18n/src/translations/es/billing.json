@@ -1,9 +1,9 @@
 {
   "pricing": {
-    "label": "Precios",
-    "title": "Planifica tu ingreso con precios ajustados",
-    "description": "Configura precios basados en tus necesidades y comienza a cobrar a tus clientes.",
-    "disclaimer": "Combina y ajusta configuraciones para crear el precio perfecto para tu negocio. <reference>Revisa la documentación para más información.</reference>"
+    "label": "Precios y planes",
+    "title": "Planes simples y transparentes para tu búsqueda de empleo",
+    "description": "Empieza gratis para organizar tu perfil profesional, evaluar puestos en ATS y preparar postulaciones verificadas.",
+    "disclaimer": "Comienza gratis sin tarjeta de crédito. <reference>Contacta con nuestro equipo para planes personalizados o empresariales.</reference>"
   },
   "settings": {
     "subscriptions": {

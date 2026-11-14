@@ -208,8 +208,8 @@
         "answer": "Yes. Both the web application and exported resume documents support English (LTR) and Arabic (RTL)."
       },
       "canICustomizeThisToFitMyBusinessNeeds": {
-        "question": "Is NextJob open-source and self-hostable?",
-        "answer": "Yes. NextJob is built on an open-source modular monolith stack with Next.js, Hono, Better Auth, Drizzle, and PostgreSQL."
+        "question": "Is my career profile data private and secure?",
+        "answer": "Yes. Your career facts are encrypted, isolated to your workspace, and never fabricated or shared without approval."
       }
     }
   },
@@ -298,8 +298,8 @@
           }
         },
         "paywall": {
-          "title": "Open-Source Core",
-          "description": "NextJob P0 core is completely free and open-source",
+          "title": "Free Starter Plan",
+          "description": "Get started free with core job matching and tailored drafts",
           "cta": "Continue",
           "state": {
             "title": "Workspace status",
@@ -327,7 +327,7 @@
     }
   },
   "buyCta": {
-    "title": "NextJob Open-Source",
+    "title": "NextJob",
     "description": "One Profile. Every Opportunity. Less Work.",
     "link": "Explore Jobs"
   },
@@ -347,7 +347,7 @@
   "newsletter": {
     "label": "Newsletter",
     "title": "Career & Platform Updates",
-    "subtitle": "Open-source releases and career automation best practices",
+    "subtitle": "Product releases and career automation best practices",
     "submit": "Subscribe",
     "success": {
       "title": "You're subscribed!",

@@ -7,6 +7,7 @@ import { useTranslation } from "@workspace/i18n";
 import { cn } from "@workspace/ui";
 import { Badge } from "@workspace/ui-web/badge";
 import { Button } from "@workspace/ui-web/button";
+import { CircularProgress } from "@workspace/ui-web/circular-progress";
 import { Icons } from "@workspace/ui-web/icons";
 
 type TabKey = "feed" | "diff" | "fit";
@@ -159,15 +160,15 @@ export const HeroPreview = () => {
           {activeTab === "feed" && (
             <div className="space-y-3">
               {/* Job 1: Stripe */}
-              <div className="bg-card border-border/60 group rounded-xl border p-3.5 shadow-xs transition-all hover:border-emerald-500/30 sm:p-4">
+              <div className="bg-surface-pastel-mint border-surface-pastel-mint-border group rounded-xl border p-3.5 shadow-xs transition-all sm:p-4">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div className="flex items-center gap-2.5">
-                    <div className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-emerald-500/10 text-xs font-bold text-emerald-600 dark:text-emerald-400">
+                    <div className="bg-primary text-primary-foreground flex size-8 shrink-0 items-center justify-center rounded-lg text-xs font-bold">
                       S
                     </div>
                     <div>
                       <div className="flex items-center gap-2">
-                        <span className="text-foreground text-sm font-medium">
+                        <span className="text-foreground text-sm font-semibold">
                           {t("hero.preview.feed.item1Title")}
                         </span>
                         <span className="text-muted-foreground text-xs font-semibold">
@@ -180,23 +181,23 @@ export const HeroPreview = () => {
                     </div>
                   </div>
 
-                  <div className="flex items-center gap-2">
-                    <Badge
-                      variant="outline"
-                      className="border-emerald-500/30 bg-emerald-500/5 font-mono text-[10px] text-emerald-600 dark:text-emerald-400"
-                    >
-                      96% Match
-                    </Badge>
+                  <div className="flex items-center gap-2.5">
                     <Badge
                       variant="secondary"
-                      className="font-mono text-[10px]"
+                      className="bg-background/80 dark:bg-card/80 font-mono text-[10px]"
                     >
                       Greenhouse ATS
                     </Badge>
+                    <CircularProgress
+                      value={96}
+                      size={40}
+                      strokeWidth={2.5}
+                      labelClassName="text-[11px] font-semibold tabular-nums"
+                    />
                   </div>
                 </div>
 
-                <div className="bg-muted/30 border-border/40 mt-3 flex flex-wrap items-center justify-between gap-2 rounded-lg border px-3 py-1.5 text-xs">
+                <div className="bg-background/80 dark:bg-card/80 border-border/40 mt-3 flex flex-wrap items-center justify-between gap-2 rounded-lg border px-3 py-1.5 text-xs">
                   <div className="flex items-center gap-1.5 font-medium text-emerald-600 dark:text-emerald-400">
                     <Icons.CheckCircle2 className="size-3.5 shrink-0" />
                     <span>{t("hero.preview.feed.item1Status")}</span>
@@ -212,15 +213,15 @@ export const HeroPreview = () => {
               </div>
 
               {/* Job 2: Linear (Awaiting approval gate) */}
-              <div className="bg-card border-border/60 group rounded-xl border p-3.5 shadow-xs transition-all hover:border-amber-500/30 sm:p-4">
+              <div className="bg-surface-pastel-amber border-surface-pastel-amber-border group rounded-xl border p-3.5 shadow-xs transition-all sm:p-4">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div className="flex items-center gap-2.5">
-                    <div className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-amber-500/10 text-xs font-bold text-amber-600 dark:text-amber-400">
+                    <div className="bg-primary text-primary-foreground flex size-8 shrink-0 items-center justify-center rounded-lg text-xs font-bold">
                       L
                     </div>
                     <div>
                       <div className="flex items-center gap-2">
-                        <span className="text-foreground text-sm font-medium">
+                        <span className="text-foreground text-sm font-semibold">
                           {t("hero.preview.feed.item2Title")}
                         </span>
                         <span className="text-muted-foreground text-xs font-semibold">
@@ -233,23 +234,23 @@ export const HeroPreview = () => {
                     </div>
                   </div>
 
-                  <div className="flex items-center gap-2">
-                    <Badge
-                      variant="outline"
-                      className="border-emerald-500/30 bg-emerald-500/5 font-mono text-[10px] text-emerald-600 dark:text-emerald-400"
-                    >
-                      93% Match
-                    </Badge>
+                  <div className="flex items-center gap-2.5">
                     <Badge
                       variant="secondary"
-                      className="font-mono text-[10px]"
+                      className="bg-background/80 dark:bg-card/80 font-mono text-[10px]"
                     >
                       Ashby Direct
                     </Badge>
+                    <CircularProgress
+                      value={93}
+                      size={40}
+                      strokeWidth={2.5}
+                      labelClassName="text-[11px] font-semibold tabular-nums"
+                    />
                   </div>
                 </div>
 
-                <div className="bg-muted/30 border-border/40 mt-3 flex flex-wrap items-center justify-between gap-2 rounded-lg border px-3 py-1.5 text-xs">
+                <div className="bg-background/80 dark:bg-card/80 border-border/40 mt-3 flex flex-wrap items-center justify-between gap-2 rounded-lg border px-3 py-1.5 text-xs">
                   <div className="flex items-center gap-1.5">
                     {approvedJob2 ? (
                       <span className="inline-flex items-center gap-1 font-medium text-emerald-600 dark:text-emerald-400">
@@ -295,15 +296,15 @@ export const HeroPreview = () => {
               </div>
 
               {/* Job 3: Vercel */}
-              <div className="bg-card border-border/60 group rounded-xl border p-3.5 shadow-xs transition-all hover:border-blue-500/30 sm:p-4">
+              <div className="bg-surface-pastel-lavender border-surface-pastel-lavender-border group rounded-xl border p-3.5 shadow-xs transition-all sm:p-4">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div className="flex items-center gap-2.5">
-                    <div className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-blue-500/10 text-xs font-bold text-blue-600 dark:text-blue-400">
+                    <div className="bg-primary text-primary-foreground flex size-8 shrink-0 items-center justify-center rounded-lg text-xs font-bold">
                       V
                     </div>
                     <div>
                       <div className="flex items-center gap-2">
-                        <span className="text-foreground text-sm font-medium">
+                        <span className="text-foreground text-sm font-semibold">
                           {t("hero.preview.feed.item3Title")}
                         </span>
                         <span className="text-muted-foreground text-xs font-semibold">
@@ -316,25 +317,25 @@ export const HeroPreview = () => {
                     </div>
                   </div>
 
-                  <div className="flex items-center gap-2">
-                    <Badge
-                      variant="outline"
-                      className="border-blue-500/30 bg-blue-500/5 font-mono text-[10px] text-blue-600 dark:text-blue-400"
-                    >
-                      89% Match
-                    </Badge>
+                  <div className="flex items-center gap-2.5">
                     <Badge
                       variant="secondary"
-                      className="font-mono text-[10px]"
+                      className="bg-background/80 dark:bg-card/80 font-mono text-[10px]"
                     >
                       Lever Portal
                     </Badge>
+                    <CircularProgress
+                      value={89}
+                      size={40}
+                      strokeWidth={2.5}
+                      labelClassName="text-[11px] font-semibold tabular-nums"
+                    />
                   </div>
                 </div>
 
-                <div className="bg-muted/30 border-border/40 mt-3 flex flex-wrap items-center justify-between gap-2 rounded-lg border px-3 py-1.5 text-xs">
+                <div className="bg-background/80 dark:bg-card/80 border-border/40 mt-3 flex flex-wrap items-center justify-between gap-2 rounded-lg border px-3 py-1.5 text-xs">
                   <div className="text-muted-foreground flex items-center gap-1.5 font-medium">
-                    <Icons.BadgeCheck className="size-3.5 shrink-0 text-blue-500" />
+                    <Icons.BadgeCheck className="size-3.5 shrink-0 text-emerald-600 dark:text-emerald-400" />
                     <span>{t("hero.preview.feed.item3Status")}</span>
                   </div>
                   <div className="text-muted-foreground flex items-center gap-2 font-mono text-[11px]">

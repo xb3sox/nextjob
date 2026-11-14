@@ -1,8 +1,17 @@
+export interface SidebarCounts {
+  readonly suitableJobsCount: number;
+  readonly applicationsReadyForApprovalCount: number;
+  readonly claimsNeedingVerificationCount: number;
+  readonly uncertainSubmissionsCount: number;
+  readonly upcomingInterviewsCount: number;
+}
+
 export interface Item {
   title: string;
   href: string;
   icon: React.ReactNode;
   exact?: boolean;
+  badgeKey?: keyof SidebarCounts;
   menu?: Menu;
 }
 

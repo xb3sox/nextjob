@@ -2,30 +2,27 @@ import { expect, test } from "@playwright/test";
 
 import { pathsConfig } from "~/config/paths";
 
-test("user can navigate across Today, Find Jobs, My Career, and Applications workspaces", async ({
+test("user can navigate across Find Jobs, Applications, and My Career workspaces", async ({
   page,
 }) => {
   await page.goto(pathsConfig.dashboard.user.index);
-  await expect(page).toHaveURL(/\/dashboard/);
-
-  await page.goto(pathsConfig.dashboard.user.jobs);
   await expect(page).toHaveURL(/\/dashboard\/jobs/);
-
-  await page.goto(pathsConfig.dashboard.user.career);
-  await expect(page).toHaveURL(/\/dashboard\/career/);
 
   await page.goto(pathsConfig.dashboard.user.applications);
   await expect(page).toHaveURL(/\/dashboard\/applications/);
+  await expect(
+    page.getByRole("heading", { name: "Applications" }),
+  ).toBeVisible();
 
-  await page.goto(pathsConfig.dashboard.user.ai);
-  await expect(page).toHaveURL(/\/dashboard\/ai/);
-  await expect(page.getByText("Career Copilot")).toBeVisible();
+  await page.goto(pathsConfig.dashboard.user.career);
+  await expect(page).toHaveURL(/\/dashboard\/career/);
 });
 
-test("Today Dashboard renders approval queue and metrics", async ({ page }) => {
-  await page.goto(pathsConfig.dashboard.user.index);
-  await expect(page.getByText("Approval Queue")).toBeVisible();
-  await expect(page.getByText("Top Matching Roles")).toBeVisible();
+test("Find Jobs workspace renders primary job feed and filters", async ({
+  page,
+}) => {
+  await page.goto(pathsConfig.dashboard.user.jobs);
+  await expect(page.getByRole("heading", { name: "Find Jobs" })).toBeVisible();
 });
 
 test("Privacy data export endpoint responds with valid JSON bundle", async ({

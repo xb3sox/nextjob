@@ -52,6 +52,7 @@
   "home": "Inicio",
   "today": "Hoy",
   "findJobs": "Buscar empleos",
+  "jobs": "Empleos",
   "myCareer": "Mi carrera",
   "applications": "Solicitudes",
   "ai": "Copiloto de carrera",
@@ -212,6 +213,7 @@
     },
     "color": {
       "label": "Color",
+      "emerald": "Esmeralda",
       "orange": "Naranja",
       "rose": "Rosa",
       "red": "Rojo",

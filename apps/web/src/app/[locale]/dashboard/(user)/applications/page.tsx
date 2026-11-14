@@ -1,6 +1,8 @@
 import { redirect } from "next/navigation";
+import { Suspense } from "react";
 
 import { getUserStore, listApplicationsForUser } from "@workspace/api/nextjob";
+import { Skeleton } from "@workspace/ui-web/skeleton";
 
 import { pathsConfig } from "~/config/paths";
 import { getSession } from "~/lib/auth/server";
@@ -24,10 +26,19 @@ export default async function ApplicationsPage() {
   const initialApplications = listApplicationsForUser(session.user.id);
 
   return (
-    <ApplicationsWorkspace
-      initialApplications={initialApplications}
-      initialDocuments={store.tailoredDocuments}
-      locale={locale}
-    />
+    <Suspense
+      fallback={
+        <div className="space-y-4">
+          <Skeleton className="h-10 w-64" />
+          <Skeleton className="h-[480px] w-full rounded-xl" />
+        </div>
+      }
+    >
+      <ApplicationsWorkspace
+        initialApplications={initialApplications}
+        initialDocuments={store.tailoredDocuments}
+        locale={locale}
+      />
+    </Suspense>
   );
 }

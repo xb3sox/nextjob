@@ -381,6 +381,27 @@ export const transitionApplicationStatus = (
 
   assertResourceOwnership(userId, app.userId, "application");
 
+  if (payload.targetUiStatus === "Ready") {
+    throw new HttpException(HttpStatusCode.FORBIDDEN, {
+      code: "error.forbidden",
+      message:
+        "Use the approval endpoint to bind the document payload hash before marking Ready.",
+    });
+  }
+
+  if (
+    payload.targetUiStatus === "Confirmed" &&
+    !app.receipt &&
+    app.internalState !== "SUBMITTED_UNVERIFIED" &&
+    app.internalState !== "SUBMITTED_VERIFIED"
+  ) {
+    throw new HttpException(HttpStatusCode.FORBIDDEN, {
+      code: "error.forbidden",
+      message:
+        "Cannot transition to Confirmed without a recorded submission or uncertain submission review.",
+    });
+  }
+
   const previousState = app.internalState;
   const targetInternal = UI_STATUS_TO_INTERNAL[payload.targetUiStatus];
   const now = new Date().toISOString();
@@ -486,6 +507,9 @@ export const getTodayDashboardForUser = (userId: string) => {
       ...applicationsNeedingApproval,
       ...upcomingInterviews,
     ].slice(0, 5),
+    applications: store.applications,
+    documents: store.tailoredDocuments,
+    preferences: store.preferences,
     pendingClaims: pendingClaims.slice(0, 5),
     recentActivity,
   };

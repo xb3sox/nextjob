@@ -75,10 +75,10 @@ export const ThemeCustomizer = memo<ThemeCustomizerProps>(
     const radiusIndex = getRadiusIndex(radius);
 
     return (
-      <div className="flex flex-1 flex-col items-center space-y-4 md:space-y-6">
-        <div className="w-full space-y-1.5">
+      <div className="flex flex-1 flex-col items-center gap-4 md:gap-6">
+        <div className="flex w-full flex-col gap-1.5">
           <Label className="text-xs">{t("theme.color.label")}</Label>
-          <div className="grid grid-cols-3 gap-2">
+          <div className="grid grid-cols-2 gap-2 sm:grid-cols-5">
             {Object.values(ThemeColor).map((color) => {
               const isActive = config.color === color;
 
@@ -101,7 +101,7 @@ export const ThemeCustomizer = memo<ThemeCustomizerProps>(
             })}
           </div>
         </div>
-        <div className="w-full space-y-1.5">
+        <div className="flex w-full flex-col gap-1.5">
           <Label className="text-xs">{t("theme.mode.label")}</Label>
           <div className="grid grid-cols-3 gap-2">
             {Object.values(ThemeMode).map((mode) => {
@@ -126,7 +126,7 @@ export const ThemeCustomizer = memo<ThemeCustomizerProps>(
             })}
           </div>
         </div>
-        <div className="w-full space-y-3">
+        <div className="flex w-full flex-col gap-3">
           <Label className="text-xs">{t("theme.radius.label")}</Label>
           <Slider
             min={0}
@@ -143,7 +143,7 @@ export const ThemeCustomizer = memo<ThemeCustomizerProps>(
             }}
           />
         </div>
-        <div className="w-full space-y-1.5">
+        <div className="flex w-full flex-col gap-1.5">
           <Label className="text-xs">{t("theme.font.label")}</Label>
           <div className="flex gap-2">
             {Object.values(ThemeFont).map((font) => {

@@ -592,11 +592,20 @@ export const evaluateJobFitForUser = (
 export interface ListJobsFilter {
   search?: string;
   workMode?: string;
+  employmentType?: string;
+  salaryMin?: number;
+  salaryMax?: number;
+  maxExperienceYears?: number;
+  sponsorshipOnly?: boolean;
   eligibility?: string;
   includeDuplicates?: boolean;
   includeExpired?: boolean;
   savedOnly?: boolean;
 }
+
+const normalizeEmploymentToken = (value: string): string => {
+  return value.trim().toLowerCase().replace(/_/g, "-");
+};
 
 export const listJobsWithFitForUser = (
   userId: string,
@@ -653,6 +662,46 @@ export const listJobsWithFitForUser = (
       filter.workMode !== "all" &&
       rawJob.workMode !== filter.workMode
     ) {
+      continue;
+    }
+
+    if (filter.employmentType && filter.employmentType !== "all") {
+      const requestedTypes = filter.employmentType
+        .split(",")
+        .map(normalizeEmploymentToken)
+        .filter((token) => token && token !== "all");
+      if (
+        requestedTypes.length > 0 &&
+        !requestedTypes.includes(
+          normalizeEmploymentToken(rawJob.employmentType),
+        )
+      ) {
+        continue;
+      }
+    }
+
+    if (filter.salaryMin !== undefined && filter.salaryMin > 0) {
+      const salaryUpper = rawJob.salaryMax ?? rawJob.salaryMin;
+      if (salaryUpper === null || salaryUpper < filter.salaryMin) {
+        continue;
+      }
+    }
+
+    if (filter.salaryMax !== undefined && filter.salaryMax > 0) {
+      const salaryLower = rawJob.salaryMin ?? rawJob.salaryMax;
+      if (salaryLower === null || salaryLower > filter.salaryMax) {
+        continue;
+      }
+    }
+
+    if (
+      filter.maxExperienceYears !== undefined &&
+      (rawJob.requiredExperienceYears ?? 0) > filter.maxExperienceYears
+    ) {
+      continue;
+    }
+
+    if (filter.sponsorshipOnly && rawJob.sponsorshipAvailable !== true) {
       continue;
     }
 

@@ -25,16 +25,16 @@ interface PopupProfile extends CandidateProfile {
 }
 
 const DEFAULT_PROFILE: PopupProfile = {
-  firstName: "Alex",
-  lastName: "Rivera",
-  fullName: "Alex Rivera",
-  email: "alex.rivera@nextjob.dev",
-  phone: "+1-555-019-2834",
-  linkedin: "https://linkedin.com/in/alexrivera-dev",
-  github: "https://github.com/alexrivera",
-  portfolio: "https://alexrivera.dev",
-  currentCompany: "CloudScale Technologies",
-  currentTitle: "Senior Full-Stack Engineer",
+  firstName: "Candidate",
+  lastName: "Profile",
+  fullName: "Candidate Profile",
+  email: "candidate@nextjob.local",
+  phone: "",
+  linkedin: "",
+  github: "",
+  portfolio: "",
+  currentCompany: "Verified Career Graph",
+  currentTitle: "Sync to load live verified profile",
 };
 
 const POPUP_COPY = {

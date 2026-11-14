@@ -4,6 +4,7 @@ import { getFilteredPlans } from "@workspace/billing";
 import { Trans } from "@workspace/i18n";
 import { Skeleton } from "@workspace/ui-web/skeleton";
 
+import { pathsConfig } from "~/config/paths";
 import { usePricingControls } from "~/modules/billing/pricing/controls";
 import { TurboLink } from "~/modules/common/turbo-link";
 import { Section, SectionHeader } from "~/modules/marketing/layout/section";
@@ -32,9 +33,7 @@ export const Pricing = () => {
           components={{
             reference: (
               <TurboLink
-                href="https://github.com/xb3sox/nextjob"
-                target="_blank"
-                rel="noopener noreferrer"
+                href={pathsConfig.marketing.contact}
                 className="underline underline-offset-4 hover:no-underline"
               />
             ),

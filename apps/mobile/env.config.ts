@@ -28,7 +28,7 @@ export default defineEnv({
     EXPO_PUBLIC_THEME_COLOR: z
       .enum(ThemeColor)
       .optional()
-      .default(ThemeColor.ORANGE),
+      .default(ThemeColor.EMERALD),
   },
   env: {
     ...process.env,

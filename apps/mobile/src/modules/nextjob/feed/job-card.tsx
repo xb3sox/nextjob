@@ -1,8 +1,17 @@
 import { Image } from "expo-image";
-import { View } from "react-native";
+import { Pressable, View } from "react-native";
+import Svg, { Circle } from "react-native-svg";
 
 import { Badge } from "@workspace/ui-mobile/badge";
 import { Text } from "@workspace/ui-mobile/text";
+
+export interface JobFitAnalysis {
+  whyMatches: string[];
+  requirementsMet: string[];
+  missingRequired: string[];
+  credibilitySource: string;
+  applicationSteps: string[];
+}
 
 export interface Job {
   id: string;
@@ -10,41 +19,119 @@ export interface Job {
   logo: string;
   title: string;
   salary: string;
+  location?: string;
+  workMode?: string;
   matchScore: number;
+  fitAnalysis?: JobFitAnalysis;
 }
 
 interface JobCardProps {
   job: Job;
+  onInspectFit?: (job: Job) => void;
 }
 
-export function JobCard({ job }: JobCardProps) {
+function CircularMatchRing({ value }: { value: number }) {
+  const size = 54;
+  const strokeWidth = 2.5;
+  const radius = (size - strokeWidth) / 2;
+  const circumference = 2 * Math.PI * radius;
+  const clamped = Math.max(0, Math.min(100, value));
+  const strokeDashoffset = circumference - (clamped / 100) * circumference;
+
   return (
-    <View className="bg-card border-border h-[400px] w-full justify-between rounded-3xl border p-6 shadow-lg shadow-black/10">
+    <View
+      style={{ width: size, height: size }}
+      className="items-center justify-center"
+      accessibilityLabel={`${clamped}% role match`}
+    >
+      <Svg
+        width={size}
+        height={size}
+        style={{ position: "absolute", transform: [{ rotate: "-90deg" }] }}
+      >
+        <Circle
+          cx={size / 2}
+          cy={size / 2}
+          r={radius}
+          stroke="#e2e8f0"
+          strokeWidth={strokeWidth}
+          fill="none"
+        />
+        <Circle
+          cx={size / 2}
+          cy={size / 2}
+          r={radius}
+          stroke="#10b981"
+          strokeWidth={strokeWidth}
+          strokeLinecap="round"
+          strokeDasharray={`${circumference} ${circumference}`}
+          strokeDashoffset={strokeDashoffset}
+          fill="none"
+        />
+      </Svg>
+      <Text
+        style={{ fontVariant: ["tabular-nums"] }}
+        className="text-foreground text-xs font-semibold"
+      >
+        {clamped}%
+      </Text>
+    </View>
+  );
+}
+
+export function JobCard({ job, onInspectFit }: JobCardProps) {
+  return (
+    <View className="bg-card border-border h-[410px] w-full justify-between rounded-3xl border p-6 shadow-lg shadow-black/10">
       <View className="gap-4">
         <View className="flex-row items-start justify-between">
           <Image
             source={{ uri: job.logo }}
-            style={{ width: 64, height: 64, borderRadius: 16 }}
+            style={{ width: 58, height: 58, borderRadius: 16 }}
             contentFit="cover"
           />
-          <Badge variant="default" className="bg-green-500/10">
-            <Text className="font-bold text-green-600">
-              {job.matchScore}% Match
-            </Text>
-          </Badge>
+          <CircularMatchRing value={job.matchScore} />
         </View>
 
-        <View className="mt-4 gap-2">
-          <Text className="text-2xl font-bold">{job.title}</Text>
-          <Text className="text-muted-foreground text-lg font-medium">
-            {job.company}
+        <View className="mt-2 gap-1.5">
+          <Text className="text-2xl font-bold" numberOfLines={2}>
+            {job.title}
           </Text>
+          <Text className="text-muted-foreground text-base font-medium">
+            {job.company}
+            {job.location ? ` · ${job.location}` : ""}
+          </Text>
+          {job.workMode ? (
+            <View className="mt-1 flex-row gap-2">
+              <Badge variant="secondary">
+                <Text className="text-xs capitalize">{job.workMode}</Text>
+              </Badge>
+            </View>
+          ) : null}
         </View>
       </View>
 
-      <View className="border-border flex-row items-center justify-between border-t pt-4">
-        <Text className="text-muted-foreground font-medium">Est. Salary</Text>
-        <Text className="text-lg font-bold">{job.salary}</Text>
+      <View className="gap-3">
+        {onInspectFit ? (
+          <Pressable
+            accessibilityRole="button"
+            onPress={() => onInspectFit(job)}
+            className="border-border bg-muted/40 items-center rounded-xl border py-2.5"
+          >
+            <Text className="text-foreground text-xs font-semibold">
+              Inspect 5-Question Fit
+            </Text>
+          </Pressable>
+        ) : null}
+
+        <View className="border-border flex-row items-center justify-between border-t pt-4">
+          <Text className="text-muted-foreground font-medium">Est. Salary</Text>
+          <Text
+            style={{ fontVariant: ["tabular-nums"] }}
+            className="text-lg font-bold"
+          >
+            {job.salary}
+          </Text>
+        </View>
       </View>
     </View>
   );

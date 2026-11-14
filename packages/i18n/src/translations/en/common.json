@@ -49,6 +49,7 @@
   "home": "Home",
   "today": "Today",
   "findJobs": "Find Jobs",
+  "jobs": "Jobs",
   "myCareer": "My Career",
   "applications": "Applications",
   "ai": "Career Copilot",
@@ -212,6 +213,7 @@
     },
     "color": {
       "label": "Color",
+      "emerald": "Emerald",
       "orange": "Orange",
       "rose": "Rose",
       "red": "Red",

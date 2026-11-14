@@ -31,7 +31,7 @@ export default function UserLayout() {
           sf={{ default: "briefcase", selected: "briefcase.fill" }}
           drawable="ic_menu_star"
         />
-        <NativeTabs.Trigger.Label>Jobs</NativeTabs.Trigger.Label>
+        <NativeTabs.Trigger.Label>{t("jobs")}</NativeTabs.Trigger.Label>
       </NativeTabs.Trigger>
 
       <NativeTabs.Trigger name="applications">
@@ -39,7 +39,15 @@ export default function UserLayout() {
           sf={{ default: "doc.text", selected: "doc.text.fill" }}
           drawable="ic_menu_star"
         />
-        <NativeTabs.Trigger.Label>Applications</NativeTabs.Trigger.Label>
+        <NativeTabs.Trigger.Label>{t("applications")}</NativeTabs.Trigger.Label>
+      </NativeTabs.Trigger>
+
+      <NativeTabs.Trigger name="ai">
+        <NativeTabs.Trigger.Icon
+          sf={{ default: "sparkles", selected: "sparkles" }}
+          drawable="ic_menu_compass"
+        />
+        <NativeTabs.Trigger.Label>{t("ai")}</NativeTabs.Trigger.Label>
       </NativeTabs.Trigger>
 
       <NativeTabs.Trigger name="settings">

@@ -5,23 +5,24 @@ import * as React from "react";
 
 import { cn } from "@workspace/ui";
 
-function Slider({
+function Slider<
+  Value extends number | readonly number[] = number | readonly number[],
+>({
   className,
   defaultValue,
   value,
   min = 0,
   max = 100,
+  getAriaLabel,
   ...props
-}: SliderPrimitive.Root.Props) {
-  const _values = React.useMemo(
-    () =>
-      Array.isArray(value)
-        ? value
-        : Array.isArray(defaultValue)
-          ? defaultValue
-          : [min, max],
-    [value, defaultValue, min, max],
-  );
+}: SliderPrimitive.Root.Props<Value> & {
+  getAriaLabel?: (index: number) => string;
+}) {
+  const thumbCount = Array.isArray(value)
+    ? value.length
+    : Array.isArray(defaultValue)
+      ? defaultValue.length
+      : 2;
 
   return (
     <SliderPrimitive.Root
@@ -49,10 +50,11 @@ function Slider({
             className="bg-primary select-none data-horizontal:h-full data-vertical:w-full"
           />
         </SliderPrimitive.Track>
-        {Array.from({ length: _values.length }, (_, index) => (
+        {Array.from({ length: thumbCount }, (_, index) => (
           <SliderPrimitive.Thumb
             data-slot="slider-thumb"
             key={index}
+            aria-label={getAriaLabel ? getAriaLabel(index) : undefined}
             className="border-primary ring-ring/50 block size-4 shrink-0 cursor-grab rounded-full border bg-white shadow-sm transition-[color,box-shadow] select-none hover:ring-4 focus-visible:ring-4 focus-visible:outline-hidden disabled:pointer-events-none disabled:opacity-50"
           />
         ))}

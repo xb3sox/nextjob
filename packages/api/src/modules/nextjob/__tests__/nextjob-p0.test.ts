@@ -6,6 +6,7 @@ import {
   isRTL,
 } from "@workspace/i18n/server";
 
+import { todayDashboardResponseSchema } from "../../../schema/nextjob";
 import {
   generateTailoredDocumentWithAi,
   importCareerDocumentWithAi,
@@ -46,6 +47,7 @@ import {
 } from "../policy-service";
 import {
   assertResourceOwnership,
+  computeJobFingerprint,
   getUserStore,
   resetStoreForTesting,
 } from "../store";
@@ -426,7 +428,7 @@ Skills: TypeScript, Rust, PostgreSQL`,
     // Manualclaim + lifecycle transition
     const manualClaim = createManualCareerClaim(userA, {
       category: "achievement",
-      title: "Open Source Maintainer Award",
+      title: "Staff Engineering Excellence Award",
       description: "Recognized for zero-fabrication AI career tooling.",
     });
     expect(manualClaim.verificationStatus).toBe("verified");
@@ -435,6 +437,24 @@ Skills: TypeScript, Rust, PostgreSQL`,
       jobId: "job-lever-203",
       language: "en",
     });
+
+    // Direct transitions into Ready or Confirmed must not bypass /approve and /submit
+    expect(() =>
+      transitionApplicationStatus(userA, {
+        applicationId: application.id,
+        targetUiStatus: "Ready",
+        reason: "Attempted bypass",
+      }),
+    ).toThrow(/approval endpoint/i);
+
+    expect(() =>
+      transitionApplicationStatus(userA, {
+        applicationId: application.id,
+        targetUiStatus: "Confirmed",
+        reason: "Attempted unverified confirmation bypass",
+      }),
+    ).toThrow(/without a recorded submission/i);
+
     const interviewed = transitionApplicationStatus(userA, {
       applicationId: application.id,
       targetUiStatus: "Interview",
@@ -614,7 +634,12 @@ Skills: TypeScript, Rust, PostgreSQL`,
     );
 
     const hydrated = await hydrateWorkspaceFromPostgres(userA);
-    expect(hydrated.hydratedClaims).toBeGreaterThanOrEqual(0);
+    if (syncSummary.mode === "in_memory_fallback") {
+      expect(hydrated).toEqual({ hydratedClaims: 0, hydratedJobs: 0 });
+    } else {
+      expect(hydrated.hydratedClaims).toBeGreaterThanOrEqual(0);
+      expect(hydrated.hydratedJobs).toBeGreaterThanOrEqual(0);
+    }
 
     const aiImport = await importCareerDocumentWithAi(userA, {
       format: "text",
@@ -661,5 +686,105 @@ Skills: TypeScript, Rust, PostgreSQL`,
     );
     expect(aiTailored.validationPassed).toBe(true);
     expect(aiTailored.unsupportedClaimCount).toBe(0);
+  });
+
+  // --------------------------------------------------------------------------
+  // Extended Job Filters & Unified Today Dashboard Payload
+  // --------------------------------------------------------------------------
+  it("filters jobs by normalized employmentType, salary bounds, maxExperienceYears, and sponsorshipOnly", () => {
+    const allJobs = listJobsWithFitForUser(userA, {});
+    expect(allJobs.length).toBeGreaterThan(0);
+
+    // Hyphenated query matches underscore-stored employment types case-insensitively
+    const fullTimeHyphen = listJobsWithFitForUser(userA, {
+      employmentType: "full-time",
+    });
+    const fullTimeUnderscore = listJobsWithFitForUser(userA, {
+      employmentType: "full_time",
+    });
+    expect(fullTimeHyphen.map((j) => j.id)).toEqual(
+      fullTimeUnderscore.map((j) => j.id),
+    );
+    expect(fullTimeHyphen.length).toBeGreaterThan(0);
+
+    const highSalaryJobs = listJobsWithFitForUser(userA, {
+      salaryMin: 150_000,
+    });
+    for (const job of highSalaryJobs) {
+      const upper = job.salaryMax ?? job.salaryMin ?? 0;
+      expect(upper).toBeGreaterThanOrEqual(150_000);
+    }
+
+    const cappedSalaryJobs = listJobsWithFitForUser(userA, {
+      salaryMax: 180_000,
+    });
+    for (const job of cappedSalaryJobs) {
+      const lower = job.salaryMin ?? job.salaryMax;
+      expect(lower).not.toBeNull();
+      expect(lower!).toBeLessThanOrEqual(180_000);
+    }
+
+    const cappedExpJobs = listJobsWithFitForUser(userA, {
+      maxExperienceYears: 4,
+    });
+    for (const job of cappedExpJobs) {
+      expect(job.requiredExperienceYears ?? 0).toBeLessThanOrEqual(4);
+    }
+
+    const sponsoredJobs = listJobsWithFitForUser(userA, {
+      sponsorshipOnly: true,
+    });
+    for (const job of sponsoredJobs) {
+      expect(job.sponsorshipAvailable).toBe(true);
+    }
+  });
+
+  it("preserves Unicode tokens when computing job fingerprints for Arabic listings", () => {
+    const backendFp = computeJobFingerprint(
+      "شركة أفق للتقنية",
+      "مهندس برمجيات أول",
+      "الرياض",
+    );
+    const designerFp = computeJobFingerprint(
+      "شركة أفق للتقنية",
+      "مصمم منتجات رقمية",
+      "الرياض",
+    );
+    const sameBackendNormalizedFp = computeJobFingerprint(
+      "  شركة أفق للتقنية  ",
+      "مهندس برمجيات أول!",
+      "الرياض",
+    );
+
+    expect(backendFp).not.toBe(designerFp);
+    expect(backendFp).toBe(sameBackendNormalizedFp);
+  });
+
+  it("returns applications, tailored documents, and preferences inside TodayDashboard response", () => {
+    const prefs = updateCareerPreferences(userA, {
+      ...getUserStore(userA).preferences,
+      automationMode: "review_first",
+      requireApprovalBeforeSubmit: true,
+    });
+    expect(prefs.automationMode).toBe("review_first");
+
+    const prepared = createOrPrepareApplication(userA, {
+      jobId: "job-remotive-101",
+      language: "en",
+    });
+
+    const dashboard = getTodayDashboardForUser(userA);
+    const parsed = todayDashboardResponseSchema.parse(dashboard);
+
+    expect(
+      parsed.applications.some((item) => item.id === prepared.application.id),
+    ).toBe(true);
+    expect(
+      parsed.documents.some(
+        (item) => item.id === prepared.application.tailoredDocumentId,
+      ),
+    ).toBe(true);
+    expect(parsed.preferences.automationMode).toBe("review_first");
+    expect(parsed.preferences.requireApprovalBeforeSubmit).toBe(true);
   });
 });

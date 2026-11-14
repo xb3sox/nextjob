@@ -1,6 +1,7 @@
 /* eslint-disable i18next/no-literal-string */
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import ReactDOM from "react-dom/client";
+import { browser } from "wxt/browser";
 import { createShadowRootUi } from "wxt/utils/content-script-ui/shadow-root";
 import { defineContentScript } from "wxt/utils/define-content-script";
 
@@ -86,8 +87,28 @@ const ContentScriptUI = () => {
     );
   };
 
+  useEffect(() => {
+    if (typeof browser === "undefined" || !browser.runtime?.onMessage) {
+      return;
+    }
+    const listener = (message: unknown) => {
+      if (
+        typeof message === "object" &&
+        message !== null &&
+        (message as { type?: string }).type === "NEXTJOB_TRIGGER_AUTOFILL"
+      ) {
+        return handleAutofill().then(() => ({ ok: true }));
+      }
+      return undefined;
+    };
+    browser.runtime.onMessage.addListener(listener);
+    return () => {
+      browser.runtime.onMessage.removeListener(listener);
+    };
+  });
+
   return (
-    <div className="fixed right-4 bottom-4 z-50 flex flex-col items-end gap-1.5">
+    <div className="fixed end-4 bottom-4 z-50 flex flex-col items-end gap-1.5">
       {statusText && (
         <div className="bg-background text-foreground rounded-md border px-2.5 py-1 text-xs shadow-md">
           {statusText}
@@ -113,7 +134,7 @@ export default defineContentScript({
     logger.info("NextJob ATS Connector content script initialized.");
 
     const ui = await createShadowRootUi(ctx, {
-      name: "turbostarter-extension",
+      name: "nextjob-extension",
       position: "overlay",
       anchor: "body",
       onMount: (container) => {

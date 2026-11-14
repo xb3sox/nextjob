@@ -84,7 +84,7 @@ export const ThemeCustomizer = memo<ThemeCustomizerProps>(
           <FlatList
             bounces={false}
             showsVerticalScrollIndicator={false}
-            numColumns={3}
+            numColumns={2}
             data={Object.values(ThemeColor)}
             columnWrapperClassName="gap-2"
             contentContainerClassName="gap-2"

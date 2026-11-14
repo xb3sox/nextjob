@@ -2,7 +2,7 @@
 
 > **One Profile. Every Opportunity. Less Work.**
 >
-> NextJob is an open-source, evidence-backed AI career and job application platform. It merges the verified domain intelligence engines from [`xb3sox/nextjob`](https://github.com/xb3sox/nextjob) with the enterprise-grade **TurboStarter** monorepo architecture.
+> NextJob is a proprietary, evidence-backed AI career and job application platform. It merges verified domain intelligence engines with the enterprise-grade **TurboStarter** monorepo architecture.
 
 ---
 
@@ -10,7 +10,7 @@
 [![pnpm](https://img.shields.io/badge/pnpm-12.4.1-orange.svg)](https://pnpm.io/)
 [![Next.js](https://img.shields.io/badge/Next.js-16.4-black.svg)](https://nextjs.org/)
 [![Turborepo](https://img.shields.io/badge/Turborepo-2.x-blue.svg)](https://turbo.build/repo)
-[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](./LICENSE.md)
+[![License: Proprietary](https://img.shields.io/badge/License-Proprietary-slate.svg)](#license)
 
 ---
 
@@ -18,11 +18,10 @@
 
 - [Overview](#overview)
 - [Core Capabilities](#core-capabilities)
-  - [1. Today Dashboard (`/dashboard`)](#1-today-dashboard-dashboard)
-  - [2. Find Jobs & Fit Analysis (`/dashboard/jobs`)](#2-find-jobs--fit-analysis-dashboardjobs)
-  - [3. My Career Identity (`/dashboard/career`)](#3-my-career-identity-dashboardcareer)
-  - [4. Applications Pipeline & CV Studio (`/dashboard/applications`)](#4-applications-pipeline--cv-studio-dashboardapplications)
-  - [5. Bilingual Arabic (RTL) & English Support](#5-bilingual-arabic-rtl--english-support)
+  - [1. Find Jobs & Fit Analysis (`/dashboard/jobs`)](#1-find-jobs--fit-analysis-dashboardjobs)
+  - [2. Applications Pipeline & Tailored Resume Studio (`/dashboard/applications`)](#2-applications-pipeline--tailored-resume-studio-dashboardapplications)
+  - [3. My Career Profile (`/dashboard/career`)](#3-my-career-profile-dashboardcareer)
+  - [4. Multilingual & RTL Support (`en`, `ar`, `es`)](#4-multilingual--rtl-support-en-ar-es)
 - [Architecture & Monorepo Structure](#architecture--monorepo-structure)
 - [Guiding Principles & Engineering Standards](#guiding-principles--engineering-standards)
 - [Getting Started](#getting-started)
@@ -54,50 +53,37 @@ Instead of generic LLM text generation, NextJob implements:
 
 ## Core Capabilities
 
-### 1. Today Dashboard (`/dashboard`)
+NextJob centers on three focused dashboard workspaces (while `/dashboard` redirects to `/dashboard/jobs` and `/dashboard/ai` redirects to `/dashboard/career`):
 
-_Action-first daily command center for candidate careers._
+### 1. Find Jobs & Fit Analysis (`/dashboard/jobs`)
 
-- **Action Queue**: Displays applications requiring human review, claims needing verification, upcoming interviews, and scheduled follow-ups.
-- **Job Recommendations**: Surfaces top eligible listings matched against verified career preferences.
-- **Persistent AI Assistant**: Accessible across workspace screens to draft updates and explain gaps, requiring explicit user confirmation before modifying authoritative records.
+_Discovery, deduplication, and explainable match evaluation (`find-jobs-workspace.tsx`)._
 
-### 2. Find Jobs & Fit Analysis (`/dashboard/jobs`)
+- **Live Feed Sync & Filtering**: Connects to permitted public feeds (e.g., Remotive public API with resilient fallback) with SHA-256 fingerprint deduplication, keyword search, work mode toggles, eligibility filter, and saved-only filter.
+- **Deterministic Eligibility Engine**: Evaluates 10 hard criteria (`location`, `work_authorization`, `sponsorship`, `license`, `certification`, `education`, `experience`, `skill`, `language`, and `clearance`) before match scoring.
+- **Match Score Ring & Fit Breakdown Sheet**: Visual circular progress score on each role plus a slide-over Fit Breakdown Sheet detailing eligibility status, profile matches, met vs. missing requirements, and safe external posting links before preparing a tailored application.
 
-_Discovery, deduplication, and explainable 5-question match evaluation._
+### 2. Applications Pipeline & Tailored Resume Studio (`/dashboard/applications`)
 
-- **Live Feed Ingestion**: Connects to permitted public feeds (e.g., Remotive public API and Lever/Greenhouse normalized schemas) with automated SHA-256 fingerprint deduplication.
-- **Deterministic Eligibility Engine**: Evaluates 10 hard criteria: `location`, `work_authorization`, `sponsorship`, `license`, `certification`, `education`, `experience`, `skill`, `language`, and `clearance`.
-- **5-Question Job Fit Breakdown**:
-  1. _Why does this match me?_ (Weighted multi-factor score breakdown)
-  2. _What requirements do I meet?_ (Explicit claim-to-requirement mappings)
-  3. _What am I missing?_ (Differentiates between **Required** vs. **Preferred** gaps)
-  4. _Is the opportunity credible?_ (Source verification and posting freshness)
-  5. _What happens when I apply?_ (Connector type and automation mode)
+_Two-step approval-gated submission pipeline and evidence-constrained resume diffing (`applications-workspace.tsx`, `visual-diff-viewer.tsx`)._
 
-### 3. My Career Identity (`/dashboard/career`)
+- **12-State Pipeline DataTable**: Filters across review/active/closed stages (`Saved`, `Preparing`, `Needs Approval`, `Ready`, `Submitting`, `Submission Uncertain`, `Confirmed`, `Interview`, `Offer`, `Rejected`, `Withdrawn`, `Failed`).
+- **Two-Step Approve & Confirm Gate**: `Needs Approval` transitions via **Approve & Open** to `Ready` while opening the external posting; once submitted externally, **Confirm Submitted** opens a confirmation dialog to record a verified submission (`Confirmed`) and receipt (`POST /api/nextjob/applications/submit`). Unapproved transitions into `Ready` or unsubmitted transitions into `Confirmed` are blocked server-side.
+- **Interactive `VisualDiffViewer`**: Inspects original-vs-tailored diffs via `CodeBlock` with copy controls and `Trace` provenance reasons, supporting bullet-level edit and reject actions that recompute SHA-256 document payload hashes in real time, alongside DOCX, Print-ready PDF/HTML, and JSON Resume exports.
 
-_Single authoritative Career Graph and evidence vault._
+### 3. My Career Profile (`/dashboard/career`)
 
-- **Multi-Format Import**: Ingest resumes from PDF, DOCX, Plain Text, and standard **JSON Resume v1.0.0** formats.
-- **Automated Conflict Detection**: Detects date overlaps and role discrepancies against existing verified claims; stages differences for explicit candidate resolution.
-- **Claim Verification Workflow**: Claims maintain lifecycle states (`verified`, `unverified`, `pending_review`). Only verified claims are eligible for tailoring.
-- **Preferences & Reusable Answers**: Configure target titles, locations, compensation floor, work modes (remote/hybrid/on-site), and verified screening question answers.
+_Single authoritative Career Graph, import staging, and job preferences (`my-career-workspace.tsx`, `career/*`)._
 
-### 4. Applications Pipeline & CV Studio (`/dashboard/applications`)
+- **Quick-Add & Resume Import (`career-import-panel.tsx`)**: Inline conversational fact bar to propose new roles, skills, or achievements, plus a Plain Text and **JSON Resume v1.0.0** import modal.
+- **Needs Review & Conflict Resolution (`claims-ledger.tsx`)**: Stages unverified imports and date/role conflicts for explicit candidate approval (`Approve`, `Edit`, `Dismiss`, `Keep Existing`, `Accept Update`), maintaining a verified Experience & Skills ledger eligible for tailoring.
+- **Job Preferences (`work-preferences-form.tsx`)**: Validates target roles, locations, non-negative minimum salary floor, required work modes, work authorization countries, and visa sponsorship settings.
 
-_Comprehensive application lifecycle management and document generation._
-
-- **12-State Pipeline**: Tracks stages from `Saved`, `Preparing`, `Needs Approval`, `Ready`, `Submitting`, `Submission Uncertain`, `Confirmed`, through `Interview`, `Offer`, `Rejected`, `Withdrawn`, and `Failed`.
-- **Uncertainty Guard**: Network timeouts or unconfirmed ATS submissions transition to `Submission Uncertain` (`SUBMITTED_UNVERIFIED`), blocking automated retries until verified.
-- **Evidence-Constrained CV Studio**: Generate tailored resumes and cover letters with side-by-side claim provenance. Statement-level accept, edit, or reject recalculates document SHA-256 hashes in real time.
-- **Multi-Format Document Export**: One-click export to **DOCX**, **Print-ready PDF / HTML**, and **JSON Resume**.
-
-### 5. Bilingual Arabic (RTL) & English Support
+### 4. Multilingual & RTL Support (`en`, `ar`, `es`)
 
 _First-class internationalization and bi-directional layout._
 
-- Full Arabic (`ar`) and English (`en`) localized strings via `@workspace/i18n`.
+- Full English (`en`), Arabic (`ar`), and Spanish (`es`) localization across UI components and workspaces.
 - Dynamic bi-directional document and layout rendering with `<html lang={locale} dir={getLanguageDirection(locale)}>`.
 - Full Word processing bidi tags (`<w:bidi/>`) for exported DOCX files.
 
@@ -286,4 +272,4 @@ Comprehensive guides and architectural specifications are located in the reposit
 
 ## License
 
-This project is licensed under the MIT License — see the [`LICENSE.md`](./LICENSE.md) file for details.
+All rights reserved — Proprietary software.

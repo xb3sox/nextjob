@@ -831,7 +831,11 @@ export const updateCareerPreferences = (
   preferences: CareerPreferences,
 ): CareerPreferences => {
   const store = getUserStore(userId);
-  store.preferences = { ...preferences };
+  const enforcedPreferences: CareerPreferences = {
+    ...preferences,
+    requireApprovalBeforeSubmit: true,
+  };
+  store.preferences = enforcedPreferences;
 
   store.revisions.unshift({
     id: createId("rev"),
@@ -842,7 +846,7 @@ export const updateCareerPreferences = (
     reason:
       "Updated career goals, salary expectations, and automation preferences.",
     previousValue: null,
-    newValue: preferences as unknown as Record<string, unknown>,
+    newValue: enforcedPreferences as unknown as Record<string, unknown>,
     createdAt: new Date().toISOString(),
   });
 
@@ -956,7 +960,7 @@ export const exportProfileAsJsonResume = (userId: string) => {
     $schema:
       "https://raw.githubusercontent.com/jsonresume/resume-schema/v1.0.0/schema.json",
     basics: {
-      name: userId,
+      name: store.profile.headline || "Candidate",
       label: store.profile.headline,
       summary: store.profile.summary,
       location: {

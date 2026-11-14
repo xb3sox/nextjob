@@ -22,15 +22,13 @@ export const BuiltWith = ({
         }),
         className,
       )}
-      href="https://github.com/xb3sox/nextjob"
-      target="_blank"
-      rel="noopener noreferrer"
+      href="/"
       {...props}
     >
       {t("builtWith")}{" "}
       <span className="text-foreground font-semibold tracking-tight">
         {/* oxlint-disable-next-line i18next/no-literal-string */}
-        NextJob Open-Source
+        NextJob
       </span>
     </a>
   );

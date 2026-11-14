@@ -2,6 +2,7 @@ import { dehydrate, HydrationBoundary } from "@tanstack/react-query";
 import { redirect } from "next/navigation";
 import { Suspense } from "react";
 
+import { getTodayDashboardForUser } from "@workspace/api/nextjob";
 import { getBillingSummaryResponseSchema } from "@workspace/api/schema";
 import { handle } from "@workspace/api/utils";
 import { logger } from "@workspace/shared/logger";
@@ -17,36 +18,33 @@ import { DashboardActionBar } from "~/modules/common/layout/dashboard/action-bar
 import { DashboardInset } from "~/modules/common/layout/dashboard/inset";
 import { DashboardSidebar } from "~/modules/common/layout/dashboard/sidebar/index";
 import { DashboardSidebarSkeleton } from "~/modules/common/layout/dashboard/sidebar/skeleton";
-import { PersistentCareerAssistant } from "~/modules/nextjob/persistent-assistant";
 
-const menu = [
+import type {
+  Menu,
+  SidebarCounts,
+} from "~/modules/common/layout/dashboard/sidebar/types";
+
+const menu: Menu = [
   {
     label: "platform",
     items: [
       {
-        title: "today",
-        href: pathsConfig.dashboard.user.index,
-        icon: <Icons.Home />,
-      },
-      {
         title: "findJobs",
         href: pathsConfig.dashboard.user.jobs,
         icon: <Icons.Briefcase />,
-      },
-      {
-        title: "myCareer",
-        href: pathsConfig.dashboard.user.career,
-        icon: <Icons.UserRound />,
+        badgeKey: "suitableJobsCount",
       },
       {
         title: "applications",
         href: pathsConfig.dashboard.user.applications,
         icon: <Icons.FileText />,
+        badgeKey: "applicationsReadyForApprovalCount",
       },
       {
-        title: "ai",
-        href: pathsConfig.dashboard.user.ai,
-        icon: <Icons.Brain />,
+        title: "myCareer",
+        href: pathsConfig.dashboard.user.career,
+        icon: <Icons.UserRound />,
+        badgeKey: "claimsNeedingVerificationCount",
       },
     ],
   },
@@ -90,14 +88,29 @@ export default function DashboardLayout({
       </Suspense>
       <SidebarInset>
         <DashboardActionBar menu={menu} />
-        <DashboardInset>
-          {children}
-          <PersistentCareerAssistant />
-        </DashboardInset>
+        <DashboardInset>{children}</DashboardInset>
       </SidebarInset>
     </SidebarProvider>
   );
 }
+
+const getSidebarCountsSafe = (userId: string): SidebarCounts | undefined => {
+  try {
+    const dashboard = getTodayDashboardForUser(userId);
+    return {
+      suitableJobsCount: dashboard.metrics.suitableJobsCount,
+      applicationsReadyForApprovalCount:
+        dashboard.metrics.applicationsReadyForApprovalCount,
+      claimsNeedingVerificationCount:
+        dashboard.metrics.claimsNeedingVerificationCount,
+      uncertainSubmissionsCount: dashboard.metrics.uncertainSubmissionsCount,
+      upcomingInterviewsCount: dashboard.metrics.upcomingInterviewsCount,
+    };
+  } catch (error) {
+    logger.error("Failed to compute sidebar metrics", { userId, error });
+    return undefined;
+  }
+};
 
 async function AuthenticatedSidebar() {
   const session = await getSession();
@@ -107,6 +120,7 @@ async function AuthenticatedSidebar() {
   }
 
   const { user } = session;
+  const counts = getSidebarCountsSafe(user.id);
 
   const queryClient = getQueryClient();
   try {
@@ -130,7 +144,7 @@ async function AuthenticatedSidebar() {
 
   return (
     <HydrationBoundary state={dehydrate(queryClient)}>
-      <DashboardSidebar user={user} menu={menu} />
+      <DashboardSidebar user={user} menu={menu} counts={counts} />
     </HydrationBoundary>
   );
 }

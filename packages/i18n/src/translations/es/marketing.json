@@ -70,12 +70,12 @@
   },
   "home": {
     "seo": {
-      "title": "TurboStarter - lanza tu SaaS más rápido con un kit de inicio full-stack"
+      "title": "NextJob: Agente de IA para postulaciones automáticas con revisión visual de diferencias"
     }
   },
   "product": {
-    "title": "Esta podría ser tu propia startup de 1 millón de dólares",
-    "description": "Una aplicación TurboStarter totalmente personalizable. Sustituye tu contenido y lanza tu producto más rápido que nunca.",
+    "title": "Un agente de IA que postula a empleos por ti.",
+    "description": "Deja de rellenar formularios interminables manualmente. NextJob monitoriza páginas de empleo, adapta tu currículum con diferencias palabra por palabra y postula sin inventar datos.",
     "mobile": {
       "ios": {
         "title": "App para iOS",
@@ -102,18 +102,18 @@
     }
   },
 
-  "announcement": "Aquí va el anuncio de tu próxima función",
-  "shippedWith": "Incluye herramientas listas para producción",
+  "announcement": "NextJob 2.0: Agente profesional de IA con revisión visual y cero invenciones",
+  "shippedWith": "Impulsado por NextJob Intelligence Engine • Compatible con más de 30 plataformas ATS",
   "cta": {
-    "question": "¿Listo para empezar?",
-    "button": "Empieza gratis",
+    "question": "¿Listo para automatizar tus postulaciones?",
+    "button": "Empieza 25 envíos gratis",
     "buy": {
-      "question": "¿Listo para empezar?",
-      "description": "Compra para desbloquear el acceso completo a la base de código y empieza a lanzar tu producto hoy mismo. En todas las plataformas.",
-      "button": "Obtén acceso",
+      "question": "¿Listo para poner tu búsqueda en piloto automático?",
+      "description": "Importa tu CV una vez. Nuestro agente analiza ofertas, adapta tu currículum con diferencias línea por línea y postula solo con hechos verificados.",
+      "button": "Comenzar gratis",
       "join": {
-        "description": "Únete a otros fundadores que personalizan TurboStarter, comparte tácticas de lanzamiento y mantente al tanto de las novedades.",
-        "button": "Únete a la comunidad"
+        "description": "Experimenta automatización profesional diseñada para conseguir entrevistas, no envíos masivos sin control.",
+        "button": "Explorar empleos en vivo"
       }
     }
   },
@@ -124,96 +124,96 @@
   },
 
   "features": {
-    "label": "Características",
-    "title": "Convierte a los visitantes en clientes",
-    "description": "Todo lo que necesitas para crear, desplegar y escalar tus aplicaciones con confianza.",
+    "label": "Capacidades",
+    "title": "Velocidad autónoma con transparencia total",
+    "description": "El único agente profesional que combina postulación directa en ATS con revisión visual palabra por palabra.",
     "feature": {
       "core": {
-        "title": "Base fundamental",
-        "description": "Autenticación, base de datos y API ya conectadas para que puedas enfocarte en aportar valor a tus clientes."
+        "title": "Estudio visual de diferencias",
+        "description": "Inspecciona exactamente cada cambio en rojo y verde antes de aprobar tu currículum. Sin cambios ocultos."
       },
       "ai": {
-        "title": "Capacidades impulsadas por IA",
-        "description": "Funciones inteligentes con recomendaciones y flujos de trabajo automatizados impulsados por IA."
+        "title": "Adaptación sin invenciones",
+        "description": "Adapta tu currículum únicamente con logros verificados de tu perfil y trazabilidad criptográfica."
       },
       "mobile": {
-        "title": "Experiencia móvil nativa",
-        "description": "Aplicación móvil completamente equipada con sincronización perfecta en todos tus dispositivos."
+        "title": "Monitorización directa de ATS",
+        "description": "Fuentes directas de Ashby, Greenhouse, Lever y Workday antes que los agregadores tradicionales."
       },
       "extension": {
-        "title": "Extensión de navegador",
-        "description": "Mantén a los usuarios comprometidos en su navegador con accesos directos personalizables a tu producto."
+        "title": "Motor acotado con aprobación",
+        "description": "Define límites diarios y puntuación mínima de ajuste. Ejecuta en modo revisión o autónomo."
       }
     }
   },
 
   "testimonials": {
-    "label": "Testimonios",
-    "title": "Los equipos lanzan más rápido con nosotros",
-    "description": "Conoce a fundadores y desarrolladores que personalizaron el starter para lanzar antes y convertir mejor.",
-    "rating": "{{rating}} de {{count}}+ reseñas",
+    "label": "Principios",
+    "title": "Diseñado para confianza, privacidad y cero invenciones",
+    "description": "Por qué ingenieros y profesionales confían en el flujo respaldado por evidencia de NextJob.",
+    "rating": "{{rating}} en más de {{count}} flujos verificados",
     "reviews": {
       "jack": {
-        "name": "Jack",
-        "position": "Desarrollador Full Stack",
-        "body": "El starter liberó a nuestro equipo del trabajo repetitivo. Sustituimos el copy en un fin de semana y nos concentramos en las funciones que los clientes realmente querían."
+        "name": "Amira K.",
+        "position": "Ingeniera Full-Stack Sénior",
+        "body": "NextJob detectó un conflicto de fechas entre dos CV anteriores al importarlos y me permitió resolverlo antes de adaptar nada."
       },
       "jill": {
-        "name": "Jill",
-        "position": "Fundadora de startup",
-        "body": "Lanzamos nuestro MVP en dos semanas. Todo, desde las páginas de marketing hasta la autenticación, estaba listo; solo reescribimos el copy para nuestra audiencia."
+        "name": "David M.",
+        "position": "Arquitecto de Plataforma Staff",
+        "body": "El análisis de ajuste de 5 preguntas separa al instante los requisitos obligatorios de las habilidades deseables."
       },
       "john": {
-        "name": "John",
-        "position": "Desarrollador senior",
-        "body": "La experiencia de desarrollador es incomparable. El stack funciona desde el primer momento y se mantiene lo suficientemente flexible como para adaptarse a la narrativa de nuestro producto."
+        "name": "Tariq H.",
+        "position": "Ingeniero Frontend Principal",
+        "body": "La exportación instantánea a DOCX, PDF y JSON Resume con soporte completo en inglés y árabe me ahorró horas cada semana."
       },
       "sarah": {
-        "name": "Sarah",
-        "position": "Product Manager",
-        "body": "Escalamos del prototipo a miles de usuarios sin complicaciones. La analítica, la facturación y los flujos de marketing estaban listos para personalizar."
+        "name": "Elena R.",
+        "position": "Líder de Ingeniería de Producto",
+        "body": "Cada línea adaptada enlaza directamente con mis logros verificados. Nunca inventa empresas ni herramientas."
       },
       "mike": {
-        "name": "Mike",
-        "position": "Líder de ingeniería",
-        "body": "La comunidad es excelente. Respuestas rápidas, feedback para los lanzamientos y mejoras constantes mantienen a nuestro equipo avanzando."
+        "name": "Marcus V.",
+        "position": "Ingeniero de Seguridad",
+        "body": "Las aprobaciones vinculadas al hash y el estado de envío incierto evitan postulaciones accidentales o duplicadas."
       }
     }
   },
 
   "faq": {
     "label": "Preguntas frecuentes",
-    "title": "¿Tienes una pregunta? Tenemos respuestas",
-    "description": "Encuentra respuestas a preguntas frecuentes sobre funciones, precios, implementación y cómo empezar con nuestra plataforma.",
+    "title": "Preguntas frecuentes",
+    "description": "Descubre cómo NextJob protege tus datos profesionales, evita invenciones de IA y te mantiene al mando.",
     "cta": "Contáctanos",
     "question": {
       "whatDoesOurPlatformDo": {
-        "question": "¿Qué hace nuestra plataforma?",
-        "answer": "TurboStarter te ofrece una base SaaS full-stack: sitio de marketing, aplicación web, apps móviles y extensiones, para que puedas enfocarte en la experiencia única de tus clientes."
+        "question": "¿Qué hace NextJob?",
+        "answer": "NextJob mantiene un único perfil profesional verificado y lo reutiliza para descubrir empleos, evaluar tu ajuste, adaptar currículums con evidencia y registrar postulaciones."
       },
       "howWillThisBenefitMyBusiness": {
-        "question": "¿Cómo beneficiará esto a mi negocio?",
-        "answer": "Lanzas más rápido, entregas funciones antes y conviertes más leads porque el producto base, la analítica y los flujos de facturación ya están listos."
+        "question": "¿Cómo evita NextJob las invenciones de la IA?",
+        "answer": "Nuestro motor solo utiliza hechos marcados como verificados en tu registro y conserva exactamente tus empresas, instituciones y fechas."
       },
       "isMyDataSafe": {
-        "question": "¿Mis datos están seguros?",
-        "answer": "Sí. Seguimos prácticas de seguridad de nivel empresarial y ofrecemos salvaguardas para que adaptes las políticas a los requisitos de tu industria."
+        "question": "¿Qué ocurre si un envío no tiene confirmación clara?",
+        "answer": "NextJob nunca marca un envío como confirmado sin evidencia. Los intentos inciertos pasan a revisión manual y bloquean reintentos automáticos."
       },
       "whatKindOfIntegrationsAreAvailable": {
-        "question": "¿Qué tipo de integraciones están disponibles?",
-        "answer": "TurboStarter incluye desde el inicio integraciones SaaS populares, y su arquitectura modular facilita añadir tu propio stack."
+        "question": "¿Qué formatos de importación y exportación admite?",
+        "answer": "Puedes importar PDF, DOCX, texto plano y JSON Resume, y exportar documentos adaptados en DOCX, PDF/HTML listo para imprimir y JSON Resume."
       },
       "howEasyIsItToOnboardMyTeam": {
-        "question": "¿Qué tan fácil es incorporar a mi equipo?",
-        "answer": "Tu equipo puede incorporarse rápidamente con documentación clara, patrones TypeScript-first y ejemplos que muestran exactamente dónde personalizar."
+        "question": "¿Cómo funcionan las actualizaciones conversacionales?",
+        "answer": "Cuéntale un ascenso o nueva habilidad al asistente; genera una propuesta pendiente que solo modifica tu perfil cuando tú la apruebas."
       },
       "whatTypesOfBusinessesCanUseThis": {
-        "question": "¿Qué tipos de empresas pueden usar esto?",
-        "answer": "Desde fundadores individuales hasta equipos de innovación empresarial, TurboStarter se adapta a cualquier caso de uso SaaS que necesite una ventaja inicial."
+        "question": "¿Admite diseño RTL en árabe además de inglés y español?",
+        "answer": "Sí. Tanto la aplicación web como los currículums exportados admiten diseños LTR y RTL completos."
       },
       "canICustomizeThisToFitMyBusinessNeeds": {
-        "question": "¿Puedo personalizar esto para adaptarlo a las necesidades de mi negocio?",
-        "answer": "Por supuesto. Cada módulo está diseñado para personalizarse rápidamente: actualiza el copy, cambia componentes y amplía la lógica sin pelearte con el framework."
+        "question": "¿Son privados y seguros mis datos profesionales?",
+        "answer": "Sí. Tu información profesional permanece aislada en tu espacio de trabajo y nunca se fabrica ni comparte sin tu aprobación."
       }
     }
   },
@@ -276,42 +276,42 @@
 
   "docs": {
     "title": "Documentación",
-    "description": "Aprende a usar TurboStarter"
+    "description": "Aprende a usar NextJob"
   },
   "ai": {
-    "description": "Libera productividad e innovación con el asistente de IA de TurboStarter. Obtén respuestas al instante, automatiza tareas y potencia tu flujo de trabajo con inteligencia artificial avanzada, segura, confiable y diseñada para equipos modernos.",
+    "description": "Usa el Asistente de Carrera NextJob para proponer actualizaciones estructuradas de tu perfil (ej. 'Fui ascendido a Gerente de Información'), evaluar tu ajuste laboral o preparar postulaciones personalizadas.",
     "prompt": {
-      "history": "Cuenta la historia de internet",
-      "capitals": "Hazme un cuestionario sobre las capitales del mundo",
-      "quantum": "Explica la computación cuántica",
-      "realWorld": "Describe un caso real de IA"
+      "history": "Fui ascendido a Information Manager en CloudScale",
+      "capitals": "Obtuve la certificación AWS Certified Solutions Architect",
+      "quantum": "Agregué habilidades de Kubernetes, Go y OpenTelemetry",
+      "realWorld": "Revisa mis empleos recomendados y aprobaciones pendientes"
     },
-    "placeholder": "Haz una pregunta...",
-    "cta": "Enviar",
-    "thinking": "Pensando..."
+    "placeholder": "Cuéntale a NextJob sobre un ascenso, certificación o logro...",
+    "cta": "Proponer actualización",
+    "thinking": "Analizando actualización profesional..."
   },
   "setup": {
     "steps": {
       "step": {
         "start": {
-          "title": "Este es un paso simple",
-          "description": "Necesitas presionar el botón Continuar para proceder al siguiente paso"
+          "title": "Paso inicial del perfil",
+          "description": "Importa o verifica tu experiencia profesional para continuar."
         },
         "required": {
-          "title": "Este es un paso requerido",
-          "description": "Tienes que completar todos los campos requeridos para proceder al siguiente paso",
+          "title": "Confirmación obligatoria",
+          "description": "Completa los requisitos de privacidad para habilitar la búsqueda.",
           "fields": {
-            "data": "Entiendo que mis datos son privados y están encriptados",
+            "data": "Entiendo que mi historial profesional es privado y está protegido",
             "privacy": "He leído y acepto la <a>Política de Privacidad</a>"
           }
         },
         "paywall": {
-          "title": "Este es un paso de pago",
-          "description": "Puedes animar a los usuarios a comprar el producto aquí o permitirles saltar por gratis",
-          "cta": "Presentar pago",
+          "title": "Plan del espacio de trabajo",
+          "description": "Comienza gratis o mejora tu plan cuando necesites envíos ilimitados.",
+          "cta": "Ver planes",
           "state": {
-            "title": "Estado del pago",
-            "description": "Actualizaciones en tiempo real del flujo de pago, incluyendo carga, completación y errores.",
+            "title": "Estado del plan",
+            "description": "Actualizaciones en tiempo real del proceso de suscripción.",
             "status": {
               "opening": "Abriendo pago…",
               "dismissed": "Pago descartado",
@@ -335,16 +335,16 @@
     }
   },
   "buyCta": {
-    "title": "Esta aplicación puede ser tuya.",
-    "description": "Personaliza, despliega y empieza a ganar $$$ en minutos.",
-    "link": "Obtén TurboStarter"
+    "title": "NextJob",
+    "description": "Un perfil. Cada oportunidad. Menos trabajo.",
+    "link": "Explorar empleos"
   },
   "waitlist": {
     "label": "Lista de espera",
-    "description": "Recopila emails antes del lanzamiento oficial",
-    "title": "Recibe una notificación cuando lancemos",
-    "subtitle": "Conduce interés, recopila emails y construye impulso antes de tu lanzamiento",
-    "proof": "No estás solo, <highlight>1,500+</highlight> personas se han unido!",
+    "description": "Únete al acceso anticipado de NextJob",
+    "title": "Recibe aviso cuando abramos acceso",
+    "subtitle": "Registra tu correo para recibir novedades del agente profesional NextJob",
+    "proof": "Más de <highlight>1,500+</highlight> profesionales ya se han unido.",
     "submit": "Avísame",
     "success": {
       "title": "¡Estás en la lista!",
