@@ -87,9 +87,9 @@ export default function AI() {
         setMessages((prev) => [
           ...prev,
           {
-            id: createMessageId("fallback"),
+            id: createMessageId("error"),
             role: "assistant",
-            text: "Sign in to sync this update into your verified Career Graph ledger.",
+            text: `The NextJob API returned status ${response.status}. Your message was not processed.`,
           },
         ]);
       }
@@ -97,9 +97,9 @@ export default function AI() {
       setMessages((prev) => [
         ...prev,
         {
-          id: createMessageId("offline"),
+          id: createMessageId("error"),
           role: "assistant",
-          text: "Staged locally. Connect to the NextJob API to persist this claim proposal.",
+          text: "Couldn't reach the NextJob API. Check your connection and try again.",
         },
       ]);
     } finally {
@@ -119,7 +119,25 @@ export default function AI() {
             msg.id === messageId ? { ...msg, confirmed: true } : msg,
           ),
         );
+      } else {
+        setMessages((prev) => [
+          ...prev,
+          {
+            id: createMessageId("confirm-error"),
+            role: "assistant",
+            text: `Confirming this claim failed (status ${response.status}). It was not saved — please try again.`,
+          },
+        ]);
       }
+    } catch {
+      setMessages((prev) => [
+        ...prev,
+        {
+          id: createMessageId("confirm-error"),
+          role: "assistant",
+          text: "Couldn't reach the NextJob API to confirm this claim. It was not saved — please try again.",
+        },
+      ]);
     } finally {
       setConfirmingId(null);
     }

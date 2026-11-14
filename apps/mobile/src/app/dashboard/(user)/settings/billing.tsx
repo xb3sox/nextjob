@@ -22,6 +22,10 @@ export default function Billing() {
     return <BillingLoading />;
   }
 
+  if (summary.isError || !summary.data) {
+    return <BillingEmpty referenceType={BillingReference.USER} />;
+  }
+
   if (
     summary.data?.every(
       (customer) => !customer.subscriptions.length && !customer.orders.length,

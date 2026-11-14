@@ -62,6 +62,30 @@ const config: NextConfig = {
    * uses the project-local TypeScript CLI (supports TypeScript 7).
    */
   typescript: { ignoreBuildErrors: true },
+
+  // Note: Content-Security-Policy is intentionally omitted for now — it needs a
+  // script/asset inventory (inline scripts, third-party consent, analytics) to
+  // avoid breaking the app. Add it once sources are enumerated.
+  async headers() {
+    return [
+      {
+        source: "/:path*",
+        headers: [
+          {
+            key: "Strict-Transport-Security",
+            value: "max-age=63115200; includeSubDomains",
+          },
+          { key: "X-Frame-Options", value: "DENY" },
+          { key: "X-Content-Type-Options", value: "nosniff" },
+          { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
+          {
+            key: "Permissions-Policy",
+            value: "camera=(), microphone=(), geolocation=()",
+          },
+        ],
+      },
+    ];
+  },
 };
 
 export default withConsentManifest(config);

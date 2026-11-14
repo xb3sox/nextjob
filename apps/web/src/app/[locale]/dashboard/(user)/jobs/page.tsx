@@ -18,6 +18,7 @@ import {
 export const generateMetadata = getMetadata({
   title: "common:findJobs",
   description: "marketing:product.description",
+  path: pathsConfig.dashboard.user.jobs,
 });
 
 const parseOptionalNumber = (raw: string | string[] | undefined) => {

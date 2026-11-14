@@ -1,0 +1,14 @@
+---
+description: Conventions when working on the Expo mobile app
+globs: apps/mobile/**,packages/ui/mobile/**
+alwaysApply: false
+---
+
+Mobile app scope (Expo Router).
+
+- Screens in `src/app/{(setup),dashboard}`; feature code in `src/modules/`
+- SafeAreaProvider/SafeAreaView; minimize hooks; memoize (`React.memo`, `useMemo`, `useCallback`)
+- `expo-image` for images; import from `@workspace/ui-mobile` entry points only
+- Explicit types, `interface` over `type`, no enums/`any`; Zod validation
+- Run/check the app with `npx @expo/agent-cli` from `apps/mobile` (`status`, `dev`, `smoke`) — never raw Expo/EAS CLI
+- Edits outside this scope go through the backend or i18n agent; verify with root `pnpm lint` / `pnpm format`

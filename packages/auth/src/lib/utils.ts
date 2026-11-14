@@ -11,8 +11,16 @@ import { MemberRole, UserRole } from "../types";
 import type { User } from "../types";
 
 export const trustedOrigins = [
-  "chrome-extension://",
-  "turbostarter://",
+  // Browser-extension origins: when EXTENSION_ID is pinned, trust only that
+  // extension (the `chrome-extension://` wildcard previously trusted every
+  // installed extension). Without EXTENSION_ID, non-production environments
+  // keep the wildcard so local development with an unpacked extension works.
+  ...(process.env.EXTENSION_ID
+    ? [`chrome-extension://${process.env.EXTENSION_ID}`]
+    : process.env.NODE_ENV !== "production"
+      ? ["chrome-extension://"]
+      : []),
+  "nextjob://",
   /* Needed only for Apple ID authentication */
   "https://appleid.apple.com",
   ...(process.env.URL ? [new URL(process.env.URL).origin] : []),

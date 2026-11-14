@@ -24,6 +24,10 @@ export function QueryClientProvider(props: { children: React.ReactNode }) {
     () =>
       new QueryClient({
         defaultOptions: {
+          queries: {
+            staleTime: 30_000,
+            retry: 2,
+          },
           mutations: {
             onError: (error: Error | { error: Error }) => {
               if ("error" in error) {

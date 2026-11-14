@@ -3,6 +3,7 @@ export * from "./career-service";
 export * from "./jobs-service";
 export * from "./tailoring-service";
 export * from "./applications-service";
+export * from "./autopilot-service";
 export * from "./eligibility-benchmark";
 export * from "./policy-service";
 export * from "./privacy-service";

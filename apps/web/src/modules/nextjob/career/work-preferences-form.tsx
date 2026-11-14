@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 
+import { useTranslation } from "@workspace/i18n";
 import { Alert, AlertDescription } from "@workspace/ui-web/alert";
 import { Badge } from "@workspace/ui-web/badge";
 import { Button } from "@workspace/ui-web/button";
@@ -29,23 +30,18 @@ import {
 } from "@workspace/ui-web/field";
 import { Icons } from "@workspace/ui-web/icons";
 import { Input } from "@workspace/ui-web/input";
+import { Spinner } from "@workspace/ui-web/spinner";
 import { Switch } from "@workspace/ui-web/switch";
 import { ToggleGroup, ToggleGroupItem } from "@workspace/ui-web/toggle-group";
 
 import type { CareerPreferences } from "./types";
 
 type WorkModeOptionValue = CareerPreferences["workModes"][number];
-type SupportedLocale = "en" | "ar" | "es";
-
-function resolveLocale(locale: string): SupportedLocale {
-  if (locale === "ar" || locale === "es") return locale;
-  return "en";
-}
 
 interface WorkPreferencesFormProps {
   readonly preferences: CareerPreferences;
   readonly onSavePreferences: (next: CareerPreferences) => Promise<boolean>;
-  readonly locale?: string;
+  readonly onResetPreferences: () => Promise<CareerPreferences | null>;
 }
 
 const WORK_MODE_VALUES: readonly WorkModeOptionValue[] = [
@@ -54,190 +50,18 @@ const WORK_MODE_VALUES: readonly WorkModeOptionValue[] = [
   "on-site",
 ];
 
-interface WorkPreferencesCopy {
-  readonly cardTitle: string;
-  readonly cardDesc: string;
-  readonly edit: string;
-  readonly targetRoles: string;
-  readonly notSet: string;
-  readonly workModes: string;
-  readonly anyMode: string;
-  readonly minSalary: string;
-  readonly flexible: string;
-  readonly locations: string;
-  readonly worldwideRemote: string;
-  readonly workAuth: string;
-  readonly unspecified: string;
-  readonly visaSponsorship: string;
-  readonly required: string;
-  readonly notRequired: string;
-  readonly dialogTitle: string;
-  readonly dialogDesc: string;
-  readonly targetRolesInputLabel: string;
-  readonly targetRolesPlaceholder: string;
-  readonly locationsInputLabel: string;
-  readonly locationsPlaceholder: string;
-  readonly minSalaryInputLabel: (currency: string) => string;
-  readonly preferredModesLabel: string;
-  readonly authCountriesLabel: string;
-  readonly authCountriesPlaceholder: string;
-  readonly excludedCompaniesLabel: string;
-  readonly excludedCompaniesPlaceholder: string;
-  readonly requireSponsorshipLabel: string;
-  readonly requireSponsorshipDesc: string;
-  readonly cancel: string;
-  readonly saving: string;
-  readonly savePreferences: string;
-  readonly invalidSalaryError: string;
-  readonly selectWorkModeError: string;
-  readonly saveFailedError: string;
-  readonly modeLabels: Record<WorkModeOptionValue, string>;
-}
-
-const WORK_PREFS_COPY: Record<SupportedLocale, WorkPreferencesCopy> = {
-  en: {
-    cardTitle: "Job Preferences",
-    cardDesc: "Used to filter and rank open jobs.",
-    edit: "Edit",
-    targetRoles: "Target Roles",
-    notSet: "Not set",
-    workModes: "Work Modes",
-    anyMode: "Any",
-    minSalary: "Min Salary",
-    flexible: "Flexible",
-    locations: "Locations",
-    worldwideRemote: "Worldwide / Remote",
-    workAuth: "Work Authorization",
-    unspecified: "Unspecified",
-    visaSponsorship: "Visa Sponsorship",
-    required: "Required",
-    notRequired: "Not required",
-    dialogTitle: "Edit Job Preferences",
-    dialogDesc: "Update target roles, locations, pay floor, and visa settings.",
-    targetRolesInputLabel: "Target Roles (comma-separated)",
-    targetRolesPlaceholder: "Staff Engineer, Founding Engineer",
-    locationsInputLabel: "Locations",
-    locationsPlaceholder: "United States, Remote",
-    minSalaryInputLabel: (currency) => `Minimum Salary (${currency})`,
-    preferredModesLabel: "Preferred Work Modes",
-    authCountriesLabel: "Authorized Countries",
-    authCountriesPlaceholder: "United States, Canada",
-    excludedCompaniesLabel: "Excluded Companies",
-    excludedCompaniesPlaceholder: "Company A, Company B",
-    requireSponsorshipLabel: "Require Visa Sponsorship",
-    requireSponsorshipDesc: "Filter for roles supporting visa sponsorship.",
-    cancel: "Cancel",
-    saving: "Saving...",
-    savePreferences: "Save Preferences",
-    invalidSalaryError: "Minimum salary must be 0 or higher.",
-    selectWorkModeError: "Select at least one work mode.",
-    saveFailedError: "Could not save preferences. Please try again.",
-    modeLabels: {
-      remote: "Remote",
-      hybrid: "Hybrid",
-      "on-site": "On-site",
-      any: "Any",
-    },
-  },
-  ar: {
-    cardTitle: "تفضيلات العمل",
-    cardDesc: "تُستخدم لتصفية الوظائف المتاحة وترتيب ملاءمتها.",
-    edit: "تعديل",
-    targetRoles: "المسميات المستهدفة",
-    notSet: "غير محدد",
-    workModes: "أنماط العمل",
-    anyMode: "أي نمط",
-    minSalary: "الحد الأدنى للراتب",
-    flexible: "مرن",
-    locations: "المواقع",
-    worldwideRemote: "عالمياً / عن بُعد",
-    workAuth: "تصريح العمل",
-    unspecified: "غير محدد",
-    visaSponsorship: "رعاية التأشيرة",
-    required: "مطلوبة",
-    notRequired: "غير مطلوبة",
-    dialogTitle: "تعديل تفضيلات العمل",
-    dialogDesc: "حدّث المسميات المستهدفة والمواقع والحد الأدنى للراتب والتأشيرة.",
-    targetRolesInputLabel: "المسميات المستهدفة (مفصولة بفاصلة)",
-    targetRolesPlaceholder: "Staff Engineer, Founding Engineer",
-    locationsInputLabel: "المواقع",
-    locationsPlaceholder: "السعودية، عن بُعد",
-    minSalaryInputLabel: (currency) => `الحد الأدنى للراتب (${currency})`,
-    preferredModesLabel: "أنماط العمل المفضلة",
-    authCountriesLabel: "الدول المصرح بالعمل فيها",
-    authCountriesPlaceholder: "السعودية، الإمارات",
-    excludedCompaniesLabel: "الشركات المستبعدة",
-    excludedCompaniesPlaceholder: "شركة أ، شركة ب",
-    requireSponsorshipLabel: "يتطلب رعاية تأشيرة",
-    requireSponsorshipDesc: "تصفية الوظائف التي توفر رعاية التأشيرة.",
-    cancel: "إلغاء",
-    saving: "جارٍ الحفظ...",
-    savePreferences: "حفظ التفضيلات",
-    invalidSalaryError: "يجب أن يكون الحد الأدنى للراتب 0 أو أكثر.",
-    selectWorkModeError: "اختر نمط عمل واحداً على الأقل.",
-    saveFailedError: "تعذر حفظ التفضيلات. يرجى المحاولة مجدداً.",
-    modeLabels: {
-      remote: "عن بُعد",
-      hybrid: "هجين",
-      "on-site": "حضوري",
-      any: "أي نمط",
-    },
-  },
-  es: {
-    cardTitle: "Preferencias laborales",
-    cardDesc: "Se usan para filtrar y ordenar vacantes disponibles.",
-    edit: "Editar",
-    targetRoles: "Puestos objetivo",
-    notSet: "Sin definir",
-    workModes: "Modalidades",
-    anyMode: "Cualquiera",
-    minSalary: "Salario mínimo",
-    flexible: "Flexible",
-    locations: "Ubicaciones",
-    worldwideRemote: "Global / Remoto",
-    workAuth: "Autorización laboral",
-    unspecified: "Sin especificar",
-    visaSponsorship: "Patrocinio de visa",
-    required: "Requerido",
-    notRequired: "No requerido",
-    dialogTitle: "Editar preferencias laborales",
-    dialogDesc:
-      "Actualiza puestos objetivo, ubicaciones, salario mínimo y requisitos de visa.",
-    targetRolesInputLabel: "Puestos objetivo (separados por comas)",
-    targetRolesPlaceholder: "Staff Engineer, Founding Engineer",
-    locationsInputLabel: "Ubicaciones",
-    locationsPlaceholder: "España, Remoto",
-    minSalaryInputLabel: (currency) => `Salario mínimo (${currency})`,
-    preferredModesLabel: "Modalidades preferidas",
-    authCountriesLabel: "Países autorizados",
-    authCountriesPlaceholder: "España, Estados Unidos",
-    excludedCompaniesLabel: "Empresas excluidas",
-    excludedCompaniesPlaceholder: "Empresa A, Empresa B",
-    requireSponsorshipLabel: "Requiere patrocinio de visa",
-    requireSponsorshipDesc:
-      "Filtrar por puestos que ofrezcan patrocinio de visa.",
-    cancel: "Cancelar",
-    saving: "Guardando...",
-    savePreferences: "Guardar preferencias",
-    invalidSalaryError: "El salario mínimo debe ser igual o mayor a 0.",
-    selectWorkModeError: "Selecciona al menos una modalidad de trabajo.",
-    saveFailedError: "No se pudieron guardar las preferencias.",
-    modeLabels: {
-      remote: "Remoto",
-      hybrid: "Híbrido",
-      "on-site": "Presencial",
-      any: "Cualquiera",
-    },
-  },
-};
+const PREFS_PREFIX = "nextjob.career.preferences";
 
 export function WorkPreferencesForm({
   preferences,
   onSavePreferences,
-  locale = "en",
+  onResetPreferences,
 }: WorkPreferencesFormProps) {
-  const copy = WORK_PREFS_COPY[resolveLocale(locale)];
+  const { t, i18n } = useTranslation("dashboard");
   const [isOpen, setIsOpen] = useState(false);
+  const [isResetOpen, setIsResetOpen] = useState(false);
+  const [isResetting, setIsResetting] = useState(false);
+  const [resetError, setResetError] = useState<string | null>(null);
   const [targetRolesInput, setTargetRolesInput] = useState(
     preferences.targetRoles.join(", "),
   );
@@ -269,18 +93,46 @@ export function WorkPreferencesForm({
     setIsOpen(open);
   }
 
+  function handleResetDialogOpenChange(open: boolean) {
+    if (!open) {
+      setResetError(null);
+    }
+    setIsResetOpen(open);
+  }
+
+  function applyPreferencesToLocalState(next: CareerPreferences) {
+    setTargetRolesInput(next.targetRoles.join(", "));
+    setLocationsInput(next.locations.join(", "));
+    setMinSalaryInput(next.minSalary !== null ? String(next.minSalary) : "");
+    setExcludedInput(next.excludedCompanies.join(", "));
+    setAuthCountriesInput(next.workAuthorizationCountries.join(", "));
+    setWorkModes(next.workModes);
+    setRequiresSponsorship(next.requiresSponsorship);
+  }
+
   function handleOpen() {
-    setTargetRolesInput(preferences.targetRoles.join(", "));
-    setLocationsInput(preferences.locations.join(", "));
-    setMinSalaryInput(
-      preferences.minSalary !== null ? String(preferences.minSalary) : "",
-    );
-    setExcludedInput(preferences.excludedCompanies.join(", "));
-    setAuthCountriesInput(preferences.workAuthorizationCountries.join(", "));
-    setWorkModes(preferences.workModes);
-    setRequiresSponsorship(preferences.requiresSponsorship);
+    applyPreferencesToLocalState(preferences);
     setDialogError(null);
     setIsOpen(true);
+  }
+
+  async function handleResetConfirm() {
+    if (isResetting) return;
+    setResetError(null);
+    setIsResetting(true);
+    try {
+      const next = await onResetPreferences();
+      if (next) {
+        applyPreferencesToLocalState(next);
+        setIsResetOpen(false);
+      } else {
+        setResetError(t(`${PREFS_PREFIX}.resetFailedError`));
+      }
+    } catch {
+      setResetError(t(`${PREFS_PREFIX}.resetFailedError`));
+    } finally {
+      setIsResetting(false);
+    }
   }
 
   async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
@@ -292,14 +144,14 @@ export function WorkPreferencesForm({
     if (trimmedSalary.length > 0) {
       const candidate = Number(trimmedSalary);
       if (!Number.isFinite(candidate) || candidate < 0) {
-        setDialogError(copy.invalidSalaryError);
+        setDialogError(t(`${PREFS_PREFIX}.invalidSalaryError`));
         return;
       }
       parsedMinSalary = Math.round(candidate);
     }
 
     if (workModes.length === 0) {
-      setDialogError(copy.selectWorkModeError);
+      setDialogError(t(`${PREFS_PREFIX}.selectWorkModeError`));
       return;
     }
 
@@ -330,10 +182,10 @@ export function WorkPreferencesForm({
       if (ok) {
         setIsOpen(false);
       } else {
-        setDialogError(copy.saveFailedError);
+        setDialogError(t(`${PREFS_PREFIX}.saveFailedError`));
       }
     } catch {
-      setDialogError(copy.saveFailedError);
+      setDialogError(t(`${PREFS_PREFIX}.saveFailedError`));
     } finally {
       setIsSaving(false);
     }
@@ -341,27 +193,43 @@ export function WorkPreferencesForm({
 
   return (
     <>
-      <Card>
-        <CardHeader className="flex flex-row items-start justify-between gap-2 space-y-0">
+      {/* Anchor target for the onboarding checklist "Set your work
+          preferences" step (linked as /dashboard/career#work-preferences). */}
+      <Card id="work-preferences">
+        <CardHeader className="flex flex-row items-start justify-between gap-2">
           <div className="flex flex-col gap-1">
-            <CardTitle className="text-base">{copy.cardTitle}</CardTitle>
-            <CardDescription>{copy.cardDesc}</CardDescription>
+            <CardTitle className="text-base">
+              {t(`${PREFS_PREFIX}.cardTitle`)}
+            </CardTitle>
+            <CardDescription>{t(`${PREFS_PREFIX}.cardDesc`)}</CardDescription>
           </div>
-          <Button
-            type="button"
-            size="sm"
-            variant="outline"
-            onClick={handleOpen}
-          >
-            {copy.edit}
-          </Button>
+          <div className="flex flex-wrap items-center justify-end gap-2">
+            <Button
+              type="button"
+              size="sm"
+              variant="outline"
+              className="text-destructive hover:bg-destructive/10 hover:text-destructive"
+              onClick={() => handleResetDialogOpenChange(true)}
+            >
+              <Icons.Undo2 data-icon="inline-start" />
+              <span>{t(`${PREFS_PREFIX}.resetToDefaults`)}</span>
+            </Button>
+            <Button
+              type="button"
+              size="sm"
+              variant="outline"
+              onClick={handleOpen}
+            >
+              {t(`${PREFS_PREFIX}.edit`)}
+            </Button>
+          </div>
         </CardHeader>
 
         <CardContent>
           <dl className="flex flex-col gap-3 text-xs">
             <div className="flex flex-col gap-1">
               <dt className="text-muted-foreground font-medium">
-                {copy.targetRoles}
+                {t(`${PREFS_PREFIX}.targetRoles`)}
               </dt>
               <dd className="flex flex-wrap gap-1.5">
                 {preferences.targetRoles.length > 0 ? (
@@ -371,7 +239,9 @@ export function WorkPreferencesForm({
                     </Badge>
                   ))
                 ) : (
-                  <span className="text-muted-foreground">{copy.notSet}</span>
+                  <span className="text-muted-foreground">
+                    {t(`${PREFS_PREFIX}.notSet`)}
+                  </span>
                 )}
               </dd>
             </div>
@@ -379,62 +249,64 @@ export function WorkPreferencesForm({
             <div className="grid grid-cols-2 gap-3">
               <div className="flex flex-col gap-0.5">
                 <dt className="text-muted-foreground font-medium">
-                  {copy.workModes}
+                  {t(`${PREFS_PREFIX}.workModes`)}
                 </dt>
                 <dd className="font-medium">
                   {preferences.workModes
-                    .map((mode) => copy.modeLabels[mode])
-                    .join(", ") || copy.anyMode}
+                    .map((mode) => t(`nextjob.dashboard.workMode.${mode}`))
+                    .join(", ") || t(`${PREFS_PREFIX}.anyMode`)}
                 </dd>
               </div>
               <div className="flex flex-col gap-0.5">
                 <dt className="text-muted-foreground font-medium">
-                  {copy.minSalary}
+                  {t(`${PREFS_PREFIX}.minSalary`)}
                 </dt>
                 <dd className="font-medium tabular-nums">
                   {preferences.minSalary !== null
-                    ? `${preferences.currency} ${preferences.minSalary.toLocaleString()}`
-                    : copy.flexible}
+                    ? `${preferences.currency} ${preferences.minSalary.toLocaleString(i18n.language)}`
+                    : t(`${PREFS_PREFIX}.flexible`)}
                 </dd>
               </div>
             </div>
 
             <div className="flex flex-col gap-0.5">
               <dt className="text-muted-foreground font-medium">
-                {copy.locations}
+                {t(`${PREFS_PREFIX}.locations`)}
               </dt>
               <dd>
-                {preferences.locations.join(", ") || copy.worldwideRemote}
+                {preferences.locations.join(", ") ||
+                  t(`${PREFS_PREFIX}.worldwideRemote`)}
               </dd>
             </div>
 
             <div className="grid grid-cols-2 gap-3">
               <div className="flex flex-col gap-0.5">
                 <dt className="text-muted-foreground font-medium">
-                  {copy.workAuth}
+                  {t(`${PREFS_PREFIX}.workAuth`)}
                 </dt>
                 <dd>
                   {preferences.workAuthorizationCountries.join(", ") ||
-                    copy.unspecified}
+                    t(`${PREFS_PREFIX}.unspecified`)}
                 </dd>
               </div>
               <div className="flex flex-col gap-0.5">
                 <dt className="text-muted-foreground font-medium">
-                  {copy.visaSponsorship}
+                  {t(`${PREFS_PREFIX}.visaSponsorship`)}
                 </dt>
                 <dd>
                   {preferences.requiresSponsorship
-                    ? copy.required
-                    : copy.notRequired}
+                    ? t(`${PREFS_PREFIX}.required`)
+                    : t(`${PREFS_PREFIX}.notRequired`)}
                 </dd>
               </div>
             </div>
             <div className="flex flex-col gap-0.5">
               <dt className="text-muted-foreground font-medium">
-                {copy.excludedCompaniesLabel}
+                {t(`${PREFS_PREFIX}.excludedCompaniesLabel`)}
               </dt>
               <dd>
-                {preferences.excludedCompanies.join(", ") || copy.unspecified}
+                {preferences.excludedCompanies.join(", ") ||
+                  t(`${PREFS_PREFIX}.unspecified`)}
               </dd>
             </div>
           </dl>
@@ -444,8 +316,10 @@ export function WorkPreferencesForm({
       <Dialog open={isOpen} onOpenChange={handleDialogOpenChange}>
         <DialogContent className="sm:max-w-lg">
           <DialogHeader>
-            <DialogTitle>{copy.dialogTitle}</DialogTitle>
-            <DialogDescription>{copy.dialogDesc}</DialogDescription>
+            <DialogTitle>{t(`${PREFS_PREFIX}.dialogTitle`)}</DialogTitle>
+            <DialogDescription>
+              {t(`${PREFS_PREFIX}.dialogDesc`)}
+            </DialogDescription>
           </DialogHeader>
 
           {dialogError ? (
@@ -459,31 +333,33 @@ export function WorkPreferencesForm({
             <FieldGroup>
               <Field>
                 <FieldLabel htmlFor="pref-target-roles">
-                  {copy.targetRolesInputLabel}
+                  {t(`${PREFS_PREFIX}.targetRolesInputLabel`)}
                 </FieldLabel>
                 <Input
                   id="pref-target-roles"
                   value={targetRolesInput}
                   onChange={(event) => setTargetRolesInput(event.target.value)}
-                  placeholder={copy.targetRolesPlaceholder}
+                  placeholder={t(`${PREFS_PREFIX}.targetRolesPlaceholder`)}
                 />
               </Field>
 
               <div className="grid gap-4 sm:grid-cols-2">
                 <Field>
                   <FieldLabel htmlFor="pref-locations">
-                    {copy.locationsInputLabel}
+                    {t(`${PREFS_PREFIX}.locationsInputLabel`)}
                   </FieldLabel>
                   <Input
                     id="pref-locations"
                     value={locationsInput}
                     onChange={(event) => setLocationsInput(event.target.value)}
-                    placeholder={copy.locationsPlaceholder}
+                    placeholder={t(`${PREFS_PREFIX}.locationsPlaceholder`)}
                   />
                 </Field>
                 <Field>
                   <FieldLabel htmlFor="pref-min-salary">
-                    {copy.minSalaryInputLabel(preferences.currency)}
+                    {t(`${PREFS_PREFIX}.minSalaryInputLabel`, {
+                      currency: preferences.currency,
+                    })}
                   </FieldLabel>
                   <Input
                     id="pref-min-salary"
@@ -497,8 +373,12 @@ export function WorkPreferencesForm({
               </div>
 
               <Field>
-                <FieldLabel>{copy.preferredModesLabel}</FieldLabel>
+                <FieldLabel>
+                  {t(`${PREFS_PREFIX}.preferredModesLabel`)}
+                </FieldLabel>
                 <ToggleGroup
+                  role="group"
+                  aria-label={t(`${PREFS_PREFIX}.preferredModesLabel`)}
                   variant="outline"
                   size="sm"
                   multiple
@@ -515,7 +395,7 @@ export function WorkPreferencesForm({
                 >
                   {WORK_MODE_VALUES.map((mode) => (
                     <ToggleGroupItem key={mode} value={mode}>
-                      {copy.modeLabels[mode]}
+                      {t(`nextjob.dashboard.workMode.${mode}`)}
                     </ToggleGroupItem>
                   ))}
                 </ToggleGroup>
@@ -524,7 +404,7 @@ export function WorkPreferencesForm({
               <div className="grid gap-4 sm:grid-cols-2">
                 <Field>
                   <FieldLabel htmlFor="pref-auth-countries">
-                    {copy.authCountriesLabel}
+                    {t(`${PREFS_PREFIX}.authCountriesLabel`)}
                   </FieldLabel>
                   <Input
                     id="pref-auth-countries"
@@ -532,18 +412,20 @@ export function WorkPreferencesForm({
                     onChange={(event) =>
                       setAuthCountriesInput(event.target.value)
                     }
-                    placeholder={copy.authCountriesPlaceholder}
+                    placeholder={t(`${PREFS_PREFIX}.authCountriesPlaceholder`)}
                   />
                 </Field>
                 <Field>
                   <FieldLabel htmlFor="pref-excluded">
-                    {copy.excludedCompaniesLabel}
+                    {t(`${PREFS_PREFIX}.excludedCompaniesLabel`)}
                   </FieldLabel>
                   <Input
                     id="pref-excluded"
                     value={excludedInput}
                     onChange={(event) => setExcludedInput(event.target.value)}
-                    placeholder={copy.excludedCompaniesPlaceholder}
+                    placeholder={t(
+                      `${PREFS_PREFIX}.excludedCompaniesPlaceholder`,
+                    )}
                   />
                 </Field>
               </div>
@@ -554,10 +436,10 @@ export function WorkPreferencesForm({
               >
                 <FieldContent>
                   <FieldLabel htmlFor="pref-sponsorship">
-                    {copy.requireSponsorshipLabel}
+                    {t(`${PREFS_PREFIX}.requireSponsorshipLabel`)}
                   </FieldLabel>
                   <FieldDescription>
-                    {copy.requireSponsorshipDesc}
+                    {t(`${PREFS_PREFIX}.requireSponsorshipDesc`)}
                   </FieldDescription>
                 </FieldContent>
                 <Switch
@@ -574,13 +456,60 @@ export function WorkPreferencesForm({
                 variant="outline"
                 onClick={() => handleDialogOpenChange(false)}
               >
-                {copy.cancel}
+                {t(`${PREFS_PREFIX}.cancel`)}
               </Button>
               <Button type="submit" disabled={isSaving}>
-                {isSaving ? copy.saving : copy.savePreferences}
+                {isSaving && <Spinner data-icon="inline-start" />}
+                <span>
+                  {isSaving
+                    ? t(`${PREFS_PREFIX}.saving`)
+                    : t(`${PREFS_PREFIX}.savePreferences`)}
+                </span>
               </Button>
             </DialogFooter>
           </form>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={isResetOpen} onOpenChange={handleResetDialogOpenChange}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>{t(`${PREFS_PREFIX}.resetDialogTitle`)}</DialogTitle>
+            <DialogDescription>
+              {t(`${PREFS_PREFIX}.resetDialogDesc`)}
+            </DialogDescription>
+          </DialogHeader>
+
+          {resetError ? (
+            <Alert variant="destructive" role="alert">
+              <Icons.AlertCircle />
+              <AlertDescription>{resetError}</AlertDescription>
+            </Alert>
+          ) : null}
+
+          <DialogFooter>
+            <Button
+              type="button"
+              variant="outline"
+              disabled={isResetting}
+              onClick={() => handleResetDialogOpenChange(false)}
+            >
+              {t(`${PREFS_PREFIX}.cancel`)}
+            </Button>
+            <Button
+              type="button"
+              variant="destructive"
+              disabled={isResetting}
+              onClick={() => void handleResetConfirm()}
+            >
+              {isResetting && <Spinner data-icon="inline-start" />}
+              <span>
+                {isResetting
+                  ? t(`${PREFS_PREFIX}.resetting`)
+                  : t(`${PREFS_PREFIX}.resetToDefaults`)}
+              </span>
+            </Button>
+          </DialogFooter>
         </DialogContent>
       </Dialog>
     </>

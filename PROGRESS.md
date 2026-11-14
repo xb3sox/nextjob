@@ -1,7 +1,7 @@
 # NextJob — Progress & Verification Log (PROGRESS.md)
 
 **Mission:** One Profile. Every Opportunity. Less Work.
-**Status:** P0 Complete & Verified (`220/220` tests passing across 10 test suites; `114/114` eligibility benchmark cases passing with `0.0%` false-positive rate).
+**Status:** P0 Complete & QA-Hardened + Production-Ready Hardening (`349/349` tests passing across 4 suites / 24 files; `114/114` eligibility benchmark cases passing with `0.0%` false-positive rate; durability gate, consent persistence, webhook replay window + idempotency, transactional sync — see Phase 3).
 
 ---
 
@@ -49,13 +49,26 @@
   2. **Applications & Tailored Resume Studio** ([`applications-workspace.tsx`](./apps/web/src/modules/nextjob/applications-workspace.tsx), [`visual-diff-viewer.tsx`](./apps/web/src/modules/nextjob/visual-diff-viewer.tsx))
   3. **My Career** ([`my-career-workspace.tsx`](./apps/web/src/modules/nextjob/my-career-workspace.tsx), [`career/career-import-panel.tsx`](./apps/web/src/modules/nextjob/career/career-import-panel.tsx), [`career/claims-ledger.tsx`](./apps/web/src/modules/nextjob/career/claims-ledger.tsx), [`career/work-preferences-form.tsx`](./apps/web/src/modules/nextjob/career/work-preferences-form.tsx))
 
+### Phase 5: Competitive Gap-Closure Round (Nov 2026 — `VERIFIED`)
+
+- **Job capture** (`packages/api/src/modules/nextjob/jobs-service.ts` `captureJobFromPage` + `POST /jobs/capture`): parse any job page (deterministic + AI refinement), fingerprint dedupe with `isDuplicate`, auto-save; extension "Save to NextJob" button (`apps/extension/src/app/content/index.tsx`) on ATS/LinkedIn/Indeed pages.
+- **Bounded autopilot** (`packages/api/src/modules/nextjob/autopilot-service.ts` + `POST /autopilot/tick`): prepares applications for human review only — respects automation mode, daily cap, plan quota, excluded companies/keywords; extension background alarm every 4h (`apps/extension/src/app/background/index.ts`).
+- **ATS webhooks → state** (`packages/api/src/modules/nextjob/webhook-service.ts`): application resolution (explicit ID or hint match), interview/rejection/assessment mapping, `ats_webhook` events; submission verification unchanged (never auto-Confirms).
+- **Connector coverage** (`apps/extension/src/modules/connectors/`): new `ashby.ts`, `linkedin.ts`, `indeed.ts` over the `base-connector.ts` factory; 6-platform popup dry-run harness; popup pause wired to `POST /extension/pause`; sidepanel header card uses live application data (hardcoded `FALLBACK_JOB` removed).
+- **Posting integrity guard** (`packages/api/src/modules/nextjob/posting-guard.ts`, ported from MIT ai-job-search `posting_guard.py` with attribution): hidden-HTML, invisible-Unicode/tampering, instruction-injection, mixed-script, hidden-URL flags surfaced on capture/sync; untrusted-data + grounding hardening lines in AI prompts (`ai-provider.ts`).
+- **Honest 3-metric scoring** (`tailoring-service.ts` `computeDocumentScores` + `GET /tailoring/scores`, `keywordGap` in `fitAnalysis`): keyword match %, best-practices score, JSON Resume parse check — never labeled "ATS score"; web cards in `find-jobs-workspace.tsx` Fit sheet and `visual-diff-viewer.tsx`.
+- **Half-built wiring**: receipt-verify button (`applications-workspace.tsx`), preferences reset (`work-preferences-form.tsx` + `my-career-workspace.tsx`), privacy export/consent card (`privacy-data-card.tsx` in settings), AI-endpoint rate limiter (`packages/api/src/rate-limit.ts`), mobile mock fallbacks removed in favor of loading/error/empty states (`swipe-deck.tsx`, `dashboard-summary.tsx`) with new en/ar/es keys.
+- **Fixes**: `@types/chrome` added to `apps/extension` + tsconfig `types` so scaffold `chrome.*` usage typechecks; stale incremental `tsbuildinfo` cleared.
+- **Verification**: `pnpm test` 320/320 (shared 63, auth 27, billing 104, api 126); `tsc --noEmit` clean on web/mobile/extension/api; `pnpm lint` 0 warnings 0 errors; `pnpm build` 5/5 (packages + web); extension `build:chrome:unpacked` OK (chrome-mv3 manifest verified: alarms permission, linkedin/indeed hosts); dev smoke: auth 401/403 enforced on `/api/nextjob/*`, webhook HMAC fails closed (401 without secret), pages render. Mobile native build not run (no simulator/EAS on this box); mobile web export N/A (no `react-native-web` target — pre-existing).
+
 ---
 
 ## 2. Quantitative Evaluation & Test Results
 
 | Suite / Benchmark                                          | Cases                                  | Result                                               | Threshold                                                           | Status     |
 | ---------------------------------------------------------- | -------------------------------------- | ---------------------------------------------------- | ------------------------------------------------------------------- | ---------- |
-| **Monorepo Test Suites (`pnpm test`)**                     | 10 suites / 220 tests                  | **220 passed, 0 failed**                             | 100% pass                                                           | `VERIFIED` |
+| **Monorepo Test Suites (`pnpm test`)**                     | 4 suites / 23 files / 338 tests        | **338 passed, 0 failed**                             | 100% pass                                                           | `VERIFIED` |
+| **Session 3 Hardening Suites (QT-01..06)**                 | 4 suites / 24 files / 349 tests        | **349 passed, 0 failed** (API 152/152)               | 100% pass                                                           | `VERIFIED` |
 | **Eligibility Engine Benchmark (`eligibility.eval.json`)** | 114 cases (all 10 dimensions)          | **114/114 exact match (`0.0%` false-positive rate)** | ≤ 2.0% FP rate                                                      | `VERIFIED` |
 | **Scenario 1: Career Import & Approval**                   | Resume import + approve/reject         | **Passed**                                           | Authoritative profile unchanged until approved                      | `VERIFIED` |
 | **Scenario 2: Conflict Detection & Resolution**            | Overlapping employer date conflict     | **Passed**                                           | Highlighted as `disputed`, resolved with revision record            | `VERIFIED` |
@@ -64,3 +77,55 @@
 | **Scenario 5: Application Tracking & Dedup**               | Create, prepare, deduplicate           | **Passed**                                           | Single tracked record per `(userId, jobId)`                         | `VERIFIED` |
 | **Scenario 6: Submission Uncertainty**                     | Submit without confirmation signal     | **Passed**                                           | `Submission Uncertain` (`SUBMITTED_UNVERIFIED`), auto-retry blocked | `VERIFIED` |
 | **Bilingual RTL & Multi-Format Export**                    | `en` (LTR) & `ar` (RTL), DOCX/PDF/JSON | **Passed**                                           | `dir="rtl"` & `<w:bidi/>` verified                                  | `VERIFIED` |
+
+### Phase 6: Product Transformation — Visual Identity & Marketing (Nov 2026 — `VERIFIED`)
+
+- **"Verified Ledger" identity**: custom `ink` theme (deep blue-slate + brass) registered in the generated theme system as the web default; Source Serif 4 promoted to the display voice (`.font-display` + typeset heading mapping); IBM Plex Sans Arabic loaded with `html[lang="ar"]` font remap; OG image restyled with honest claims (false "50,000+ Career Sites" removed).
+- **Landing rebuild** (design locked via browser-studied references — Mercury/Linear/Stripe — and a static HTML mockup iterated in-browser before implementation): left-aligned editorial hero with serif display, receipt artifact (perforation, brass seal, diff, trace checklist, SHA-256 digest), mono proof line; editorial rhythm + left-aligned headers on Features/Proof/FAQ; BorderBeam removed everywhere except nowhere (signature = perforation + seal); announcement pill removed.
+- **Honesty sweep**: fabricated testimonials + fake 4.9/120 rating + placeholder avatars deleted → "The guarantees" section (4 verifiable product guarantees with in-app pointers); no invented numbers anywhere.
+- **Placeholder elimination**: banner/hero-preview/ai-demo/newsletter modules, fake waitlist (route + form), 2 template blog posts unlinked from nav, 18 unused template assets deleted.
+- **First-run onboarding (web)**: dismissible 4-step checklist on Find Jobs driven by real `GET /today` + `/career` signals (import → verify claims → preferences → first application), trilingual, localStorage persistence; receipt-style branded SVG empty states in all 3 workspaces; consistent workspace page headers.
+- **Verification**: `pnpm test` 338/338 (flaky hydrate-order assertion made connectivity-race tolerant); `tsc --noEmit` clean ×4; `pnpm lint` 0/0 (mobile `ai.*` i18n keys restored after marketing cleanup); `pnpm build` 5/5; browser-verified light/dark × en/ar landing + dashboard + 390px.
+- **Known deferred**: CSP rollout (needs script inventory), consent persistence migration, Postgres-first store inversion, mobile RTL enablement (see AUDIT.md §4).
+
+---
+
+## 3. Production Hardening Session (Nov 2026 — `VERIFIED`)
+
+Closed the two highest-value tracked data-integrity/security items from AUDIT.md §4 (TASKS.md QT-01..03):
+
+- **Webhook replay window** (`webhook-service.ts`): Lever native verification now rejects correctly signed bodies whose `triggeredAt` leaves a ±15-minute window (`MAX_WEBHOOK_AGE_SECONDS`, epoch ms/s normalized, non-finite rejected) — previously a signed old body replayed valid forever. Greenhouse documented: its header-only scheme carries no timestamp, so freshness is not enforceable at signature level. Tests: stale-signed-body rejection + fresh acceptance.
+- **GDPR consent persistence** (`privacy-service.ts` + `packages/db`): new `privacy_consent` table (migration `0017_nervous_maximus.sql`, generated + applied to dev DB, columns verified via `information_schema`). `getCandidateConsent` is async DB-first read with in-memory cache/fallback; `updateCandidateConsent` writes through (best-effort upsert, logs on failure); GDPR erasure deletes the consent row. AI-analysis and autopilot consent gates now `await` DB-backed truth, so revoked consents survive restarts. All callers (router, `ai-provider.ts` ×2, `autopilot-service.ts`) awaited; 5 test call sites updated.
+- **Flaky test root-caused and fixed**: rate-limit eviction test raced a real 5 ms window under load; now deterministic via fake timers (`vi.useFakeTimers()` + advance, real timers restored in `finally`).
+
+- **Verification**: `pnpm test` 4/4 suites (API 142/142, +1 new replay case) · `tsc --noEmit` clean ×4 · `pnpm lint` 0/0 · `pnpm build` 5/5 · extension `build:chrome` OK (1.04 MB zip).
+
+### Phase 3b: Durability gate + saved-jobs persistence (QT-04 — `VERIFIED`)
+
+- **Fail-closed durability** (`db-persistence.ts` `requireDurableSync`): all 20 mutating endpoints now return `503 error.persistenceUnavailable` when `DATABASE_URL` is configured but the Postgres sync fails — previously they silently returned 200 with `in_memory_fallback` while the mutation lived only in process memory. In-memory dev/test mode (no `DATABASE_URL`) unchanged; the `/career/sync-db` status endpoint still reports honestly.
+- **Saved jobs were never persisted** — discovered during this work: sync covered profile/preferences/claims/listings/documents/applications/receipts but skipped `savedJobIds` entirely. Sync now full-replace-mirrors saved jobs and `hydrateWorkspaceFromPostgres` restores them on startup.
+- **Real-database proof** (scratch test with `with-env` + dev DB, deleted after): save job → sync (`postgres_drizzle`) → `deleteUserStore` (restart simulation) → hydrate → saved job restored; `requireDurableSync` resolves; gate test with invalid URL throws 503.
+- **Verification**: API suite 144/144 (2 new gate tests) · `tsc --noEmit` api clean · lint 0/0 · build 5/5. Note: the scratch roundtrip upserted seed-derived profile/preference rows for the local dev user `RyRND…` (seed claim rows deleted after; local dev DB only, no production data touched).
+- **Known deferred (unchanged)**: CSP rollout, Redis-backed rate limiting for multi-instance, mobile RTL enablement; full Postgres-first read/write inversion now optional (memory-primary + write-through + fail-closed shipped).
+
+### Phase 3c: Independent dual-agent review round (QT-05 — `VERIFIED`)
+
+Two specialist agents (code-quality reviewer + adversarial security engineer) independently reviewed all QT-01..04 changes. Both flagged the same top issues; all critical findings fixed and re-verified:
+
+- 🔴 **Replay bypass** (`webhook-service.ts`): the header/raw-body signature fallback had no timestamp check — a captured header-signed Lever delivery replayed forever. Freshness is now enforced whenever the body carries `triggeredAt`, on every acceptance path. Regression test: stale body + valid header signature → rejected. Added far-future / epoch-seconds / non-finite timestamp cases.
+- 🔴 **Saved-jobs wipe** (`db-persistence.ts`): a fresh process store (empty `savedJobIds`) would full-replace-wipe persisted `saved_job` rows on its first durable sync. Sync now hydrates once per process before its first write (`store.postgresHydrated` flag; hydration failure leaves the flag unset so the next sync retries). Proven against the real dev DB: save → wipe memory → first durable sync → job preserved. Saved ids are also FK-guarded against the catalog.
+- 🔴 **Consent fail-open** (`privacy-service.ts`): DB read errors fell back to permissive defaults (a revoked AI/autopilot consent silently re-enabled during an outage) and write failures returned 200 (revocation lost on restart). Reads now fail closed (all features denied when persisted state is unreadable); writes throw `503 error.persistenceUnavailable`; the DB upsert merges field-level so concurrent partial updates can't lose a revocation.
+- 🟡 **Hardening**: `/career/sync-db` no longer returns driver error text; hydration failures logged (`logger.warn`); `captureBudgets` cleared on GDPR erasure; webhook secret-config disclosure replaced with a generic 401.
+
+Documented-not-fixed (pre-existing / infra-level, tracked in AUDIT.md §4): sync lacks one wrapping transaction (idempotent upserts self-heal), no webhook event-id dedup, `dataProcessingConsent=false` unenforced, per-process consent cache.
+
+- **Verification**: API suite **150/150** (+6 tests) · 4/4 suites · `tsc --noEmit` clean · lint 0/0 · build 5/5 · real-DB wipe-guard scratch PASS.
+
+### Phase 3d: Round-2 check & fix (QT-06 — `VERIFIED`)
+
+- **Webhook idempotency** (`webhook-service.ts`): retried / in-window-replayed deliveries no longer re-fire transitions — `processAtsWebhookEvent` keys on sha256(provider + eventType + applicationId + payload) in a bounded 15-min window (1000-entry cap, TTL-pruned, test-reset hook); duplicates acknowledged with `duplicate_suppressed`. Test asserts the transition fires exactly once.
+- **Transactional sync** (`db-persistence.ts`): steps 1–7 now run inside one `db.transaction` — a mid-sync failure rolls back everything instead of leaving half-persisted state; combined with the 503 gate, retries are fully idempotent. Proven against the real dev DB (roundtrip PASS).
+- **Residual-review fix**: an unhydrated store whose hydration failed while the DB connection stayed healthy previously proceeded to sync and could wipe persisted saved jobs; sync now aborts (`postgresHydrated` re-check → throw → `in_memory_fallback` → 503 fail-closed).
+- **Conventions/nits**: freshness doc comment corrected (Lever payloads only; Greenhouse header-only bodies remain unenforceable), duplicated step comment renumbered, second consent-gate test added (tailoring LLM path denies on revoked consent).
+- **Independent verification**: verifier agent re-read all fixed code paths and concluded **ALL FIXES VERIFIED** (replay bypass dead — pre-check precedes both schemes; dedup keys collision-free across users/events; tx uses `tx` everywhere with hydrate outside; consent ordering is the safe one; no store serialization leaks). One residual 🟡 found was fixed immediately (hydrate-failure abort above).
+- **Verification**: API suite **152/152** · 4/4 suites · tsc clean · lint 0/0 · build 5/5.

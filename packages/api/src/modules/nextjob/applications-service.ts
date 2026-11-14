@@ -492,6 +492,30 @@ export const getTodayDashboardForUser = (userId: string) => {
     )
     .slice(0, 6);
 
+  // Server metric: applications submitted today, using the server-local date.
+  // An application counts when its submission timestamp or a submission-state
+  // event (SUBMITTING / SUBMITTED_UNVERIFIED / SUBMITTED_VERIFIED) falls on
+  // the current server day.
+  const todayServerDate = new Date().toDateString();
+  const submissionEventStates = new Set([
+    "SUBMITTING",
+    "SUBMITTED_UNVERIFIED",
+    "SUBMITTED_VERIFIED",
+  ]);
+  const appliedTodayCount = store.applications.filter((app) => {
+    if (
+      app.submittedAt &&
+      new Date(app.submittedAt).toDateString() === todayServerDate
+    ) {
+      return true;
+    }
+    return app.events.some(
+      (event) =>
+        submissionEventStates.has(event.toState) &&
+        new Date(event.createdAt).toDateString() === todayServerDate,
+    );
+  }).length;
+
   return {
     metrics: {
       suitableJobsCount: suitableJobs.length,
@@ -500,6 +524,7 @@ export const getTodayDashboardForUser = (userId: string) => {
       uncertainSubmissionsCount: uncertainSubmissions.length,
       upcomingInterviewsCount: upcomingInterviews.length,
       followUpRemindersCount: followUpReminders.length,
+      appliedTodayCount,
     },
     recommendedJobs: suitableJobs.slice(0, 4),
     applicationsNeedingAction: [

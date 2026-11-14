@@ -225,11 +225,17 @@ export const upsertReusableAnswerPayloadSchema = z.object({
   isApprovedForReuse: z.boolean().default(true),
 });
 
+export const jobKeywordGapSchema = z.object({
+  matched: z.array(z.string()),
+  missing: z.array(z.string()),
+});
+
 export const jobFitQuestionAnalysisSchema = z.object({
   whyMatches: z.array(z.string()),
   requirementsMet: z.array(z.string()),
   missingRequired: z.array(z.string()),
   missingPreferred: z.array(z.string()),
+  keywordGap: jobKeywordGapSchema,
   credibility: z.object({
     isCredible: z.boolean(),
     sourceName: z.string(),
@@ -246,6 +252,17 @@ export const jobFitQuestionAnalysisSchema = z.object({
     executionMode: z.enum(["manual_review_required", "assisted_with_approval"]),
     steps: z.array(z.string()),
   }),
+});
+
+/**
+ * Prompt-injection / posting-tampering flag produced by the posting guard
+ * (modules/nextjob/posting-guard.ts). Flags inform the human reviewer; they
+ * never block or reject a posting on their own.
+ */
+export const postingFlagSchema = z.object({
+  kind: z.string(),
+  excerpt: z.string(),
+  severity: z.enum(["info", "warning"]),
 });
 
 export const jobWithFitSchema = z.object({
@@ -272,6 +289,7 @@ export const jobWithFitSchema = z.object({
   fingerprint: z.string(),
   canonicalJobId: z.string().nullable(),
   duplicateOfIds: z.array(z.string()),
+  postingFlags: z.array(postingFlagSchema).optional(),
   status: z.enum(["active", "expired"]),
   freshnessScore: z.number(),
   postedAt: z.string(),
@@ -297,6 +315,7 @@ export const tailoredStatementSchema = z.object({
   confidence: z.number(),
   status: z.enum(["accepted", "edited", "rejected", "pending"]),
   relevanceReason: z.string(),
+  keywordsAdded: z.array(z.string()).optional(),
 });
 
 export const tailoredDocumentItemSchema = z.object({
@@ -307,10 +326,13 @@ export const tailoredDocumentItemSchema = z.object({
   language: z.enum(["en", "ar", "es"]),
   targetRole: z.string(),
   targetCompany: z.string(),
+  documentType: z.enum(["resume", "cover_letter"]).optional(),
   summary: z.string(),
   statements: z.array(tailoredStatementSchema),
   coverLetter: z.string().nullable(),
   sourceClaimIds: z.array(z.string()),
+  matchedKeywords: z.array(z.string()).optional(),
+  missingKeywords: z.array(z.string()).optional(),
   unsupportedClaimCount: z.number(),
   validationPassed: z.boolean(),
   payloadHash: z.string(),
@@ -323,6 +345,7 @@ export const generateTailoredDocumentPayloadSchema = z.object({
   jobId: z.string().min(1),
   language: z.enum(["en", "ar", "es"]).default("en"),
   includeCoverLetter: z.boolean().default(true),
+  documentType: z.enum(["resume", "cover_letter"]).optional(),
 });
 
 export const updateTailoredStatementPayloadSchema = z.object({
@@ -431,6 +454,7 @@ export const todayDashboardResponseSchema = z.object({
     uncertainSubmissionsCount: z.number(),
     upcomingInterviewsCount: z.number(),
     followUpRemindersCount: z.number(),
+    appliedTodayCount: z.number(),
   }),
   recommendedJobs: z.array(jobWithFitSchema),
   applicationsNeedingAction: z.array(applicationItemSchema),
@@ -484,8 +508,15 @@ export const atsProviderSchema = z.enum(["greenhouse", "lever"]);
 export const atsWebhookPayloadSchema = z.object({
   action: z.string().optional(),
   event: z.string().optional(),
+  applicationId: z.string().optional(),
   payload: z.record(z.string(), z.unknown()).optional(),
   data: z.record(z.string(), z.unknown()).optional(),
   triggeredAt: z.union([z.number(), z.string()]).optional(),
   signature: z.string().optional(),
+});
+
+export const captureJobPayloadSchema = z.object({
+  url: z.string().url(),
+  title: z.string().min(3).max(300),
+  text: z.string().min(50).max(20000),
 });

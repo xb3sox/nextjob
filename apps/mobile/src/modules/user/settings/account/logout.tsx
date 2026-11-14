@@ -1,4 +1,4 @@
-import { useMutation } from "@tanstack/react-query";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { router } from "expo-router";
 import { Alert } from "react-native";
 
@@ -17,12 +17,15 @@ export const Logout = () => {
   const { t } = useTranslation(["common", "auth"]);
   const { reset } = useSetupSteps();
   const { refetch } = authClient.useListOrganizations();
+  const queryClient = useQueryClient();
 
   const signOut = useMutation({
     ...auth.mutations.signOut,
     onSuccess: async () => {
       reset();
       await refetch();
+      /* Wipe cached, potentially sensitive data before leaving the app shell. */
+      queryClient.clear();
       router.replace(pathsConfig.index);
     },
   });

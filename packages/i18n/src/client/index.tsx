@@ -198,7 +198,10 @@ export const I18nProvider = ({
   resources?: Resource;
 }) => {
   const [i18nClient, setI18nClient] = useState<i18n | null>(() => {
-    if (client) {
+    // The module-level `client` persists across SSR requests, so only reuse it
+    // when it already speaks the requested locale; otherwise rebuild it from
+    // the per-request resources to keep SSR and the first client render equal.
+    if (client && (!locale || client.language === locale)) {
       return client;
     }
 

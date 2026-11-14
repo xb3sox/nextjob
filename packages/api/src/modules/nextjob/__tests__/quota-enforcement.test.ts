@@ -15,6 +15,10 @@ vi.mock("../../../middleware", () => ({
     c.set("user", { id: "user-quota-test" });
     await next();
   }),
+  enforceUserRateLimit: () =>
+    createMiddleware(async (_, next) => {
+      await next();
+    }),
   validate: (
     target: "json" | "query",
     schema: Parameters<typeof zValidator>[1],

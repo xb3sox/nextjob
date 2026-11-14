@@ -1,5 +1,5 @@
 /* oxlint-disable react/immutability, eslint/no-unused-vars, react/capitalized-calls */
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { Pressable, View, useWindowDimensions } from "react-native";
 import { Gesture, GestureDetector } from "react-native-gesture-handler";
@@ -11,6 +11,8 @@ import Animated, {
   withSpring,
 } from "react-native-reanimated";
 
+import { useTranslation } from "@workspace/i18n";
+import { HttpStatusCode } from "@workspace/shared/constants";
 import { Badge } from "@workspace/ui-mobile/badge";
 import {
   BottomSheet,
@@ -23,6 +25,7 @@ import {
   useBottomSheet,
 } from "@workspace/ui-mobile/bottom-sheet";
 import { Button } from "@workspace/ui-mobile/button";
+import { Spinner } from "@workspace/ui-mobile/spinner";
 import { Text } from "@workspace/ui-mobile/text";
 
 import { api } from "~/lib/api";
@@ -31,141 +34,102 @@ import { JobCard } from "./job-card";
 
 import type { Job } from "./job-card";
 
-const MOCK_JOBS: Job[] = [
-  {
-    id: "mock-1",
-    company: "Stripe",
-    logo: "https://ui-avatars.com/api/?name=Stripe&background=0f172a&color=ffffff",
-    title: "Senior Full-Stack Engineer",
-    salary: "$185k - $220k",
-    location: "Remote, US",
-    workMode: "remote",
-    matchScore: 95,
-    fitAnalysis: {
-      whyMatches: [
-        "Matches TypeScript, Next.js, and distributed API experience.",
-      ],
-      requirementsMet: ["6+ yrs TypeScript", "Production React & SQL"],
-      missingRequired: [],
-      credibilitySource: "Greenhouse Verified",
-      applicationSteps: [
-        "Tailor verified experience bullets",
-        "Stage for your manual approval",
-      ],
-    },
-  },
-  {
-    id: "mock-2",
-    company: "Vercel",
-    logo: "https://ui-avatars.com/api/?name=Vercel&background=065f46&color=ffffff",
-    title: "Staff Frontend Platform Engineer",
-    salary: "$195k - $235k",
-    location: "San Francisco / Remote",
-    workMode: "hybrid",
-    matchScore: 91,
-    fitAnalysis: {
-      whyMatches: ["Strong alignment with Next.js App Router & performance."],
-      requirementsMet: ["React Server Components", "Monorepo architecture"],
-      missingRequired: [],
-      credibilitySource: "Ashby Direct",
-      applicationSteps: [
-        "Review claim citations",
-        "Inspect visual diff before submit",
-      ],
-    },
-  },
-  {
-    id: "mock-3",
-    company: "Linear",
-    logo: "https://ui-avatars.com/api/?name=Linear&background=1e293b&color=ffffff",
-    title: "Product Engineer",
-    salary: "$170k - $205k",
-    location: "Remote",
-    workMode: "remote",
-    matchScore: 87,
-    fitAnalysis: {
-      whyMatches: ["High craft UI engineering and TypeScript rigor."],
-      requirementsMet: ["Design systems", "Client state synchronization"],
-      missingRequired: [],
-      credibilitySource: "Lever Direct",
-      applicationSteps: ["Generate draft", "Approve before submission"],
-    },
-  },
-];
-
 function formatSalary(
   min: number | null,
   max: number | null,
   currency: string | null,
-): string {
+): string | null {
   const unit = currency ?? "USD";
-  if (min && max) {
+  if (min != null && max != null) {
     return `${unit} ${Math.round(min / 1000)}k – ${Math.round(max / 1000)}k`;
   }
-  if (min) return `${unit} ${Math.round(min / 1000)}k+`;
-  return "Compensation Listed";
+  if (min != null) return `${unit} ${Math.round(min / 1000)}k+`;
+  return null;
 }
 
 export function SwipeDeck() {
+  const { t } = useTranslation("dashboard");
   const queryClient = useQueryClient();
   const { width: screenWidth } = useWindowDimensions();
   const swipeThreshold = screenWidth * 0.25;
 
-  const stageJobOnRightSwipe = (jobId: string) => {
-    void api.nextjob.applications.prepare
-      .$post({ json: { jobId } })
-      .then((res) => {
-        if (!res.ok) return;
-        return Promise.all([
-          queryClient.invalidateQueries({
-            queryKey: ["nextjob", "applications", "list"],
-          }),
-          queryClient.invalidateQueries({
-            queryKey: ["nextjob", "today"],
-          }),
-        ]);
-      })
-      .catch(() => undefined);
-  };
-
-  const { data: jobs } = useQuery({
-    queryKey: ["nextjob", "jobs", "feed"],
-    queryFn: async (): Promise<Job[]> => {
-      try {
-        const res = await api.nextjob.jobs.$get({ query: {} });
-        if (!res.ok) return MOCK_JOBS;
-        const json = await res.json();
-        return json.jobs.map((job) => ({
-          id: job.id,
-          company: job.company,
-          logo: `https://ui-avatars.com/api/?name=${encodeURIComponent(job.company)}&background=0f172a&color=ffffff`,
-          title: job.title,
-          salary: formatSalary(
-            job.salaryMin,
-            job.salaryMax,
-            job.salaryCurrency,
-          ),
-          location: job.location,
-          workMode: job.workMode,
-          matchScore: job.overallScore,
-          fitAnalysis: {
-            whyMatches: job.fitAnalysis.whyMatches,
-            requirementsMet: job.fitAnalysis.requirementsMet,
-            missingRequired: job.fitAnalysis.missingRequired,
-            credibilitySource: job.fitAnalysis.credibility.sourceName,
-            applicationSteps: job.fitAnalysis.applicationProcess.steps,
-          },
-        }));
-      } catch {
-        return MOCK_JOBS;
+  const stageMutation = useMutation({
+    mutationFn: async (jobId: string) => {
+      const res = await api.nextjob.applications.prepare.$post({
+        json: { jobId },
+      });
+      if (!res.ok) {
+        throw new Error(
+          res.status === HttpStatusCode.PAYMENT_REQUIRED
+            ? t("nextjob.dashboard.paymentRequired")
+            : t("nextjob.dashboard.actionFailed"),
+        );
       }
+      return res.json();
     },
-    initialData: MOCK_JOBS,
+    onSuccess: () => {
+      void queryClient.invalidateQueries({
+        queryKey: ["nextjob", "applications", "list"],
+      });
+      void queryClient.invalidateQueries({
+        queryKey: ["nextjob", "today"],
+      });
+    },
   });
 
+  const {
+    data: jobs,
+    isPending,
+    isError,
+    refetch,
+  } = useQuery({
+    queryKey: ["nextjob", "jobs", "feed"],
+    queryFn: async (): Promise<Job[]> => {
+      const res = await api.nextjob.jobs.$get({ query: {} });
+      if (!res.ok) {
+        throw new Error("Failed to load job feed");
+      }
+      const json = await res.json();
+      return json.jobs.map((job) => ({
+        id: job.id,
+        company: job.company,
+        title: job.title,
+        salary:
+          formatSalary(job.salaryMin, job.salaryMax, job.salaryCurrency) ??
+          t("nextjob.dashboard.compensationListed"),
+        location: job.location,
+        workMode: job.workMode,
+        matchScore: job.overallScore,
+        fitAnalysis: {
+          whyMatches: job.fitAnalysis.whyMatches,
+          requirementsMet: job.fitAnalysis.requirementsMet,
+          missingRequired: job.fitAnalysis.missingRequired,
+          credibilitySource: job.fitAnalysis.credibility.sourceName,
+          applicationSteps: job.fitAnalysis.applicationProcess.steps,
+        },
+      }));
+    },
+  });
+
+  /*
+   * The deck snapshot decouples swiping from the live query cache: swipes and
+   * staging advance over a stable array captured when the feed loads, so a
+   * background refetch (e.g. after staging) can never reorder unseen jobs or
+   * desync `currentIndex`. The snapshot is refreshed only while the user is
+   * still on the first card (or the deck ran out and was restarted).
+   */
+  const [deck, setDeck] = useState<Job[]>([]);
+  const [renderedJobs, setRenderedJobs] = useState<Job[] | undefined>(undefined);
   const [currentIndex, setCurrentIndex] = useState(0);
   const [inspectedJob, setInspectedJob] = useState<Job | null>(null);
   const { ref: fitSheetRef, open: openFitSheet } = useBottomSheet();
+
+  if (jobs !== renderedJobs) {
+    setRenderedJobs(jobs);
+    if (jobs && (currentIndex === 0 || deck.length === 0)) {
+      setDeck(jobs);
+    }
+  }
 
   const translateX = useSharedValue(0);
   const translateY = useSharedValue(0);
@@ -173,21 +137,23 @@ export function SwipeDeck() {
   const startY = useSharedValue(0);
 
   const handleSwipeComplete = (direction: "left" | "right") => {
-    const swiped = jobs[currentIndex];
-    if (direction === "right" && swiped && !swiped.id.startsWith("mock-")) {
-      stageJobOnRightSwipe(swiped.id);
+    const swiped = deck[currentIndex];
+    if (direction === "right" && swiped) {
+      stageMutation.mutate(swiped.id);
     }
     setCurrentIndex((prev) => prev + 1);
     translateX.value = 0;
     translateY.value = 0;
   };
 
-  const triggerSwipe = (direction: "left" | "right") => {
+  const flyOut = (direction: "left" | "right") => {
     translateX.value = withSpring(
       direction === "right" ? screenWidth * 1.5 : -screenWidth * 1.5,
       {},
-      () => {
-        runOnJS(handleSwipeComplete)(direction);
+      (finished) => {
+        if (finished) {
+          runOnJS(handleSwipeComplete)(direction);
+        }
       },
     );
   };
@@ -211,12 +177,16 @@ export function SwipeDeck() {
     .onEnd((event) => {
       "worklet";
       if (event.translationX > swipeThreshold) {
-        translateX.value = withSpring(screenWidth * 1.5, {}, () => {
-          runOnJS(handleSwipeComplete)("right");
+        translateX.value = withSpring(screenWidth * 1.5, {}, (finished) => {
+          if (finished) {
+            runOnJS(handleSwipeComplete)("right");
+          }
         });
       } else if (event.translationX < -swipeThreshold) {
-        translateX.value = withSpring(-screenWidth * 1.5, {}, () => {
-          runOnJS(handleSwipeComplete)("left");
+        translateX.value = withSpring(-screenWidth * 1.5, {}, (finished) => {
+          if (finished) {
+            runOnJS(handleSwipeComplete)("left");
+          }
         });
       } else {
         translateX.value = withSpring(0);
@@ -254,23 +224,58 @@ export function SwipeDeck() {
     };
   });
 
-  if (currentIndex >= jobs.length) {
+  if (isPending) {
+    return (
+      <View className="flex-1 items-center justify-center">
+        <Spinner />
+      </View>
+    );
+  }
+
+  if (isError) {
     return (
       <View className="flex-1 items-center justify-center gap-3 p-6">
-        <Text className="text-center text-2xl font-bold">All caught up</Text>
-        <Text className="text-muted-foreground text-center">
-          Right swipes stage drafts under Applications for your final approval.
+        <Text className="text-center text-2xl font-bold">
+          {t("nextjob.dashboard.feedErrorTitle")}
         </Text>
-        <Button variant="outline" onPress={() => setCurrentIndex(0)}>
-          <Text>Review Feed Again</Text>
+        <Text className="text-muted-foreground text-center">
+          {t("nextjob.dashboard.feedErrorDescription")}
+        </Text>
+        <Button variant="outline" onPress={() => void refetch()}>
+          <Text>{t("nextjob.dashboard.retry")}</Text>
         </Button>
       </View>
     );
   }
 
-  const currentJob = jobs[currentIndex];
+  if (deck.length === 0 || currentIndex >= deck.length) {
+    return (
+      <View className="flex-1 items-center justify-center gap-3 p-6">
+        <Text className="text-center text-2xl font-bold">
+          {t("nextjob.dashboard.feedEmptyTitle")}
+        </Text>
+        <Text className="text-muted-foreground text-center">
+          {t("nextjob.dashboard.feedEmptyDescription")}
+        </Text>
+        <Button
+          variant="outline"
+          onPress={() => {
+            setCurrentIndex(0);
+            if (jobs) {
+              setDeck(jobs);
+              setRenderedJobs(jobs);
+            }
+          }}
+        >
+          <Text>{t("nextjob.dashboard.feedEmptyCta")}</Text>
+        </Button>
+      </View>
+    );
+  }
+
+  const currentJob = deck[currentIndex];
   const nextJob =
-    currentIndex < jobs.length - 1 ? jobs[currentIndex + 1] : undefined;
+    currentIndex < deck.length - 1 ? deck[currentIndex + 1] : undefined;
 
   return (
     <BottomSheet>
@@ -297,27 +302,31 @@ export function SwipeDeck() {
         <View className="mt-10 w-full flex-row justify-between px-8">
           <Pressable
             accessibilityRole="button"
-            accessibilityLabel="Pass job"
-            onPress={() => triggerSwipe("left")}
+            accessibilityLabel={t("nextjob.dashboard.pass")}
+            disabled={stageMutation.isPending}
+            onPress={() => flyOut("left")}
             className="items-center"
           >
             <View className="h-16 w-16 items-center justify-center rounded-full border-2 border-red-500 bg-red-500/10">
               <Text className="text-xl font-bold text-red-500">✕</Text>
             </View>
-            <Text className="text-muted-foreground mt-2 font-medium">Pass</Text>
+            <Text className="text-muted-foreground mt-2 font-medium">
+              {t("nextjob.dashboard.pass")}
+            </Text>
           </Pressable>
 
           <Pressable
             accessibilityRole="button"
-            accessibilityLabel="Queue job for approval"
-            onPress={() => triggerSwipe("right")}
+            accessibilityLabel={t("nextjob.dashboard.stageDraft")}
+            disabled={stageMutation.isPending}
+            onPress={() => flyOut("right")}
             className="items-center"
           >
             <View className="h-16 w-16 items-center justify-center rounded-full border-2 border-emerald-500 bg-emerald-500/10">
               <Text className="text-xl font-bold text-emerald-600">✓</Text>
             </View>
             <Text className="text-muted-foreground mt-2 font-medium">
-              Stage Draft
+              {t("nextjob.dashboard.stageDraft")}
             </Text>
           </Pressable>
         </View>
@@ -327,18 +336,20 @@ export function SwipeDeck() {
         <BottomSheetScrollView>
           <BottomSheetHeader>
             <BottomSheetTitle>
-              {inspectedJob?.title ?? "Role Fit Breakdown"}
+              {inspectedJob?.title ?? t("nextjob.dashboard.fitBreakdown")}
             </BottomSheetTitle>
             <BottomSheetDescription>
               {inspectedJob?.company} ·{" "}
               {inspectedJob?.fitAnalysis?.credibilitySource ??
-                "Verified Source"}
+                t("nextjob.dashboard.verifiedSource")}
             </BottomSheetDescription>
           </BottomSheetHeader>
 
           <View className="mt-4 gap-4 pb-4">
             <View className="gap-1.5">
-              <Text className="text-sm font-semibold">Why You Match</Text>
+              <Text className="text-sm font-semibold">
+                {t("nextjob.dashboard.whyYouMatch")}
+              </Text>
               {(inspectedJob?.fitAnalysis?.whyMatches ?? []).map((reason) => (
                 <Text key={reason} className="text-muted-foreground text-sm">
                   • {reason}
@@ -347,7 +358,9 @@ export function SwipeDeck() {
             </View>
 
             <View className="gap-1.5">
-              <Text className="text-sm font-semibold">Requirements Met</Text>
+              <Text className="text-sm font-semibold">
+                {t("nextjob.dashboard.requirementsMet")}
+              </Text>
               <View className="flex-row flex-wrap gap-1.5">
                 {(inspectedJob?.fitAnalysis?.requirementsMet ?? []).map(
                   (req) => (
@@ -362,7 +375,7 @@ export function SwipeDeck() {
             {(inspectedJob?.fitAnalysis?.missingRequired?.length ?? 0) > 0 && (
               <View className="gap-1.5">
                 <Text className="text-sm font-semibold">
-                  Missing Requirements
+                  {t("nextjob.dashboard.missingRequirements")}
                 </Text>
                 <View className="flex-row flex-wrap gap-1.5">
                   {(inspectedJob?.fitAnalysis?.missingRequired ?? []).map(
@@ -378,7 +391,7 @@ export function SwipeDeck() {
 
             <View className="gap-1.5">
               <Text className="text-sm font-semibold">
-                Human-Gated Submission Steps
+                {t("nextjob.dashboard.submissionSteps")}
               </Text>
               {(inspectedJob?.fitAnalysis?.applicationSteps ?? []).map(
                 (step, index) => (
@@ -395,7 +408,7 @@ export function SwipeDeck() {
 
             <BottomSheetCloseTrigger asChild>
               <Button variant="outline" className="mt-2">
-                <Text>Close</Text>
+                <Text>{t("nextjob.dashboard.close")}</Text>
               </Button>
             </BottomSheetCloseTrigger>
           </View>

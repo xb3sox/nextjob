@@ -1,0 +1,12 @@
+---
+description: Conventions when working on translations (en/ar/es)
+globs: packages/i18n/**
+alwaysApply: false
+---
+
+Translations scope: `packages/i18n/src/translations/` and i18n utils.
+
+- Locales `en`, `ar`, `es` — a key added to one must be added to all three in the same change
+- Arabic is RTL: natural Arabic copy, no untranslated English; keep `{{variable}}` interpolation intact
+- Match existing nesting structure; do not reshuffle keys; do not edit app code to rename keys — report instead
+- Verify key parity across locales and run root `pnpm lint` / `pnpm format`

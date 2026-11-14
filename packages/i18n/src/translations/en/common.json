@@ -222,7 +222,8 @@
       "stone": "Stone",
       "green": "Green",
       "blue": "Blue",
-      "violet": "Violet"
+      "violet": "Violet",
+      "ink": "Ink"
     },
     "mode": {
       "label": "Mode",

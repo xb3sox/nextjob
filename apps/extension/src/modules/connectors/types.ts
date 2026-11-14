@@ -3,6 +3,8 @@ export type AtsPlatform =
   | "lever"
   | "workday"
   | "ashby"
+  | "linkedin"
+  | "indeed"
   | "generic";
 
 export type StandardFieldKey =
@@ -67,6 +69,7 @@ export interface ConnectorFillResult {
   fields: FilledFieldReport[];
   idempotencyKey: string;
   submissionHash?: string;
+  unfilledRequired: string[];
   error?: string;
 }
 
@@ -99,6 +102,7 @@ export interface SyntheticTestReport {
   platform: AtsPlatform;
   detectedCount: number;
   filledCount: number;
+  unfilledRequired: string[];
   results: FillResult[];
   logs: string[];
 }

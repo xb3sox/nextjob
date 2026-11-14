@@ -46,7 +46,7 @@ export const strategy = {
       </PostHogProvider>
     );
   },
-  track: (event, properties) => {
+  track: (event, properties?) => {
     if (typeof window === "undefined") {
       return;
     }

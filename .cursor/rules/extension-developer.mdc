@@ -1,0 +1,14 @@
+---
+description: Conventions when working on the browser extension
+globs: apps/extension/**
+alwaysApply: false
+---
+
+Extension scope (WXT + React).
+
+- Entries in `src/app/{background,content,popup,options,sidepanel,...}`
+- Background for long tasks; content scripts for DOM; WXT messaging between them
+- Import from `@workspace/ui-web` entry points only
+- Connectors in `src/modules/connectors/` extend the `base-connector.ts` pattern
+- Explicit types, `interface` over `type`, no enums/`any`; Zod validation
+- Edits outside this scope go through the backend or i18n agent; verify: `pnpm --filter extension build:chrome`, root `pnpm lint`

@@ -11,7 +11,7 @@ export const Footer = ({ origin }: FooterProps) => {
     <>
       <Img
         src={`${origin}/images/logo.png`}
-        alt="Turbostarter Logo"
+        alt="NextJob Logo"
         height={45}
         className="mt-12"
       />

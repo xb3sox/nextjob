@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { MemberRole, UserRole } from "../../types";
 import {
@@ -79,12 +79,12 @@ describe("getUrl", () => {
     );
   });
 
-  it("should use turbostarter scheme from x-url", () => {
+  it("should use nextjob scheme from x-url", () => {
     const request = new Request(BASE_URL, {
-      headers: { "x-url": "turbostarter://setup/auth/join" },
+      headers: { "x-url": "nextjob://setup/auth/join" },
     });
     const url = getUrl({ request });
-    expect(url.toString()).toBe("turbostarter://setup/auth/join");
+    expect(url.toString()).toBe("nextjob://setup/auth/join");
   });
 
   it("should fallback to request url for web", () => {
@@ -103,6 +103,48 @@ describe("getUrl", () => {
     const request = new Request("https://web.com");
     const url = getUrl({ request, type: "invite" });
     expect(url.searchParams.get("type")).toBe("invite");
+  });
+});
+
+describe("chrome-extension origin pinning", () => {
+  afterEach(() => {
+    delete process.env.EXTENSION_ID;
+    vi.resetModules();
+  });
+
+  it("trusts the pinned extension id when EXTENSION_ID is set", async () => {
+    process.env.EXTENSION_ID = "pinned-extension-id";
+    vi.resetModules();
+    const { getUrl: pinnedGetUrl } = await import("../utils");
+
+    const request = new Request(BASE_URL, {
+      headers: { "x-url": "chrome-extension://pinned-extension-id/popup" },
+    });
+    const url = pinnedGetUrl({ request });
+    expect(url.toString()).toBe("chrome-extension://pinned-extension-id/popup");
+  });
+
+  it("ignores other extension ids when EXTENSION_ID is pinned", async () => {
+    process.env.EXTENSION_ID = "pinned-extension-id";
+    vi.resetModules();
+    const { getUrl: pinnedGetUrl } = await import("../utils");
+
+    const request = new Request(BASE_URL, {
+      headers: { "x-url": "chrome-extension://malicious-extension/popup" },
+    });
+    const url = pinnedGetUrl({ request });
+    expect(url.origin).toBe(BASE_URL);
+  });
+
+  it("keeps the wildcard in non-production when EXTENSION_ID is unset (dev)", () => {
+    delete process.env.EXTENSION_ID;
+    const request = new Request(BASE_URL, {
+      headers: { "x-url": "chrome-extension://any-unpacked-extension/popup" },
+    });
+    const url = getUrl({ request });
+    expect(url.toString()).toBe(
+      "chrome-extension://any-unpacked-extension/popup",
+    );
   });
 });
 

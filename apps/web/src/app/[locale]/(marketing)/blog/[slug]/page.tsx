@@ -76,7 +76,7 @@ export default async function Page({
         }}
       />
       <SectionHeader className="max-w-3xl">
-        <div className="mr-auto flex flex-wrap gap-1 md:gap-1.5">
+        <div className="me-auto flex flex-wrap gap-1 md:gap-1.5">
           {item.tags.map((tag) => (
             <TurboLink
               key={tag}
@@ -90,7 +90,7 @@ export default async function Page({
         <SectionTitle as="h1" className="mt-2 text-left">
           {item.title}
         </SectionTitle>
-        <div className="text-muted-foreground mr-auto flex flex-wrap items-center gap-1.5">
+        <div className="text-muted-foreground me-auto flex flex-wrap items-center gap-1.5">
           <time
             className="text-muted-foreground"
             dateTime={item.publishedAt.toISOString()}
@@ -155,7 +155,7 @@ export async function generateMetadata({
     title: item.title,
     description: item.description,
     type: "article",
-    canonical: pathsConfig.marketing.blog.post(item.slug),
+    path: pathsConfig.marketing.blog.post(item.slug),
     images: [
       {
         url: item.thumbnail,

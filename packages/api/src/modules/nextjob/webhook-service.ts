@@ -1,5 +1,17 @@
 import { createHmac, timingSafeEqual } from "node:crypto";
 
+import { atsWebhookPayloadSchema } from "../../schema/nextjob";
+import { transitionApplicationStatus } from "./applications-service";
+import {
+  assertResourceOwnership,
+  computeSha256,
+  createId,
+  listAllUserStores,
+  normalizeToken,
+} from "./store";
+
+import type { ApplicationItem } from "./store";
+
 export type AtsProvider = "greenhouse" | "lever";
 
 export interface VerifyLeverOptions {
@@ -114,6 +126,73 @@ export const verifyGreenhouseSignature = (
 };
 
 /**
+ * Replay window for webhook timestamps. A signature over
+ * `${secret}${triggeredAt}` stays valid forever, and the header/raw-body
+ * HMAC scheme signs the whole body with no timestamp of its own — so every
+ * Lever payload that carries `triggeredAt` is freshness-checked on all
+ * acceptance paths. Greenhouse bodies (verified via header HMAC only) carry
+ * no checked timestamp and cannot be freshness-enforced at the signature
+ * level.
+ */
+export const MAX_WEBHOOK_AGE_SECONDS = 15 * 60;
+
+/**
+ * Normalizes a webhook timestamp to epoch seconds. Lever sends epoch
+ * milliseconds (`triggeredAt: 1710000000000`); other producers use seconds.
+ */
+const toEpochSeconds = (timestamp: number): number =>
+  timestamp > 1e12 ? Math.floor(timestamp / 1000) : timestamp;
+
+/**
+ * True when the timestamp is within `MAX_WEBHOOK_AGE_SECONDS` of now (both
+ * directions, so far-future timestamps are rejected too).
+ */
+const isWebhookTimestampFresh = (timestampSeconds: number): boolean => {
+  const nowSeconds = Math.floor(Date.now() / 1000);
+  return Math.abs(nowSeconds - timestampSeconds) <= MAX_WEBHOOK_AGE_SECONDS;
+};
+
+// In-process event-idempotency bookkeeping: dedupKey -> first-seen epoch ms.
+// Bounded by TTL and entry cap; swap for a shared store when horizontally
+// scaling (same trade-off as the per-user rate limiter).
+const WEBHOOK_DEDUP_TTL_MS = MAX_WEBHOOK_AGE_SECONDS * 1000;
+const WEBHOOK_DEDUP_MAX_ENTRIES = 1000;
+const webhookDedupWindow = new Map<string, number>();
+
+const pruneWebhookDedup = (now: number): void => {
+  for (const [key, seenAt] of webhookDedupWindow) {
+    if (now - seenAt > WEBHOOK_DEDUP_TTL_MS) {
+      webhookDedupWindow.delete(key);
+    }
+  }
+  while (webhookDedupWindow.size >= WEBHOOK_DEDUP_MAX_ENTRIES) {
+    const oldestKey = webhookDedupWindow.keys().next().value;
+    if (oldestKey === undefined) {
+      break;
+    }
+    webhookDedupWindow.delete(oldestKey);
+  }
+};
+
+const isDuplicateWebhookEvent = (dedupKey: string): boolean => {
+  const now = Date.now();
+  pruneWebhookDedup(now);
+  const seenAt = webhookDedupWindow.get(dedupKey);
+  return seenAt !== undefined && now - seenAt <= WEBHOOK_DEDUP_TTL_MS;
+};
+
+const markWebhookEventSeen = (dedupKey: string): void => {
+  webhookDedupWindow.set(dedupKey, Date.now());
+};
+
+/**
+ * Clears the webhook idempotency window (test isolation only).
+ */
+export const resetWebhookDedupForTesting = (): void => {
+  webhookDedupWindow.clear();
+};
+
+/**
  * Verifies Lever webhook payload signature.
  * Lever embeds `signature` and `triggeredAt` directly inside the JSON body,
  * signing `${secret}${triggeredAt}` with the secret token.
@@ -127,6 +206,21 @@ export const verifyLeverSignature = (
   const { secret, signatureHeader, parsedBody } = options;
   if (!secret) {
     return false;
+  }
+
+  // 0. Replay window, enforced on EVERY acceptance path: any payload that
+  // carries `triggeredAt` must be fresh. The header/raw-body fallback below
+  // signs the whole body with no timestamp of its own, so without this
+  // pre-check a captured header-signed delivery could be replayed forever
+  // (the body's stale `triggeredAt` would not block it).
+  if (parsedBody && parsedBody.triggeredAt !== undefined) {
+    const triggeredAt = Number(parsedBody.triggeredAt);
+    if (
+      !Number.isFinite(triggeredAt) ||
+      !isWebhookTimestampFresh(toEpochSeconds(triggeredAt))
+    ) {
+      return false;
+    }
   }
 
   // 1. Lever native body-embedded specification:
@@ -242,8 +336,160 @@ export const createAtsWebhookSignature = (
   };
 };
 
+const WEBHOOK_EVENT_ACTOR = "ats_webhook";
+
+const COMPANY_HINT_KEYS = new Set([
+  "company",
+  "company_name",
+  "companyname",
+  "employer",
+  "organization",
+  "org",
+]);
+
+const TITLE_HINT_KEYS = new Set([
+  "title",
+  "job_title",
+  "jobtitle",
+  "job_name",
+  "position",
+  "role",
+  "role_title",
+]);
+
+const collectWebhookHintValues = (
+  payload: Record<string, unknown>,
+): { companies: string[]; titles: string[] } => {
+  const companies: string[] = [];
+  const titles: string[] = [];
+
+  const visit = (value: unknown, depth: number): void => {
+    if (
+      depth > 3 ||
+      typeof value !== "object" ||
+      value === null ||
+      Array.isArray(value)
+    ) {
+      return;
+    }
+    for (const [key, nested] of Object.entries(
+      value as Record<string, unknown>,
+    )) {
+      const normalizedKey = key.toLowerCase();
+      if (typeof nested === "string" && nested.trim().length > 0) {
+        if (COMPANY_HINT_KEYS.has(normalizedKey)) companies.push(nested);
+        if (TITLE_HINT_KEYS.has(normalizedKey)) titles.push(nested);
+      } else {
+        visit(nested, depth + 1);
+      }
+    }
+  };
+
+  visit(payload, 0);
+  return { companies, titles };
+};
+
+const hintMatchesApplicationField = (field: string, hint: string): boolean => {
+  const normalizedField = normalizeToken(field);
+  const normalizedHint = normalizeToken(hint);
+  if (normalizedField.length === 0 || normalizedHint.length === 0) {
+    return false;
+  }
+  return (
+    normalizedField === normalizedHint ||
+    normalizedField.includes(normalizedHint) ||
+    normalizedHint.includes(normalizedField)
+  );
+};
+
+interface ResolvedWebhookApplication {
+  userId: string;
+  application: ApplicationItem;
+}
+
 /**
- * Processes validated ATS webhook events and extracts normalized metadata.
+ * Resolves the application targeted by an inbound webhook without an
+ * authenticated session: an explicit `applicationId` is matched directly,
+ * otherwise a conservative company AND title hint match is used. Ambiguous,
+ * hint-incomplete, or unmatched payloads resolve to `null` and are
+ * acknowledged without mutation.
+ */
+const resolveApplicationForWebhookEvent = (
+  payload: Record<string, unknown>,
+  explicitApplicationId?: string,
+): ResolvedWebhookApplication | null => {
+  if (explicitApplicationId) {
+    for (const store of listAllUserStores()) {
+      const application = store.applications.find(
+        (candidate) => candidate.id === explicitApplicationId,
+      );
+      if (application) {
+        assertResourceOwnership(
+          application.userId,
+          store.userId,
+          "application",
+        );
+        return { userId: store.userId, application };
+      }
+    }
+    return null;
+  }
+
+  const hints = collectWebhookHintValues(payload);
+  // Hint matching requires BOTH a company and a title hint: a title-only or
+  // company-only payload is too weak to attribute an application conservatively.
+  if (hints.companies.length === 0 || hints.titles.length === 0) {
+    return null;
+  }
+
+  const matches: ResolvedWebhookApplication[] = [];
+  for (const store of listAllUserStores()) {
+    for (const application of store.applications) {
+      const companyMatches = hints.companies.some((hint) =>
+        hintMatchesApplicationField(application.company, hint),
+      );
+      const titleMatches = hints.titles.some((hint) =>
+        hintMatchesApplicationField(application.roleTitle, hint),
+      );
+      if (companyMatches && titleMatches) {
+        matches.push({ userId: store.userId, application });
+      }
+    }
+  }
+
+  // Conservative: only act when exactly one application matches the hints.
+  return matches.length === 1 ? matches[0]! : null;
+};
+
+const appendWebhookOnlyEvent = (
+  application: ApplicationItem,
+  toState: string,
+  reason: string,
+): void => {
+  application.events.unshift({
+    id: createId("evt"),
+    applicationId: application.id,
+    fromState: application.internalState,
+    toState,
+    actor: WEBHOOK_EVENT_ACTOR,
+    reason,
+    createdAt: new Date().toISOString(),
+  });
+};
+
+/**
+ * Processes validated ATS webhook events: extracts normalized metadata and,
+ * when the target application can be resolved unambiguously, maps the event to
+ * application state.
+ *
+ * Mapping contract:
+ * - interview-type events   -> UI status "Interview"
+ * - rejection-type events   -> UI status "Rejected"
+ * - assessment-type events  -> internal ASSESSMENT event only (no status change)
+ * - anything else           -> application event only, no status change
+ *
+ * Inbound webhooks NEVER mark an application as Confirmed; submission
+ * verification stays exclusively with `recordApplicationSubmission`.
  */
 export const processAtsWebhookEvent = (
   provider: AtsProvider,
@@ -259,64 +505,166 @@ export const processAtsWebhookEvent = (
     };
   }
 
-  const resolvedApplicationId =
+  if (provider !== "greenhouse" && provider !== "lever") {
+    return {
+      success: false,
+      provider,
+      eventType: "unsupported",
+      handled: false,
+    };
+  }
+
+  const parsedPayload = atsWebhookPayloadSchema.safeParse(payload);
+  const explicitApplicationId =
     applicationId ??
-    (typeof payload.applicationId === "string"
-      ? payload.applicationId
-      : undefined);
+    (parsedPayload.success ? parsedPayload.data.applicationId : undefined);
 
-  if (provider === "greenhouse") {
-    const eventType =
-      typeof payload.action === "string" ? payload.action : "unknown";
+  const eventType =
+    provider === "greenhouse"
+      ? typeof payload.action === "string"
+        ? payload.action
+        : "unknown"
+      : typeof payload.event === "string"
+        ? payload.event
+        : "unknown";
+
+  // Idempotency: providers retry deliveries, and an in-window replay of a
+  // correctly signed event must not re-fire transitions or duplicate events.
+  // Keyed on the stable event identity (provider + type + application +
+  // payload) with a bounded TTL matching the signature replay window.
+  const dedupKey = computeSha256(
+    JSON.stringify({ provider, eventType, applicationId: explicitApplicationId, payload }),
+  );
+  if (isDuplicateWebhookEvent(dedupKey)) {
+    return {
+      success: true,
+      provider,
+      eventType,
+      handled: false,
+      details: { resolution: "duplicate_suppressed" },
+    };
+  }
+  markWebhookEventSeen(dedupKey);
+
+  const leverData = parsedPayload.success ? parsedPayload.data.data : undefined;
+  const candidateId =
+    leverData && typeof leverData.candidateId === "string"
+      ? leverData.candidateId
+      : undefined;
+
+  const sourceMetadata: Record<string, unknown> =
+    provider === "greenhouse"
+      ? {
+          action: eventType,
+          hasCandidate:
+            Boolean(payload.payload) &&
+            typeof payload.payload === "object" &&
+            "candidate" in (payload.payload as Record<string, unknown>),
+        }
+      : {
+          event: eventType,
+          ...(candidateId ? { candidateId } : {}),
+          hasData: Boolean(payload.data),
+        };
+
+  const resolved = resolveApplicationForWebhookEvent(
+    payload,
+    explicitApplicationId,
+  );
+
+  if (!resolved) {
+    return {
+      success: true,
+      provider,
+      eventType,
+      handled: false,
+      details: {
+        ...sourceMetadata,
+        ...(explicitApplicationId
+          ? { applicationId: explicitApplicationId }
+          : {}),
+        resolution: "unmatched",
+      },
+    };
+  }
+
+  const normalizedEventType = eventType.toLowerCase();
+  const reason = `ATS webhook event (${provider}): ${eventType}`;
+  const previousState = resolved.application.internalState;
+
+  if (normalizedEventType.includes("interview")) {
+    const updated = transitionApplicationStatus(resolved.userId, {
+      applicationId: resolved.application.id,
+      targetUiStatus: "Interview",
+      reason,
+    });
     return {
       success: true,
       provider,
       eventType,
       handled: true,
       details: {
-        action: eventType,
-        ...(resolvedApplicationId
-          ? { applicationId: resolvedApplicationId }
-          : {}),
-        hasCandidate:
-          Boolean(payload.payload) &&
-          typeof payload.payload === "object" &&
-          "candidate" in (payload.payload as Record<string, unknown>),
+        ...sourceMetadata,
+        applicationId: updated.id,
+        mappedToUiStatus: "Interview",
+        fromState: previousState,
+        toState: "INTERVIEW",
       },
     };
   }
 
-  if (provider === "lever") {
-    const eventType =
-      typeof payload.event === "string" ? payload.event : "unknown";
-    const dataObj =
-      payload.data && typeof payload.data === "object"
-        ? (payload.data as Record<string, unknown>)
-        : null;
-    const candidateId =
-      typeof dataObj?.candidateId === "string"
-        ? dataObj.candidateId
-        : undefined;
+  if (normalizedEventType.includes("reject")) {
+    const updated = transitionApplicationStatus(resolved.userId, {
+      applicationId: resolved.application.id,
+      targetUiStatus: "Rejected",
+      reason,
+    });
     return {
       success: true,
       provider,
       eventType,
       handled: true,
       details: {
-        event: eventType,
-        ...(resolvedApplicationId
-          ? { applicationId: resolvedApplicationId }
-          : {}),
-        ...(candidateId ? { candidateId } : {}),
-        hasData: Boolean(payload.data),
+        ...sourceMetadata,
+        applicationId: updated.id,
+        mappedToUiStatus: "Rejected",
+        fromState: previousState,
+        toState: "REJECTED",
       },
     };
   }
 
+  if (normalizedEventType.includes("assessment")) {
+    appendWebhookOnlyEvent(resolved.application, "ASSESSMENT", reason);
+    return {
+      success: true,
+      provider,
+      eventType,
+      handled: true,
+      details: {
+        ...sourceMetadata,
+        applicationId: resolved.application.id,
+        mappedToUiStatus: null,
+        fromState: previousState,
+        toState: "ASSESSMENT",
+        eventOnly: true,
+      },
+    };
+  }
+
+  appendWebhookOnlyEvent(resolved.application, previousState, reason);
   return {
-    success: false,
+    success: true,
     provider,
-    eventType: "unsupported",
-    handled: false,
+    eventType,
+    handled: true,
+    details: {
+      ...sourceMetadata,
+      applicationId: resolved.application.id,
+      mappedToUiStatus: null,
+      fromState: previousState,
+      toState: previousState,
+      eventOnly: true,
+    },
   };
 };

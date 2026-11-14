@@ -10,8 +10,10 @@ export default defineEnv({
   extends: [analytics],
   clientPrefix: "VITE_",
   client: {
-    VITE_PRODUCT_NAME: z.string(),
-    VITE_SITE_URL: z.url(),
+    // dev defaults so postinstall/wxt prepare works without env files; production builds
+    // enforce real values at runtime in src/config/app.ts (PROD throw)
+    VITE_PRODUCT_NAME: z.string().default("NextJob"),
+    VITE_SITE_URL: z.url().default("http://localhost:3000"),
     VITE_PUBLIC_API_URL: z.url().optional(),
     VITE_DEFAULT_LOCALE: z.string().optional().default("en"),
     VITE_THEME_MODE: z.enum(ThemeMode).optional().default(ThemeMode.SYSTEM),
@@ -38,5 +40,9 @@ export default defineEnv({
   skip:
     (!!import.meta.env.SKIP_ENV_VALIDATION &&
       ["1", "true"].includes(import.meta.env.SKIP_ENV_VALIDATION)) ||
-    ["postinstall", "lint"].includes(import.meta.env.npm_lifecycle_event),
+    ["postinstall", "lint"].includes(
+      // jiti's import.meta.env mock doesn't carry the lifecycle event; fall back to process env
+      (import.meta.env.npm_lifecycle_event ?? process.env.npm_lifecycle_event) ??
+        "",
+    ),
 });

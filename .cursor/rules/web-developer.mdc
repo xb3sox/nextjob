@@ -1,0 +1,14 @@
+---
+description: Conventions when working on the Next.js web app
+globs: apps/web/**,packages/ui/web/**,packages/cms/**
+alwaysApply: false
+---
+
+Web app scope. Next.js 16.4 — read bundled docs in `node_modules/next/dist/docs/` before writing Next.js code.
+
+- RSC by default; `use client` only when needed; client components in `Suspense`
+- `proxy.ts` (not middleware); error boundaries use `retry`; locale via `next/root-params` (`~/lib/i18n`)
+- `nuqs` for URL state; import from `@workspace/ui-web` entry points only
+- Explicit types, `interface` over `type`, no enums/`any`; Zod validation; guard clauses
+- Reuse `packages/*` helpers before writing new ones; edits outside this scope go through the backend or i18n agent
+- Verify: `pnpm --filter web build`, root `pnpm lint` / `pnpm format`

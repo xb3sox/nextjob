@@ -2,12 +2,15 @@ import { Hono } from "hono";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import * as z from "zod";
 
+import { createOrPrepareApplication } from "../applications-service";
+import { getUserStore, resetStoreForTesting } from "../store";
 import { atsWebhookRouter } from "../webhook-router";
 import {
   computeHmacSha256,
   createAtsWebhookSignature,
   normalizeSignature,
   processAtsWebhookEvent,
+  resetWebhookDedupForTesting,
   timingSafeCompare,
   verifyAtsWebhookSignature,
   verifyGreenhouseSignature,
@@ -34,6 +37,7 @@ describe("Inbound Enterprise ATS Webhook Verification (Issue #311)", () => {
   beforeEach(() => {
     process.env.GREENHOUSE_WEBHOOK_SECRET = greenhouseSecret;
     process.env.LEVER_WEBHOOK_SECRET = leverSecret;
+    resetWebhookDedupForTesting();
   });
 
   afterEach(() => {
@@ -211,7 +215,7 @@ describe("Inbound Enterprise ATS Webhook Verification (Issue #311)", () => {
   // --------------------------------------------------------------------------
   describe("Lever Webhook Verification", () => {
     it("verifies valid Lever body-embedded signatures (`secret + triggeredAt`)", () => {
-      const triggeredAt = 1710000000000;
+      const triggeredAt = Date.now();
       const { signature } = createAtsWebhookSignature(
         "lever",
         {},
@@ -239,7 +243,7 @@ describe("Inbound Enterprise ATS Webhook Verification (Issue #311)", () => {
     });
 
     it("rejects tampered Lever signatures in body", () => {
-      const triggeredAt = 1710000000000;
+      const triggeredAt = Date.now();
       const { signature } = createAtsWebhookSignature(
         "lever",
         {},
@@ -263,7 +267,7 @@ describe("Inbound Enterprise ATS Webhook Verification (Issue #311)", () => {
     });
 
     it("rejects Lever webhooks if triggeredAt timestamp is altered", () => {
-      const triggeredAt = 1710000000000;
+      const triggeredAt = Date.now();
       const { signature } = createAtsWebhookSignature(
         "lever",
         {},
@@ -281,6 +285,118 @@ describe("Inbound Enterprise ATS Webhook Verification (Issue #311)", () => {
       expect(
         verifyLeverSignature(JSON.stringify(alteredTimestampBody), {
           parsedBody: alteredTimestampBody,
+          secret: leverSecret,
+        }),
+      ).toBe(false);
+    });
+
+    it("rejects stale Lever timestamps inside the replay window policy (signed but old)", () => {
+      // Correctly signed body from March 2024: signature matches, but the
+      // timestamp is far outside MAX_WEBHOOK_AGE_SECONDS.
+      const triggeredAt = 1710000000000;
+      const { signature } = createAtsWebhookSignature(
+        "lever",
+        {},
+        leverSecret,
+        { triggeredAt },
+      );
+
+      const staleBody: Record<string, unknown> = {
+        event: "candidateStageChange",
+        triggeredAt,
+        signature,
+        data: { candidateId: "cand-001" },
+      };
+
+      expect(
+        verifyLeverSignature(JSON.stringify(staleBody), {
+          parsedBody: staleBody,
+          secret: leverSecret,
+        }),
+      ).toBe(false);
+    });
+
+    it("rejects far-future Lever timestamps (both-direction window)", () => {
+      const triggeredAt = Date.now() + 60 * 60 * 1000; // 1 hour ahead
+      const { signature } = createAtsWebhookSignature(
+        "lever",
+        {},
+        leverSecret,
+        { triggeredAt },
+      );
+
+      const futureBody: Record<string, unknown> = {
+        event: "candidateStageChange",
+        triggeredAt,
+        signature,
+        data: { candidateId: "cand-001" },
+      };
+
+      expect(
+        verifyLeverSignature(JSON.stringify(futureBody), {
+          parsedBody: futureBody,
+          secret: leverSecret,
+        }),
+      ).toBe(false);
+    });
+
+    it("accepts fresh epoch-seconds triggeredAt via ms/s normalization", () => {
+      const triggeredAt = Math.floor(Date.now() / 1000); // epoch seconds
+      const { signature } = createAtsWebhookSignature(
+        "lever",
+        {},
+        leverSecret,
+        { triggeredAt },
+      );
+
+      const secondsBody: Record<string, unknown> = {
+        event: "candidateStageChange",
+        triggeredAt,
+        signature,
+        data: { candidateId: "cand-001" },
+      };
+
+      expect(
+        verifyLeverSignature(JSON.stringify(secondsBody), {
+          parsedBody: secondsBody,
+          secret: leverSecret,
+        }),
+      ).toBe(true);
+    });
+
+    it("rejects non-finite triggeredAt values", () => {
+      const body: Record<string, unknown> = {
+        event: "candidateStageChange",
+        triggeredAt: "not-a-timestamp",
+        signature: "irrelevant",
+        data: { candidateId: "cand-001" },
+      };
+
+      expect(
+        verifyLeverSignature(JSON.stringify(body), {
+          parsedBody: body,
+          secret: leverSecret,
+        }),
+      ).toBe(false);
+    });
+
+    it("rejects replayed stale deliveries even when the raw-body header signature is valid", () => {
+      // Replay defense: a captured header-mode delivery whose body carries an
+      // old `triggeredAt` must be rejected by the freshness pre-check even
+      // though its raw-body HMAC header still validates (regression test for
+      // the header-fallback replay bypass).
+      const triggeredAt = 1710000000000; // March 2024: stale
+      const rawBody = JSON.stringify({
+        event: "candidateStageChange",
+        triggeredAt,
+        data: { candidateId: "cand-001" },
+      });
+      const headerValue = computeHmacSha256(rawBody, leverSecret, "hex");
+
+      expect(
+        verifyLeverSignature(rawBody, {
+          signatureHeader: headerValue,
+          parsedBody: JSON.parse(rawBody) as Record<string, unknown>,
           secret: leverSecret,
         }),
       ).toBe(false);
@@ -318,7 +434,7 @@ describe("Inbound Enterprise ATS Webhook Verification (Issue #311)", () => {
       });
       expect(ghResult.valid).toBe(true);
 
-      const triggeredAt = 1710000000000;
+      const triggeredAt = Date.now();
       const { signature: leverSig } = createAtsWebhookSignature(
         "lever",
         {},
@@ -353,7 +469,9 @@ describe("Inbound Enterprise ATS Webhook Verification (Issue #311)", () => {
       });
       expect(ghResult.success).toBe(true);
       expect(ghResult.eventType).toBe("candidate_hired");
-      expect(ghResult.handled).toBe(true);
+      // No application can be resolved from an unrelated payload: ack only.
+      expect(ghResult.handled).toBe(false);
+      expect(ghResult.details?.resolution).toBe("unmatched");
 
       const leverResult = processAtsWebhookEvent("lever", {
         event: "candidateHired",
@@ -361,7 +479,7 @@ describe("Inbound Enterprise ATS Webhook Verification (Issue #311)", () => {
       });
       expect(leverResult.success).toBe(true);
       expect(leverResult.eventType).toBe("candidateHired");
-      expect(leverResult.handled).toBe(true);
+      expect(leverResult.handled).toBe(false);
     });
   });
 
@@ -394,7 +512,8 @@ describe("Inbound Enterprise ATS Webhook Verification (Issue #311)", () => {
       expect(body.success).toBe(true);
       expect(body.provider).toBe("greenhouse");
       expect(body.eventType).toBe("candidate_stage_change");
-      expect(body.handled).toBe(true);
+      // No resolvable application for this unrelated payload: acknowledged only.
+      expect(body.handled).toBe(false);
     });
 
     it("POST /greenhouse returns 401 Unauthorized on tampered signature", async () => {
@@ -438,7 +557,7 @@ describe("Inbound Enterprise ATS Webhook Verification (Issue #311)", () => {
     });
 
     it("POST /lever returns 200 on valid body-embedded signature", async () => {
-      const triggeredAt = 1715000000000;
+      const triggeredAt = Date.now();
       const { signature } = createAtsWebhookSignature(
         "lever",
         {},
@@ -555,6 +674,237 @@ describe("Inbound Enterprise ATS Webhook Verification (Issue #311)", () => {
         method: "GET",
       });
       expect(protectedRes.status).toBe(401);
+    });
+  });
+
+  // --------------------------------------------------------------------------
+  // Webhook → Application State Mapping
+  // --------------------------------------------------------------------------
+  describe("Webhook to Application State Mapping", () => {
+    const webhookUserId = "user-webhook-001";
+    const webhookJobId = "job-remotive-101";
+
+    const seedApplication = () => {
+      resetStoreForTesting();
+      const { application } = createOrPrepareApplication(webhookUserId, {
+        jobId: webhookJobId,
+        language: "en",
+      });
+      return application;
+    };
+
+    it("transitions a matched application to Interview on an interview-type webhook", () => {
+      const application = seedApplication();
+
+      const result = processAtsWebhookEvent("greenhouse", {
+        action: "candidate_interview_scheduled",
+        applicationId: application.id,
+        payload: { candidate: { id: 42 } },
+      });
+
+      expect(result.success).toBe(true);
+      expect(result.handled).toBe(true);
+      expect(result.details?.applicationId).toBe(application.id);
+      expect(result.details?.mappedToUiStatus).toBe("Interview");
+
+      const store = getUserStore(webhookUserId);
+      const updated = store.applications.find((a) => a.id === application.id);
+      expect(updated?.uiStatus).toBe("Interview");
+      expect(updated?.internalState).toBe("INTERVIEW");
+      expect(updated?.events[0]?.reason).toContain(
+        "ATS webhook event (greenhouse)",
+      );
+    });
+
+    it("transitions a hint-matched application to Rejected on a rejection webhook", () => {
+      const application = seedApplication();
+
+      const result = processAtsWebhookEvent("lever", {
+        event: "candidateRejected",
+        data: {
+          company: "Acme Cloud Systems",
+          position: "Senior Full-Stack Engineer",
+        },
+      });
+
+      expect(result.success).toBe(true);
+      expect(result.handled).toBe(true);
+      expect(result.details?.mappedToUiStatus).toBe("Rejected");
+
+      const store = getUserStore(webhookUserId);
+      const updated = store.applications.find((a) => a.id === application.id);
+      expect(updated?.uiStatus).toBe("Rejected");
+      expect(updated?.internalState).toBe("REJECTED");
+    });
+
+    it("does not resolve applications from title-only or company-only hints", () => {
+      const application = seedApplication();
+
+      // Title-only hint: even a unique title must not resolve without a
+      // matching company hint.
+      const titleOnly = processAtsWebhookEvent("greenhouse", {
+        action: "candidate_rejected",
+        payload: { job: { title: "Senior Full-Stack Engineer" } },
+      });
+      expect(titleOnly.success).toBe(true);
+      expect(titleOnly.handled).toBe(false);
+
+      // Company-only hint: same conservative requirement.
+      const companyOnly = processAtsWebhookEvent("lever", {
+        event: "candidateRejected",
+        data: { company: "Acme Cloud Systems" },
+      });
+      expect(companyOnly.handled).toBe(false);
+
+      const store = getUserStore(webhookUserId);
+      const untouched = store.applications.find((a) => a.id === application.id);
+      expect(untouched?.uiStatus).toBe("Needs Approval");
+    });
+
+    it("appends an ASSESSMENT event only for assessment webhooks without changing status", () => {
+      const application = seedApplication();
+
+      const result = processAtsWebhookEvent("greenhouse", {
+        action: "assessment_completed",
+        applicationId: application.id,
+      });
+
+      expect(result.success).toBe(true);
+      expect(result.handled).toBe(true);
+      expect(result.details?.eventOnly).toBe(true);
+      expect(result.details?.toState).toBe("ASSESSMENT");
+
+      const store = getUserStore(webhookUserId);
+      const updated = store.applications.find((a) => a.id === application.id);
+      expect(updated?.uiStatus).toBe("Needs Approval");
+      expect(updated?.internalState).toBe("READY_FOR_REVIEW");
+      expect(updated?.events[0]?.toState).toBe("ASSESSMENT");
+      expect(updated?.events[0]?.actor).toBe("ats_webhook");
+    });
+
+    it("appends an event only for unknown webhook events without changing status", () => {
+      const application = seedApplication();
+
+      const result = processAtsWebhookEvent("greenhouse", {
+        action: "note_added",
+        applicationId: application.id,
+      });
+
+      expect(result.success).toBe(true);
+      expect(result.handled).toBe(true);
+      expect(result.details?.eventOnly).toBe(true);
+
+      const store = getUserStore(webhookUserId);
+      const updated = store.applications.find((a) => a.id === application.id);
+      expect(updated?.uiStatus).toBe("Needs Approval");
+      expect(updated?.internalState).toBe("READY_FOR_REVIEW");
+      expect(updated?.events[0]?.reason).toContain("note_added");
+    });
+
+    it("never marks an application as Confirmed via webhook", () => {
+      const application = seedApplication();
+
+      const result = processAtsWebhookEvent("greenhouse", {
+        action: "application_confirmed",
+        applicationId: application.id,
+      });
+
+      expect(result.success).toBe(true);
+      expect(result.handled).toBe(true);
+
+      const store = getUserStore(webhookUserId);
+      const updated = store.applications.find((a) => a.id === application.id);
+      expect(updated?.uiStatus).not.toBe("Confirmed");
+      expect(updated?.internalState).toBe("READY_FOR_REVIEW");
+    });
+
+    it("suppresses an identical retried delivery instead of re-firing the transition", () => {
+      const application = seedApplication();
+      const payload = {
+        action: "candidate_stage_change_to_interview",
+        applicationId: application.id,
+      };
+
+      const first = processAtsWebhookEvent("greenhouse", payload);
+      expect(first.handled).toBe(true);
+
+      // Provider retry / in-window replay: same event identity must not
+      // re-run the transition or append a duplicate event.
+      const second = processAtsWebhookEvent("greenhouse", payload);
+      expect(second.success).toBe(true);
+      expect(second.handled).toBe(false);
+      expect(second.details?.resolution).toBe("duplicate_suppressed");
+
+      const store = getUserStore(webhookUserId);
+      const updated = store.applications.find((a) => a.id === application.id);
+      const transitionEvents = updated?.events.filter(
+        (e) => e.toState === "INTERVIEW",
+      );
+      expect(transitionEvents).toHaveLength(1);
+    });
+
+    it("acknowledges unmatched payloads with handled:false without mutating any application", () => {
+      const application = seedApplication();
+
+      const noHints = processAtsWebhookEvent("greenhouse", {
+        action: "candidate_stage_change",
+        payload: { candidate: { id: 1 } },
+      });
+      expect(noHints.handled).toBe(false);
+
+      // Ambiguous: two applications share the same role title, so a title-only
+      // hint cannot be resolved conservatively.
+      createOrPrepareApplication(webhookUserId, {
+        jobId: "job-greenhouse-102",
+        language: "en",
+      });
+      const ambiguous = processAtsWebhookEvent("greenhouse", {
+        action: "candidate_rejected",
+        payload: { job: { title: "Senior Full-Stack Engineer" } },
+      });
+      expect(ambiguous.handled).toBe(false);
+
+      const unknownId = processAtsWebhookEvent("greenhouse", {
+        action: "candidate_rejected",
+        applicationId: "app-does-not-exist",
+      });
+      expect(unknownId.handled).toBe(false);
+
+      const store = getUserStore(webhookUserId);
+      const untouched = store.applications.find((a) => a.id === application.id);
+      expect(untouched?.uiStatus).toBe("Needs Approval");
+    });
+
+    it("end-to-end: signed router webhook transitions the matched application", async () => {
+      const application = seedApplication();
+
+      const payload = JSON.stringify({
+        action: "interview_scheduled",
+        applicationId: application.id,
+        payload: { candidate: { id: 7 } },
+      });
+      const { headerValue } = createAtsWebhookSignature(
+        "greenhouse",
+        payload,
+        greenhouseSecret,
+      );
+
+      const res = await atsWebhookRouter.request("/greenhouse", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Signature: headerValue,
+        },
+        body: payload,
+      });
+
+      expect(res.status).toBe(200);
+      const body = webhookSuccessSchema.parse(await res.json());
+      expect(body.handled).toBe(true);
+
+      const store = getUserStore(webhookUserId);
+      const updated = store.applications.find((a) => a.id === application.id);
+      expect(updated?.uiStatus).toBe("Interview");
     });
   });
 });

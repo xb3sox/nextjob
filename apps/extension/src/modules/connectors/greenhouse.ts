@@ -1,3 +1,15 @@
+import {
+  applyFieldValue,
+  detectFields,
+  isFillExcludedField,
+  isNonFillableElement,
+} from "./detector";
+import {
+  clearSubmissionRecords,
+  getSubmissionRecords,
+  saveSubmissionRecords,
+} from "./submission-store";
+
 import type {
   CandidateProfile,
   ConnectorDetectionResult,
@@ -14,7 +26,7 @@ export interface GreenhouseConnectorOptions {
 
 export interface GreenhouseConnectorInstance {
   detect: (root?: ParentNode) => ConnectorDetectionResult;
-  isDuplicate: (jobId: string, idempotencyKey?: string) => boolean;
+  isDuplicate: (jobId: string, idempotencyKey?: string) => Promise<boolean>;
   fill: (
     root: ParentNode,
     payload: ConnectorFillPayload,
@@ -24,7 +36,7 @@ export interface GreenhouseConnectorInstance {
     idempotencyKey: string,
     submissionHash?: string,
   ) => Promise<SubmissionRecord>;
-  clearHistory: () => void;
+  clearHistory: () => Promise<void>;
 }
 
 const DEFAULT_STORAGE_KEY = "nextjob.submissions.greenhouse";
@@ -43,48 +55,19 @@ const getLabelText = (el: HTMLElement): string => {
   return "";
 };
 
+// Select/Yes-No handling and event dispatch are shared with detector.fillField
+// via applyFieldValue; only the skip-if-unchanged semantics are local here.
 const fillElement = (
   element: HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement,
   value: string,
 ): { success: boolean; skipped?: boolean; error?: string } => {
-  try {
-    if (element.value === value) {
-      return { success: true, skipped: true };
-    }
-
-    if (element instanceof HTMLSelectElement) {
-      let optionFound = false;
-      for (let i = 0; i < element.options.length; i++) {
-        const opt = element.options[i];
-        if (
-          opt &&
-          (opt.value === value ||
-            (value === "1" && /yes|true/i.test(opt.text)) ||
-            (value === "0" && /no|false/i.test(opt.text)))
-        ) {
-          element.selectedIndex = i;
-          optionFound = true;
-          break;
-        }
-      }
-      if (!optionFound) {
-        element.value = value;
-      }
-    } else {
-      element.value = value;
-    }
-
-    element.dispatchEvent(new Event("input", { bubbles: true }));
-    element.dispatchEvent(new Event("change", { bubbles: true }));
-    element.dispatchEvent(new Event("blur", { bubbles: true }));
-
-    return { success: true, skipped: false };
-  } catch (err) {
-    return {
-      success: false,
-      error: err instanceof Error ? err.message : String(err),
-    };
+  if (element.value === value) {
+    return { success: true, skipped: true };
   }
+  const outcome = applyFieldValue(element, value);
+  return outcome.ok
+    ? { success: true, skipped: false }
+    : { success: false, error: outcome.error };
 };
 
 const computeSubmissionHash = async (
@@ -128,6 +111,10 @@ const resolveFieldMappings = (
   );
 
   for (const el of inputs) {
+    if (isNonFillableElement(el)) {
+      continue;
+    }
+
     const id = (el.id || "").toLowerCase();
     const name = (el.name || "").toLowerCase();
     const auto = (el.autocomplete || "").toLowerCase();
@@ -327,46 +314,16 @@ export const createGreenhouseConnector = (
 ): GreenhouseConnectorInstance => {
   const storageKey = options.storageKey ?? DEFAULT_STORAGE_KEY;
   const allowDuplicates = options.allowDuplicates ?? false;
-  const inMemorySubmissions = new Map<string, SubmissionRecord>();
 
-  const getSubmissions = (): SubmissionRecord[] => {
-    try {
-      if (typeof window !== "undefined" && window.localStorage) {
-        const raw = window.localStorage.getItem(storageKey);
-        if (raw) {
-          const parsed = JSON.parse(raw);
-          if (Array.isArray(parsed)) {
-            return parsed as SubmissionRecord[];
-          }
-        }
-      }
-    } catch {
-      // Fallback to in-memory
-    }
-    return Array.from(inMemorySubmissions.values());
-  };
-
-  const saveSubmissions = (records: SubmissionRecord[]): void => {
-    inMemorySubmissions.clear();
-    for (const r of records) {
-      inMemorySubmissions.set(`${r.jobId}:${r.idempotencyKey}`, r);
-    }
-
-    try {
-      if (typeof window !== "undefined" && window.localStorage) {
-        window.localStorage.setItem(storageKey, JSON.stringify(records));
-      }
-    } catch {
-      // Ignore localStorage errors
-    }
-  };
-
-  const isDuplicate = (jobId: string, idempotencyKey?: string): boolean => {
+  const isDuplicate = async (
+    jobId: string,
+    idempotencyKey?: string,
+  ): Promise<boolean> => {
     if (allowDuplicates) {
       return false;
     }
 
-    const records = getSubmissions();
+    const records = await getSubmissionRecords(storageKey);
     return records.some(
       (record) =>
         record.jobId === jobId ||
@@ -390,13 +347,14 @@ export const createGreenhouseConnector = (
         skippedFieldCount: 0,
         fields: [],
         idempotencyKey: payload.idempotencyKey,
+        unfilledRequired: [],
         error: "No Greenhouse application form detected on page",
       };
     }
 
     const targetJobId = payload.jobId || detection.jobId || "unknown-job";
 
-    if (isDuplicate(targetJobId, payload.idempotencyKey)) {
+    if (await isDuplicate(targetJobId, payload.idempotencyKey)) {
       return {
         success: false,
         detected: true,
@@ -406,6 +364,7 @@ export const createGreenhouseConnector = (
         skippedFieldCount: 0,
         fields: [],
         idempotencyKey: payload.idempotencyKey,
+        unfilledRequired: [],
         error: `Application duplicate blocked: job ${targetJobId} has already been submitted`,
       };
     }
@@ -446,6 +405,13 @@ export const createGreenhouseConnector = (
       }
     }
 
+    const unfilledRequired = detectFields(form)
+      .filter(
+        (field) =>
+          field.required && !isFillExcludedField(field) && !field.element.value,
+      )
+      .map((field) => field.name);
+
     const submissionHash = await computeSubmissionHash(
       targetJobId,
       payload.profile.email,
@@ -462,6 +428,7 @@ export const createGreenhouseConnector = (
       fields: filledReports,
       idempotencyKey: payload.idempotencyKey,
       submissionHash,
+      unfilledRequired,
     };
   };
 
@@ -481,22 +448,15 @@ export const createGreenhouseConnector = (
       platform: "greenhouse",
     };
 
-    const records = getSubmissions();
+    const records = await getSubmissionRecords(storageKey);
     records.push(record);
-    saveSubmissions(records);
+    await saveSubmissionRecords(storageKey, records);
 
     return record;
   };
 
-  const clearHistory = (): void => {
-    inMemorySubmissions.clear();
-    try {
-      if (typeof window !== "undefined" && window.localStorage) {
-        window.localStorage.removeItem(storageKey);
-      }
-    } catch {
-      // In-memory fallback handles environment without localStorage
-    }
+  const clearHistory = async (): Promise<void> => {
+    await clearSubmissionRecords(storageKey);
   };
 
   return {

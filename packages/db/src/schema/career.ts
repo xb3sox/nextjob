@@ -551,6 +551,18 @@ export const auditEvent = pgTable(
   (t) => [index("audit_event_userId_idx").on(t.userId)],
 );
 
+export const privacyConsent = pgTable("privacy_consent", {
+  userId: text("user_id")
+    .primaryKey()
+    .references(() => user.id, { onDelete: "cascade" }),
+  dataProcessingConsent: boolean("data_processing_consent")
+    .notNull()
+    .default(true),
+  aiAnalysisConsent: boolean("ai_analysis_consent").notNull().default(true),
+  autoApplyConsent: boolean("auto_apply_consent").notNull().default(false),
+  updatedAt: timestamp("updated_at").notNull().defaultNow(),
+});
+
 export const careerProfileRelations = relations(careerProfile, ({ one }) => ({
   user: one(user, {
     fields: [careerProfile.userId],

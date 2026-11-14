@@ -62,6 +62,11 @@ const menu: Menu = [
                 href: pathsConfig.dashboard.user.settings.security,
                 icon: <Icons.Lock />,
               },
+              {
+                title: "billing",
+                href: pathsConfig.dashboard.user.settings.billing,
+                icon: <Icons.CreditCard />,
+              },
             ],
           },
         ],

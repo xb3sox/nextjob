@@ -1,0 +1,13 @@
+---
+description: Conventions when working on the API, database, and shared packages
+globs: packages/api/**,packages/db/**,packages/auth/**,packages/billing/**,packages/storage/**,packages/shared/**,packages/flags/**,packages/analytics/**,packages/monitoring/**,packages/email/**
+alwaysApply: false
+---
+
+Backend scope: Hono API modules (`packages/api/src/modules/`), Drizzle schema (`packages/db/src/schema/`), Better Auth (`packages/auth/`), billing/storage/shared/flags/analytics/monitoring/email.
+
+- Zod validation everywhere, especially trust boundaries; shared logic lives here, exported from package entry points
+- Explicit types, `interface` over `type`, no enums/`any`; functional, no classes; guard clauses
+- Drizzle schema changes: edit schema, then `pnpm with-env pnpm -F @workspace/db db:generate` and `db:migrate`
+- Verify: `pnpm -F @workspace/api test`, root `pnpm lint`; requires root `.env` + `pnpm with-env` for env-dependent commands
+- Do not edit apps, `packages/i18n`, `packages/ui`, or `packages/cms` — report needed app-level changes instead

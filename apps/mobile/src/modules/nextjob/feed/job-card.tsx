@@ -1,7 +1,9 @@
-import { Image } from "expo-image";
 import { Pressable, View } from "react-native";
 import Svg, { Circle } from "react-native-svg";
+import { useCSSVariable } from "uniwind";
 
+import { useTranslation } from "@workspace/i18n";
+import { InitialsAvatar } from "@workspace/ui-mobile/avatar";
 import { Badge } from "@workspace/ui-mobile/badge";
 import { Text } from "@workspace/ui-mobile/text";
 
@@ -16,7 +18,6 @@ export interface JobFitAnalysis {
 export interface Job {
   id: string;
   company: string;
-  logo: string;
   title: string;
   salary: string;
   location?: string;
@@ -25,12 +26,23 @@ export interface Job {
   fitAnalysis?: JobFitAnalysis;
 }
 
+const WORK_MODES = ["remote", "hybrid", "on-site", "any"] as const;
+
+type WorkMode = (typeof WORK_MODES)[number];
+
+const isWorkMode = (value: string): value is WorkMode =>
+  (WORK_MODES as readonly string[]).includes(value);
+
 interface JobCardProps {
   job: Job;
   onInspectFit?: (job: Job) => void;
 }
 
 function CircularMatchRing({ value }: { value: number }) {
+  const { t } = useTranslation("dashboard");
+  const [ringBorderColor] = useCSSVariable(["--border"]).map((bound) =>
+    bound?.toString(),
+  );
   const size = 54;
   const strokeWidth = 2.5;
   const radius = (size - strokeWidth) / 2;
@@ -42,7 +54,9 @@ function CircularMatchRing({ value }: { value: number }) {
     <View
       style={{ width: size, height: size }}
       className="items-center justify-center"
-      accessibilityLabel={`${clamped}% role match`}
+      accessibilityLabel={t("nextjob.dashboard.matchScoreAccessibility", {
+        score: clamped,
+      })}
     >
       <Svg
         width={size}
@@ -53,7 +67,7 @@ function CircularMatchRing({ value }: { value: number }) {
           cx={size / 2}
           cy={size / 2}
           r={radius}
-          stroke="#e2e8f0"
+          stroke={ringBorderColor}
           strokeWidth={strokeWidth}
           fill="none"
         />
@@ -80,14 +94,16 @@ function CircularMatchRing({ value }: { value: number }) {
 }
 
 export function JobCard({ job, onInspectFit }: JobCardProps) {
+  const { t } = useTranslation("dashboard");
+
   return (
     <View className="bg-card border-border h-[410px] w-full justify-between rounded-3xl border p-6 shadow-lg shadow-black/10">
       <View className="gap-4">
         <View className="flex-row items-start justify-between">
-          <Image
-            source={{ uri: job.logo }}
-            style={{ width: 58, height: 58, borderRadius: 16 }}
-            contentFit="cover"
+          <InitialsAvatar
+            name={job.company}
+            className="size-[58px] rounded-2xl"
+            textClassName="text-lg font-bold"
           />
           <CircularMatchRing value={job.matchScore} />
         </View>
@@ -103,7 +119,11 @@ export function JobCard({ job, onInspectFit }: JobCardProps) {
           {job.workMode ? (
             <View className="mt-1 flex-row gap-2">
               <Badge variant="secondary">
-                <Text className="text-xs capitalize">{job.workMode}</Text>
+                <Text className="text-xs capitalize">
+                  {isWorkMode(job.workMode)
+                    ? t(`nextjob.dashboard.workMode.${job.workMode}`)
+                    : job.workMode}
+                </Text>
               </Badge>
             </View>
           ) : null}
@@ -114,17 +134,20 @@ export function JobCard({ job, onInspectFit }: JobCardProps) {
         {onInspectFit ? (
           <Pressable
             accessibilityRole="button"
+            accessibilityLabel={t("nextjob.dashboard.inspectFit")}
             onPress={() => onInspectFit(job)}
             className="border-border bg-muted/40 items-center rounded-xl border py-2.5"
           >
             <Text className="text-foreground text-xs font-semibold">
-              Inspect 5-Question Fit
+              {t("nextjob.dashboard.inspectFit")}
             </Text>
           </Pressable>
         ) : null}
 
         <View className="border-border flex-row items-center justify-between border-t pt-4">
-          <Text className="text-muted-foreground font-medium">Est. Salary</Text>
+          <Text className="text-muted-foreground font-medium">
+            {t("nextjob.dashboard.estSalary")}
+          </Text>
           <Text
             style={{ fontVariant: ["tabular-nums"] }}
             className="text-lg font-bold"

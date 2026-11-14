@@ -1,11 +1,13 @@
-import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Image } from "expo-image";
-import { useState } from "react";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { FlatList, View } from "react-native";
 
+import { useTranslation } from "@workspace/i18n";
+import { HttpStatusCode } from "@workspace/shared/constants";
+import { InitialsAvatar } from "@workspace/ui-mobile/avatar";
 import { Badge } from "@workspace/ui-mobile/badge";
 import { Button } from "@workspace/ui-mobile/button";
 import { Card, CardContent } from "@workspace/ui-mobile/card";
+import { Spinner } from "@workspace/ui-mobile/spinner";
 import { Text } from "@workspace/ui-mobile/text";
 
 import { api } from "~/lib/api";
@@ -13,7 +15,6 @@ import { api } from "~/lib/api";
 interface ApplicationItem {
   id: string;
   company: string;
-  logo: string;
   title: string;
   status: string;
   date: string;
@@ -55,69 +56,84 @@ function getStatusClasses(status: string): { badge: string; text: string } {
 }
 
 export function ApplicationsList() {
+  const { t } = useTranslation("dashboard");
   const queryClient = useQueryClient();
-  const [busyId, setBusyId] = useState<string | null>(null);
 
-  const { data: applications } = useQuery({
+  const {
+    data: applications,
+    isPending,
+    isError,
+    refetch,
+  } = useQuery({
     queryKey: ["nextjob", "applications", "list"],
     queryFn: async (): Promise<ApplicationItem[]> => {
-      try {
-        const res = await api.nextjob.applications.$get();
-        if (!res.ok) return [];
-        const json = await res.json();
-        return json.applications.map((app) => ({
-          id: app.id,
-          company: app.company,
-          logo: `https://ui-avatars.com/api/?name=${encodeURIComponent(app.company)}&background=0f172a&color=ffffff`,
-          title: app.roleTitle,
-          status: app.uiStatus,
-          date: new Date(app.updatedAt).toLocaleDateString(undefined, {
-            month: "short",
-            day: "numeric",
-          }),
-        }));
-      } catch {
-        return [];
+      const res = await api.nextjob.applications.$get();
+      if (!res.ok) {
+        throw new Error("Failed to load applications");
       }
+      const json = await res.json();
+      return json.applications.map((app) => ({
+        id: app.id,
+        company: app.company,
+        title: app.roleTitle,
+        status: app.uiStatus,
+        date: new Date(app.updatedAt).toLocaleDateString(undefined, {
+          month: "short",
+          day: "numeric",
+        }),
+      }));
     },
-    initialData: [],
   });
 
-  const runApplicationAction = async (
-    applicationId: string,
-    request: () => Promise<Response>,
-  ) => {
-    setBusyId(applicationId);
-    try {
-      const res = await request();
-      if (res.ok) {
-        await Promise.all([
-          queryClient.invalidateQueries({
-            queryKey: ["nextjob", "applications", "list"],
-          }),
-          queryClient.invalidateQueries({
-            queryKey: ["nextjob", "today"],
-          }),
-        ]);
-      }
-    } finally {
-      setBusyId(null);
-    }
+  const onActionSuccess = () => {
+    void queryClient.invalidateQueries({
+      queryKey: ["nextjob", "applications", "list"],
+    });
+    void queryClient.invalidateQueries({
+      queryKey: ["nextjob", "today"],
+    });
   };
 
-  const handleApprove = (applicationId: string) =>
-    runApplicationAction(applicationId, () =>
-      api.nextjob.applications.approve.$post({
+  const approveMutation = useMutation({
+    mutationFn: async (applicationId: string) => {
+      const res = await api.nextjob.applications.approve.$post({
         json: { applicationId },
-      }),
-    );
+      });
+      if (!res.ok) {
+        throw new Error(
+          res.status === HttpStatusCode.PAYMENT_REQUIRED
+            ? t("nextjob.dashboard.paymentRequired")
+            : t("nextjob.dashboard.actionFailed"),
+        );
+      }
+      return res.json();
+    },
+    onSuccess: onActionSuccess,
+  });
 
-  const handleConfirmSubmit = (applicationId: string) =>
-    runApplicationAction(applicationId, () =>
-      api.nextjob.applications.submit.$post({
+  const confirmSubmitMutation = useMutation({
+    mutationFn: async (applicationId: string) => {
+      const res = await api.nextjob.applications.submit.$post({
         json: { applicationId, hasConfirmationSignal: true },
-      }),
-    );
+      });
+      if (!res.ok) {
+        throw new Error(
+          res.status === HttpStatusCode.PAYMENT_REQUIRED
+            ? t("nextjob.dashboard.paymentRequired")
+            : t("nextjob.dashboard.actionFailed"),
+        );
+      }
+      return res.json();
+    },
+    onSuccess: onActionSuccess,
+  });
+
+  const isApproving = (applicationId: string) =>
+    approveMutation.isPending && approveMutation.variables === applicationId;
+
+  const isConfirming = (applicationId: string) =>
+    confirmSubmitMutation.isPending &&
+    confirmSubmitMutation.variables === applicationId;
 
   return (
     <FlatList
@@ -127,31 +143,59 @@ export function ApplicationsList() {
       contentContainerClassName="gap-3.5 py-4 pb-10"
       ListHeaderComponent={
         <View className="mb-1">
-          <Text className="text-2xl font-bold">Applications</Text>
+          <Text className="text-2xl font-bold">
+            {t("nextjob.applications.title")}
+          </Text>
           <Text className="text-muted-foreground">
-            Approval queue & submission receipts
+            {t("nextjob.applications.subtitle")}
           </Text>
         </View>
       }
       ListEmptyComponent={
-        <Card>
-          <CardContent className="items-center py-8">
-            <Text className="font-semibold">No applications yet</Text>
-            <Text className="text-muted-foreground mt-1 text-center text-xs">
-              Stage roles from the job feed to build your approval queue.
-            </Text>
-          </CardContent>
-        </Card>
+        isPending ? (
+          <View className="items-center py-8">
+            <Spinner />
+          </View>
+        ) : isError ? (
+          <Card>
+            <CardContent className="items-center gap-3 py-8">
+              <Text className="font-semibold">
+                {t("nextjob.applications.errorTitle")}
+              </Text>
+              <Text className="text-muted-foreground mt-1 text-center text-xs">
+                {t("nextjob.applications.errorDescription")}
+              </Text>
+              <Button
+                size="sm"
+                variant="outline"
+                onPress={() => void refetch()}
+              >
+                <Text>{t("nextjob.dashboard.retry")}</Text>
+              </Button>
+            </CardContent>
+          </Card>
+        ) : (
+          <Card>
+            <CardContent className="items-center py-8">
+              <Text className="font-semibold">
+                {t("nextjob.applications.emptyTitle")}
+              </Text>
+              <Text className="text-muted-foreground mt-1 text-center text-xs">
+                {t("nextjob.applications.emptyDescription")}
+              </Text>
+            </CardContent>
+          </Card>
+        )
       }
       renderItem={({ item: app }) => {
         const colors = getStatusClasses(app.status);
         return (
           <Card>
             <CardContent className="flex-row items-center gap-4 p-4">
-              <Image
-                source={{ uri: app.logo }}
-                style={{ width: 48, height: 48, borderRadius: 12 }}
-                contentFit="cover"
+              <InitialsAvatar
+                name={app.company}
+                className="size-12 rounded-xl"
+                textClassName="text-base font-bold"
               />
               <View className="flex-1 gap-1">
                 <Text className="text-base font-bold" numberOfLines={1}>
@@ -179,11 +223,13 @@ export function ApplicationsList() {
                   <Button
                     size="sm"
                     className="mt-2 self-start"
-                    disabled={busyId === app.id}
-                    onPress={() => void handleApprove(app.id)}
+                    disabled={isApproving(app.id)}
+                    onPress={() => approveMutation.mutate(app.id)}
                   >
                     <Text>
-                      {busyId === app.id ? "Approving..." : "Approve"}
+                      {isApproving(app.id)
+                        ? t("nextjob.applications.approving")
+                        : t("nextjob.applications.approve")}
                     </Text>
                   </Button>
                 ) : null}
@@ -194,13 +240,13 @@ export function ApplicationsList() {
                     size="sm"
                     variant="outline"
                     className="mt-2 self-start"
-                    disabled={busyId === app.id}
-                    onPress={() => void handleConfirmSubmit(app.id)}
+                    disabled={isConfirming(app.id)}
+                    onPress={() => confirmSubmitMutation.mutate(app.id)}
                   >
                     <Text>
-                      {busyId === app.id
-                        ? "Confirming..."
-                        : "Confirm Submitted"}
+                      {isConfirming(app.id)
+                        ? t("nextjob.applications.confirming")
+                        : t("nextjob.applications.confirmSubmit")}
                     </Text>
                   </Button>
                 ) : null}
