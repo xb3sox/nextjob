@@ -5,6 +5,11 @@ import { preset as analytics } from "@workspace/analytics-extension/env";
 import { envConfig } from "@workspace/shared/constants";
 import { ThemeColor, ThemeMode } from "@workspace/ui";
 
+const isWxtPrepare =
+  typeof process !== "undefined" &&
+  process.argv.includes("prepare") &&
+  process.argv.some((arg) => /(?:^|[\\/])wxt(?:\.[cm]?js)?$/i.test(arg));
+
 export default defineEnv({
   ...envConfig,
   extends: [analytics],
@@ -38,6 +43,7 @@ export default defineEnv({
     VITE_SENTRY_ENVIRONMENT: import.meta.env.VITE_SENTRY_ENVIRONMENT,
   },
   skip:
+    isWxtPrepare ||
     (!!(
       import.meta.env.SKIP_ENV_VALIDATION || process.env.SKIP_ENV_VALIDATION
     ) &&
