@@ -284,7 +284,9 @@ const buildDeterministicOutreachDraft = (params: {
   } = params;
 
   const contactTitle = contactRole ? `${contactRole} ` : "";
-  const targetJob = jobTitle ?? "the open role";
+  const targetJobEn = jobTitle ?? "the open role";
+  const targetJobAr = jobTitle ?? "الوظيفة المفتوحة";
+  const targetJobEs = jobTitle ?? "la posición abierta";
   const targetCompany = company ?? contactCompany ?? "your team";
   const highlight =
     claimHighlight ?? "my recent hands-on engineering experience";
@@ -299,7 +301,7 @@ const buildDeterministicOutreachDraft = (params: {
           : `مرحباً ${contactName}، أتمنى أن تكون بخير.`;
     return [
       opener,
-      `أرى وظيفة ${targetJob} في ${targetCompany} وأعتقد أن خبرتي مؤهلة لها تماماً.`,
+      `أرى ${targetJobAr} في ${targetCompany} وأعتقد أن خبرتي مؤهلة لها تماماً.`,
       `أبرز إنجاز موثق لدي: ${highlight}.`,
       referralCompany === targetCompany
         ? `هل يمكنك إحالتي لهذه الوظيفة؟`
@@ -317,7 +319,7 @@ const buildDeterministicOutreachDraft = (params: {
           : `Hola ${contactName}, espero que estés muy bien.`;
     return [
       opener,
-      `He visto la posición de ${targetJob} en ${targetCompany} y creo que mi experiencia encaja muy bien.`,
+      `He visto ${targetJobEs} en ${targetCompany} y creo que mi experiencia encaja muy bien.`,
       `Un punto destacado verificado de mi trayectoria: ${highlight}.`,
       referralCompany === targetCompany
         ? `¿Podrías recomendarme para esta posición?`
@@ -334,7 +336,7 @@ const buildDeterministicOutreachDraft = (params: {
         : `Hi ${contactName}, I hope you are doing well.`;
   return [
     opener,
-    `I came across the ${targetJob} role at ${targetCompany} and believe I would be a strong fit.`,
+    `I came across ${targetJobEn} at ${targetCompany} and believe I would be a strong fit.`,
     `A verified highlight from my work: ${highlight}.`,
     referralCompany === targetCompany
       ? `Would you be open to referring me for this role?`

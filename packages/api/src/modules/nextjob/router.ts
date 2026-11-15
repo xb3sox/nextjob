@@ -677,14 +677,28 @@ export const nextjobRouter = new Hono()
   .get("/interview/suggestions", (c) => {
     return c.json({ suggestions: suggestStoriesFromClaims(c.var.user.id) });
   })
+  .get("/interview/questions", async (c) => {
+    // Deterministic bank only — unmetered read for page loads; the
+    // rate-limited POST remains the AI-augmented variant.
+    return c.json(
+      await generateQuestionBank(c.var.user.id, {
+        applicationId: c.req.query("applicationId"),
+        useAi: false,
+      }),
+    );
+  })
   .post(
     "/interview/questions",
     enforceUserRateLimit(),
     validate("json", generateInterviewQuestionsPayloadSchema),
     async (c) => {
-      return c.json(
-        await generateQuestionBank(c.var.user.id, c.req.valid("json")),
-      );
+      const payload = c.req.valid("json");
+      // AI augmentation sends verified-claim context to the LLM: require the
+      // processing-consent gate as well as aiAnalysisConsent.
+      if (payload.useAi) {
+        await ensureDataProcessingConsent(c.var.user.id);
+      }
+      return c.json(await generateQuestionBank(c.var.user.id, payload));
     },
   )
   .post(
