@@ -278,3 +278,25 @@ describe("Interview prep: mock sessions", () => {
     ]);
   });
 });
+
+describe("Interview prep: mock session guards", () => {
+  it("404s an unknown applicationId instead of poisoning the session FK", () => {
+    expect(() =>
+      startMockSession(USER_A, {
+        applicationId: "app-does-not-exist",
+        questions: ["Q1"],
+      }),
+    ).toThrowError(
+      expect.objectContaining({ status: HttpStatusCode.NOT_FOUND }),
+    );
+    expect(getUserStore(USER_A).interviewSessions).toHaveLength(0);
+  });
+
+  it("evicts oldest sessions beyond the per-user cap", () => {
+    const store = getUserStore(USER_A);
+    for (let index = 0; index < 55; index += 1) {
+      startMockSession(USER_A, { questions: [`Q${index}`] });
+    }
+    expect(store.interviewSessions.length).toBeLessThanOrEqual(50);
+  });
+});

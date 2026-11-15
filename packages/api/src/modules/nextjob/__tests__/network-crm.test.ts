@@ -665,6 +665,20 @@ describe("Notifications: push devices and preferences", () => {
     expect(getUserStore(USER_A).pushDevices).toHaveLength(1);
 
     const third = registerPushDevice(USER_A, { expoToken: TOKEN_B });
+
+    // Anti-hijack: a globally-unique token already owned by another account
+    // must be rejected, not silently reassigned (victim keeps their device).
+    await expectHttpException(
+      () => registerPushDevice(USER_B, { expoToken: TOKEN_A }),
+      HttpStatusCode.CONFLICT,
+      "error.tokenAlreadyRegistered",
+    );
+    // USER_A keeps both of its own tokens (A + B); USER_B got nothing.
+    expect(getUserStore(USER_A).pushDevices.map((d) => d.userId)).toEqual([
+      USER_A,
+      USER_A,
+    ]);
+    expect(getUserStore(USER_B).pushDevices).toHaveLength(0);
     expect(third.id).not.toBe(first.id);
     expect(getUserStore(USER_A).pushDevices).toHaveLength(2);
   });
