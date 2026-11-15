@@ -2,6 +2,7 @@ import { redirect } from "next/navigation";
 import { Suspense } from "react";
 
 import {
+  hydrateWorkspaceFromPostgres,
   listInterviewStories,
   listMockSessions,
 } from "@workspace/api/nextjob";
@@ -27,6 +28,8 @@ export default async function InterviewPage() {
   if (!session?.user) {
     return redirect(pathsConfig.auth.login);
   }
+
+  await hydrateWorkspaceFromPostgres(session.user.id);
 
   const initialStories = listInterviewStories(session.user.id);
   const initialSessions = listMockSessions(session.user.id);

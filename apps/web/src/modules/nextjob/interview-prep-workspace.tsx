@@ -12,6 +12,7 @@ import {
   AccordionItem,
   AccordionTrigger,
 } from "@workspace/ui-web/accordion";
+import { Alert, AlertDescription } from "@workspace/ui-web/alert";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -22,7 +23,6 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@workspace/ui-web/alert-dialog";
-import { Alert, AlertDescription } from "@workspace/ui-web/alert";
 import { Badge } from "@workspace/ui-web/badge";
 import { BlurFade } from "@workspace/ui-web/blur-fade";
 import { Button } from "@workspace/ui-web/button";
@@ -191,7 +191,10 @@ const getSpeechRecognitionCtor = (): SpeechRecognitionCtor | null => {
   if (typeof window === "undefined") return null;
   const w = window as Window &
     Partial<
-      Record<"SpeechRecognition" | "webkitSpeechRecognition", SpeechRecognitionCtor>
+      Record<
+        "SpeechRecognition" | "webkitSpeechRecognition",
+        SpeechRecognitionCtor
+      >
     >;
   return w.SpeechRecognition ?? w.webkitSpeechRecognition ?? null;
 };
@@ -240,9 +243,12 @@ const getStoryCompleteness = (story: {
   action: string;
   result: string;
 }): number => {
-  const filled = [story.situation, story.task, story.action, story.result].filter(
-    (value) => value.trim().length > 0,
-  ).length;
+  const filled = [
+    story.situation,
+    story.task,
+    story.action,
+    story.result,
+  ].filter((value) => value.trim().length > 0).length;
   return Math.round((filled / 4) * 100);
 };
 
@@ -276,7 +282,7 @@ const RubricMeters = ({
         <Meter key={row.label} value={row.value}>
           <div className="flex items-center justify-between gap-2">
             <MeterLabel className="text-xs">{row.label}</MeterLabel>
-            <span className="text-xs tabular-nums text-foreground">
+            <span className="text-foreground text-xs tabular-nums">
               {`${row.value}`}
             </span>
           </div>
@@ -312,7 +318,9 @@ const StoryCard = ({
       <Card className="flex h-full flex-col">
         <CardHeader className="flex flex-row items-start justify-between gap-2 pb-2">
           <div className="flex min-w-0 flex-col gap-1">
-            <CardTitle className="line-clamp-2 text-sm">{story.title}</CardTitle>
+            <CardTitle className="line-clamp-2 text-sm">
+              {story.title}
+            </CardTitle>
             <CardDescription className="text-[11px] tabular-nums">
               {formatDateTime(story.updatedAt, locale)}
             </CardDescription>
@@ -376,9 +384,13 @@ export const InterviewPrepWorkspace = ({
   const [storyForm, setStoryForm] = useState<StoryFormState>(EMPTY_STORY_FORM);
   const [storyFormError, setStoryFormError] = useState<string | null>(null);
   const [isSavingStory, setIsSavingStory] = useState(false);
-  const [deletingStory, setDeletingStory] = useState<InterviewStory | null>(null);
+  const [deletingStory, setDeletingStory] = useState<InterviewStory | null>(
+    null,
+  );
   const [isDeletingStory, setIsDeletingStory] = useState(false);
-  const [suggestions, setSuggestions] = useState<StorySuggestion[] | null>(null);
+  const [suggestions, setSuggestions] = useState<StorySuggestion[] | null>(
+    null,
+  );
   const [isLoadingSuggestions, setIsLoadingSuggestions] = useState(false);
 
   // Question bank state
@@ -390,9 +402,8 @@ export const InterviewPrepWorkspace = ({
   const [practicedIds, setPracticedIds] = useState<ReadonlySet<string>>(
     () => new Set<string>(),
   );
-  const [activeCategory, setActiveCategory] = useState<QuestionCategory>(
-    "behavioral",
-  );
+  const [activeCategory, setActiveCategory] =
+    useState<QuestionCategory>("behavioral");
 
   // Mock session state
   const [selectedQuestionIds, setSelectedQuestionIds] = useState<
@@ -487,7 +498,6 @@ export const InterviewPrepWorkspace = ({
     };
   }, []);
 
-
   useEffect(() => {
     return () => {
       speechRecognitionRef.current?.abort();
@@ -515,12 +525,10 @@ export const InterviewPrepWorkspace = ({
     // Instance guard: a stale instance's onend/onerror must not orphan a
     // newer recognition session assigned to the shared ref.
     const recognitionInstance = recognition;
-    recognition.onresult = (
-      event: {
-        resultIndex: number;
-        results: ArrayLike<{ isFinal: boolean; 0?: { transcript?: string } }>;
-      },
-    ) => {
+    recognition.onresult = (event: {
+      resultIndex: number;
+      results: ArrayLike<{ isFinal: boolean; 0?: { transcript?: string } }>;
+    }) => {
       let interim = "";
       let finalText = "";
       for (let i = event.resultIndex; i < event.results.length; i += 1) {
@@ -534,7 +542,9 @@ export const InterviewPrepWorkspace = ({
         }
       }
       if (finalText) {
-        setAnswerDraft((prev) => `${prev}${prev ? " " : ""}${finalText.trim()}`);
+        setAnswerDraft(
+          (prev) => `${prev}${prev ? " " : ""}${finalText.trim()}`,
+        );
       }
       setInterimTranscript(interim);
     };
@@ -653,7 +663,10 @@ export const InterviewPrepWorkspace = ({
           const next = prev.filter((item) => item.id !== saved.id);
           return [saved, ...next];
         });
-        track("story_saved", { storyId: saved.id, isEdit: editingStory !== null });
+        track("story_saved", {
+          storyId: saved.id,
+          isEdit: editingStory !== null,
+        });
         setIsStoryDialogOpen(false);
         setStatusBanner(t("nextjob.interview.workspace.storySaved"));
         return null;
@@ -670,15 +683,20 @@ export const InterviewPrepWorkspace = ({
     if (!deletingStory) return;
     setIsDeletingStory(true);
     setErrorBanner(null);
-    fetch(`/api/nextjob/interview/stories/${encodeURIComponent(deletingStory.id)}`, {
-      method: "DELETE",
-    })
+    fetch(
+      `/api/nextjob/interview/stories/${encodeURIComponent(deletingStory.id)}`,
+      {
+        method: "DELETE",
+      },
+    )
       .then(async (res) => {
         if (!res.ok) {
           setErrorBanner(t("nextjob.interview.workspace.deleteFailed"));
           return;
         }
-        setStories((prev) => prev.filter((item) => item.id !== deletingStory.id));
+        setStories((prev) =>
+          prev.filter((item) => item.id !== deletingStory.id),
+        );
         setDeletingStory(null);
         return null;
       })
@@ -761,7 +779,8 @@ export const InterviewPrepWorkspace = ({
   };
 
   const currentQuestionText =
-    activeMock && activeMock.session.answers.length < activeMock.session.questions.length
+    activeMock &&
+    activeMock.session.answers.length < activeMock.session.questions.length
       ? activeMock.session.questions[activeMock.session.answers.length]
       : null;
 
@@ -777,6 +796,7 @@ export const InterviewPrepWorkspace = ({
         sessionId: activeMock.session.id,
         question: currentQuestionText,
         answer: answerDraft.trim(),
+        locale: resolvedLocale,
       }),
     })
       .then(async (res) => {
@@ -805,9 +825,7 @@ export const InterviewPrepWorkspace = ({
   };
 
   const handleNextQuestion = () => {
-    setActiveMock((prev) =>
-      prev ? { ...prev, lastFeedback: null } : prev,
-    );
+    setActiveMock((prev) => (prev ? { ...prev, lastFeedback: null } : prev));
     setAnswerDraft("");
     setInterimTranscript("");
   };
@@ -935,7 +953,10 @@ export const InterviewPrepWorkspace = ({
       )}
 
       {/* STAR Stories */}
-      <section className="flex flex-col gap-3" aria-labelledby="stories-heading">
+      <section
+        className="flex flex-col gap-3"
+        aria-labelledby="stories-heading"
+      >
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex flex-col">
             <h2 id="stories-heading" className="text-base font-semibold">
@@ -1091,9 +1112,7 @@ export const InterviewPrepWorkspace = ({
                       value={category}
                       className="gap-1.5 text-xs"
                     >
-                      <span>
-                        {t(QUESTION_CATEGORY_KEYS[category])}
-                      </span>
+                      <span>{t(QUESTION_CATEGORY_KEYS[category])}</span>
                       <span className="font-mono text-[10px] tabular-nums opacity-75">
                         {categoryCounts[category]}
                       </span>
@@ -1148,8 +1167,7 @@ export const InterviewPrepWorkspace = ({
                         <span
                           className={cn(
                             "text-xs leading-relaxed",
-                            isPracticed &&
-                              "text-muted-foreground line-through",
+                            isPracticed && "text-muted-foreground line-through",
                           )}
                         >
                           {question.text}
@@ -1239,9 +1257,7 @@ export const InterviewPrepWorkspace = ({
                 </span>
                 <Button
                   size="sm"
-                  disabled={
-                    selectedQuestionIds.size === 0 || isStartingSession
-                  }
+                  disabled={selectedQuestionIds.size === 0 || isStartingSession}
                   onClick={handleStartSession}
                 >
                   {isStartingSession && <Spinner data-icon="inline-start" />}
@@ -1306,7 +1322,9 @@ export const InterviewPrepWorkspace = ({
                       id="mock-answer-textarea"
                       value={answerDraft}
                       onChange={(e) => setAnswerDraft(e.target.value)}
-                      placeholder={t("nextjob.interview.mock.answerPlaceholder")}
+                      placeholder={t(
+                        "nextjob.interview.mock.answerPlaceholder",
+                      )}
                       rows={6}
                     />
                     {supportsVoiceInput && (
@@ -1352,7 +1370,9 @@ export const InterviewPrepWorkspace = ({
                       }
                       onClick={handleSubmitAnswer}
                     >
-                      {isSubmittingAnswer && <Spinner data-icon="inline-start" />}
+                      {isSubmittingAnswer && (
+                        <Spinner data-icon="inline-start" />
+                      )}
                       <span>
                         {isSubmittingAnswer
                           ? t("nextjob.interview.mock.submitting")
@@ -1375,7 +1395,7 @@ export const InterviewPrepWorkspace = ({
                         <TraceIcon className="text-primary">
                           <Icons.Brain />
                         </TraceIcon>
-                        <TraceTitle className="overflow-visible whitespace-normal text-xs">
+                        <TraceTitle className="overflow-visible text-xs whitespace-normal">
                           <span className="text-muted-foreground me-1.5 text-[11px] font-semibold uppercase">
                             {t("nextjob.interview.mock.aiFeedbackHeading")}
                           </span>
@@ -1394,7 +1414,9 @@ export const InterviewPrepWorkspace = ({
                     disabled={isCompletingSession}
                     onClick={handleCompleteSession}
                   >
-                    {isCompletingSession && <Spinner data-icon="inline-start" />}
+                    {isCompletingSession && (
+                      <Spinner data-icon="inline-start" />
+                    )}
                     <span>
                       {isCompletingSession
                         ? t("nextjob.interview.mock.finishing")
@@ -1403,7 +1425,11 @@ export const InterviewPrepWorkspace = ({
                   </Button>
                 ) : (
                   activeMock.lastFeedback && (
-                    <Button size="sm" variant="outline" onClick={handleNextQuestion}>
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      onClick={handleNextQuestion}
+                    >
                       <span>{t("nextjob.interview.mock.nextQuestion")}</span>
                       <Icons.ArrowRight
                         data-icon="inline-end"
@@ -1419,7 +1445,10 @@ export const InterviewPrepWorkspace = ({
       </section>
 
       {/* Session History */}
-      <section className="flex flex-col gap-3" aria-labelledby="history-heading">
+      <section
+        className="flex flex-col gap-3"
+        aria-labelledby="history-heading"
+      >
         <div className="flex flex-col">
           <h2 id="history-heading" className="text-base font-semibold">
             {t("nextjob.interview.history.title")}
@@ -1432,7 +1461,9 @@ export const InterviewPrepWorkspace = ({
               <EmptyMedia variant="icon">
                 <Icons.ChartNoAxesGantt />
               </EmptyMedia>
-              <EmptyTitle>{t("nextjob.interview.history.emptyTitle")}</EmptyTitle>
+              <EmptyTitle>
+                {t("nextjob.interview.history.emptyTitle")}
+              </EmptyTitle>
               <EmptyDescription>
                 {t("nextjob.interview.history.emptyDesc")}
               </EmptyDescription>
@@ -1567,9 +1598,14 @@ export const InterviewPrepWorkspace = ({
                 id="story-situation"
                 value={storyForm.situation}
                 onChange={(e) =>
-                  setStoryForm((prev) => ({ ...prev, situation: e.target.value }))
+                  setStoryForm((prev) => ({
+                    ...prev,
+                    situation: e.target.value,
+                  }))
                 }
-                placeholder={t("nextjob.interview.stories.situationPlaceholder")}
+                placeholder={t(
+                  "nextjob.interview.stories.situationPlaceholder",
+                )}
                 rows={3}
               />
             </Field>

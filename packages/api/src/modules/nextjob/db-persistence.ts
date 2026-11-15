@@ -21,6 +21,7 @@ import { HttpException } from "@workspace/shared/utils";
 
 import {
   applicationInternalStateSchema,
+  applicationItemSchema,
   applicationUiStatusSchema,
   tailoredStatementSchema,
 } from "../../schema/nextjob";
@@ -42,6 +43,9 @@ const readStringArray = (value: unknown): string[] =>
   Array.isArray(value)
     ? value.filter((item): item is string => typeof item === "string")
     : [];
+
+const readNullableString = (value: unknown): string | null =>
+  typeof value === "string" ? value : null;
 
 const parseDocLanguage = (locale: string): TailoredDocumentItem["language"] =>
   locale === "ar" || locale === "es" ? locale : "en";
@@ -338,6 +342,18 @@ export const syncUserWorkspaceWithPostgres = async (
 
       // 6. Upsert applications and receipts
       for (const app of store.applications) {
+        const sourceSnapshot: Record<string, unknown> = {
+          company: app.company,
+          roleTitle: app.roleTitle,
+          sourceUrl: app.sourceUrl,
+          approvedPayloadHash: app.approvedPayloadHash,
+          approvedAt: app.approvedAt,
+          approvedByUserId: app.approvedByUserId,
+          uncertaintyReason: app.uncertaintyReason,
+          followUpDueAt: app.followUpDueAt,
+          interviewScheduledAt: app.interviewScheduledAt,
+          offerDetails: app.offerDetails,
+        };
         await tx
           .insert(jobApplication)
           .values({
@@ -347,6 +363,7 @@ export const syncUserWorkspaceWithPostgres = async (
             documentId: app.tailoredDocumentId ?? undefined,
             status: app.uiStatus,
             machineState: app.internalState,
+            sourceSnapshot,
             notes: app.notes ?? undefined,
             submittedAt: app.submittedAt
               ? new Date(app.submittedAt)
@@ -358,7 +375,11 @@ export const syncUserWorkspaceWithPostgres = async (
               documentId: app.tailoredDocumentId ?? undefined,
               status: app.uiStatus,
               machineState: app.internalState,
+              sourceSnapshot,
               notes: app.notes ?? undefined,
+              submittedAt: app.submittedAt
+                ? new Date(app.submittedAt)
+                : undefined,
               updatedAt: new Date(),
             },
           });
@@ -454,26 +475,22 @@ export const syncUserWorkspaceWithPostgres = async (
           );
       }
 
-      // 9. Upsert interview sessions (append-mostly; no deletes)
-      for (const session of store.interviewSessions) {
+      // 9. Mirror interview sessions (deletions / evictions past the cap must
+      // persist so evicted sessions do not resurrect on rehydrate).
+      const dbSessionIds = store.interviewSessions.map((session) => session.id);
+      if (dbSessionIds.length === 0) {
         await tx
-          .insert(interviewSession)
-          .values({
-            id: session.id,
-            userId,
-            applicationId: session.applicationId ?? undefined,
-            jobTitle: session.jobTitle ?? undefined,
-            questions: session.questions,
-            answers: session.answers,
-            rubricScores: session.rubricScores,
-            aiFeedback: session.aiFeedback ?? undefined,
-            completedAt: session.completedAt
-              ? new Date(session.completedAt)
-              : undefined,
-          })
-          .onConflictDoUpdate({
-            target: interviewSession.id,
-            set: {
+          .delete(interviewSession)
+          .where(eq(interviewSession.userId, userId));
+      } else {
+        for (const session of store.interviewSessions) {
+          await tx
+            .insert(interviewSession)
+            .values({
+              id: session.id,
+              userId,
+              applicationId: session.applicationId ?? undefined,
+              jobTitle: session.jobTitle ?? undefined,
               questions: session.questions,
               answers: session.answers,
               rubricScores: session.rubricScores,
@@ -481,8 +498,28 @@ export const syncUserWorkspaceWithPostgres = async (
               completedAt: session.completedAt
                 ? new Date(session.completedAt)
                 : undefined,
-            },
-          });
+            })
+            .onConflictDoUpdate({
+              target: interviewSession.id,
+              set: {
+                questions: session.questions,
+                answers: session.answers,
+                rubricScores: session.rubricScores,
+                aiFeedback: session.aiFeedback ?? undefined,
+                completedAt: session.completedAt
+                  ? new Date(session.completedAt)
+                  : undefined,
+              },
+            });
+        }
+        await tx
+          .delete(interviewSession)
+          .where(
+            and(
+              eq(interviewSession.userId, userId),
+              notInArray(interviewSession.id, dbSessionIds),
+            ),
+          );
       }
 
       // 10. Mirror network contacts (full replace: deletions must persist,
@@ -494,22 +531,11 @@ export const syncUserWorkspaceWithPostgres = async (
           .where(eq(networkContact.userId, userId));
       } else {
         for (const contact of store.contacts) {
-        await tx
-          .insert(networkContact)
-          .values({
-            id: contact.id,
-            userId,
-            name: contact.name,
-            company: contact.company ?? undefined,
-            role: contact.role ?? undefined,
-            email: contact.email ?? undefined,
-            relationship: contact.relationship,
-            notes: contact.notes ?? undefined,
-            linkedApplicationIds: contact.linkedApplicationIds,
-          })
-          .onConflictDoUpdate({
-            target: networkContact.id,
-            set: {
+          await tx
+            .insert(networkContact)
+            .values({
+              id: contact.id,
+              userId,
               name: contact.name,
               company: contact.company ?? undefined,
               role: contact.role ?? undefined,
@@ -517,16 +543,29 @@ export const syncUserWorkspaceWithPostgres = async (
               relationship: contact.relationship,
               notes: contact.notes ?? undefined,
               linkedApplicationIds: contact.linkedApplicationIds,
-              updatedAt: new Date(),
-            },
-          });
+            })
+            .onConflictDoUpdate({
+              target: networkContact.id,
+              set: {
+                name: contact.name,
+                company: contact.company ?? undefined,
+                role: contact.role ?? undefined,
+                email: contact.email ?? undefined,
+                relationship: contact.relationship,
+                notes: contact.notes ?? undefined,
+                linkedApplicationIds: contact.linkedApplicationIds,
+                updatedAt: new Date(),
+              },
+            });
         }
-        await tx.delete(networkContact).where(
-          and(
-            eq(networkContact.userId, userId),
-            notInArray(networkContact.id, dbContactIds),
-          ),
-        );
+        await tx
+          .delete(networkContact)
+          .where(
+            and(
+              eq(networkContact.userId, userId),
+              notInArray(networkContact.id, dbContactIds),
+            ),
+          );
       }
 
       // 11. Mirror referral requests (full replace, same rationale)
@@ -537,25 +576,12 @@ export const syncUserWorkspaceWithPostgres = async (
           .where(eq(referralRequest.userId, userId));
       } else {
         for (const referral of store.referrals) {
-        await tx
-          .insert(referralRequest)
-          .values({
-            id: referral.id,
-            userId,
-            contactId: referral.contactId,
-            applicationId: referral.applicationId ?? undefined,
-            status: referral.status,
-            outreachDraft: referral.outreachDraft ?? undefined,
-            jobTitle: referral.jobTitle ?? undefined,
-            company: referral.company ?? undefined,
-            sentAt: referral.sentAt ? new Date(referral.sentAt) : undefined,
-            respondedAt: referral.respondedAt
-              ? new Date(referral.respondedAt)
-              : undefined,
-          })
-          .onConflictDoUpdate({
-            target: referralRequest.id,
-            set: {
+          await tx
+            .insert(referralRequest)
+            .values({
+              id: referral.id,
+              userId,
+              contactId: referral.contactId,
               applicationId: referral.applicationId ?? undefined,
               status: referral.status,
               outreachDraft: referral.outreachDraft ?? undefined,
@@ -565,20 +591,37 @@ export const syncUserWorkspaceWithPostgres = async (
               respondedAt: referral.respondedAt
                 ? new Date(referral.respondedAt)
                 : undefined,
-              updatedAt: new Date(),
-            },
-          });
+            })
+            .onConflictDoUpdate({
+              target: referralRequest.id,
+              set: {
+                applicationId: referral.applicationId ?? undefined,
+                status: referral.status,
+                outreachDraft: referral.outreachDraft ?? undefined,
+                jobTitle: referral.jobTitle ?? undefined,
+                company: referral.company ?? undefined,
+                sentAt: referral.sentAt ? new Date(referral.sentAt) : undefined,
+                respondedAt: referral.respondedAt
+                  ? new Date(referral.respondedAt)
+                  : undefined,
+                updatedAt: new Date(),
+              },
+            });
         }
-        await tx.delete(referralRequest).where(
-          and(
-            eq(referralRequest.userId, userId),
-            notInArray(referralRequest.id, dbReferralIds),
-          ),
-        );
+        await tx
+          .delete(referralRequest)
+          .where(
+            and(
+              eq(referralRequest.userId, userId),
+              notInArray(referralRequest.id, dbReferralIds),
+            ),
+          );
       }
 
       // 12. Upsert push devices (upsert by unique expoToken keeps one row
-      // per physical device even when the local id regenerates)
+      // per physical device even when the local id regenerates).
+      // Scope the conflict update to matching userId so a stale or racing
+      // write can never reassign another account's token.
       for (const device of store.pushDevices) {
         await tx
           .insert(pushDevice)
@@ -592,10 +635,10 @@ export const syncUserWorkspaceWithPostgres = async (
           .onConflictDoUpdate({
             target: pushDevice.expoToken,
             set: {
-              userId,
               platform: device.platform,
               lastSeenAt: new Date(device.lastSeenAt),
             },
+            setWhere: eq(pushDevice.userId, userId),
           });
       }
 
@@ -882,25 +925,29 @@ export const hydrateWorkspaceFromPostgres = async (
       );
       const job = jobMap.get(row.jobId);
       const dbReceipt = receiptByAppId.get(row.id);
+      const snap = row.sourceSnapshot ?? {};
+      const parsedOffer = applicationItemSchema.shape.offerDetails.safeParse(
+        snap.offerDetails ?? null,
+      );
 
       store.applications.push({
         id: row.id,
         userId,
         jobId: row.jobId,
         tailoredDocumentId: row.documentId ?? null,
-        company: job?.company ?? "Company",
-        roleTitle: job?.title ?? "Role",
-        sourceUrl: job?.sourceUrl ?? "",
+        company: readNullableString(snap.company) ?? job?.company ?? "Company",
+        roleTitle: readNullableString(snap.roleTitle) ?? job?.title ?? "Role",
+        sourceUrl: readNullableString(snap.sourceUrl) ?? job?.sourceUrl ?? "",
         uiStatus: parsedStatus.success ? parsedStatus.data : "Saved",
         internalState: parsedState.success ? parsedState.data : "SAVED",
-        approvedPayloadHash: null,
-        approvedAt: null,
-        approvedByUserId: null,
+        approvedPayloadHash: readNullableString(snap.approvedPayloadHash),
+        approvedAt: readNullableString(snap.approvedAt),
+        approvedByUserId: readNullableString(snap.approvedByUserId),
         submittedAt: row.submittedAt ? row.submittedAt.toISOString() : null,
-        uncertaintyReason: null,
-        followUpDueAt: null,
-        interviewScheduledAt: null,
-        offerDetails: null,
+        uncertaintyReason: readNullableString(snap.uncertaintyReason),
+        followUpDueAt: readNullableString(snap.followUpDueAt),
+        interviewScheduledAt: readNullableString(snap.interviewScheduledAt),
+        offerDetails: parsedOffer.success ? parsedOffer.data : null,
         notes: row.notes ?? null,
         receipt: dbReceipt
           ? {
@@ -1054,16 +1101,9 @@ export const hydrateWorkspaceFromPostgres = async (
     const dbNotif = dbNotificationState[0];
     if (dbNotif) {
       // A PUT that landed pre-hydration already mutated the in-memory state;
-      // clobbering it here would silently revert the saved change (same class
-      // of bug the postgresHydrated guard fixed for saved-job wipes). Only
-      // adopt the DB row when the store still holds the untouched defaults.
-      const isUntouchedDefault =
-        store.notificationState.lastDigestSentAt === null &&
-        store.notificationState.digestEnabled &&
-        store.notificationState.pushEnabled &&
-        store.notificationState.quietHoursStart === "22:00" &&
-        store.notificationState.quietHoursEnd === "07:00";
-      if (isUntouchedDefault) {
+      // clobbering it here would silently revert the saved change. Only adopt
+      // the DB row when in-memory notification state has not been dirtied.
+      if (!store.notificationStateDirty) {
         store.notificationState = {
           userId,
           digestEnabled: dbNotif.digestEnabled,
@@ -1087,6 +1127,31 @@ export const hydrateWorkspaceFromPostgres = async (
       error,
     });
     return { hydratedClaims: 0, hydratedJobs: 0 };
+  }
+};
+
+/**
+ * Checks whether an Expo push token is already registered in PostgreSQL and
+ * returns its owning userId (or null when unregistered / DB inactive).
+ */
+export const findPushTokenOwnerInPostgres = async (
+  expoToken: string,
+): Promise<string | null> => {
+  if (!process.env.DATABASE_URL) {
+    return null;
+  }
+
+  try {
+    const { db } = await import("@workspace/db/server");
+    const rows = await db
+      .select({ userId: pushDevice.userId })
+      .from(pushDevice)
+      .where(eq(pushDevice.expoToken, expoToken))
+      .limit(1);
+    return rows[0]?.userId ?? null;
+  } catch (error) {
+    logger.warn("findPushTokenOwnerInPostgres failed", { error });
+    return null;
   }
 };
 

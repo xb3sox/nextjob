@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 
 import { useTranslation } from "@workspace/i18n";
+import { Alert, AlertDescription } from "@workspace/ui-web/alert";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -13,7 +14,6 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@workspace/ui-web/alert-dialog";
-import { Alert, AlertDescription } from "@workspace/ui-web/alert";
 import { Avatar, AvatarFallback } from "@workspace/ui-web/avatar";
 import { Badge } from "@workspace/ui-web/badge";
 import { Button } from "@workspace/ui-web/button";
@@ -43,11 +43,6 @@ import { Field, FieldGroup, FieldLabel } from "@workspace/ui-web/field";
 import { Icons } from "@workspace/ui-web/icons";
 import { Input } from "@workspace/ui-web/input";
 import {
-  DashboardHeader,
-  DashboardHeaderDescription,
-  DashboardHeaderTitle,
-} from "~/modules/common/layout/dashboard/header";
-import {
   Select,
   SelectContent,
   SelectItem,
@@ -70,9 +65,27 @@ import {
   StepperTrigger,
 } from "@workspace/ui-web/stepper";
 import { Textarea } from "@workspace/ui-web/textarea";
-import { Timeline, TimelineContent, TimelineDate, TimelineDot, TimelineHeader, TimelineItem, TimelineTitle } from "@workspace/ui-web/timeline";
+import {
+  Timeline,
+  TimelineContent,
+  TimelineDate,
+  TimelineDot,
+  TimelineHeader,
+  TimelineItem,
+  TimelineTitle,
+} from "@workspace/ui-web/timeline";
 import { toast } from "@workspace/ui-web/toast";
-import { Tooltip, TooltipContent, TooltipTrigger } from "@workspace/ui-web/tooltip";
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipTrigger,
+} from "@workspace/ui-web/tooltip";
+
+import {
+  DashboardHeader,
+  DashboardHeaderDescription,
+  DashboardHeaderTitle,
+} from "~/modules/common/layout/dashboard/header";
 
 import type {
   networkContactItemSchema,
@@ -120,11 +133,7 @@ const getContactInitials = (name: string): string => {
   return parts.map((part) => part.charAt(0).toUpperCase()).join("");
 };
 
-const REFERRAL_STEP_ORDER: Referral["status"][] = [
-  "draft",
-  "sent",
-  "replied",
-];
+const REFERRAL_STEP_ORDER: Referral["status"][] = ["draft", "sent", "replied"];
 
 interface NetworkWorkspaceProps {
   readonly initialContacts: Contact[];
@@ -160,7 +169,12 @@ export const NetworkWorkspace = ({
   // Contact detail sheet
   const [detailContact, setDetailContact] = useState<Contact | null>(null);
   const [vouchMatches, setVouchMatches] = useState<
-    { claimId: string; claimTitle: string; organization: string | null; matchReason: string }[]
+    {
+      claimId: string;
+      claimTitle: string;
+      organization: string | null;
+      matchReason: string;
+    }[]
   >([]);
   const [isLoadingVouch, setIsLoadingVouch] = useState(false);
   const [referralJobTitle, setReferralJobTitle] = useState("");
@@ -223,9 +237,7 @@ export const NetworkWorkspace = ({
 
   const showBanner = (key: string) => {
     // Callers pass literal keys from this file; cast keeps i18n typing happy.
-    setErrorBanner(
-      t(key as "nextjob.network.workspace.networkError"),
-    );
+    setErrorBanner(t(key as "nextjob.network.workspace.networkError"));
   };
 
   const filteredContacts = useMemo(() => {
@@ -618,10 +630,7 @@ export const NetworkWorkspace = ({
                 referral.status === "accepted" ||
                 referral.status === "declined";
               return (
-                <div
-                  key={referral.id}
-                  className="rounded-lg border p-4"
-                >
+                <div key={referral.id} className="rounded-lg border p-4">
                   <div className="mb-3 flex flex-wrap items-center gap-2">
                     <p className="text-foreground text-sm font-medium">
                       {contact?.name ??
@@ -701,8 +710,17 @@ export const NetworkWorkspace = ({
                         )}
                         <DropdownMenuItem
                           onClick={() => {
+                            const targetContact = contactById.get(
+                              referral.contactId,
+                            );
+                            if (targetContact) {
+                              openDetail(targetContact);
+                            }
                             setActiveReferralId(referral.id);
                             setDraftText(referral.outreachDraft ?? "");
+                            if (!referral.outreachDraft) {
+                              void draftOutreach(referral, draftTone);
+                            }
                           }}
                         >
                           {t("nextjob.network.detail.draftCta")}
@@ -735,7 +753,11 @@ export const NetworkWorkspace = ({
                             <StepperIndicator />
                             <div className="flex flex-col">
                               <StepperTitle>
-                                {t(REFERRAL_STEP_KEYS[step as keyof typeof REFERRAL_STEP_KEYS])}
+                                {t(
+                                  REFERRAL_STEP_KEYS[
+                                    step as keyof typeof REFERRAL_STEP_KEYS
+                                  ],
+                                )}
                               </StepperTitle>
                             </div>
                           </StepperTrigger>
@@ -762,10 +784,7 @@ export const NetworkWorkspace = ({
       </Card>
 
       {/* Add / edit contact dialog */}
-      <Dialog
-        open={isContactDialogOpen}
-        onOpenChange={setIsContactDialogOpen}
-      >
+      <Dialog open={isContactDialogOpen} onOpenChange={setIsContactDialogOpen}>
         <DialogContent>
           <DialogHeader>
             <DialogTitle>
@@ -801,9 +820,7 @@ export const NetworkWorkspace = ({
                 </FieldLabel>
                 <Input
                   id="contact-company"
-                  placeholder={t(
-                    "nextjob.network.contacts.companyPlaceholder",
-                  )}
+                  placeholder={t("nextjob.network.contacts.companyPlaceholder")}
                   value={contactForm.company}
                   onChange={(event) =>
                     setContactForm((previous) => ({
@@ -971,18 +988,18 @@ export const NetworkWorkspace = ({
                         <TooltipTrigger
                           render={
                             <Badge
-                              className="max-w-full cursor-default focus-visible:ring-ring/40 focus-visible:outline-none focus-visible:ring-[3px]"
+                              className="focus-visible:ring-ring/40 max-w-full cursor-default focus-visible:ring-[3px] focus-visible:outline-none"
                               tabIndex={0}
                               aria-label={`${match.claimTitle} — ${match.matchReason}`}
                               variant="secondary"
                             >
-                              <span className="truncate">{match.claimTitle}</span>
+                              <span className="truncate">
+                                {match.claimTitle}
+                              </span>
                             </Badge>
                           }
                         />
-                        <TooltipContent>
-                          {match.matchReason}
-                        </TooltipContent>
+                        <TooltipContent>{match.matchReason}</TooltipContent>
                       </Tooltip>
                     </li>
                   ))}
@@ -1113,7 +1130,7 @@ export const NetworkWorkspace = ({
                   size="sm"
                   variant="outline"
                   onClick={() => {
-                    const target = detailReferrals[0];
+                    const target = activeReferral ?? detailReferrals[0];
                     if (target) void draftOutreach(target, draftTone);
                   }}
                 >
@@ -1133,7 +1150,10 @@ export const NetworkWorkspace = ({
                     value={draftText}
                     onChange={(event) => setDraftText(event.target.value)}
                     onKeyDown={(event) => {
-                      if ((event.metaKey || event.ctrlKey) && event.key === "Enter") {
+                      if (
+                        (event.metaKey || event.ctrlKey) &&
+                        event.key === "Enter"
+                      ) {
                         event.preventDefault();
                         void copyDraft();
                       }
@@ -1177,7 +1197,7 @@ export const NetworkWorkspaceSkeleton = () => {
           {Array.from({ length: 3 }).map((_, index) => (
             <div
               key={index}
-              className="h-28 animate-pulse rounded-lg border bg-muted/40"
+              className="bg-muted/40 h-28 animate-pulse rounded-lg border"
             />
           ))}
         </CardContent>

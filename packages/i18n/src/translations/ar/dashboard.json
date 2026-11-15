@@ -864,6 +864,29 @@
       "daysWaiting_many": "منتظر منذ {{count}} يومًا",
       "daysWaiting_other": "منتظر منذ {{count}} يومًا"
     },
+    "digest": {
+      "email": {
+        "subject": "ملخصك اليومي من NextJob",
+        "preview": "ملخصك اليومي من NextJob",
+        "heading": "ملخصك اليومي من NextJob",
+        "empty": "لا يوجد ما يتطلب انتباهك اليوم. عُد غدًا للاطلاع على الوظائف المطابقة الجديدة.",
+        "newMatchesHeading": "وظائف مطابقة قوية جديدة ({{count}})",
+        "roleAtCompany": "{{role}} في {{company}}",
+        "fitScore": "درجة التوافق: {{score}}/100",
+        "followUpsHeading": "متابعات مستحقة ({{count}})",
+        "waitingDays": "بانتظار الرد منذ {{count}} يومًا من تاريخ التقديم.",
+        "waitingDays_one": "بانتظار الرد منذ يوم واحد من تاريخ التقديم.",
+        "waitingDays_two": "بانتظار الرد منذ يومين من تاريخ التقديم.",
+        "waitingDays_few": "بانتظار الرد منذ {{count}} أيام من تاريخ التقديم.",
+        "waitingDays_many": "بانتظار الرد منذ {{count}} يومًا من تاريخ التقديم.",
+        "waitingDays_other": "بانتظار الرد منذ {{count}} يومًا من تاريخ التقديم.",
+        "followUpFallback": "توجد متابعة مستحقة على طلبك.",
+        "interviewsHeading": "مقابلات قادمة ({{count}})",
+        "scheduledFor": "مجدولة في {{date}}.",
+        "interviewToBeScheduled": "مقابلة بانتظار تحديد الموعد.",
+        "cta": "افتح لوحة التحكم"
+      }
+    },
     "mobile": {
       "tabs": {
         "claims": "الإنجازات",

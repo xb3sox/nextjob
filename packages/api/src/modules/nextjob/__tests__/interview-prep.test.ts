@@ -292,11 +292,64 @@ describe("Interview prep: mock session guards", () => {
     expect(getUserStore(USER_A).interviewSessions).toHaveLength(0);
   });
 
+  it("404s upsertInterviewStory when id does not match an existing story", () => {
+    expect(() =>
+      upsertInterviewStory(USER_A, {
+        id: "story-missing",
+        title: "Missing story",
+        situation: "S",
+        task: "T",
+        action: "A",
+        result: "R",
+        sourceClaimIds: [],
+      }),
+    ).toThrowError(
+      expect.objectContaining({ status: HttpStatusCode.NOT_FOUND }),
+    );
+    expect(listInterviewStories(USER_A)).toHaveLength(0);
+  });
+
   it("evicts oldest sessions beyond the per-user cap", () => {
     const store = getUserStore(USER_A);
     for (let index = 0; index < 55; index += 1) {
       startMockSession(USER_A, { questions: [`Q${index}`] });
     }
     expect(store.interviewSessions.length).toBeLessThanOrEqual(50);
+  });
+
+  it("400s submitMockAnswer on completed sessions or once all questions are answered", async () => {
+    const answeredSession = startMockSession(USER_A, {
+      questions: ["Q1"],
+    });
+    await submitMockAnswer(USER_A, {
+      sessionId: answeredSession.id,
+      question: "Q1",
+      answer: "Concrete outcome with a 25% latency improvement.",
+    });
+
+    await expect(
+      submitMockAnswer(USER_A, {
+        sessionId: answeredSession.id,
+        question: "Q1",
+        answer: "Extra answer past question count.",
+      }),
+    ).rejects.toThrowError(
+      expect.objectContaining({ status: HttpStatusCode.BAD_REQUEST }),
+    );
+
+    const completedSession = startMockSession(USER_A, {
+      questions: ["Q1", "Q2"],
+    });
+    completeMockSession(USER_A, completedSession.id);
+
+    await expect(
+      submitMockAnswer(USER_A, {
+        sessionId: completedSession.id,
+        question: "Q1",
+        answer: "Answer after completion.",
+      }),
+    ).rejects.toThrowError(
+      expect.objectContaining({ status: HttpStatusCode.BAD_REQUEST }),
+    );
   });
 });

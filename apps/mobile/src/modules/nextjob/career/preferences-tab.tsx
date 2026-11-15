@@ -2,8 +2,8 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { View } from "react-native";
 
-import { useTranslation } from "@workspace/i18n";
 import { careerPreferencesSchema } from "@workspace/api/schema";
+import { useTranslation } from "@workspace/i18n";
 import { cn } from "@workspace/ui";
 import { Button } from "@workspace/ui-mobile/button";
 import { Card, CardContent } from "@workspace/ui-mobile/card";
@@ -69,14 +69,12 @@ const buildPayload = (
 export function PreferencesTab() {
   const { t } = useTranslation("dashboard");
   const queryClient = useQueryClient();
-  const [form, setForm] = useState<PreferencesFormState | null>(null);
-  const [loadedPreferences, setLoadedPreferences] =
-    useState<Preferences | null>(null);
+  const [draft, setDraft] = useState<PreferencesFormState | null>(null);
   const [invalidSalary, setInvalidSalary] = useState(false);
 
-  const { isPending, isError, refetch } = useQuery({
+  const { data, isPending, isError, refetch } = useQuery({
     queryKey: ["nextjob", "career", "preferences"],
-    queryFn: async () => {
+    queryFn: async (): Promise<Preferences> => {
       const res = await api.nextjob.career.$get();
       if (!res.ok) {
         throw new Error(t("nextjob.career.preferences.saveFailedError"));
@@ -86,11 +84,13 @@ export function PreferencesTab() {
       if (!parsed.success) {
         throw new Error(t("nextjob.career.preferences.saveFailedError"));
       }
-      setLoadedPreferences(parsed.data);
-      setForm(toFormState(parsed.data));
-      return true;
+      return parsed.data;
     },
   });
+
+  const loadedPreferences = data ?? null;
+  const form =
+    draft ?? (loadedPreferences ? toFormState(loadedPreferences) : null);
 
   const saveMutation = useMutation({
     mutationFn: async () => {
@@ -112,14 +112,14 @@ export function PreferencesTab() {
       return res.json();
     },
     onSuccess: () => {
+      setDraft(null);
       void queryClient.invalidateQueries({
         queryKey: ["nextjob", "career"],
       });
     },
     onError: (error: Error) => {
       setInvalidSalary(
-        error.message ===
-          t("nextjob.career.preferences.invalidSalaryError"),
+        error.message === t("nextjob.career.preferences.invalidSalaryError"),
       );
     },
   });
@@ -138,11 +138,7 @@ export function PreferencesTab() {
         <Text className="text-muted-foreground text-sm">
           {t("nextjob.career.preferences.saveFailedError")}
         </Text>
-        <Button
-          size="sm"
-          variant="outline"
-          onPress={() => void refetch()}
-        >
+        <Button size="sm" variant="outline" onPress={() => void refetch()}>
           <Text>{t("nextjob.career.preferences.retry")}</Text>
         </Button>
       </View>
@@ -150,7 +146,11 @@ export function PreferencesTab() {
   }
 
   const update = (patch: Partial<PreferencesFormState>) =>
-    setForm((previous) => (previous ? { ...previous, ...patch } : previous));
+    setDraft((previous) => {
+      const base =
+        previous ?? (loadedPreferences ? toFormState(loadedPreferences) : null);
+      return base ? { ...base, ...patch } : null;
+    });
 
   return (
     <ScrollView contentContainerClassName="gap-4 pb-6">

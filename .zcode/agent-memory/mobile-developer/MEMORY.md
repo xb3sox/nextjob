@@ -1,2 +1,0 @@
-- [NextJob rebrand & open follow-ups](project-nextjob-rebrand.md) — mobile rebrand landed 2026-11-14; google-services.json + checkout URL still need owner action
-- [Shared working tree cautions](shared-monorepo-working-tree-cautions.md) — no repo-wide git stash; pnpm exec implicit-install pitfall; direct .bin fallback

@@ -1,7 +1,7 @@
 import Constants from "expo-constants";
 import * as Notifications from "expo-notifications";
-import { Platform } from "react-native";
 import { useCallback, useEffect, useState } from "react";
+import { Platform } from "react-native";
 
 import { logger } from "@workspace/shared/logger";
 
@@ -68,12 +68,17 @@ export const usePushToken = () => {
             void (async () => {
               try {
                 const { api } = await import("~/lib/api");
-                await api.nextjob.notifications.register.$post({
+                const res = await api.nextjob.notifications.register.$post({
                   json: {
                     expoToken: data,
                     platform: Platform.OS,
                   },
                 });
+                if (!res.ok) {
+                  throw new Error(
+                    `Push token registration failed: ${res.status}`,
+                  );
+                }
               } catch (error) {
                 logger.warn("Push token registration failed:", error);
                 registeredTokens.delete(data);

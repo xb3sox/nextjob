@@ -582,12 +582,14 @@ export const upsertInterviewStoryPayloadSchema = z.object({
 export const generateInterviewQuestionsPayloadSchema = z.object({
   applicationId: z.string().optional(),
   useAi: z.boolean().default(false),
+  locale: z.enum(["en", "ar", "es"]).optional(),
 });
 
 export const mockInterviewAnswerPayloadSchema = z.object({
   sessionId: z.string().min(1),
   question: z.string().min(1).max(500),
   answer: z.string().min(1).max(8000),
+  locale: z.enum(["en", "ar", "es"]).optional(),
 });
 
 // ---------------------------------------------------------------------------

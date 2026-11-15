@@ -1,50 +1,59 @@
 import * as React from "react";
 import { Heading, Preview, Text } from "react-email";
 
+import { getTranslation } from "@workspace/i18n/server";
+import { getOrigin } from "@workspace/shared/utils";
+
 import { Button } from "./_components/button";
 import { Layout } from "./_components/layout/layout";
 
-import type { EmailTemplate, EmailVariables } from "../types";
+import type { CommonEmailProps, EmailTemplate, EmailVariables } from "../types";
 
-type Props = EmailVariables[typeof EmailTemplate.DAILY_DIGEST];
+type Props = EmailVariables[typeof EmailTemplate.DAILY_DIGEST] &
+  CommonEmailProps;
 
-export const DailyDigest = ({
+export const DailyDigest = async ({
   newMatches,
   followUpsDue,
   upcomingInterviews,
   dashboardUrl,
+  locale,
 }: Props) => {
+  const { t } = await getTranslation({ locale, ns: "dashboard" });
+  const origin = getOrigin(dashboardUrl);
   const hasContent =
     newMatches.length > 0 ||
     followUpsDue.length > 0 ||
     upcomingInterviews.length > 0;
 
   return (
-    <Layout>
-      <Preview>Your NextJob daily digest</Preview>
+    <Layout origin={origin} locale={locale}>
+      <Preview>{t("nextjob.digest.email.preview")}</Preview>
       <Heading className="leading-tight tracking-tight">
-        Your NextJob daily digest
+        {t("nextjob.digest.email.heading")}
       </Heading>
 
-      {!hasContent && (
-        <Text>
-          Nothing needs your attention today. Check back tomorrow for new strong
-          matches.
-        </Text>
-      )}
+      {!hasContent && <Text>{t("nextjob.digest.email.empty")}</Text>}
 
       {newMatches.length > 0 && (
         <>
           <Heading as="h2" className="text-xl">
-            New strong matches ({newMatches.length})
+            {t("nextjob.digest.email.newMatchesHeading", {
+              count: newMatches.length,
+            })}
           </Heading>
           {newMatches.map((match) => (
             <Text key={match.jobId}>
               <strong>
-                {match.title} at {match.company}
+                {t("nextjob.digest.email.roleAtCompany", {
+                  role: match.title,
+                  company: match.company,
+                })}
               </strong>
               <br />
-              Fit score: {match.overallScore}/100
+              {t("nextjob.digest.email.fitScore", {
+                score: match.overallScore,
+              })}
               <br />
               {match.sourceUrl}
             </Text>
@@ -55,17 +64,24 @@ export const DailyDigest = ({
       {followUpsDue.length > 0 && (
         <>
           <Heading as="h2" className="text-xl">
-            Follow-ups due ({followUpsDue.length})
+            {t("nextjob.digest.email.followUpsHeading", {
+              count: followUpsDue.length,
+            })}
           </Heading>
           {followUpsDue.map((followUp) => (
             <Text key={followUp.applicationId}>
               <strong>
-                {followUp.roleTitle} at {followUp.company}
+                {t("nextjob.digest.email.roleAtCompany", {
+                  role: followUp.roleTitle,
+                  company: followUp.company,
+                })}
               </strong>
               <br />
               {followUp.daysWaiting !== null
-                ? `Waiting ${followUp.daysWaiting} day${followUp.daysWaiting === 1 ? "" : "s"} since submission.`
-                : "A follow-up is due on your application."}
+                ? t("nextjob.digest.email.waitingDays", {
+                    count: followUp.daysWaiting,
+                  })
+                : t("nextjob.digest.email.followUpFallback")}
             </Text>
           ))}
         </>
@@ -74,30 +90,41 @@ export const DailyDigest = ({
       {upcomingInterviews.length > 0 && (
         <>
           <Heading as="h2" className="text-xl">
-            Upcoming interviews ({upcomingInterviews.length})
+            {t("nextjob.digest.email.interviewsHeading", {
+              count: upcomingInterviews.length,
+            })}
           </Heading>
           {upcomingInterviews.map((interview) => (
             <Text key={interview.applicationId}>
               <strong>
-                {interview.roleTitle} at {interview.company}
+                {t("nextjob.digest.email.roleAtCompany", {
+                  role: interview.roleTitle,
+                  company: interview.company,
+                })}
               </strong>
               <br />
               {interview.scheduledAt
-                ? `Scheduled for ${interview.scheduledAt}.`
-                : "Interview to be scheduled."}
+                ? t("nextjob.digest.email.scheduledFor", {
+                    date: interview.scheduledAt,
+                  })
+                : t("nextjob.digest.email.interviewToBeScheduled")}
             </Text>
           ))}
         </>
       )}
 
-      <Button href={dashboardUrl}>Open your dashboard</Button>
+      <Button href={dashboardUrl}>{t("nextjob.digest.email.cta")}</Button>
     </Layout>
   );
 };
 
-DailyDigest.subject = "Your NextJob daily digest";
+DailyDigest.subject = async ({ locale }: CommonEmailProps) => {
+  const { t } = await getTranslation({ locale, ns: "dashboard" });
+  return t("nextjob.digest.email.subject");
+};
 
 DailyDigest.PreviewProps = {
+  locale: "en",
   newMatches: [
     {
       jobId: "job-preview-1",

@@ -852,6 +852,26 @@
       "daysWaiting_one": "Esperando {{count}} día",
       "daysWaiting_other": "Esperando {{count}} días"
     },
+    "digest": {
+      "email": {
+        "subject": "Tu resumen diario de NextJob",
+        "preview": "Tu resumen diario de NextJob",
+        "heading": "Tu resumen diario de NextJob",
+        "empty": "Nada requiere tu atención hoy. Vuelve mañana para ver nuevas coincidencias destacadas.",
+        "newMatchesHeading": "Nuevas coincidencias destacadas ({{count}})",
+        "roleAtCompany": "{{role}} en {{company}}",
+        "fitScore": "Puntuación de ajuste: {{score}}/100",
+        "followUpsHeading": "Seguimientos pendientes ({{count}})",
+        "waitingDays": "Esperando {{count}} días desde el envío.",
+        "waitingDays_one": "Esperando {{count}} día desde el envío.",
+        "waitingDays_other": "Esperando {{count}} días desde el envío.",
+        "followUpFallback": "Tienes un seguimiento pendiente en tu postulación.",
+        "interviewsHeading": "Próximas entrevistas ({{count}})",
+        "scheduledFor": "Programada para {{date}}.",
+        "interviewToBeScheduled": "Entrevista por programar.",
+        "cta": "Abrir tu panel"
+      }
+    },
     "mobile": {
       "tabs": {
         "claims": "Logros",

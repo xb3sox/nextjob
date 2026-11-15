@@ -241,17 +241,21 @@ export const upsertInterviewStory = (
     const existing = store.interviewStories.find(
       (story) => story.id === payload.id,
     );
-    if (existing) {
-      assertResourceOwnership(userId, existing.userId, "story");
-      existing.title = payload.title;
-      existing.situation = payload.situation;
-      existing.task = payload.task;
-      existing.action = payload.action;
-      existing.result = payload.result;
-      existing.sourceClaimIds = payload.sourceClaimIds;
-      existing.updatedAt = now;
-      return existing;
+    if (!existing) {
+      throw new HttpException(HttpStatusCode.NOT_FOUND, {
+        code: "error.notFound",
+        message: "Interview story not found.",
+      });
     }
+    assertResourceOwnership(userId, existing.userId, "story");
+    existing.title = payload.title;
+    existing.situation = payload.situation;
+    existing.task = payload.task;
+    existing.action = payload.action;
+    existing.result = payload.result;
+    existing.sourceClaimIds = payload.sourceClaimIds;
+    existing.updatedAt = now;
+    return existing;
   }
 
   const created: InterviewStoryItem = {
@@ -404,7 +408,7 @@ export const generateQuestionBank = async (
         (claim) => claim.verificationStatus === "verified",
       );
       const suggestions = await generateInterviewQuestionSuggestions({
-        locale: "en",
+        locale: payload.locale ?? "en",
         jobTitle:
           job?.title ?? store.preferences.targetRoles[0] ?? "target role",
         jobSkills: job
@@ -460,15 +464,15 @@ export const startMockSession = (
     assertResourceOwnership(userId, application.userId, "application");
   }
 
-  // Cap retained sessions (largest completed sessions drop first) so the
-  // per-user row count stays bounded.
+  // Cap retained sessions (oldest sessions drop first, preserving newest-first order).
   const MAX_SESSIONS_PER_USER = 50;
   if (store.interviewSessions.length >= MAX_SESSIONS_PER_USER) {
     store.interviewSessions.sort(
-      (a, b) => Date.parse(a.createdAt) - Date.parse(b.createdAt),
+      (a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt),
     );
     store.interviewSessions = store.interviewSessions.slice(
-      -Math.floor(MAX_SESSIONS_PER_USER / 2),
+      0,
+      Math.floor(MAX_SESSIONS_PER_USER / 2),
     );
   }
 
@@ -501,6 +505,16 @@ export const submitMockAnswer = async (
   const store = getUserStore(userId);
   const session = findOwnedSession(userId, payload.sessionId);
 
+  if (
+    session.completedAt !== null ||
+    session.answers.length >= session.questions.length
+  ) {
+    throw new HttpException(HttpStatusCode.BAD_REQUEST, {
+      code: "error.badRequest",
+      message: "Mock interview session cannot accept more answers.",
+    });
+  }
+
   session.answers.push({ question: payload.question, answer: payload.answer });
 
   const verifiedClaims = store.claims.filter(
@@ -516,7 +530,7 @@ export const submitMockAnswer = async (
   const consent = await getCandidateConsent(userId);
   if (consent.aiAnalysisConsent && process.env.OPENAI_API_KEY) {
     aiFeedback = await generateInterviewFeedback({
-      locale: "en",
+      locale: payload.locale ?? "en",
       question: payload.question,
       answer: payload.answer,
       claimContext: buildClaimContext(verifiedClaims),

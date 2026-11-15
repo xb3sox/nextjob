@@ -559,6 +559,7 @@ export const updateNotificationPreferences = (
   if (payload.quietHoursEnd !== undefined) {
     state.quietHoursEnd = payload.quietHoursEnd;
   }
+  store.notificationStateDirty = true;
   return state;
 };
 

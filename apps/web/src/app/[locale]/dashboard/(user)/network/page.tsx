@@ -2,6 +2,7 @@ import { redirect } from "next/navigation";
 import { Suspense } from "react";
 
 import {
+  hydrateWorkspaceFromPostgres,
   listContacts,
   listReferrals,
 } from "@workspace/api/nextjob";
@@ -27,6 +28,8 @@ export default async function NetworkPage() {
   if (!session?.user) {
     return redirect(pathsConfig.auth.login);
   }
+
+  await hydrateWorkspaceFromPostgres(session.user.id);
 
   const initialContacts = listContacts(session.user.id);
   const initialReferrals = listReferrals(session.user.id);

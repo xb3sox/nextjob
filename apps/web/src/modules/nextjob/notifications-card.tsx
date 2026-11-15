@@ -12,9 +12,20 @@ import {
   CardHeader,
   CardTitle,
 } from "@workspace/ui-web/card";
-import { Field, FieldDescription, FieldGroup, FieldLabel } from "@workspace/ui-web/field";
+import {
+  Field,
+  FieldDescription,
+  FieldGroup,
+  FieldLabel,
+} from "@workspace/ui-web/field";
 import { Icons } from "@workspace/ui-web/icons";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@workspace/ui-web/select";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@workspace/ui-web/select";
 import { Spinner } from "@workspace/ui-web/spinner";
 import { Switch } from "@workspace/ui-web/switch";
 import { toast } from "@workspace/ui-web/toast";
@@ -96,7 +107,10 @@ export const NotificationsCard = () => {
         <CardDescription>{t("nextjob.notifications.cardDesc")}</CardDescription>
       </CardHeader>
       {isLoading ? (
-        <CardContent className="flex items-center gap-2 text-sm" aria-busy="true">
+        <CardContent
+          className="flex items-center gap-2 text-sm"
+          aria-busy="true"
+        >
           <Spinner className="size-4" />
           <span className="text-muted-foreground">…</span>
         </CardContent>
@@ -106,7 +120,7 @@ export const NotificationsCard = () => {
             <FieldGroup>
               <Field orientation="horizontal">
                 <div className="flex flex-col gap-0.5">
-                  <FieldLabel htmlFor="notif-digest">
+                  <FieldLabel htmlFor="notif-digest-switch">
                     {t("nextjob.notifications.digest")}
                   </FieldLabel>
                   <FieldDescription>
@@ -119,14 +133,16 @@ export const NotificationsCard = () => {
                   id="notif-digest-switch"
                   onCheckedChange={(checked) =>
                     setPrefs((previous) =>
-                      previous ? { ...previous, digestEnabled: checked } : previous,
+                      previous
+                        ? { ...previous, digestEnabled: checked }
+                        : previous,
                     )
                   }
                 />
               </Field>
               <Field orientation="horizontal">
                 <div className="flex flex-col gap-0.5">
-                  <FieldLabel htmlFor="notif-push">
+                  <FieldLabel htmlFor="notif-push-switch">
                     {t("nextjob.notifications.push")}
                   </FieldLabel>
                   <FieldDescription>
@@ -139,7 +155,9 @@ export const NotificationsCard = () => {
                   id="notif-push-switch"
                   onCheckedChange={(checked) =>
                     setPrefs((previous) =>
-                      previous ? { ...previous, pushEnabled: checked } : previous,
+                      previous
+                        ? { ...previous, pushEnabled: checked }
+                        : previous,
                     )
                   }
                 />

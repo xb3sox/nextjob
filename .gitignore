@@ -71,3 +71,9 @@ dist/
 
 # content collections
 .content-collections
+
+# local verification / scratch artifacts
+.expo-export-check/
+apps/mobile/.expo-export-check/
+gui-test-screenshots/
+.zcode/

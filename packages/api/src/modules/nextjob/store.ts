@@ -102,6 +102,11 @@ export interface UserCareerStore {
    */
   automationPaused: boolean;
   /**
+   * Set once `updateNotificationPreferences` mutates `notificationState` in
+   * memory so an overlapping hydration cannot revert the user's change.
+   */
+  notificationStateDirty?: boolean;
+  /**
    * Set once `hydrateWorkspaceFromPostgres` has merged the persisted
    * PostgreSQL state into this store (per process). `requireDurableSync` /
    * sync must hydrate before their first write: a fresh (empty or seeded)

@@ -852,6 +852,26 @@
       "daysWaiting_one": "{{count}} day waiting",
       "daysWaiting_other": "{{count}} days waiting"
     },
+    "digest": {
+      "email": {
+        "subject": "Your NextJob daily digest",
+        "preview": "Your NextJob daily digest",
+        "heading": "Your NextJob daily digest",
+        "empty": "Nothing needs your attention today. Check back tomorrow for new strong matches.",
+        "newMatchesHeading": "New strong matches ({{count}})",
+        "roleAtCompany": "{{role}} at {{company}}",
+        "fitScore": "Fit score: {{score}}/100",
+        "followUpsHeading": "Follow-ups due ({{count}})",
+        "waitingDays": "Waiting {{count}} days since submission.",
+        "waitingDays_one": "Waiting {{count}} day since submission.",
+        "waitingDays_other": "Waiting {{count}} days since submission.",
+        "followUpFallback": "A follow-up is due on your application.",
+        "interviewsHeading": "Upcoming interviews ({{count}})",
+        "scheduledFor": "Scheduled for {{date}}.",
+        "interviewToBeScheduled": "Interview to be scheduled.",
+        "cta": "Open your dashboard"
+      }
+    },
     "mobile": {
       "tabs": {
         "claims": "Claims",

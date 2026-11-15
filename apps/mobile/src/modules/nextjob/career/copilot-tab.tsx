@@ -1,3 +1,4 @@
+import { useQueryClient } from "@tanstack/react-query";
 import { useRef, useState } from "react";
 import { FlatList, Keyboard, View } from "react-native";
 import Markdown from "react-native-marked";
@@ -29,6 +30,7 @@ const CAREER_EXAMPLES = [
 
 export function CopilotTab() {
   const { t } = useTranslation("dashboard");
+  const queryClient = useQueryClient();
   const [input, setInput] = useState("");
   const [isLoading, setIsLoading] = useState(false);
   const [confirmingId, setConfirmingId] = useState<string | null>(null);
@@ -76,7 +78,9 @@ export function CopilotTab() {
           {
             id: createMessageId("error"),
             role: "assistant",
-            text: t("nextjob.mobile.copilot.apiStatus", { status: response.status }),
+            text: t("nextjob.mobile.copilot.apiStatus", {
+              status: response.status,
+            }),
           },
         ]);
       }
@@ -106,13 +110,21 @@ export function CopilotTab() {
             msg.id === messageId ? { ...msg, confirmed: true } : msg,
           ),
         );
+        void queryClient.invalidateQueries({
+          queryKey: ["nextjob", "career", "workspace"],
+        });
+        void queryClient.invalidateQueries({
+          queryKey: ["nextjob", "today"],
+        });
       } else {
         setMessages((prev) => [
           ...prev,
           {
             id: createMessageId("confirm-error"),
             role: "assistant",
-            text: t("nextjob.mobile.copilot.confirmFailed", { status: response.status }),
+            text: t("nextjob.mobile.copilot.confirmFailed", {
+              status: response.status,
+            }),
           },
         ]);
       }
