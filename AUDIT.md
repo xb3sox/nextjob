@@ -58,12 +58,12 @@
 
 **Positioning:** NextJob's trust layer (verified-claims tailoring, human gates, SHA-256 receipts, explainable fit, en/ar/es RTL) is unique in the market. Lead with it. Never add blind auto-submit (AIHawk's failure mode: LinkedIn C&D, ~500 applications → 1 callback reputation).
 
-### P1 — next feature wave
-1. **Interview prep from claims ledger** — STAR stories built from verified claims, spoken mock + scoring, one-way-video (HireVue-style) simulator. Entire stage is missing; widest feature consensus among competitors; nobody has a trustworthy source for stories.
-2. **Networking/referral CRM** — contacts linked to applications, referral-request tracking, AI outreach drafts (en/ar/es); "who can vouch for claim X" from the ledger.
-3. **Scam/ghost-job score on job cards** — trust score + red flags + "verified via ATS API" badge (posting-guard flags already exist as the base).
-4. **Proactive job loop** — daily digest, push alerts, match feed (push notifications currently demo-only).
-5. **Mobile parity** — claims ledger, preferences, exports on mobile; first-in-category WCAG/VPAT statement.
+### P1 — next feature wave → EXECUTED Nov 2026 (see TASKS.md NW-01..08, PROGRESS.md §6)
+1. ~~**Interview prep from claims ledger**~~ → SHIPPED (scoped: STAR stories + question bank + spoken mock scoring with deterministic rubric + consent-gated AI feedback; video simulator deferred).
+2. ~~**Networking/referral CRM**~~ → SHIPPED (contacts, referral pipeline, locale-aware outreach drafts, vouch matches; linked-application tracking included).
+3. ~~**Scam/ghost-job score on job cards**~~ → SHIPPED (computeTrustScore from posting flags/expiry/staleness/salary opacity/source reputation; web + mobile).
+4. ~~**Proactive job loop**~~ → SHIPPED (daily push digest w/ quiet hours, DB-backed cron enumeration, durable send tracking; email template ready; match feed via reminders strip).
+5. ~~**Mobile parity**~~ → SHIPPED (Career hub: claims ledger, import, preferences; consent toggles; push registration; trust badge). WCAG/VPAT statement still open.
 
 ### P2 — monetization + polish
 6. Cloud/headless apply engine (Tsenta-style, $19–99/mo tier) — deferred decision; anti-bot + ToS exposure.
@@ -109,7 +109,7 @@
 **Known remaining (tracked, non-blocking) — added by QT-05 dual-agent review, updated after QT-06:**
 - ~~Sync lacks one wrapping transaction~~ → RESOLVED (QT-06: steps 1-7 wrapped in `db.transaction`; real-DB roundtrip verified)
 - ~~No webhook event-id dedup~~ → RESOLVED (QT-06: 15-min idempotency window, sha256 event key, 1000-entry cap; in-process — share via Redis when scaling)
-- `dataProcessingConsent=false` is settable but not enforced server-side (only aiAnalysis/autoApply are gated) — enforce or reject before launch
+- ~~`dataProcessingConsent=false` is settable but not enforced server-side~~ → RESOLVED (Nov 2026 NW-06: `ensureDataProcessingConsent` 403 gate on all processing endpoints incl. new AI paths; consent-enforcement.test.ts)
 - Consent memory cache is per-process: multi-instance deployments need Redis or per-request DB reads (single-instance correct today)
 
 **Final verification after fixes:** `pnpm test` 338/338 (shared 63, auth 30, billing 104, api 141) · `tsc --noEmit` clean on web/mobile/extension/api · `pnpm lint` 0/0 · `pnpm build` 5/5 · extension chrome-mv3 build OK · GUI re-verify: 4/4 PASS (screenshots in `gui-test-screenshots/`)

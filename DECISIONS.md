@@ -40,3 +40,15 @@ We are integrating the existing `xb3sox/nextjob` repository implementation into 
 - **Consent (GDPR)**: persisted in `privacy_consent` (migration 0017). Reads fail **closed** (unreadable persisted state ⇒ all features denied, never permissive defaults); writes fail **closed** (503 on un-durable write); upsert merges field-level so concurrent partial updates cannot lose a revocation.
 - **Webhooks**: signature freshness (±15 min) enforced on every acceptance path whenever a body carries `triggeredAt`; deliveries deduplicated in-process (sha256 event key, 15-min TTL, 1000-entry cap).
 - **Rationale**: eliminates the data-loss failure mode and compliance regressions without rewriting the store layer; full Postgres-first read inversion stays optional future work. In-process rate limiting/dedup/consent-cache require Redis (or per-request reads) before horizontal scaling.
+
+---
+
+## D-05: Component Sourcing & UI Registry Policy (P1 Wave, Nov 2026)
+
+- **Decision**: `@workspace/ui-web` vendored shadcn **base-vega** (Base UI) primitives remain the only source of truth for basic controls. External registries are **selective, vendored-on-arrival** (copy-paste, restyled to house tokens, provenance comment) — never runtime dependencies.
+- **License verification (required before vendoring)**: shadcn/ui official registry MIT ("Open Source. Free forever."); coss UI MIT (Base UI-native, powers Cal.com); Magic UI open components MIT (Pro tier is paid templates only); bundui MIT free tier (reference-only for stat-card layouts); **Aceternity UI rejected** (no formal OSS license, redistribution prohibited); **Tailark skipped** (pricing-gated, license unclear).
+- **What was vendored**: official base style `alert-dialog`, `kbd`; coss `meter`, `combobox`, `number-field` (light, Base UI match); Magic UI `dot-pattern` (Math.random replaced with a seeded mulberry32 for React Compiler purity + SSR stability). coss `composer` rejected — its editor stack pulled ~60 KB of rich-text machinery for two plain-text inputs.
+- **Hand-built instead of registry**: `stepper` and `timeline` — no base-style registry item existed; built as RTL-logical composites (`ms-/me-/start-/end-` only, verified against the vendored physically-sided sheet pattern).
+- **Systemic RTL fix**: Base UI `DirectionProvider` added at the web root wired to locale direction — arrow-key order, popover anchoring, and select navigation now follow `dir` app-wide. Sheets keep the manual `side={isArabic ? "left" : "right"}` flip (vendored sheet is physically sided) until a logical-side refactor lands.
+- **Rejected accents**: number-ticker (count-up gamifies rubric verdicts — scores must read as recorded, `font-mono tabular-nums` instead), radar chart for 3 rubric dimensions (renders a triangle, area distorts — Meter rows chosen), BorderBeam stays restricted to the single hero artifact per PT-01.
+- **Rationale**: satisfies the "best free component per surface" mandate without introducing a second primitive system or theming dialect; every external add has a named consumer and recorded license.

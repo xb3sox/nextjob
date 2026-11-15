@@ -129,3 +129,18 @@ Documented-not-fixed (pre-existing / infra-level, tracked in AUDIT.md §4): sync
 - **Conventions/nits**: freshness doc comment corrected (Lever payloads only; Greenhouse header-only bodies remain unenforceable), duplicated step comment renumbered, second consent-gate test added (tailoring LLM path denies on revoked consent).
 - **Independent verification**: verifier agent re-read all fixed code paths and concluded **ALL FIXES VERIFIED** (replay bypass dead — pre-check precedes both schemes; dedup keys collision-free across users/events; tx uses `tx` everywhere with hydrate outside; consent ordering is the safe one; no store serialization leaks). One residual 🟡 found was fixed immediately (hydrate-failure abort above).
 - **Verification**: API suite **152/152** · 4/4 suites · tsc clean · lint 0/0 · build 5/5.
+
+---
+
+## 6. P1 Competitive Wave (Nov 2026 — Interview Prep, Networking CRM, Trust Score, Proactive Loop, Mobile Parity — `VERIFIED`)
+
+- **Interview Prep** (`interview-service.ts`): STAR stories with suggestions derived from verified metrics-bearing claims; deterministic behavioral + job-derived question bank; turn-based mock coach with deterministic rubric (STAR completeness, specificity against verified claims, structure) and consent-gated AI feedback with zero-fabrication prompts.
+- **Networking CRM** (`network-service.ts`): contacts, referral pipeline (draft→sent→replied→accepted/declined terminal fork), locale-aware outreach drafts (deterministic-first, AI-refined only with consent), vouch matches from verified claim orgs.
+- **Trust score** (`computeTrustScore`): posting-tampering flags, expiry, staleness, salary opacity, unknown source → trusted/review/flagged + reasons on every job fit; rendered on web job cards + fit sheets and mobile job cards.
+- **Proactive loop** (`digest-service.ts`): daily push digest (new strong matches, follow-ups due, upcoming interviews) with overnight-safe quiet hours; production-correct DB-backed candidate enumeration + durable `lastDigestSentAt`; en/ar/es email template exported; bearer-guarded cron route + `vercel.json` (0 8 * * *).
+- **Consent enforcement** (`ensureDataProcessingConsent`): GDPR Article 6 gate on every processing endpoint incl. new AI paths — §4 launch blocker closed; erasure + export extended to all 6 new tables.
+- **Web**: Interview Prep + Networking pages, trust badge/cards, always-visible reminders strip, notification preferences (digest/push/overnight quiet hours), DirectionProvider at root (systemic RTL keyboard-nav fix), 8 new vendored base-vega primitives (stepper/timeline/alert-dialog/kbd/meter/combobox/number-field/dot-pattern — composer rejected: 60 KB rich-text stack), i18n en/ar/es lockstep (723 keys).
+- **Mobile**: Career hub (Copilot/Claims/Import/Preferences segmented tabs — 5-tab nav preserved), claims verify/reject via bottom-sheet, preferences editor (full-schema PUT), push token auto-registration, consent card (optimistic-then-revert), trust badge on job cards.
+- **Component sourcing (license-verified)**: shadcn/ui official (MIT), coss UI Composer/Meter/Combobox/NumberField (MIT, Base UI-native — light items vendored), Magic UI DotPattern (MIT); Aceternity rejected (no OSS license), Tailark skipped (pricing-gated), bundui reference-only. See DECISIONS.md D-05.
+- **Independent code review**: REQUEST-CHANGES verdict → all 4 P1s fixed (GDPR erasure/export coverage, contact/referral deletion persistence, draft durability, cold-lambda digest enumeration) + 8 P2/P3s; re-gated.
+- **Final verification**: `pnpm test` 4/4 suites (api 205/205), `tsc --noEmit` clean ×4 (web/mobile/extension/api), `pnpm lint` 0/0, `pnpm build` 5/5, extension chrome zip OK, migration 0018 applied to dev DB.
