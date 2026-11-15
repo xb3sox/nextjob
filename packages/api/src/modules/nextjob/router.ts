@@ -730,6 +730,8 @@ export const nextjobRouter = new Hono()
     "/network/contacts",
     validate("json", upsertNetworkContactPayloadSchema),
     async (c) => {
+      // Contacts hold third-party PII: processing consent required.
+      await ensureDataProcessingConsent(c.var.user.id);
       const result = upsertContact(c.var.user.id, c.req.valid("json"));
       await requireDurableSync(c.var.user.id);
       return c.json(result);
@@ -752,6 +754,7 @@ export const nextjobRouter = new Hono()
     "/network/referrals",
     validate("json", createReferralRequestPayloadSchema),
     async (c) => {
+      await ensureDataProcessingConsent(c.var.user.id);
       const result = createReferralRequest(c.var.user.id, c.req.valid("json"));
       await requireDurableSync(c.var.user.id);
       return c.json(result);
@@ -772,9 +775,13 @@ export const nextjobRouter = new Hono()
     validate("json", generateOutreachDraftPayloadSchema),
     async (c) => {
       await ensureDataProcessingConsent(c.var.user.id);
-      return c.json(
-        await generateOutreachDraft(c.var.user.id, c.req.valid("json")),
+      const result = await generateOutreachDraft(
+        c.var.user.id,
+        c.req.valid("json"),
       );
+      // generateOutreachDraft writes referral.outreachDraft — durable sync.
+      await requireDurableSync(c.var.user.id);
+      return c.json(result);
     },
   )
   // -------------------------------------------------------------------------
@@ -784,6 +791,7 @@ export const nextjobRouter = new Hono()
     "/notifications/register",
     validate("json", registerPushDevicePayloadSchema),
     async (c) => {
+      await ensureDataProcessingConsent(c.var.user.id);
       const result = registerPushDevice(c.var.user.id, c.req.valid("json"));
       await requireDurableSync(c.var.user.id);
       return c.json(result);

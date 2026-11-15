@@ -52,12 +52,22 @@ describe("GDPR Privacy & Data Subject Rights (SEC-04)", () => {
     expect(result.clearedCollections).toContain("jobApplications");
     expect(result.clearedCollections).toContain("tailoredDocuments");
     expect(result.clearedCollections).toContain("submissionReceipts");
+    // P1-wave entities must also be reported as cleared.
+    expect(result.clearedCollections).toContain("interviewStories");
+    expect(result.clearedCollections).toContain("networkContacts");
+    expect(result.clearedCollections).toContain("pushDevices");
 
     // Re-accessing store yields a fresh default profile, not the previous mutated state
     const storeAfter = getUserStore(userId);
     expect(
       storeAfter.claims.some((c) => c.id === "claim-custom-to-erase"),
     ).toBe(false);
+
+    // New-entity data does not survive erasure.
+    expect(storeAfter.interviewStories).toHaveLength(0);
+    expect(storeAfter.contacts).toHaveLength(0);
+    expect(storeAfter.referrals).toHaveLength(0);
+    expect(storeAfter.pushDevices).toHaveLength(0);
   });
 
   it("records and updates candidate consent preferences", async () => {

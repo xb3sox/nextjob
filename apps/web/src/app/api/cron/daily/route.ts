@@ -1,3 +1,5 @@
+import { timingSafeEqual } from "node:crypto";
+
 import { runDailyDigest } from "@workspace/api/nextjob";
 import { HttpStatusCode } from "@workspace/shared/constants";
 import { HttpException } from "@workspace/shared/utils";
@@ -18,7 +20,12 @@ export async function GET(request: Request) {
     });
   }
   const authorization = request.headers.get("authorization");
-  if (authorization !== `Bearer ${CRON_SECRET}`) {
+  const expected = `Bearer ${CRON_SECRET}`;
+  const authorized =
+    authorization !== null &&
+    authorization.length === expected.length &&
+    timingSafeEqual(Buffer.from(authorization), Buffer.from(expected));
+  if (!authorized) {
     throw new HttpException(HttpStatusCode.UNAUTHORIZED, {
       code: "error.unauthorized",
       message: "Invalid cron credentials.",

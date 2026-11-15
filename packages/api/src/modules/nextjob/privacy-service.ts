@@ -8,9 +8,15 @@ import {
   careerPreference,
   careerProfile,
   careerRevision,
+  interviewSession,
+  interviewStory,
   jobApplication,
   matchEvaluation,
+  networkContact,
+  notificationState,
   privacyConsent,
+  pushDevice,
+  referralRequest,
   reusableAnswer,
   savedJob,
   submissionReceiptTable,
@@ -51,6 +57,11 @@ export interface GdprExportBundle {
   tailoredDocuments: UserCareerStore["tailoredDocuments"];
   applications: UserCareerStore["applications"];
   receipts: UserCareerStore["receipts"];
+  interviewStories: UserCareerStore["interviewStories"];
+  interviewSessions: UserCareerStore["interviewSessions"];
+  contacts: UserCareerStore["contacts"];
+  referrals: UserCareerStore["referrals"];
+  notificationState: UserCareerStore["notificationState"];
 }
 
 export interface ErasureResult {
@@ -95,7 +106,11 @@ export const exportCandidateData = (userId: string): GdprExportBundle => {
     store.reusableAnswers.length +
     store.tailoredDocuments.length +
     store.applications.length +
-    store.receipts.length;
+    store.receipts.length +
+    store.interviewStories.length +
+    store.interviewSessions.length +
+    store.contacts.length +
+    store.referrals.length;
 
   const rawPayload = JSON.stringify({
     profile: store.profile,
@@ -107,6 +122,11 @@ export const exportCandidateData = (userId: string): GdprExportBundle => {
     tailoredDocuments: store.tailoredDocuments,
     applications: store.applications,
     receipts: store.receipts,
+    interviewStories: store.interviewStories,
+    interviewSessions: store.interviewSessions,
+    contacts: store.contacts,
+    referrals: store.referrals,
+    notificationState: store.notificationState,
   });
 
   const sha256Checksum = computeSha256(rawPayload);
@@ -129,6 +149,11 @@ export const exportCandidateData = (userId: string): GdprExportBundle => {
     tailoredDocuments: store.tailoredDocuments,
     applications: store.applications,
     receipts: store.receipts,
+    interviewStories: store.interviewStories,
+    interviewSessions: store.interviewSessions,
+    contacts: store.contacts,
+    referrals: store.referrals,
+    notificationState: store.notificationState,
   };
 };
 
@@ -190,6 +215,22 @@ export const eraseCandidateData = async (
         await tx
           .delete(privacyConsent)
           .where(eq(privacyConsent.userId, userId));
+        await tx
+          .delete(interviewStory)
+          .where(eq(interviewStory.userId, userId));
+        await tx
+          .delete(interviewSession)
+          .where(eq(interviewSession.userId, userId));
+        await tx
+          .delete(referralRequest)
+          .where(eq(referralRequest.userId, userId));
+        await tx
+          .delete(networkContact)
+          .where(eq(networkContact.userId, userId));
+        await tx.delete(pushDevice).where(eq(pushDevice.userId, userId));
+        await tx
+          .delete(notificationState)
+          .where(eq(notificationState.userId, userId));
       });
       dbRecordsRemoved = true;
     } catch (error) {
@@ -226,6 +267,12 @@ export const eraseCandidateData = async (
       "jobApplications",
       "approvalCheckpoints",
       "auditEvents",
+      "interviewStories",
+      "interviewSessions",
+      "networkContacts",
+      "referralRequests",
+      "pushDevices",
+      "notificationState",
     ],
     dbRecordsRemoved,
   };

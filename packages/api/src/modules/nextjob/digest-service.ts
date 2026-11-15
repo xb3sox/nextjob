@@ -341,18 +341,166 @@ export const sendDigestEmail = async (
 /**
  * Server-to-server daily digest tick over the push channel. Email delivery
  * stays a separate exported function (`sendDigestEmail`) because the
- * in-memory career store has no user email address; a human wires the email
- * path to cron + the durable user table later.
+ * in-memory career store has no user email address; the cron route can wire
+ * it to the durable user table later.
+ *
+ * Production-correct: eligible users are enumerated from PostgreSQL
+ * (`notification_state` x `push_device`) so a fresh serverless invocation
+ * still sees every opted-in candidate — the in-process store map would be
+ * empty on a cold lambda. Each store is hydrated before the digest is built
+ * and `lastDigestSentAt` is persisted immediately after a successful send.
+ * Without `DATABASE_URL` (in-memory dev/test), the process store map is the
+ * enumeration source instead.
  *
  * Per user, in order:
  * 1. Skip unless `digestEnabled` AND `pushEnabled` with at least one device.
  * 2. Skip unless `dataProcessingConsent` (GDPR consent gate).
  * 3. Skip inside quiet hours (overnight-safe UTC window).
  * 4. Skip when the digest has no content (never send an empty push).
- * 5. Push and record `lastDigestSentAt` on success.
+ * 5. Push and record `lastDigestSentAt` on success (durable when DB-backed).
  */
+interface DigestCandidate {
+  userId: string;
+  devices: string[];
+}
+
+/** Materializes a user store without throwing on an unauthenticated id. */
+const storeFor = (userId: string): UserCareerStore | undefined => {
+  try {
+    return getUserStore(userId);
+  } catch {
+    return undefined;
+  }
+};
+
+const listDigestCandidatesFromDatabase = async (): Promise<
+  DigestCandidate[]
+> => {
+  const { db } = await import("@workspace/db/server");
+  const { notificationState, pushDevice } = await import("@workspace/db/schema");
+  const { and, eq } = await import("@workspace/db");
+
+  const states = await db
+    .select()
+    .from(notificationState)
+    .where(
+      and(
+        eq(notificationState.digestEnabled, true),
+        eq(notificationState.pushEnabled, true),
+      ),
+    );
+
+  const candidates: DigestCandidate[] = [];
+  for (const state of states) {
+    const devices = await db
+      .select()
+      .from(pushDevice)
+      .where(eq(pushDevice.userId, state.userId));
+    if (devices.length === 0) {
+      continue;
+    }
+    candidates.push({
+      userId: state.userId,
+      devices: devices.map((device) => device.expoToken),
+    });
+  }
+  return candidates;
+};
+
+const persistLastDigestSentAt = async (
+  userId: string,
+  sentAt: string,
+): Promise<void> => {
+  if (!process.env.DATABASE_URL) {
+    return;
+  }
+  try {
+    const { db } = await import("@workspace/db/server");
+    const { notificationState } = await import("@workspace/db/schema");
+    const { eq } = await import("@workspace/db");
+    await db
+      .update(notificationState)
+      .set({ lastDigestSentAt: new Date(sentAt), updatedAt: new Date() })
+      .where(eq(notificationState.userId, userId));
+  } catch (error) {
+    logger.warn("Failed to persist lastDigestSentAt", { userId, error });
+  }
+};
+
 export const runDailyDigest = async (): Promise<DailyDigestRunResult> => {
   const result: DailyDigestRunResult = { sent: 0, skipped: 0, errors: 0 };
+
+  // Enumeration: durable rows when available, process stores otherwise.
+  let candidates: DigestCandidate[] = [];
+  let durableEnumeration = false;
+  if (process.env.DATABASE_URL) {
+    try {
+      candidates = await listDigestCandidatesFromDatabase();
+      durableEnumeration = true;
+    } catch (error) {
+      logger.error("Digest candidate enumeration from PostgreSQL failed", {
+        error,
+      });
+    }
+  }
+
+  if (durableEnumeration) {
+    for (const candidate of candidates) {
+      const store = storeFor(candidate.userId);
+      if (store) {
+        // Digest reads live job/application state: hydrate the cold store
+        // from PostgreSQL before evaluating content windows.
+        if (!store.postgresHydrated) {
+          const { hydrateWorkspaceFromPostgres } = await import(
+            "./db-persistence"
+          );
+          await hydrateWorkspaceFromPostgres(candidate.userId);
+        }
+      }
+
+      const consent = await getCandidateConsent(candidate.userId);
+      if (!consent.dataProcessingConsent) {
+        result.skipped += 1;
+        continue;
+      }
+
+      const now = new Date();
+      const notification = store?.notificationState;
+      const quietStart = notification?.quietHoursStart ?? "22:00";
+      const quietEnd = notification?.quietHoursEnd ?? "07:00";
+      if (isWithinQuietHours(formatUtcHm(now), quietStart, quietEnd)) {
+        result.skipped += 1;
+        continue;
+      }
+
+      const digest = buildDigestForUser(candidate.userId);
+      if (!digest.hasContent) {
+        result.skipped += 1;
+        continue;
+      }
+
+      const body = `${digest.newMatches.length} new strong matches, ${digest.followUpsDue.length} follow-ups due`;
+      const delivered = await sendExpoPush(
+        candidate.devices,
+        DIGEST_PUSH_TITLE,
+        body,
+        { channelId: "default" },
+      );
+
+      if (delivered) {
+        result.sent += 1;
+        const sentAt = now.toISOString();
+        if (store) {
+          store.notificationState.lastDigestSentAt = sentAt;
+        }
+        await persistLastDigestSentAt(candidate.userId, sentAt);
+      } else {
+        result.errors += 1;
+      }
+    }
+
+    return result;
+  }
 
   const stores: UserCareerStore[] = listAllUserStores();
   for (const store of stores) {

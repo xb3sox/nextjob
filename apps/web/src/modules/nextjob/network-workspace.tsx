@@ -179,6 +179,42 @@ export const NetworkWorkspace = ({
       abortRef.current = null;
     };
   }, []);
+  const requestSignal = () => abortRef.current?.signal ?? undefined;
+
+  // Cold-start hydration: RSC props come from the in-memory store which may
+  // be pre-hydration on a fresh server; refetch through the API once mounted.
+  useEffect(() => {
+    const controller = new AbortController();
+    fetch("/api/nextjob/network/contacts", {
+      cache: "no-store",
+      signal: controller.signal,
+    })
+      .then(async (res) => {
+        if (!res.ok) return null;
+        const payload = (await res.json()) as { contacts: Contact[] };
+        if (!controller.signal.aborted) setContacts(payload.contacts);
+        return null;
+      })
+      .catch(() => {
+        // Keep RSC seed data on failure.
+      });
+    fetch("/api/nextjob/network/referrals", {
+      cache: "no-store",
+      signal: controller.signal,
+    })
+      .then(async (res) => {
+        if (!res.ok) return null;
+        const payload = (await res.json()) as { referrals: Referral[] };
+        if (!controller.signal.aborted) setReferrals(payload.referrals);
+        return null;
+      })
+      .catch(() => {
+        // Keep RSC seed data on failure.
+      });
+    return () => {
+      controller.abort();
+    };
+  }, []);
 
   const showBanner = (key: string) => {
     // Callers pass literal keys from this file; cast keeps i18n typing happy.
@@ -297,7 +333,7 @@ export const NetworkWorkspace = ({
     setIsLoadingVouch(true);
     fetch(
       `/api/nextjob/network/contacts/${encodeURIComponent(contact.id)}/vouch`,
-      { cache: "no-store" },
+      { cache: "no-store", signal: requestSignal() },
     )
       .then(async (res) => {
         if (!res.ok) throw new Error("vouch failed");
@@ -371,6 +407,7 @@ export const NetworkWorkspace = ({
           language: resolvedLocale,
           tone: requestedTone,
         }),
+        signal: requestSignal(),
       });
       if (!res.ok) throw new Error("draft failed");
       const payload = (await res.json()) as { draft: string };
@@ -517,8 +554,7 @@ export const NetworkWorkspace = ({
                           <div className="ms-auto flex items-center gap-1">
                             <Button
                               aria-label={t("nextjob.network.contacts.edit")}
-                              size="icon"
-                              size-xs
+                              size="icon-sm"
                               variant="ghost"
                               onClick={() => openEditDialog(contact)}
                             >
@@ -526,8 +562,7 @@ export const NetworkWorkspace = ({
                             </Button>
                             <Button
                               aria-label={t("nextjob.network.contacts.delete")}
-                              size="icon"
-                              size-xs
+                              size="icon-sm"
                               variant="ghost"
                               onClick={() => setDeletingContact(contact)}
                             >
@@ -1045,9 +1080,15 @@ export const NetworkWorkspace = ({
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
-                    <SelectItem value="warm">Warm</SelectItem>
-                    <SelectItem value="direct">Direct</SelectItem>
-                    <SelectItem value="formal">Formal</SelectItem>
+                    <SelectItem value="warm">
+                      {t("nextjob.network.detail.toneWarm")}
+                    </SelectItem>
+                    <SelectItem value="direct">
+                      {t("nextjob.network.detail.toneDirect")}
+                    </SelectItem>
+                    <SelectItem value="formal">
+                      {t("nextjob.network.detail.toneFormal")}
+                    </SelectItem>
                   </SelectContent>
                 </Select>
                 <Button
@@ -1083,9 +1124,7 @@ export const NetworkWorkspace = ({
                   />
                   <div className="mt-2 flex items-center justify-between gap-2">
                     <span className="text-muted-foreground flex items-center gap-1 text-[11px]">
-                      {t("nextjob.network.detail.draftSubmitHint", {
-                        combo: isArabic ? "Ctrl + Enter" : "⌘/Ctrl + Enter",
-                      })}
+                      {t("nextjob.network.detail.submitHintCombo")}
                     </span>
                     <Button
                       disabled={draftText.length === 0}

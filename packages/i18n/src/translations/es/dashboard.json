@@ -767,7 +767,11 @@
         "copy": "Copiar",
         "copied": "Borrador copiado al portapapeles.",
         "copyFailed": "No se pudo copiar el borrador.",
-        "draftSubmitHint": "{{combo}} para copiar"
+        "draftSubmitHint": "{{combo}} para copiar",
+        "toneWarm": "Cercano",
+        "toneDirect": "Directo",
+        "toneFormal": "Formal",
+        "submitHintCombo": "Pulsa ⌘/Ctrl + Enter para copiar"
       },
       "referrals": {
         "title": "Embudo de referencias",

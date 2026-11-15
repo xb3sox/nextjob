@@ -767,7 +767,11 @@
         "copy": "Copy",
         "copied": "Draft copied to clipboard.",
         "copyFailed": "Could not copy the draft.",
-        "draftSubmitHint": "{{combo}} to copy"
+        "draftSubmitHint": "{{combo}} to copy",
+        "toneWarm": "Warm",
+        "toneDirect": "Direct",
+        "toneFormal": "Formal",
+        "submitHintCombo": "Press ⌘/Ctrl + Enter to copy"
       },
       "referrals": {
         "title": "Referral Pipeline",

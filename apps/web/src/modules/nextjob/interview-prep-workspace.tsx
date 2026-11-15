@@ -408,21 +408,17 @@ export const InterviewPrepWorkspace = ({
   const [isListening, setIsListening] = useState(false);
   const [interimTranscript, setInterimTranscript] = useState("");
   const speechRecognitionRef = useRef<SpeechRecognitionLike | null>(null);
-  const answerDraftRef = useRef("");
 
   const speechCtor = getSpeechRecognitionCtor();
   const supportsVoiceInput = speechCtor !== null;
-
-  answerDraftRef.current = answerDraft;
 
   const loadQuestionBank = () => {
     const controller = new AbortController();
     setIsBankLoading(true);
     setBankError(false);
     fetch("/api/nextjob/interview/questions", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ useAi: false }),
+      // Deterministic GET is unmetered — page loads never hit the shared
+      // AI rate limit (POST is the AI-augmented variant).
       signal: controller.signal,
     })
       .then(async (res) => {
@@ -450,7 +446,43 @@ export const InterviewPrepWorkspace = ({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  // Stop any live dictation when the workspace unmounts.
+  // Cold-start hydration: refetch through the API once mounted so a fresh
+  // server (pre-hydration in-memory store) never serves a permanently empty
+  // workspace.
+  useEffect(() => {
+    const controller = new AbortController();
+    fetch("/api/nextjob/interview/stories", {
+      cache: "no-store",
+      signal: controller.signal,
+    })
+      .then(async (res) => {
+        if (!res.ok) return null;
+        const payload = (await res.json()) as { stories: InterviewStory[] };
+        if (!controller.signal.aborted) setStories(payload.stories);
+        return null;
+      })
+      .catch(() => {
+        // Keep RSC seed data on failure.
+      });
+    fetch("/api/nextjob/interview/sessions", {
+      cache: "no-store",
+      signal: controller.signal,
+    })
+      .then(async (res) => {
+        if (!res.ok) return null;
+        const payload = (await res.json()) as { sessions: InterviewSession[] };
+        if (!controller.signal.aborted) setSessions(payload.sessions);
+        return null;
+      })
+      .catch(() => {
+        // Keep RSC seed data on failure.
+      });
+    return () => {
+      controller.abort();
+    };
+  }, []);
+
+
   useEffect(() => {
     return () => {
       speechRecognitionRef.current?.abort();
@@ -1590,7 +1622,6 @@ export const InterviewPrepWorkspace = ({
               disabled={isSavingStory}
               onClick={() => setIsStoryDialogOpen(false)}
             >
-              {t("nextjob.interview.stories.cancel") ? "" : ""}
               <span>{t("nextjob.interview.stories.cancel")}</span>
             </Button>
             <Button disabled={isSavingStory} onClick={handleSaveStory}>

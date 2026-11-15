@@ -485,8 +485,15 @@ export const syncUserWorkspaceWithPostgres = async (
           });
       }
 
-      // 10. Upsert network contacts
-      for (const contact of store.contacts) {
+      // 10. Mirror network contacts (full replace: deletions must persist,
+      // otherwise removed contacts resurrect from Postgres on rehydrate).
+      const dbContactIds = store.contacts.map((contact) => contact.id);
+      if (dbContactIds.length === 0) {
+        await tx
+          .delete(networkContact)
+          .where(eq(networkContact.userId, userId));
+      } else {
+        for (const contact of store.contacts) {
         await tx
           .insert(networkContact)
           .values({
@@ -513,10 +520,23 @@ export const syncUserWorkspaceWithPostgres = async (
               updatedAt: new Date(),
             },
           });
+        }
+        await tx.delete(networkContact).where(
+          and(
+            eq(networkContact.userId, userId),
+            notInArray(networkContact.id, dbContactIds),
+          ),
+        );
       }
 
-      // 11. Upsert referral requests
-      for (const referral of store.referrals) {
+      // 11. Mirror referral requests (full replace, same rationale)
+      const dbReferralIds = store.referrals.map((referral) => referral.id);
+      if (dbReferralIds.length === 0) {
+        await tx
+          .delete(referralRequest)
+          .where(eq(referralRequest.userId, userId));
+      } else {
+        for (const referral of store.referrals) {
         await tx
           .insert(referralRequest)
           .values({
@@ -548,6 +568,13 @@ export const syncUserWorkspaceWithPostgres = async (
               updatedAt: new Date(),
             },
           });
+        }
+        await tx.delete(referralRequest).where(
+          and(
+            eq(referralRequest.userId, userId),
+            notInArray(referralRequest.id, dbReferralIds),
+          ),
+        );
       }
 
       // 12. Upsert push devices (upsert by unique expoToken keeps one row

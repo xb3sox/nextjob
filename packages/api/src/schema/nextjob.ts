@@ -572,11 +572,11 @@ export const interviewSessionItemSchema = z.object({
 export const upsertInterviewStoryPayloadSchema = z.object({
   id: z.string().optional(),
   title: z.string().min(1).max(200),
-  situation: z.string().min(1),
-  task: z.string().min(1),
-  action: z.string().min(1),
-  result: z.string().min(1),
-  sourceClaimIds: z.array(z.string()).default([]),
+  situation: z.string().min(1).max(8000),
+  task: z.string().min(1).max(8000),
+  action: z.string().min(1).max(8000),
+  result: z.string().min(1).max(8000),
+  sourceClaimIds: z.array(z.string()).max(50).default([]),
 });
 
 export const generateInterviewQuestionsPayloadSchema = z.object({
@@ -678,17 +678,17 @@ export const updateNotificationPreferencesPayloadSchema = z.object({
   pushEnabled: z.boolean().optional(),
   quietHoursStart: z
     .string()
-    .regex(/^\d{2}:\d{2}$/)
+    .regex(/^([01]\d|2[0-3]):[0-5]\d$/)
     .optional(),
   quietHoursEnd: z
     .string()
-    .regex(/^\d{2}:\d{2}$/)
+    .regex(/^([01]\d|2[0-3]):[0-5]\d$/)
     .optional(),
 });
 
 export const registerPushDevicePayloadSchema = z.object({
-  expoToken: z.string().min(10),
-  platform: z.string().default("mobile"),
+  expoToken: z.string().min(10).max(160),
+  platform: z.string().max(30).default("mobile"),
 });
 
 export const pushDeviceItemSchema = z.object({

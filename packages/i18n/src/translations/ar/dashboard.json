@@ -767,7 +767,11 @@
         "copy": "نسخ",
         "copied": "تم نسخ المسودة إلى الحافظة.",
         "copyFailed": "تعذّر نسخ المسودة.",
-        "draftSubmitHint": "{{combo}} للنسخ"
+        "draftSubmitHint": "{{combo}} للنسخ",
+        "toneWarm": "ودّي",
+        "toneDirect": "مباشر",
+        "toneFormal": "رسمي",
+        "submitHintCombo": "اضغط Ctrl + Enter للنسخ"
       },
       "referrals": {
         "title": "مسار الترشيحات",
