@@ -144,3 +144,15 @@ Documented-not-fixed (pre-existing / infra-level, tracked in AUDIT.md §4): sync
 - **Component sourcing (license-verified)**: shadcn/ui official (MIT), coss UI Composer/Meter/Combobox/NumberField (MIT, Base UI-native — light items vendored), Magic UI DotPattern (MIT); Aceternity rejected (no OSS license), Tailark skipped (pricing-gated), bundui reference-only. See DECISIONS.md D-05.
 - **Independent code review**: REQUEST-CHANGES verdict → all 4 P1s fixed (GDPR erasure/export coverage, contact/referral deletion persistence, draft durability, cold-lambda digest enumeration) + 8 P2/P3s; re-gated.
 - **Final verification**: `pnpm test` 4/4 suites (api 205/205), `tsc --noEmit` clean ×4 (web/mobile/extension/api), `pnpm lint` 0/0, `pnpm build` 5/5, extension chrome zip OK, migration 0018 applied to dev DB.
+
+---
+
+## 7. Full-Spectrum QA Crew Round (Nov 2026 — 4-agent cavecrew review — `VERIFIED`)
+
+Four independent reviewers over `main..HEAD` (security/authz, data-integrity, frontend/a11y/RTL+i18n, test-quality), all findings fixed or triaged, gate re-run green.
+
+- **Wave 1 (security + data)**: 2🔴 11🟡 13🔵 1❓ → fixed 🔴🔴 (startMockSession dangling applicationId poisoned interview_session FK → permanent 503: ownership guard + 50-session cap; hydrate clobbered a pre-hydration PUT to notificationState: untouched-default merge guard) and 🟡s (consent+rate-limit on /interview/stories + /interview/mock; question string .max(500); push-token hijack → 409; /reminders store-only (was running full job-fit); lastDigestSentAt NaN guard; partial Expo delivery advances dedup window; cron bearer compared via sha256 digests).
+- **Wave 2 (frontend + tests)**: 11🔴 21🟡 16🔵 1❓ + 0🔴 10🟡 6🔵 2❓ → fixed all 🔴s (copilot-tab hardcoded EN ×6 → `nextjob.mobile.copilot.*`; import-summary ar/es interpolation mismatch; preferences retry/currency/a11y labels; notifications-card dead aria-labelledby + RTL arrow; network deleteDesc {{name}} + error banner role=alert + DashboardHeader h1) and top 🟡s (voice-support hydration guard, speech instance guards + mic-denied surfacing, practiced label includes question, trust/vouch tooltips focusable, plurals for 5 count keys ×3 locales, consent error+retry, mobile switch labels).
+- **Coverage added**: session FK-guard 404 + cap eviction; push-token cross-user 409; digest newMatches contract.
+- **Triaged, not fixed (documented)**: concurrent per-user sync serialization (single-process model, Redis-class future work — see D-04); steps 8-13 DB round-trip tests need with-env scratch pattern; quiet-hours UTC-only (per-user timezone = product decision); digest/push default-on (privacy default review); ARAI plural grammar beyond added variants.
+- **Final gate**: 208/208 api tests (+3 coverage), 402/402 monorepo, lint 0/0, tsc ×4 clean, build 5/5. Commits: 1f882b0a, 5812f369.
