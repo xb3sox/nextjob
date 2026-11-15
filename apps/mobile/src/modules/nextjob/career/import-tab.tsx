@@ -84,7 +84,6 @@ export function ImportTab() {
     importMutation.mutate({ format, content: trimmed });
   };
 
-  const conflictSuffix = (result?.conflictCount ?? 0) === 1 ? "" : "s";
 
   return (
     <ScrollView
@@ -161,11 +160,10 @@ export function ImportTab() {
             {t("nextjob.career.import.importedSummary", {
               count: result.importedClaims.length,
               conflicts: result.conflictCount,
-              conflictSuffix,
             })}
           </AlertTitle>
           <AlertDescription>
-            {t("nextjob.mobile.claims.description")}
+            {t("nextjob.career.import.importedHint")}
           </AlertDescription>
         </Alert>
       ) : null}

@@ -443,6 +443,35 @@ export const startMockSession = (
   input: StartMockSessionInput,
 ): InterviewSessionItem => {
   const store = getUserStore(userId);
+
+  // A dangling applicationId would violate the interview_session FK on every
+  // later durable sync (tx rollback → all mutations 503), so validate
+  // existence + ownership exactly like question-bank derivation does.
+  if (input.applicationId) {
+    const application = store.applications.find(
+      (app) => app.id === input.applicationId,
+    );
+    if (!application) {
+      throw new HttpException(HttpStatusCode.NOT_FOUND, {
+        code: "error.notFound",
+        message: "Application not found.",
+      });
+    }
+    assertResourceOwnership(userId, application.userId, "application");
+  }
+
+  // Cap retained sessions (largest completed sessions drop first) so the
+  // per-user row count stays bounded.
+  const MAX_SESSIONS_PER_USER = 50;
+  if (store.interviewSessions.length >= MAX_SESSIONS_PER_USER) {
+    store.interviewSessions.sort(
+      (a, b) => Date.parse(a.createdAt) - Date.parse(b.createdAt),
+    );
+    store.interviewSessions = store.interviewSessions.slice(
+      -Math.floor(MAX_SESSIONS_PER_USER / 2),
+    );
+  }
+
   const now = new Date().toISOString();
 
   const session: InterviewSessionItem = {

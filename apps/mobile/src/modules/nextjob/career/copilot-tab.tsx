@@ -22,22 +22,13 @@ interface MobileCopilotMessage {
 }
 
 const CAREER_EXAMPLES = [
-  {
-    icon: Icons.Brain,
-    label: "Audit my verified claims for Staff roles",
-  },
-  {
-    icon: Icons.GraduationCap,
-    label: "Promoted to Senior Staff Engineer this quarter",
-  },
-  {
-    icon: Icons.Atom,
-    label: "Added Next.js 16 and TypeScript production experience",
-  },
+  { icon: Icons.Brain, labelKey: "nextjob.mobile.copilot.ex1" },
+  { icon: Icons.GraduationCap, labelKey: "nextjob.mobile.copilot.ex2" },
+  { icon: Icons.Atom, labelKey: "nextjob.mobile.copilot.ex3" },
 ] as const;
 
 export function CopilotTab() {
-  const { t } = useTranslation("marketing");
+  const { t } = useTranslation("dashboard");
   const [input, setInput] = useState("");
   const [isLoading, setIsLoading] = useState(false);
   const [confirmingId, setConfirmingId] = useState<string | null>(null);
@@ -85,7 +76,7 @@ export function CopilotTab() {
           {
             id: createMessageId("error"),
             role: "assistant",
-            text: `The NextJob API returned status ${response.status}. Your message was not processed.`,
+            text: t("nextjob.mobile.copilot.apiStatus", { status: response.status }),
           },
         ]);
       }
@@ -95,7 +86,7 @@ export function CopilotTab() {
         {
           id: createMessageId("error"),
           role: "assistant",
-          text: "Couldn't reach the NextJob API. Check your connection and try again.",
+          text: t("nextjob.mobile.copilot.network"),
         },
       ]);
     } finally {
@@ -121,7 +112,7 @@ export function CopilotTab() {
           {
             id: createMessageId("confirm-error"),
             role: "assistant",
-            text: `Confirming this claim failed (status ${response.status}). It was not saved — please try again.`,
+            text: t("nextjob.mobile.copilot.confirmFailed", { status: response.status }),
           },
         ]);
       }
@@ -131,7 +122,7 @@ export function CopilotTab() {
         {
           id: createMessageId("confirm-error"),
           role: "assistant",
-          text: "Couldn't reach the NextJob API to confirm this claim. It was not saved — please try again.",
+          text: t("nextjob.mobile.copilot.confirmNetwork"),
         },
       ]);
     } finally {
@@ -187,8 +178,8 @@ export function CopilotTab() {
                   >
                     <Text>
                       {confirmingId === message.id
-                        ? "Confirming..."
-                        : "Confirm in Profile"}
+                        ? t("nextjob.mobile.copilot.confirming")
+                        : t("nextjob.mobile.copilot.confirm")}
                     </Text>
                   </Button>
                 ) : null}
@@ -210,14 +201,14 @@ export function CopilotTab() {
       {!messages.length && (
         <FlatList
           data={CAREER_EXAMPLES}
-          keyExtractor={(item) => item.label}
+          keyExtractor={(item) => item.labelKey}
           contentContainerClassName="gap-2 mt-auto mb-3"
           bounces={false}
           renderItem={({ item }) => (
             <Button
               onPress={() => {
                 Keyboard.dismiss();
-                void handleSendMessage(item.label);
+                void handleSendMessage(t(item.labelKey));
               }}
               variant="outline"
               className="h-auto grow flex-row justify-start gap-3 py-3 text-start"
@@ -227,7 +218,7 @@ export function CopilotTab() {
                 width={20}
                 height={20}
               />
-              <Text className="text-muted-foreground">{item.label}</Text>
+              <Text className="text-muted-foreground">{t(item.labelKey)}</Text>
             </Button>
           )}
         />
@@ -235,7 +226,7 @@ export function CopilotTab() {
 
       <View className="bg-background relative pb-4">
         <Textarea
-          placeholder={t("ai.placeholder")}
+          placeholder={t("nextjob.mobile.copilot.placeholder")}
           value={input}
           onSubmitEditing={(e) => {
             e.preventDefault();
@@ -254,7 +245,7 @@ export function CopilotTab() {
             Keyboard.dismiss();
             void handleSendMessage(input);
           }}
-          accessibilityLabel={t("ai.cta")}
+          accessibilityLabel={t("nextjob.mobile.copilot.cta")}
         >
           <Icons.ArrowUp className="text-primary-foreground" />
         </Button>

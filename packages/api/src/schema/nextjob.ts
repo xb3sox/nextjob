@@ -586,7 +586,7 @@ export const generateInterviewQuestionsPayloadSchema = z.object({
 
 export const mockInterviewAnswerPayloadSchema = z.object({
   sessionId: z.string().min(1),
-  question: z.string().min(1),
+  question: z.string().min(1).max(500),
   answer: z.string().min(1).max(8000),
 });
 
@@ -639,7 +639,7 @@ export const upsertNetworkContactPayloadSchema = z.object({
   email: z.string().email().optional(),
   relationship: z.string().max(60).default("connection"),
   notes: z.string().max(2000).optional(),
-  linkedApplicationIds: z.array(z.string()).default([]),
+  linkedApplicationIds: z.array(z.string().max(64)).max(100).default([]),
 });
 
 export const createReferralRequestPayloadSchema = z.object({

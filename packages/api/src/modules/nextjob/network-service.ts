@@ -2,6 +2,7 @@ import { HttpStatusCode } from "@workspace/shared/constants";
 import { HttpException } from "@workspace/shared/utils";
 
 import { getCandidateConsent } from "./privacy-service";
+import { listAllUserStores } from "./store";
 import {
   assertResourceOwnership,
   createId,
@@ -502,6 +503,21 @@ export const registerPushDevice = (
   const existing = store.pushDevices.find(
     (device) => device.expoToken === payload.expoToken,
   );
+  // Global-unique token owned by another account: reject instead of silently
+  // hijacking the device (victim would stop receiving digests).
+  const foreign = listAllUserStores().some(
+    (candidate) =>
+      candidate.userId !== userId &&
+      candidate.pushDevices.some(
+        (device) => device.expoToken === payload.expoToken,
+      ),
+  );
+  if (!existing && foreign) {
+    throw new HttpException(HttpStatusCode.CONFLICT, {
+      code: "error.tokenAlreadyRegistered",
+      message: "This push token is already registered to another account.",
+    });
+  }
   if (existing) {
     existing.platform = payload.platform ?? "mobile";
     existing.lastSeenAt = now;

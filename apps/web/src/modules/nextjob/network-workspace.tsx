@@ -43,6 +43,11 @@ import { Field, FieldGroup, FieldLabel } from "@workspace/ui-web/field";
 import { Icons } from "@workspace/ui-web/icons";
 import { Input } from "@workspace/ui-web/input";
 import {
+  DashboardHeader,
+  DashboardHeaderDescription,
+  DashboardHeaderTitle,
+} from "~/modules/common/layout/dashboard/header";
+import {
   Select,
   SelectContent,
   SelectItem,
@@ -450,8 +455,16 @@ export const NetworkWorkspace = ({
 
   return (
     <div className="flex flex-col gap-6">
+      <DashboardHeader>
+        <DashboardHeaderTitle>
+          {t("nextjob.network.workspace.pageTitle")}
+        </DashboardHeaderTitle>
+        <DashboardHeaderDescription>
+          {t("nextjob.network.workspace.pageSubtitle")}
+        </DashboardHeaderDescription>
+      </DashboardHeader>
       {errorBanner && (
-        <Alert>
+        <Alert role="alert" variant="destructive">
           <AlertDescription className="flex items-center justify-between gap-2">
             <span>{errorBanner}</span>
             <Button
@@ -894,7 +907,9 @@ export const NetworkWorkspace = ({
               {t("nextjob.network.contacts.deleteTitle")}
             </AlertDialogTitle>
             <AlertDialogDescription>
-              {t("nextjob.network.contacts.deleteDesc")}
+              {t("nextjob.network.contacts.deleteDesc", {
+                name: deletingContact?.name ?? "",
+              })}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
@@ -956,7 +971,9 @@ export const NetworkWorkspace = ({
                         <TooltipTrigger
                           render={
                             <Badge
-                              className="max-w-full cursor-default"
+                              className="max-w-full cursor-default focus-visible:ring-ring/40 focus-visible:outline-none focus-visible:ring-[3px]"
+                              tabIndex={0}
+                              aria-label={`${match.claimTitle} — ${match.matchReason}`}
                               variant="secondary"
                             >
                               <span className="truncate">{match.claimTitle}</span>
@@ -1074,7 +1091,7 @@ export const NetworkWorkspace = ({
                   }
                 >
                   <SelectTrigger
-                    aria-label={t("nextjob.network.detail.draftCta")}
+                    aria-label={t("nextjob.network.detail.toneSelectLabel")}
                     className="w-32"
                   >
                     <SelectValue />

@@ -339,7 +339,7 @@
         "addedNeedsReviewFallback": "Agregado en Por revisar abajo.",
         "emptyContentError": "Pega primero el contenido del CV o los datos en JSON Resume.",
         "importFailedError": "Error al importar el CV. Revisa el formato e inténtalo de nuevo.",
-        "importedSummary": "Se importaron {{count}} elementos para revisión ({{conflicts}} conflicto{{conflictSuffix}} detectado{{detectedSuffix}}).",
+        "importedSummary": "Se importaron {{count}} elemento(s) para revisión ({{conflicts}} conflicto(s) detectado(s)).",
         "binaryFileError": "Los archivos binarios .pdf y .docx no se pueden leer directamente aquí. Sube un .txt, .md, .json o .csv, o pega el texto abajo.",
         "fileReadError": "No se pudo leer el archivo seleccionado. Prueba con otro archivo de texto o pega tu CV abajo.",
         "quickAddAria": "Agrega rápidamente un puesto, habilidad o logro",
@@ -358,7 +358,8 @@
         "contentPlaceholder": "Pega tus logros, habilidades, educación o JSON Resume...",
         "cancel": "Cancelar",
         "importing": "Importando...",
-        "importSubmit": "Importar CV"
+        "importSubmit": "Importar CV",
+        "importedHint": "Tus elementos importados esperan revisión en Mi Carrera."
       },
       "claims": {
         "categories": {
@@ -484,7 +485,12 @@
         "resetDialogDesc": "Se restaurarán las preferencias recomendadas. Tu perfil guardado y tus postulaciones no se ven afectadas.",
         "resetting": "Restableciendo...",
         "resetFailedError": "No se pudieron restablecer las preferencias. Inténtalo de nuevo.",
-        "dailyCapLabel": "Límite diario de solicitudes: {{count}}"
+        "dailyCapLabel": "Límite diario de solicitudes: {{count}}",
+        "retry": "Reintentar",
+        "capDecreaseAria": "Reducir el límite diario de solicitudes",
+        "capIncreaseAria": "Aumentar el límite diario de solicitudes",
+        "dailyCapLabel_one": "Límite diario de solicitudes: {{count}}",
+        "dailyCapLabel_other": "Límite diario de solicitudes: {{count}}"
       },
       "tabs": {
         "copilot": "Copiloto",
@@ -644,7 +650,9 @@
         "generating": "Generando...",
         "empty": "Aún no hay preguntas en esta categoría.",
         "practicedProgress": "{{count}} de {{total}} practicadas",
-        "practicedAria": "Progreso de práctica"
+        "practicedAria": "Progreso de práctica",
+        "practicedProgress_one": "{{count}} de {{total}} practicada",
+        "practicedProgress_other": "{{count}} de {{total}} practicadas"
       },
       "mock": {
         "title": "Coach simulado",
@@ -676,7 +684,10 @@
         "sessionComplete": "Sesión completada",
         "finalScores": "Puntuaciones finales",
         "answersRecorded": "{{count}} respuestas registradas",
-        "scoreAria": "{{label}}: {{value}} de 100"
+        "scoreAria": "{{label}}: {{value}} de 100",
+        "answersRecorded_one": "{{count}} respuesta registrada",
+        "answersRecorded_other": "{{count}} respuestas registradas",
+        "micDenied": "Se denegó el acceso al micrófono. Escribe tu respuesta o permite el micrófono e inténtalo de nuevo."
       },
       "history": {
         "title": "Historial de sesiones",
@@ -740,7 +751,9 @@
         "referralsCount": "{{count}} referencias",
         "vouchCount": "{{count}} respaldos coincidentes",
         "searchAria": "Buscar contactos",
-        "searchPlaceholder": "Buscar por nombre, empresa o rol"
+        "searchPlaceholder": "Buscar por nombre, empresa o rol",
+        "referralsCount_one": "{{count}} recomendación",
+        "referralsCount_other": "{{count}} recomendaciones"
       },
       "detail": {
         "referralsHeading": "Cronología de referencias",
@@ -771,7 +784,8 @@
         "toneWarm": "Cercano",
         "toneDirect": "Directo",
         "toneFormal": "Formal",
-        "submitHintCombo": "Pulsa ⌘/Ctrl + Enter para copiar"
+        "submitHintCombo": "Pulsa ⌘/Ctrl + Enter para copiar",
+        "toneSelectLabel": "Tono"
       },
       "referrals": {
         "title": "Embudo de referencias",
@@ -834,7 +848,9 @@
       "dueLabel": "Vence el {{date}}",
       "scheduledLabel": "Programada el {{date}}",
       "openApplicationAria": "Abrir solicitud para {{role}} en {{company}}",
-      "emptyHint": "Los seguimientos y las entrevistas aparecerán aquí."
+      "emptyHint": "Los seguimientos y las entrevistas aparecerán aquí.",
+      "daysWaiting_one": "Esperando {{count}} día",
+      "daysWaiting_other": "Esperando {{count}} días"
     },
     "mobile": {
       "tabs": {
@@ -871,6 +887,20 @@
         "automationMode": "Modo de automatización",
         "autoApply": "Postulación automática",
         "minSalaryPlaceholder": "Sin mínimo"
+      },
+      "copilot": {
+        "ex1": "Audita mis claims verificados para roles Senior",
+        "ex2": "Ascendido a Senior Staff Engineer este trimestre",
+        "ex3": "Añadí experiencia productiva en Next.js 16 y TypeScript",
+        "apiStatus": "La API de NextJob devolvió el estado {{status}}.",
+        "network": "No se pudo conectar con la API de NextJob. Revisa tu conexión e inténtalo de nuevo.",
+        "confirmFailed": "Falló la confirmación de este claim (estado {{status}}).",
+        "confirmNetwork": "No se pudo conectar con la API de NextJob para confirmar este claim.",
+        "confirming": "Confirmando…",
+        "confirm": "Confirmar en el perfil",
+        "title": "Copiloto de carrera",
+        "placeholder": "Pregunta lo que quieras sobre tu carrera…",
+        "cta": "Enviar"
       }
     }
   }

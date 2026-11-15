@@ -339,7 +339,7 @@
         "addedNeedsReviewFallback": "Added under Needs Review below.",
         "emptyContentError": "Paste resume content or JSON Resume payload first.",
         "importFailedError": "Resume import failed. Check format and try again.",
-        "importedSummary": "Imported {{count}} items for review ({{conflicts}} conflict{{conflictSuffix}} detected).",
+        "importedSummary": "Imported {{count}} item(s) for review ({{conflicts}} conflict(s) detected).",
         "binaryFileError": "Binary .pdf and .docx files cannot be read directly in browser text mode. Upload a .txt, .md, .json, or .csv file, or paste your resume text below.",
         "fileReadError": "Could not read the selected file. Please try another text file or paste your resume below.",
         "quickAddAria": "Quickly add a role, skill, or achievement",
@@ -358,7 +358,8 @@
         "contentPlaceholder": "Paste experience bullets, skills, education, or JSON Resume...",
         "cancel": "Cancel",
         "importing": "Importing...",
-        "importSubmit": "Import Resume"
+        "importSubmit": "Import Resume",
+        "importedHint": "Your imported items are waiting for review in My Career."
       },
       "claims": {
         "categories": {
@@ -484,7 +485,12 @@
         "resetDialogDesc": "This restores the recommended default job preferences. Your saved profile and applications are not affected.",
         "resetting": "Resetting...",
         "resetFailedError": "Could not reset preferences. Please try again.",
-        "dailyCapLabel": "Daily application cap: {{count}}"
+        "dailyCapLabel": "Daily application cap: {{count}}",
+        "retry": "Retry",
+        "capDecreaseAria": "Decrease daily application cap",
+        "capIncreaseAria": "Increase daily application cap",
+        "dailyCapLabel_one": "Daily application cap: {{count}}",
+        "dailyCapLabel_other": "Daily application cap: {{count}}"
       },
       "tabs": {
         "copilot": "Copilot",
@@ -644,7 +650,9 @@
         "generating": "Generating...",
         "empty": "No questions in this category yet.",
         "practicedProgress": "{{count}} of {{total}} practiced",
-        "practicedAria": "Practiced progress"
+        "practicedAria": "Practiced progress",
+        "practicedProgress_one": "{{count}} of {{total}} practiced",
+        "practicedProgress_other": "{{count}} of {{total}} practiced"
       },
       "mock": {
         "title": "Mock Coach",
@@ -676,7 +684,10 @@
         "sessionComplete": "Session complete",
         "finalScores": "Final scores",
         "answersRecorded": "{{count}} answers recorded",
-        "scoreAria": "{{label}}: {{value}} out of 100"
+        "scoreAria": "{{label}}: {{value}} out of 100",
+        "answersRecorded_one": "{{count}} answer recorded",
+        "answersRecorded_other": "{{count}} answers recorded",
+        "micDenied": "Microphone access was denied. Type your answer instead, or allow the microphone and try again."
       },
       "history": {
         "title": "Session History",
@@ -740,7 +751,9 @@
         "referralsCount": "{{count}} referrals",
         "vouchCount": "{{count}} vouch matches",
         "searchAria": "Search contacts",
-        "searchPlaceholder": "Search by name, company, or role"
+        "searchPlaceholder": "Search by name, company, or role",
+        "referralsCount_one": "{{count}} referral",
+        "referralsCount_other": "{{count}} referrals"
       },
       "detail": {
         "referralsHeading": "Referral timeline",
@@ -771,7 +784,8 @@
         "toneWarm": "Warm",
         "toneDirect": "Direct",
         "toneFormal": "Formal",
-        "submitHintCombo": "Press ⌘/Ctrl + Enter to copy"
+        "submitHintCombo": "Press ⌘/Ctrl + Enter to copy",
+        "toneSelectLabel": "Tone"
       },
       "referrals": {
         "title": "Referral Pipeline",
@@ -834,7 +848,9 @@
       "dueLabel": "Due {{date}}",
       "scheduledLabel": "Scheduled {{date}}",
       "openApplicationAria": "Open application for {{role}} at {{company}}",
-      "emptyHint": "Follow-ups and interviews will appear here."
+      "emptyHint": "Follow-ups and interviews will appear here.",
+      "daysWaiting_one": "{{count}} day waiting",
+      "daysWaiting_other": "{{count}} days waiting"
     },
     "mobile": {
       "tabs": {
@@ -871,6 +887,20 @@
         "automationMode": "Automation mode",
         "autoApply": "Auto apply",
         "minSalaryPlaceholder": "No minimum"
+      },
+      "copilot": {
+        "ex1": "Audit my verified claims for Staff roles",
+        "ex2": "Promoted to Senior Staff Engineer this quarter",
+        "ex3": "Added Next.js 16 and TypeScript production experience",
+        "apiStatus": "The NextJob API returned status {{status}}.",
+        "network": "Couldn't reach the NextJob API. Check your connection and try again.",
+        "confirmFailed": "Confirming this claim failed (status {{status}}).",
+        "confirmNetwork": "Couldn't reach the NextJob API to confirm this claim.",
+        "confirming": "Confirming…",
+        "confirm": "Confirm in Profile",
+        "title": "Career Copilot",
+        "placeholder": "Ask anything about your career…",
+        "cta": "Send"
       }
     }
   }

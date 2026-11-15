@@ -43,7 +43,11 @@ export function ConsentCard() {
   const { t } = useTranslation("dashboard");
   const queryClient = useQueryClient();
 
-  const { data: consent } = useQuery({
+  const {
+    data: consent,
+    isError,
+    refetch,
+  } = useQuery({
     queryKey: ["nextjob", "privacy", "consent"],
     queryFn: async (): Promise<ConsentState> => {
       const res = await api.nextjob.privacy.consent.$get();
@@ -102,7 +106,14 @@ export function ConsentCard() {
           </Text>
         </View>
 
-        {!consent ? (
+        {isError ? (
+          <Text
+            className="text-destructive text-xs"
+            onPress={() => void refetch()}
+          >
+            {t("nextjob.privacy.consent.saveFailed")}
+          </Text>
+        ) : !consent ? (
           <Spinner className="size-5" />
         ) : (
           CONSENT_ROWS.map((row) => (

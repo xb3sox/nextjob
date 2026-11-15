@@ -1,4 +1,4 @@
-import { timingSafeEqual } from "node:crypto";
+import { createHash, timingSafeEqual } from "node:crypto";
 
 import { runDailyDigest } from "@workspace/api/nextjob";
 import { HttpStatusCode } from "@workspace/shared/constants";
@@ -20,11 +20,13 @@ export async function GET(request: Request) {
     });
   }
   const authorization = request.headers.get("authorization");
-  const expected = `Bearer ${CRON_SECRET}`;
+  const expected = createHash("sha256").update(`Bearer ${CRON_SECRET}`).digest();
   const authorized =
     authorization !== null &&
-    authorization.length === expected.length &&
-    timingSafeEqual(Buffer.from(authorization), Buffer.from(expected));
+    timingSafeEqual(
+      createHash("sha256").update(authorization).digest(),
+      expected,
+    );
   if (!authorized) {
     throw new HttpException(HttpStatusCode.UNAUTHORIZED, {
       code: "error.unauthorized",

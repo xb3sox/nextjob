@@ -182,8 +182,8 @@ const consentPayloadSchema = z.object({
 
 const startMockSessionPayloadSchema = z.object({
   applicationId: z.string().optional().nullable(),
-  jobTitle: z.string().optional().nullable(),
-  questions: z.array(z.string().min(1)).min(1).max(20),
+  jobTitle: z.string().max(200).optional().nullable(),
+  questions: z.array(z.string().min(1).max(500)).min(1).max(20),
 });
 
 export const nextjobRouter = new Hono()
@@ -662,8 +662,10 @@ export const nextjobRouter = new Hono()
   })
   .post(
     "/interview/stories",
+    enforceUserRateLimit(),
     validate("json", upsertInterviewStoryPayloadSchema),
     async (c) => {
+      await ensureDataProcessingConsent(c.var.user.id);
       const result = upsertInterviewStory(c.var.user.id, c.req.valid("json"));
       await requireDurableSync(c.var.user.id);
       return c.json(result);
@@ -703,8 +705,10 @@ export const nextjobRouter = new Hono()
   )
   .post(
     "/interview/mock",
+    enforceUserRateLimit(),
     validate("json", startMockSessionPayloadSchema),
     async (c) => {
+      await ensureDataProcessingConsent(c.var.user.id);
       const session = startMockSession(c.var.user.id, c.req.valid("json"));
       await requireDurableSync(c.var.user.id);
       return c.json(session);

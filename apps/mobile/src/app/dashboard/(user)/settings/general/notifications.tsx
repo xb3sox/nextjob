@@ -126,6 +126,7 @@ export default function NotificationsSettings() {
                   {t("dashboard:nextjob.notifications.digest")}
                 </Text>
                 <Switch
+                  aria-label={t("dashboard:nextjob.notifications.digest")}
                   checked={prefs.digestEnabled}
                   disabled={prefsMutation.isPending}
                   onCheckedChange={(checked) =>
@@ -138,6 +139,7 @@ export default function NotificationsSettings() {
                   {t("dashboard:nextjob.notifications.push")}
                 </Text>
                 <Switch
+                  aria-label={t("dashboard:nextjob.notifications.push")}
                   checked={prefs.pushEnabled}
                   disabled={prefsMutation.isPending}
                   onCheckedChange={(checked) =>

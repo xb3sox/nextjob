@@ -1053,16 +1053,28 @@ export const hydrateWorkspaceFromPostgres = async (
       .where(eq(notificationState.userId, userId));
     const dbNotif = dbNotificationState[0];
     if (dbNotif) {
-      store.notificationState = {
-        userId,
-        digestEnabled: dbNotif.digestEnabled,
-        pushEnabled: dbNotif.pushEnabled,
-        quietHoursStart: dbNotif.quietHoursStart,
-        quietHoursEnd: dbNotif.quietHoursEnd,
-        lastDigestSentAt: dbNotif.lastDigestSentAt
-          ? dbNotif.lastDigestSentAt.toISOString()
-          : null,
-      };
+      // A PUT that landed pre-hydration already mutated the in-memory state;
+      // clobbering it here would silently revert the saved change (same class
+      // of bug the postgresHydrated guard fixed for saved-job wipes). Only
+      // adopt the DB row when the store still holds the untouched defaults.
+      const isUntouchedDefault =
+        store.notificationState.lastDigestSentAt === null &&
+        store.notificationState.digestEnabled &&
+        store.notificationState.pushEnabled &&
+        store.notificationState.quietHoursStart === "22:00" &&
+        store.notificationState.quietHoursEnd === "07:00";
+      if (isUntouchedDefault) {
+        store.notificationState = {
+          userId,
+          digestEnabled: dbNotif.digestEnabled,
+          pushEnabled: dbNotif.pushEnabled,
+          quietHoursStart: dbNotif.quietHoursStart,
+          quietHoursEnd: dbNotif.quietHoursEnd,
+          lastDigestSentAt: dbNotif.lastDigestSentAt
+            ? dbNotif.lastDigestSentAt.toISOString()
+            : null,
+        };
+      }
     }
 
     store.postgresHydrated = true;

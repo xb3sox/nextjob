@@ -339,7 +339,7 @@
         "addedNeedsReviewFallback": "تمت الإضافة تحت قائمة بانتظار المراجعة أدناه.",
         "emptyContentError": "الصق محتوى السيرة الذاتية أو JSON Resume أولاً.",
         "importFailedError": "تعذر استيراد السيرة. تحقق من الصيغة وحاول مجدداً.",
-        "importedSummary": "تم استيراد {{items}} للمراجعة (تم رصد {{conflicts}}).",
+        "importedSummary": "تم استيراد {{count}} عنصر/عناصر للمراجعة ({{conflicts}} تعارض).",
         "binaryFileError": "لا يمكن قراءة ملفات .pdf و .docx الثنائية مباشرة هنا. ارفع ملف .txt أو .md أو .json أو .csv، أو الصق النص أدناه.",
         "fileReadError": "تعذرت قراءة الملف المحدد. جرّب ملفاً نصياً آخر أو الصق سيرتك أدناه.",
         "quickAddAria": "أضف بسرعة دوراً أو مهارة أو إنجازاً",
@@ -358,7 +358,8 @@
         "contentPlaceholder": "الصق نقاط الخبرة أو المهارات أو التعليم أو صيغة JSON Resume...",
         "cancel": "إلغاء",
         "importing": "جارٍ الاستيراد...",
-        "importSubmit": "استيراد السيرة"
+        "importSubmit": "استيراد السيرة",
+        "importedHint": "عناصر المستوردة بانتظار المراجعة في «مسيرتي المهنية»."
       },
       "claims": {
         "categories": {
@@ -484,7 +485,12 @@
         "resetDialogDesc": "سيتم استعادة التفضيلات الافتراضية الموصى بها. ملفك المحفوظ وطلباتك لن تتأثر.",
         "resetting": "جارٍ إعادة التعيين...",
         "resetFailedError": "تعذر إعادة تعيين التفضيلات. يرجى المحاولة مجدداً.",
-        "dailyCapLabel": "حد الطلبات اليومي: {{count}}"
+        "dailyCapLabel": "حد الطلبات اليومي: {{count}}",
+        "retry": "إعادة المحاولة",
+        "capDecreaseAria": "تقليل حد الطلبات اليومي",
+        "capIncreaseAria": "زيادة حد الطلبات اليومي",
+        "dailyCapLabel_one": "حد الطلبات اليومي: {{count}}",
+        "dailyCapLabel_other": "حد الطلبات اليومي: {{count}}"
       },
       "tabs": {
         "copilot": "المساعد",
@@ -644,7 +650,12 @@
         "generating": "جارٍ التوليد...",
         "empty": "لا توجد أسئلة في هذه الفئة بعد.",
         "practicedProgress": "تم التدرّب على {{count}} من {{total}}",
-        "practicedAria": "تقدّم التدريب"
+        "practicedAria": "تقدّم التدريب",
+        "practicedProgress_one": "تدربت على {{count}} من {{total}}",
+        "practicedProgress_two": "تدربت على {{count}} من {{total}}",
+        "practicedProgress_few": "تدربت على {{count}} من {{total}}",
+        "practicedProgress_many": "تدربت على {{count}} من {{total}}",
+        "practicedProgress_other": "تدربت على {{count}} من {{total}}"
       },
       "mock": {
         "title": "المدرب التجريبي",
@@ -676,7 +687,13 @@
         "sessionComplete": "اكتملت الجلسة",
         "finalScores": "النتائج النهائية",
         "answersRecorded": "تم تسجيل {{count}} إجابة",
-        "scoreAria": "{{label}}: {{value}} من 100"
+        "scoreAria": "{{label}}: {{value}} من 100",
+        "answersRecorded_one": "تم تسجيل إجابة واحدة",
+        "answersRecorded_two": "تم تسجيل إجابتين",
+        "answersRecorded_few": "تم تسجيل {{count}} إجابات",
+        "answersRecorded_many": "تم تسجيل {{count}} إجابة",
+        "answersRecorded_other": "تم تسجيل {{count}} إجابة",
+        "micDenied": "تم رفض الوصول إلى الميكروفون. اكتب إجابتك، أو اسمح بالميكروفون وحاول مجدداً."
       },
       "history": {
         "title": "سجل الجلسات",
@@ -740,7 +757,12 @@
         "referralsCount": "{{count}} ترشيح",
         "vouchCount": "{{count}} توثيقًا مطابقًا",
         "searchAria": "البحث في جهات الاتصال",
-        "searchPlaceholder": "ابحث بالاسم أو الشركة أو الدور"
+        "searchPlaceholder": "ابحث بالاسم أو الشركة أو الدور",
+        "referralsCount_one": "طلب إحالة واحد",
+        "referralsCount_two": "طلبا إحالة",
+        "referralsCount_few": "{{count}} طلبات إحالة",
+        "referralsCount_many": "{{count}} طلب إحالة",
+        "referralsCount_other": "{{count}} طلب إحالة"
       },
       "detail": {
         "referralsHeading": "الجدول الزمني للترشيحات",
@@ -771,7 +793,8 @@
         "toneWarm": "ودّي",
         "toneDirect": "مباشر",
         "toneFormal": "رسمي",
-        "submitHintCombo": "اضغط Ctrl + Enter للنسخ"
+        "submitHintCombo": "اضغط Ctrl + Enter للنسخ",
+        "toneSelectLabel": "النبرة"
       },
       "referrals": {
         "title": "مسار الترشيحات",
@@ -834,7 +857,12 @@
       "dueLabel": "يستحق في {{date}}",
       "scheduledLabel": "مجدولة في {{date}}",
       "openApplicationAria": "فتح طلب الوظيفة لدور {{role}} في {{company}}",
-      "emptyHint": "ستظهر المتابعات والمقابلات هنا."
+      "emptyHint": "ستظهر المتابعات والمقابلات هنا.",
+      "daysWaiting_one": "منتظر منذ يومًا واحدًا",
+      "daysWaiting_two": "منتظر منذ يومين",
+      "daysWaiting_few": "منتظر منذ {{count}} أيام",
+      "daysWaiting_many": "منتظر منذ {{count}} يومًا",
+      "daysWaiting_other": "منتظر منذ {{count}} يومًا"
     },
     "mobile": {
       "tabs": {
@@ -871,6 +899,20 @@
         "automationMode": "وضع الأتمتة",
         "autoApply": "تقديم تلقائي",
         "minSalaryPlaceholder": "بدون حد أدنى"
+      },
+      "copilot": {
+        "ex1": "دقق ادعاءاتي الموثقة لأدوار Senior",
+        "ex2": "تمت ترقيتي إلى Senior Staff Engineer هذا الربع",
+        "ex3": "أضفت خبرة إنتاجية في Next.js 16 و TypeScript",
+        "apiStatus": "أعادت واجهة NextJob الحالة {{status}}.",
+        "network": "تعذر الوصول إلى واجهة NextJob. تحقق من الاتصال وحاول مجدداً.",
+        "confirmFailed": "فشل تأكيد هذا الادعاء (الحالة {{status}}).",
+        "confirmNetwork": "تعذر الوصول إلى واجهة NextJob لتأكيد هذا الادعاء.",
+        "confirming": "جارٍ التأكيد…",
+        "confirm": "أكّد في الملف المهني",
+        "title": "مساعد المسيرة",
+        "placeholder": "اسأل أي شيء عن مسيرتك المهنية…",
+        "cta": "إرسال"
       }
     }
   }

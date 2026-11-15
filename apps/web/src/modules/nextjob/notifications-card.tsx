@@ -96,7 +96,7 @@ export const NotificationsCard = () => {
         <CardDescription>{t("nextjob.notifications.cardDesc")}</CardDescription>
       </CardHeader>
       {isLoading ? (
-        <CardContent className="flex items-center gap-2 text-sm">
+        <CardContent className="flex items-center gap-2 text-sm" aria-busy="true">
           <Spinner className="size-4" />
           <span className="text-muted-foreground">…</span>
         </CardContent>
@@ -114,7 +114,7 @@ export const NotificationsCard = () => {
                   </FieldDescription>
                 </div>
                 <Switch
-                  aria-labelledby="notif-digest"
+                  aria-label={t("nextjob.notifications.digest")}
                   checked={prefs.digestEnabled}
                   id="notif-digest-switch"
                   onCheckedChange={(checked) =>
@@ -134,7 +134,7 @@ export const NotificationsCard = () => {
                   </FieldDescription>
                 </div>
                 <Switch
-                  aria-labelledby="notif-push"
+                  aria-label={t("nextjob.notifications.push")}
                   checked={prefs.pushEnabled}
                   id="notif-push-switch"
                   onCheckedChange={(checked) =>
@@ -171,7 +171,7 @@ export const NotificationsCard = () => {
                       ))}
                     </SelectContent>
                   </Select>
-                  <span className="text-muted-foreground text-xs">→</span>
+                  <Icons.ArrowRight className="text-muted-foreground size-4 rtl:rotate-180" />
                   <Select
                     value={prefs.quietHoursEnd}
                     onValueChange={(value) =>

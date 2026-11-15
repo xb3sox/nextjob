@@ -70,7 +70,8 @@ export const TrustBadge = ({ trustScore }: TrustBadgeProps) => {
         render={
           <Badge
             variant={getTrustBadgeVariant(trustScore.label)}
-            className="cursor-help"
+            className="cursor-help focus-visible:ring-ring/40 focus-visible:outline-none focus-visible:ring-[3px]"
+            tabIndex={0}
           />
         }
       >

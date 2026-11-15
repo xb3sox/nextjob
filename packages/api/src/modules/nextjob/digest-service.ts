@@ -82,8 +82,11 @@ const FOLLOW_UP_STATUSES = new Set([
 export const buildDigestForUser = (userId: string): UserDigest => {
   const store = getUserStore(userId);
   const nowMs = Date.now();
-  const lastDigestMs = store.notificationState.lastDigestSentAt
+  const parsedDigestMs = store.notificationState.lastDigestSentAt
     ? new Date(store.notificationState.lastDigestSentAt).getTime()
+    : Number.NaN;
+  const lastDigestMs = Number.isFinite(parsedDigestMs)
+    ? parsedDigestMs
     : Number.NEGATIVE_INFINITY;
   const windowStartMs = Math.max(lastDigestMs, nowMs - DIGEST_LOOKBACK_MS);
 
@@ -163,11 +166,50 @@ export const buildDigestForUser = (userId: string): UserDigest => {
 export const listFollowUpsAndInterviews = (
   userId: string,
 ): Pick<UserDigest, "followUpsDue" | "upcomingInterviews"> => {
-  const digest = buildDigestForUser(userId);
-  return {
-    followUpsDue: digest.followUpsDue,
-    upcomingInterviews: digest.upcomingInterviews,
-  };
+  // Store-only read: deliberately skips buildDigestForUser's full job-fit
+  // evaluation — GET /reminders must stay cheap.
+  const store = getUserStore(userId);
+  const nowMs = Date.now();
+
+  const followUpsDue = store.applications
+    .filter(
+      (application) =>
+        application.followUpDueAt !== null &&
+        new Date(application.followUpDueAt).getTime() <= nowMs &&
+        FOLLOW_UP_STATUSES.has(application.uiStatus),
+    )
+    .map((application) => ({
+      applicationId: application.id,
+      company: application.company,
+      roleTitle: application.roleTitle,
+      dueAt: application.followUpDueAt,
+      daysWaiting: application.submittedAt
+        ? Math.floor(
+            (nowMs - new Date(application.submittedAt).getTime()) /
+              (24 * 60 * 60 * 1000),
+          )
+        : null,
+    }));
+
+  const upcomingInterviews = store.applications
+    .filter((application) => {
+      if (!application.interviewScheduledAt) {
+        return false;
+      }
+      const scheduledMs = new Date(application.interviewScheduledAt).getTime();
+      return (
+        scheduledMs >= nowMs &&
+        scheduledMs <= nowMs + DIGEST_INTERVIEW_WINDOW_MS
+      );
+    })
+    .map((application) => ({
+      applicationId: application.id,
+      company: application.company,
+      roleTitle: application.roleTitle,
+      scheduledAt: application.interviewScheduledAt,
+    }));
+
+  return { followUpsDue, upcomingInterviews };
 };
 
 // ---------------------------------------------------------------------------
@@ -246,7 +288,7 @@ export const sendExpoPush = async (
   title: string,
   body: string,
   data?: Record<string, unknown>,
-): Promise<boolean> => {
+): Promise<{ delivered: number; total: number }> => {
   const validTokens = [
     ...new Set(
       tokens.filter(
@@ -255,8 +297,10 @@ export const sendExpoPush = async (
     ),
   ];
   if (validTokens.length === 0) {
-    return false;
+    return { delivered: 0, total: 0 };
   }
+
+  let delivered = 0;
 
   try {
     for (
@@ -285,20 +329,24 @@ export const sendExpoPush = async (
           status: response.status,
           batchSize: batch.length,
         });
-        return false;
+        continue;
       }
 
       const payload = (await response.json()) as { data?: ExpoPushTicket[] };
       const tickets = Array.isArray(payload.data) ? payload.data : [];
-      if (tickets.some((ticket) => ticket.status !== "ok")) {
-        logger.error("Expo push API returned non-ok tickets", { tickets });
-        return false;
+      // Partial delivery counts: one dead token must not suppress the
+      // lastDigestSentAt advance for devices that DID receive the push
+      // (suppressing would re-announce the same matches next run).
+      delivered += tickets.filter((ticket) => ticket.status === "ok").length;
+      const bad = tickets.filter((ticket) => ticket.status !== "ok");
+      if (bad.length > 0) {
+        logger.warn("Expo push API returned non-ok tickets", { bad });
       }
     }
-    return true;
+    return { delivered, total: validTokens.length };
   } catch (error) {
     logger.error("Expo push dispatch failed", { error });
-    return false;
+    return { delivered: 0, total: validTokens.length };
   }
 };
 
@@ -480,14 +528,14 @@ export const runDailyDigest = async (): Promise<DailyDigestRunResult> => {
       }
 
       const body = `${digest.newMatches.length} new strong matches, ${digest.followUpsDue.length} follow-ups due`;
-      const delivered = await sendExpoPush(
+      const push = await sendExpoPush(
         candidate.devices,
         DIGEST_PUSH_TITLE,
         body,
         { channelId: "default" },
       );
 
-      if (delivered) {
+      if (push.delivered > 0) {
         result.sent += 1;
         const sentAt = now.toISOString();
         if (store) {
@@ -540,14 +588,14 @@ export const runDailyDigest = async (): Promise<DailyDigestRunResult> => {
     }
 
     const body = `${digest.newMatches.length} new strong matches, ${digest.followUpsDue.length} follow-ups due`;
-    const delivered = await sendExpoPush(
+    const push = await sendExpoPush(
       pushDevices.map((device) => device.expoToken),
       DIGEST_PUSH_TITLE,
       body,
       { channelId: "default" },
     );
 
-    if (delivered) {
+    if (push.delivered > 0) {
       result.sent += 1;
       store.notificationState.lastDigestSentAt = now.toISOString();
     } else {

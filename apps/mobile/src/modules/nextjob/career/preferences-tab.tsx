@@ -143,7 +143,7 @@ export function PreferencesTab() {
           variant="outline"
           onPress={() => void refetch()}
         >
-          <Text>{t("nextjob.career.preferences.cancel")}</Text>
+          <Text>{t("nextjob.career.preferences.retry")}</Text>
         </Button>
       </View>
     );
@@ -251,6 +251,9 @@ export function PreferencesTab() {
             </Text>
             <View className="flex-row items-center gap-3">
               <Button
+                accessibilityLabel={t(
+                  "nextjob.career.preferences.capDecreaseAria",
+                )}
                 size="sm"
                 variant="outline"
                 onPress={() =>
@@ -268,6 +271,9 @@ export function PreferencesTab() {
                 {form.dailyApplicationCap}
               </Text>
               <Button
+                accessibilityLabel={t(
+                  "nextjob.career.preferences.capIncreaseAria",
+                )}
                 size="sm"
                 variant="outline"
                 onPress={() =>

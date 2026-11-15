@@ -182,7 +182,7 @@ interface SpeechRecognitionLike {
   abort(): void;
   onresult: ((event: SpeechRecognitionEventLike) => void) | null;
   onend: (() => void) | null;
-  onerror: (() => void) | null;
+  onerror: ((event: { error: string }) => void) | null;
 }
 
 type SpeechRecognitionCtor = new () => SpeechRecognitionLike;
@@ -409,8 +409,13 @@ export const InterviewPrepWorkspace = ({
   const [interimTranscript, setInterimTranscript] = useState("");
   const speechRecognitionRef = useRef<SpeechRecognitionLike | null>(null);
 
-  const speechCtor = getSpeechRecognitionCtor();
-  const supportsVoiceInput = speechCtor !== null;
+  const [isVoiceSupported, setIsVoiceSupported] = useState(false);
+  useEffect(() => {
+    // Web Speech availability differs server/client; evaluate after mount to
+    // avoid a hydration mismatch around the mic block.
+    setIsVoiceSupported(getSpeechRecognitionCtor() !== null);
+  }, []);
+  const supportsVoiceInput = isVoiceSupported;
 
   const loadQuestionBank = () => {
     const controller = new AbortController();
@@ -499,6 +504,7 @@ export const InterviewPrepWorkspace = ({
       stopListening();
       return;
     }
+    const speechCtor = getSpeechRecognitionCtor();
     if (!speechCtor) return;
 
     speechRecognitionRef.current?.abort();
@@ -506,7 +512,15 @@ export const InterviewPrepWorkspace = ({
     recognition.lang = speechLocale;
     recognition.continuous = true;
     recognition.interimResults = true;
-    recognition.onresult = (event) => {
+    // Instance guard: a stale instance's onend/onerror must not orphan a
+    // newer recognition session assigned to the shared ref.
+    const recognitionInstance = recognition;
+    recognition.onresult = (
+      event: {
+        resultIndex: number;
+        results: ArrayLike<{ isFinal: boolean; 0?: { transcript?: string } }>;
+      },
+    ) => {
       let interim = "";
       let finalText = "";
       for (let i = event.resultIndex; i < event.results.length; i += 1) {
@@ -525,16 +539,25 @@ export const InterviewPrepWorkspace = ({
       setInterimTranscript(interim);
     };
     recognition.onend = () => {
+      if (speechRecognitionRef.current !== recognitionInstance) return;
       setIsListening(false);
       setInterimTranscript("");
       speechRecognitionRef.current = null;
     };
     // Web Speech API exposes event handlers as properties, not EventTarget.
     // oxlint-disable-next-line unicorn/prefer-add-event-listener
-    recognition.onerror = () => {
+    recognition.onerror = (event: { error: string }) => {
+      if (speechRecognitionRef.current !== recognitionInstance) return;
       setIsListening(false);
       setInterimTranscript("");
       speechRecognitionRef.current = null;
+      // Surface permission denial instead of silently flipping to idle.
+      if (
+        event.error === "not-allowed" ||
+        event.error === "service-not-allowed"
+      ) {
+        setErrorBanner(t("nextjob.interview.mock.micDenied"));
+      }
     };
     speechRecognitionRef.current = recognition;
     setIsListening(true);
@@ -1120,9 +1143,7 @@ export const InterviewPrepWorkspace = ({
                         <Checkbox
                           checked={isPracticed}
                           onCheckedChange={() => togglePracticed(question.id)}
-                          aria-label={t(
-                            "nextjob.interview.questions.markPracticed",
-                          )}
+                          aria-label={`${t("nextjob.interview.questions.markPracticed")}: ${question.text}`}
                         />
                         <span
                           className={cn(
