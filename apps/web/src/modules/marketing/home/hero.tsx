@@ -1,3 +1,4 @@
+import { cn } from "@workspace/ui";
 /* oxlint-disable i18next/no-literal-string */
 import { Badge } from "@workspace/ui-web/badge";
 import { BlurFade } from "@workspace/ui-web/blur-fade";
@@ -10,8 +11,6 @@ import {
   CardTitle,
 } from "@workspace/ui-web/card";
 import { Icons } from "@workspace/ui-web/icons";
-
-import { cn } from "@workspace/ui";
 
 import { pathsConfig } from "~/config/paths";
 import { getSession } from "~/lib/auth/server";
@@ -61,7 +60,7 @@ export const Hero = async () => {
   return (
     <Section
       id="hero"
-      className="sm:max-w-6xl! items-start! py-16! sm:py-20! md:py-24!"
+      className="items-start! py-16! sm:max-w-6xl! sm:py-20! md:py-24!"
     >
       <div className="grid w-full grid-cols-1 items-center gap-14 md:grid-cols-[1.05fr_0.95fr] md:gap-12 lg:gap-16">
         {/* Editorial copy column */}
@@ -110,16 +109,16 @@ export const Hero = async () => {
 
         {/* Receipt artifact column */}
         <BlurFade delay={0.26} className="w-full">
-          <Card className="relative w-full rounded-xl shadow-lg shadow-foreground/10 dark:shadow-black/40">
+          <Card className="shadow-foreground/10 relative w-full rounded-xl shadow-lg dark:shadow-black/40">
             {/* Wax-style seal, overlapping the top edge */}
             <div
               aria-hidden
-              className="border-secondary dark:border-primary text-secondary dark:text-primary bg-card absolute -top-4 end-5 z-10 grid size-11 rotate-[-8deg] place-items-center rounded-full border-[1.5px] font-display text-[15px] font-semibold"
+              className="border-secondary dark:border-primary text-secondary dark:text-primary bg-card font-display absolute end-5 -top-4 z-10 grid size-11 rotate-[-8deg] place-items-center rounded-full border-[1.5px] text-[15px] font-semibold"
             >
               N
             </div>
 
-            <CardHeader className="relative border-border border-b border-dashed pb-3.5">
+            <CardHeader className="border-border relative border-b border-dashed pb-3.5">
               <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
                 <CardTitle className="font-display text-[17px] leading-snug">
                   {t("hero.receipt.title")}

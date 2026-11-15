@@ -11,8 +11,8 @@ import { Icons } from "@workspace/ui-web/icons";
 import { pathsConfig } from "~/config/paths";
 import { getTranslation } from "~/lib/i18n";
 import { TurboLink } from "~/modules/common/turbo-link";
-import { Section } from "~/modules/marketing/layout/section";
 import { SectionHeader } from "~/modules/marketing/home/section-header";
+import { Section } from "~/modules/marketing/layout/section";
 
 const questions = [
   {
@@ -59,7 +59,7 @@ export const Faq = async () => {
   return (
     <Section
       id="faq"
-      className="sm:max-w-6xl! items-start! gap-10! py-24! md:gap-12! md:py-32! lg:flex-row lg:items-start lg:gap-14"
+      className="items-start! gap-10! py-24! sm:max-w-6xl! md:gap-12! md:py-32! lg:flex-row lg:items-start lg:gap-14"
     >
       <SectionHeader
         kicker={t("faq.label")}

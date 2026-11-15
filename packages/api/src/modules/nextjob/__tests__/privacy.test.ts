@@ -131,7 +131,9 @@ describe("GDPR Privacy & Data Subject Rights (SEC-04)", () => {
 
       expect(error).toBeInstanceOf(HttpException);
       expect(getStatusCode(error)).toBe(HttpStatusCode.SERVICE_UNAVAILABLE);
-      expect((error as HttpException).code).toBe("error.persistenceUnavailable");
+      expect((error as HttpException).code).toBe(
+        "error.persistenceUnavailable",
+      );
     });
   });
 

@@ -533,7 +533,12 @@ export const processAtsWebhookEvent = (
   // Keyed on the stable event identity (provider + type + application +
   // payload) with a bounded TTL matching the signature replay window.
   const dedupKey = computeSha256(
-    JSON.stringify({ provider, eventType, applicationId: explicitApplicationId, payload }),
+    JSON.stringify({
+      provider,
+      eventType,
+      applicationId: explicitApplicationId,
+      payload,
+    }),
   );
   if (isDuplicateWebhookEvent(dedupKey)) {
     return {

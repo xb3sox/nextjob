@@ -51,7 +51,10 @@ export const RemindersStrip = () => {
     const controller = new AbortController();
     activeFetchControllerRef.current = controller;
 
-    fetch("/api/nextjob/reminders", { cache: "no-store", signal: controller.signal })
+    fetch("/api/nextjob/reminders", {
+      cache: "no-store",
+      signal: controller.signal,
+    })
       .then(async (res) => {
         if (!res.ok) return null;
         const payload = (await res.json()) as RemindersPayload;
@@ -78,7 +81,10 @@ export const RemindersStrip = () => {
   }, []);
 
   if (!reminders) return null;
-  if (reminders.followUpsDue.length === 0 && reminders.upcomingInterviews.length === 0) {
+  if (
+    reminders.followUpsDue.length === 0 &&
+    reminders.upcomingInterviews.length === 0
+  ) {
     return null;
   }
 
@@ -122,7 +128,9 @@ export const RemindersStrip = () => {
     <Card aria-label={t("nextjob.reminders.title")}>
       <CardHeader className="flex flex-row items-center gap-2 pb-2">
         <Icons.Clock className="text-primary size-4" />
-        <CardTitle className="text-sm">{t("nextjob.reminders.title")}</CardTitle>
+        <CardTitle className="text-sm">
+          {t("nextjob.reminders.title")}
+        </CardTitle>
       </CardHeader>
       <CardContent className="grid grid-cols-1 gap-4 md:grid-cols-2">
         <div className="flex flex-col gap-1">

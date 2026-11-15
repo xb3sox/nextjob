@@ -131,9 +131,9 @@ export function ConsentCard() {
               </View>
               <Switch
                 aria-label={
-                t("nextjob.privacy.consent.ariaPrefix") +
-                t(row.labelKey as "nextjob.privacy.consent.title")
-              }
+                  t("nextjob.privacy.consent.ariaPrefix") +
+                  t(row.labelKey as "nextjob.privacy.consent.title")
+                }
                 checked={consent[row.field]}
                 disabled={mutation.isPending}
                 onCheckedChange={(checked) =>

@@ -1,8 +1,8 @@
 import { Badge } from "@workspace/ui-web/badge";
 
 import { getTranslation } from "~/lib/i18n";
-import { Section } from "~/modules/marketing/layout/section";
 import { SectionHeader } from "~/modules/marketing/home/section-header";
+import { Section } from "~/modules/marketing/layout/section";
 
 const GUARANTEES = ["fabrication", "receipts", "gates", "rights"] as const;
 
@@ -12,7 +12,7 @@ export const Proof = async () => {
   return (
     <Section
       id="proof"
-      className="sm:max-w-6xl! items-start! gap-10! py-24! md:gap-12! md:py-32!"
+      className="items-start! gap-10! py-24! sm:max-w-6xl! md:gap-12! md:py-32!"
     >
       <SectionHeader
         kicker={t("proof.label")}

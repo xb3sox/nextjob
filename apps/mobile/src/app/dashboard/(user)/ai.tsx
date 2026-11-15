@@ -1,5 +1,10 @@
 import { useTranslation } from "@workspace/i18n";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@workspace/ui-mobile/tabs";
+import {
+  Tabs,
+  TabsContent,
+  TabsList,
+  TabsTrigger,
+} from "@workspace/ui-mobile/tabs";
 import { Text } from "@workspace/ui-mobile/text";
 
 import { TabSafeAreaView } from "~/modules/common/styled";
@@ -8,7 +13,12 @@ import { CopilotTab } from "~/modules/nextjob/career/copilot-tab";
 import { ImportTab } from "~/modules/nextjob/career/import-tab";
 import { PreferencesTab } from "~/modules/nextjob/career/preferences-tab";
 
-const CAREER_TAB_VALUES = ["copilot", "claims", "import", "preferences"] as const;
+const CAREER_TAB_VALUES = [
+  "copilot",
+  "claims",
+  "import",
+  "preferences",
+] as const;
 
 type CareerTabValue = (typeof CAREER_TAB_VALUES)[number];
 
@@ -30,7 +40,11 @@ export default function AI() {
 
   return (
     <TabSafeAreaView className="flex-1" edges={{ bottom: true }}>
-      <Tabs value={activeTab} onValueChange={(v) => setActiveTab(v as CareerTabValue)} className="flex-1 px-4 pb-4 pt-2">
+      <Tabs
+        value={activeTab}
+        onValueChange={(v) => setActiveTab(v as CareerTabValue)}
+        className="flex-1 px-4 pt-2 pb-4"
+      >
         <TabsList className="w-full flex-row">
           {CAREER_TAB_VALUES.map((value) => (
             <TabsTrigger key={value} className="flex-1" value={value}>

@@ -17,7 +17,10 @@ export const SectionHeader = ({
   className,
   ...props
 }: SectionHeaderProps) => (
-  <header className={cn("flex flex-col items-start gap-3", className)} {...props}>
+  <header
+    className={cn("flex flex-col items-start gap-3", className)}
+    {...props}
+  >
     <p className="text-secondary dark:text-primary flex items-center gap-2.5 font-mono text-xs tracking-[0.02em]">
       <span aria-hidden className="h-px w-7 bg-current opacity-70" />
       {kicker}
@@ -26,7 +29,12 @@ export const SectionHeader = ({
       {title}
     </h2>
     {description ? (
-      <p className={cn("text-muted-foreground", descriptionClassName ?? "max-w-[60ch]")}>
+      <p
+        className={cn(
+          "text-muted-foreground",
+          descriptionClassName ?? "max-w-[60ch]",
+        )}
+      >
         {description}
       </p>
     ) : null}

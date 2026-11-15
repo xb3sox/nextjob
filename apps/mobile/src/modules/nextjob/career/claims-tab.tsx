@@ -53,7 +53,10 @@ interface ClaimItem {
 
 type ClaimAction = "confirm" | "reject";
 
-const STATUS_LABEL_KEYS: Record<ClaimStatus, `nextjob.career.claims.statuses.${ClaimStatus}`> = {
+const STATUS_LABEL_KEYS: Record<
+  ClaimStatus,
+  `nextjob.career.claims.statuses.${ClaimStatus}`
+> = {
   unverified: "nextjob.career.claims.statuses.unverified",
   pending_review: "nextjob.career.claims.statuses.pending_review",
   verified: "nextjob.career.claims.statuses.verified",
@@ -102,8 +105,11 @@ const isActionable = (status: ClaimStatus): boolean =>
 export function ClaimsTab() {
   const { t } = useTranslation("dashboard");
   const queryClient = useQueryClient();
-  const { ref: sheetRef, open: openSheet, close: closeSheet } =
-    useBottomSheet();
+  const {
+    ref: sheetRef,
+    open: openSheet,
+    close: closeSheet,
+  } = useBottomSheet();
 
   const [pendingAction, setPendingAction] = useState<{
     claim: ClaimItem;
@@ -331,9 +337,7 @@ export function ClaimsTab() {
               <Button
                 className="flex-1"
                 variant={
-                  pendingAction?.action === "reject"
-                    ? "destructive"
-                    : "default"
+                  pendingAction?.action === "reject" ? "destructive" : "default"
                 }
                 disabled={verifyMutation.isPending}
                 onPress={handleConfirm}

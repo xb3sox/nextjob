@@ -120,7 +120,9 @@ export function SwipeDeck() {
    * still on the first card (or the deck ran out and was restarted).
    */
   const [deck, setDeck] = useState<Job[]>([]);
-  const [renderedJobs, setRenderedJobs] = useState<Job[] | undefined>(undefined);
+  const [renderedJobs, setRenderedJobs] = useState<Job[] | undefined>(
+    undefined,
+  );
   const [currentIndex, setCurrentIndex] = useState(0);
   const [inspectedJob, setInspectedJob] = useState<Job | null>(null);
   const { ref: fitSheetRef, open: openFitSheet } = useBottomSheet();

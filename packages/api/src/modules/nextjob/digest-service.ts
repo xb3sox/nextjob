@@ -425,7 +425,8 @@ const listDigestCandidatesFromDatabase = async (): Promise<
   DigestCandidate[]
 > => {
   const { db } = await import("@workspace/db/server");
-  const { notificationState, pushDevice } = await import("@workspace/db/schema");
+  const { notificationState, pushDevice } =
+    await import("@workspace/db/schema");
   const { and, eq } = await import("@workspace/db");
 
   const states = await db
@@ -499,9 +500,8 @@ export const runDailyDigest = async (): Promise<DailyDigestRunResult> => {
         // Digest reads live job/application state: hydrate the cold store
         // from PostgreSQL before evaluating content windows.
         if (!store.postgresHydrated) {
-          const { hydrateWorkspaceFromPostgres } = await import(
-            "./db-persistence"
-          );
+          const { hydrateWorkspaceFromPostgres } =
+            await import("./db-persistence");
           await hydrateWorkspaceFromPostgres(candidate.userId);
         }
       }

@@ -19,7 +19,9 @@ describe("Postgres durability gate (QT-04)", () => {
   it("resolves in the in-memory dev mode (no DATABASE_URL): fallback is intentional there", async () => {
     delete process.env.DATABASE_URL;
 
-    await expect(requireDurableSync("durability-user-memory")).resolves.toBeUndefined();
+    await expect(
+      requireDurableSync("durability-user-memory"),
+    ).resolves.toBeUndefined();
   });
 
   it("throws 503 error.persistenceUnavailable when DATABASE_URL is set but the write cannot be persisted", async () => {

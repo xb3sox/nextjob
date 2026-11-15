@@ -23,7 +23,10 @@ import {
   TraceTitle,
 } from "@workspace/ui-web/trace";
 
-import type { postingFlagSchema, trustScoreSchema } from "@workspace/api/schema";
+import type {
+  postingFlagSchema,
+  trustScoreSchema,
+} from "@workspace/api/schema";
 import type { TFunction } from "i18next";
 import type * as z from "zod";
 
@@ -70,7 +73,7 @@ export const TrustBadge = ({ trustScore }: TrustBadgeProps) => {
         render={
           <Badge
             variant={getTrustBadgeVariant(trustScore.label)}
-            className="cursor-help focus-visible:ring-ring/40 focus-visible:outline-none focus-visible:ring-[3px]"
+            className="focus-visible:ring-ring/40 cursor-help focus-visible:ring-[3px] focus-visible:outline-none"
             tabIndex={0}
           />
         }
@@ -176,7 +179,9 @@ export const TrustScoreCard = ({
               >
                 <div className="flex items-center gap-1.5">
                   <Badge
-                    variant={flag.severity === "warning" ? "destructive" : "outline"}
+                    variant={
+                      flag.severity === "warning" ? "destructive" : "outline"
+                    }
                     className="text-[10px]"
                   >
                     {flag.severity === "warning"

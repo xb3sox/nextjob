@@ -8,8 +8,8 @@ import {
 import { Icons } from "@workspace/ui-web/icons";
 
 import { getTranslation } from "~/lib/i18n";
-import { Section } from "~/modules/marketing/layout/section";
 import { SectionHeader } from "~/modules/marketing/home/section-header";
+import { Section } from "~/modules/marketing/layout/section";
 
 const PILLARS = [
   { key: "ledger", icon: Icons.BadgeCheck },
@@ -26,7 +26,7 @@ export const Features = async () => {
   return (
     <Section
       id="features"
-      className="sm:max-w-6xl! items-start! gap-10! py-24! md:gap-12! md:py-32!"
+      className="items-start! gap-10! py-24! sm:max-w-6xl! md:gap-12! md:py-32!"
     >
       <SectionHeader
         kicker={t("features.label")}

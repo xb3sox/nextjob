@@ -10,11 +10,11 @@ import {
 } from "@workspace/ui-mobile/alert";
 import { Button } from "@workspace/ui-mobile/button";
 import { Icons } from "@workspace/ui-mobile/icons";
-import { ScrollView } from "~/modules/common/styled";
 import { Text } from "@workspace/ui-mobile/text";
 import { Textarea } from "@workspace/ui-mobile/textarea";
 
 import { api } from "~/lib/api";
+import { ScrollView } from "~/modules/common/styled";
 
 type ImportFormat = "text" | "json_resume";
 
@@ -84,7 +84,6 @@ export function ImportTab() {
     importMutation.mutate({ format, content: trimmed });
   };
 
-
   return (
     <ScrollView
       className="flex-1"
@@ -116,7 +115,9 @@ export function ImportTab() {
                 onPress={() => setFormat(item.value)}
               >
                 <Text className="text-xs">
-                  {t(item.labelKey as "nextjob.career.import.formatLabels.text")}
+                  {t(
+                    item.labelKey as "nextjob.career.import.formatLabels.text",
+                  )}
                 </Text>
               </Button>
             </View>

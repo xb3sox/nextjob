@@ -61,6 +61,7 @@ import {
   DashboardHeaderTitle,
 } from "~/modules/common/layout/dashboard/header";
 import { TurboLink } from "~/modules/common/turbo-link";
+import { TrustBadge, TrustScoreCard } from "~/modules/nextjob/trust-badge";
 
 import { OnboardingChecklist } from "./onboarding-checklist";
 import { ReceiptEmpty } from "./receipt-empty";
@@ -69,7 +70,6 @@ import { getSafeExternalUrl } from "./safe-url";
 import type { jobWithFitSchema } from "@workspace/api/schema";
 import type { TFunction } from "i18next";
 import type * as z from "zod";
-import { TrustBadge, TrustScoreCard } from "~/modules/nextjob/trust-badge";
 
 type JobWithFit = z.infer<typeof jobWithFitSchema>;
 
