@@ -38,11 +38,18 @@ export default defineEnv({
     VITE_SENTRY_ENVIRONMENT: import.meta.env.VITE_SENTRY_ENVIRONMENT,
   },
   skip:
-    (!!import.meta.env.SKIP_ENV_VALIDATION &&
-      ["1", "true"].includes(import.meta.env.SKIP_ENV_VALIDATION)) ||
+    (!!(
+      import.meta.env.SKIP_ENV_VALIDATION || process.env.SKIP_ENV_VALIDATION
+    ) &&
+      ["1", "true"].includes(
+        import.meta.env.SKIP_ENV_VALIDATION ||
+          process.env.SKIP_ENV_VALIDATION ||
+          "",
+      )) ||
     ["postinstall", "lint"].includes(
-      // jiti's import.meta.env mock doesn't carry the lifecycle event; fall back to process env
-      (import.meta.env.npm_lifecycle_event ?? process.env.npm_lifecycle_event) ??
+      // jiti/vite's import.meta.env mock may be empty string; fall back with ||
+      import.meta.env.npm_lifecycle_event ||
+        process.env.npm_lifecycle_event ||
         "",
     ),
 });
