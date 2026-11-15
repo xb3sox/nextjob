@@ -40,6 +40,17 @@ const menu: Menu = [
         icon: <Icons.UserRound />,
         badgeKey: "claimsNeedingVerificationCount",
       },
+      {
+        title: "interviewPrep",
+        href: pathsConfig.dashboard.user.interview,
+        icon: <Icons.GraduationCap />,
+        badgeKey: "upcomingInterviewsCount",
+      },
+      {
+        title: "networking",
+        href: pathsConfig.dashboard.user.network,
+        icon: <Icons.UsersRound />,
+      },
     ],
   },
   {

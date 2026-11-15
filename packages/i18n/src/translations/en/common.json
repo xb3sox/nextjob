@@ -52,7 +52,9 @@
   "jobs": "Jobs",
   "myCareer": "My Career",
   "applications": "Applications",
-  "ai": "Career Copilot",
+  "interviewPrep": "Interview Prep",
+  "networking": "Networking",
+  "ai": "Career",
   "settings": "Settings",
   "billing": "Billing",
   "support": "Support",
@@ -268,5 +270,7 @@
       "type": "Only {{types}} files are accepted."
     }
   },
-  "goBackHome": "Go back home"
+  "goBackHome": "Go back home",
+  "interview": "Interview Prep",
+  "network": "Network"
 }

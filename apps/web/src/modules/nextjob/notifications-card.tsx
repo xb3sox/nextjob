@@ -1,0 +1,225 @@
+"use client";
+
+import { useEffect, useState } from "react";
+
+import { useTranslation } from "@workspace/i18n";
+import { Button } from "@workspace/ui-web/button";
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardFooter,
+  CardHeader,
+  CardTitle,
+} from "@workspace/ui-web/card";
+import { Field, FieldDescription, FieldGroup, FieldLabel } from "@workspace/ui-web/field";
+import { Icons } from "@workspace/ui-web/icons";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@workspace/ui-web/select";
+import { Spinner } from "@workspace/ui-web/spinner";
+import { Switch } from "@workspace/ui-web/switch";
+import { toast } from "@workspace/ui-web/toast";
+
+interface NotificationPrefs {
+  digestEnabled: boolean;
+  pushEnabled: boolean;
+  quietHoursStart: string;
+  quietHoursEnd: string;
+}
+
+const TIME_OPTIONS = Array.from({ length: 24 * 4 }, (_, index) => {
+  const minutes = index * 15;
+  const hh = String(Math.floor(minutes / 60)).padStart(2, "0");
+  const mm = String(minutes % 60).padStart(2, "0");
+  return `${hh}:${mm}`;
+});
+
+export const NotificationsCard = () => {
+  const { t } = useTranslation("dashboard");
+  const [prefs, setPrefs] = useState<NotificationPrefs | null>(null);
+  const [isLoading, setIsLoading] = useState(true);
+  const [isSaving, setIsSaving] = useState(false);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    fetch("/api/nextjob/notifications/preferences", {
+      cache: "no-store",
+      signal: controller.signal,
+    })
+      .then(async (res) => {
+        if (!res.ok) throw new Error("load failed");
+        const payload = (await res.json()) as NotificationPrefs;
+        setPrefs(payload);
+        return null;
+      })
+      .catch(() => {
+        // Card stays in failed state; retry happens on next page visit.
+      })
+      .finally(() => {
+        if (!controller.signal.aborted) setIsLoading(false);
+      });
+    return () => controller.abort();
+  }, []);
+
+  const save = async () => {
+    if (!prefs) return;
+    setIsSaving(true);
+    try {
+      const res = await fetch("/api/nextjob/notifications/preferences", {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          digestEnabled: prefs.digestEnabled,
+          pushEnabled: prefs.pushEnabled,
+          quietHoursStart: prefs.quietHoursStart,
+          quietHoursEnd: prefs.quietHoursEnd,
+        }),
+      });
+      if (!res.ok) throw new Error("save failed");
+      toast.add({
+        title: t("nextjob.notifications.saved"),
+        type: "success",
+      });
+    } catch {
+      toast.add({
+        title: t("nextjob.notifications.saveFailed"),
+        type: "error",
+      });
+    } finally {
+      setIsSaving(false);
+    }
+  };
+
+  return (
+    <Card id="notifications">
+      <CardHeader>
+        <CardTitle>{t("nextjob.notifications.cardTitle")}</CardTitle>
+        <CardDescription>{t("nextjob.notifications.cardDesc")}</CardDescription>
+      </CardHeader>
+      {isLoading ? (
+        <CardContent className="flex items-center gap-2 text-sm">
+          <Spinner className="size-4" />
+          <span className="text-muted-foreground">…</span>
+        </CardContent>
+      ) : prefs ? (
+        <>
+          <CardContent>
+            <FieldGroup>
+              <Field orientation="horizontal">
+                <div className="flex flex-col gap-0.5">
+                  <FieldLabel htmlFor="notif-digest">
+                    {t("nextjob.notifications.digest")}
+                  </FieldLabel>
+                  <FieldDescription>
+                    {t("nextjob.notifications.digestDesc")}
+                  </FieldDescription>
+                </div>
+                <Switch
+                  aria-labelledby="notif-digest"
+                  checked={prefs.digestEnabled}
+                  id="notif-digest-switch"
+                  onCheckedChange={(checked) =>
+                    setPrefs((previous) =>
+                      previous ? { ...previous, digestEnabled: checked } : previous,
+                    )
+                  }
+                />
+              </Field>
+              <Field orientation="horizontal">
+                <div className="flex flex-col gap-0.5">
+                  <FieldLabel htmlFor="notif-push">
+                    {t("nextjob.notifications.push")}
+                  </FieldLabel>
+                  <FieldDescription>
+                    {t("nextjob.notifications.pushDesc")}
+                  </FieldDescription>
+                </div>
+                <Switch
+                  aria-labelledby="notif-push"
+                  checked={prefs.pushEnabled}
+                  id="notif-push-switch"
+                  onCheckedChange={(checked) =>
+                    setPrefs((previous) =>
+                      previous ? { ...previous, pushEnabled: checked } : previous,
+                    )
+                  }
+                />
+              </Field>
+              <Field>
+                <FieldLabel>{t("nextjob.notifications.quietHours")}</FieldLabel>
+                <div className="flex flex-wrap items-center gap-2">
+                  <Select
+                    value={prefs.quietHoursStart}
+                    onValueChange={(value) =>
+                      setPrefs((previous) =>
+                        previous
+                          ? { ...previous, quietHoursStart: value ?? "22:00" }
+                          : previous,
+                      )
+                    }
+                  >
+                    <SelectTrigger
+                      aria-label={t("nextjob.notifications.quietStartAria")}
+                      className="w-28"
+                    >
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent className="max-h-56">
+                      {TIME_OPTIONS.map((time) => (
+                        <SelectItem key={time} value={time}>
+                          {time}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                  <span className="text-muted-foreground text-xs">→</span>
+                  <Select
+                    value={prefs.quietHoursEnd}
+                    onValueChange={(value) =>
+                      setPrefs((previous) =>
+                        previous
+                          ? { ...previous, quietHoursEnd: value ?? "07:00" }
+                          : previous,
+                      )
+                    }
+                  >
+                    <SelectTrigger
+                      aria-label={t("nextjob.notifications.quietEndAria")}
+                      className="w-28"
+                    >
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent className="max-h-56">
+                      {TIME_OPTIONS.map((time) => (
+                        <SelectItem key={time} value={time}>
+                          {time}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
+                <FieldDescription>
+                  {t("nextjob.notifications.quietHoursHint")}
+                </FieldDescription>
+              </Field>
+            </FieldGroup>
+          </CardContent>
+          <CardFooter>
+            <Button disabled={isSaving} onClick={() => void save()}>
+              {isSaving && <Spinner data-icon="inline-start" />}
+              {isSaving
+                ? t("nextjob.notifications.saving")
+                : t("nextjob.notifications.save")}
+            </Button>
+          </CardFooter>
+        </>
+      ) : (
+        <CardContent className="flex items-center gap-2 text-sm">
+          <Icons.AlertCircle className="text-muted-foreground size-4" />
+          <span className="text-muted-foreground">
+            {t("nextjob.notifications.loadFailed")}
+          </span>
+        </CardContent>
+      )}
+    </Card>
+  );
+};

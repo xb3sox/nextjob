@@ -69,6 +69,7 @@ import { getSafeExternalUrl } from "./safe-url";
 import type { jobWithFitSchema } from "@workspace/api/schema";
 import type { TFunction } from "i18next";
 import type * as z from "zod";
+import { TrustBadge, TrustScoreCard } from "~/modules/nextjob/trust-badge";
 
 type JobWithFit = z.infer<typeof jobWithFitSchema>;
 
@@ -695,6 +696,11 @@ export const FindJobsWorkspace = ({
                       >
                         {getEligibilityLabel(job.eligibilityStatus, t)}
                       </Badge>
+                      {job.fitAnalysis.credibility.trustScore && (
+                        <TrustBadge
+                          trustScore={job.fitAnalysis.credibility.trustScore}
+                        />
+                      )}
                       <CircularProgress
                         value={job.overallScore}
                         size={42}
@@ -858,6 +864,12 @@ export const FindJobsWorkspace = ({
               </SheetHeader>
 
               <div className="flex flex-col gap-4 px-4">
+                {inspectJob.fitAnalysis.credibility.trustScore && (
+                  <TrustScoreCard
+                    postingFlags={inspectJob.postingFlags}
+                    trustScore={inspectJob.fitAnalysis.credibility.trustScore}
+                  />
+                )}
                 <Card>
                   <CardHeader className="flex flex-row items-center justify-between gap-2 pb-2">
                     <CardTitle className="text-sm">

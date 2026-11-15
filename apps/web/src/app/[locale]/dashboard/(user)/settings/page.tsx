@@ -3,6 +3,7 @@ import { redirect } from "next/navigation";
 import { pathsConfig } from "~/config/paths";
 import { getSession } from "~/lib/auth/server";
 import { getMetadata } from "~/lib/metadata";
+import { NotificationsCard } from "~/modules/nextjob/notifications-card";
 import { PrivacyDataCard } from "~/modules/nextjob/privacy-data-card";
 import { DeleteAccount } from "~/modules/user/settings/general/delete-account";
 import { EditAvatar } from "~/modules/user/settings/general/edit-avatar";
@@ -29,6 +30,7 @@ export default async function SettingsPage() {
       <EditAvatar user={user} />
       <EditName user={user} />
       <LanguageSwitcher />
+      <NotificationsCard />
       <PrivacyDataCard />
       <DeleteAccount user={user} />
     </>

@@ -67,6 +67,7 @@ import {
 import { TurboLink } from "~/modules/common/turbo-link";
 
 import { ReceiptEmpty } from "./receipt-empty";
+import { RemindersStrip } from "./reminders-strip";
 import { getSafeExternalUrl } from "./safe-url";
 import { VisualDiffViewer } from "./visual-diff-viewer";
 
@@ -673,6 +674,8 @@ export const ApplicationsWorkspace = ({
           <span>{t("nextjob.applications.workspace.findJobs")}</span>
         </Button>
       </DashboardHeader>
+
+      <RemindersStrip />
 
       {errorBanner && (
         <Alert variant="destructive" role="alert">
