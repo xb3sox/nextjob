@@ -100,6 +100,7 @@ export function SwipeDeck() {
         location: job.location,
         workMode: job.workMode,
         matchScore: job.overallScore,
+        trustScore: job.fitAnalysis.credibility.trustScore,
         fitAnalysis: {
           whyMatches: job.fitAnalysis.whyMatches,
           requirementsMet: job.fitAnalysis.requirementsMet,

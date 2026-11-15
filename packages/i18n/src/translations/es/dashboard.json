@@ -483,7 +483,14 @@
         "resetDialogTitle": "¿Restablecer preferencias?",
         "resetDialogDesc": "Se restaurarán las preferencias recomendadas. Tu perfil guardado y tus postulaciones no se ven afectadas.",
         "resetting": "Restableciendo...",
-        "resetFailedError": "No se pudieron restablecer las preferencias. Inténtalo de nuevo."
+        "resetFailedError": "No se pudieron restablecer las preferencias. Inténtalo de nuevo.",
+        "dailyCapLabel": "Límite diario de solicitudes: {{count}}"
+      },
+      "tabs": {
+        "copilot": "Copiloto",
+        "claims": "Historial",
+        "import": "Importar",
+        "preferences": "Preferencias"
       }
     },
     "onboarding": {
@@ -527,6 +534,18 @@
             "description": "Permitir que el agente envíe postulaciones automáticamente en tu nombre."
           }
         }
+      },
+      "consent": {
+        "title": "Consentimientos de privacidad",
+        "desc": "Controla cómo NextJob puede procesar tus datos profesionales.",
+        "dataProcessing": "Procesamiento de datos profesionales",
+        "dataProcessingDesc": "Necesario para importaciones, personalización y coincidencias.",
+        "aiAnalysis": "Análisis con IA",
+        "aiAnalysisDesc": "Permite que la IA mejore importaciones, borradores y retroalimentación. Las funciones determinísticas funcionan sin esto.",
+        "autoApply": "Piloto automático acotado",
+        "autoApplyDesc": "Prepara solicitudes para tu revisión. Nunca las envía.",
+        "saveFailed": "No se pudo actualizar el consentimiento.",
+        "ariaPrefix": "Alternar "
       }
     },
     "diff": {

@@ -90,14 +90,14 @@ const CATEGORY_LABEL_KEYS: Record<
   language: "nextjob.career.claims.categories.language",
 } as const;
 
-const ACTIONABLE_STATUSES: readonly ClaimStatus[] = [
+const ACTIONABLE_STATUSES = new Set<ClaimStatus>([
   "unverified",
   "pending_review",
   "disputed",
-];
+]);
 
 const isActionable = (status: ClaimStatus): boolean =>
-  ACTIONABLE_STATUSES.includes(status);
+  ACTIONABLE_STATUSES.has(status);
 
 export function ClaimsTab() {
   const { t } = useTranslation("dashboard");

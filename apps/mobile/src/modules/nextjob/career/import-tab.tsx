@@ -15,7 +15,6 @@ import { Text } from "@workspace/ui-mobile/text";
 import { Textarea } from "@workspace/ui-mobile/textarea";
 
 import { api } from "~/lib/api";
-import { ScrollView as _ScrollView } from "react-native-gesture-handler";
 
 type ImportFormat = "text" | "json_resume";
 
@@ -117,7 +116,9 @@ export function ImportTab() {
                 className="w-full"
                 onPress={() => setFormat(item.value)}
               >
-                <Text className="text-xs">{t(item.labelKey)}</Text>
+                <Text className="text-xs">
+                  {t(item.labelKey as "nextjob.career.import.formatLabels.text")}
+                </Text>
               </Button>
             </View>
           ))}

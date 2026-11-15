@@ -15,6 +15,12 @@ export interface JobFitAnalysis {
   applicationSteps: string[];
 }
 
+export interface TrustScore {
+  score: number;
+  label: "trusted" | "review" | "flagged";
+  reasons: string[];
+}
+
 export interface Job {
   id: string;
   company: string;
@@ -24,6 +30,7 @@ export interface Job {
   workMode?: string;
   matchScore: number;
   fitAnalysis?: JobFitAnalysis;
+  trustScore?: TrustScore;
 }
 
 const WORK_MODES = ["remote", "hybrid", "on-site", "any"] as const;
@@ -116,8 +123,8 @@ export function JobCard({ job, onInspectFit }: JobCardProps) {
             {job.company}
             {job.location ? ` · ${job.location}` : ""}
           </Text>
-          {job.workMode ? (
-            <View className="mt-1 flex-row gap-2">
+          <View className="mt-1 flex-row flex-wrap gap-2">
+            {job.workMode ? (
               <Badge variant="secondary">
                 <Text className="text-xs capitalize">
                   {isWorkMode(job.workMode)
@@ -125,8 +132,24 @@ export function JobCard({ job, onInspectFit }: JobCardProps) {
                     : job.workMode}
                 </Text>
               </Badge>
-            </View>
-          ) : null}
+            ) : null}
+            {job.trustScore ? (
+              <Badge
+                variant={
+                  job.trustScore.label === "trusted"
+                    ? "success"
+                    : job.trustScore.label === "flagged"
+                      ? "destructive"
+                      : "outline"
+                }
+              >
+                <Text className="text-xs">
+                  {t(`nextjob.trust.${job.trustScore.label}`)}{" "}
+                  {job.trustScore.score}
+                </Text>
+              </Badge>
+            ) : null}
+          </View>
         </View>
       </View>
 

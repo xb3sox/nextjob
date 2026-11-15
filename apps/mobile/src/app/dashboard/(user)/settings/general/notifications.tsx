@@ -1,4 +1,4 @@
-import { useMutation } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import * as Notifications from "expo-notifications";
 import { Linking, View } from "react-native";
 
@@ -14,6 +14,7 @@ import { Icons } from "@workspace/ui-mobile/icons";
 import { Switch } from "@workspace/ui-mobile/switch";
 import { Text } from "@workspace/ui-mobile/text";
 
+import { api } from "~/lib/api";
 import { useNotificationsPermissions } from "~/modules/common/hooks/notifications/use-notifications-permissions";
 import { usePushToken } from "~/modules/common/hooks/notifications/use-push-token";
 import { useCopy } from "~/modules/common/hooks/use-copy";
@@ -22,6 +23,36 @@ import { ScrollView, TabSafeAreaView } from "~/modules/common/styled";
 export default function NotificationsSettings() {
   const { t } = useTranslation(["dashboard", "common"]);
   const { copied, copy } = useCopy();
+  const queryClient = useQueryClient();
+
+  const prefsQuery = useQuery({
+    queryKey: ["nextjob", "notifications", "preferences"],
+    queryFn: async () => {
+      const res = await api.nextjob.notifications.preferences.$get();
+      if (!res.ok) throw new Error("load failed");
+      return res.json();
+    },
+  });
+
+  const prefsMutation = useMutation({
+    mutationFn: async (patch: {
+      digestEnabled?: boolean;
+      pushEnabled?: boolean;
+    }) => {
+      const res = await api.nextjob.notifications.preferences.$put({
+        json: patch,
+      });
+      if (!res.ok) throw new Error("save failed");
+      return res.json();
+    },
+    onSuccess: () => {
+      void queryClient.invalidateQueries({
+        queryKey: ["nextjob", "notifications", "preferences"],
+      });
+    },
+  });
+
+  const prefs = prefsQuery.data;
 
   const permissions = useNotificationsPermissions();
   const pushToken = usePushToken();
@@ -82,6 +113,40 @@ export default function NotificationsSettings() {
                 : t("notifications.status.unknown")}
             </AlertDescription>
           </Alert>
+        </View>
+
+        <View className="gap-3">
+          <Text className="font-medium">
+            {t("dashboard:nextjob.notifications.cardTitle")}
+          </Text>
+          {prefs ? (
+            <>
+              <View className="flex-row items-center justify-between">
+                <Text className="text-muted-foreground flex-1 text-sm">
+                  {t("dashboard:nextjob.notifications.digest")}
+                </Text>
+                <Switch
+                  checked={prefs.digestEnabled}
+                  disabled={prefsMutation.isPending}
+                  onCheckedChange={(checked) =>
+                    prefsMutation.mutate({ digestEnabled: checked })
+                  }
+                />
+              </View>
+              <View className="flex-row items-center justify-between">
+                <Text className="text-muted-foreground flex-1 text-sm">
+                  {t("dashboard:nextjob.notifications.push")}
+                </Text>
+                <Switch
+                  checked={prefs.pushEnabled}
+                  disabled={prefsMutation.isPending}
+                  onCheckedChange={(checked) =>
+                    prefsMutation.mutate({ pushEnabled: checked })
+                  }
+                />
+              </View>
+            </>
+          ) : null}
         </View>
 
         <View className="gap-1">

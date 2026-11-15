@@ -483,7 +483,14 @@
         "resetDialogTitle": "Reset preferences?",
         "resetDialogDesc": "This restores the recommended default job preferences. Your saved profile and applications are not affected.",
         "resetting": "Resetting...",
-        "resetFailedError": "Could not reset preferences. Please try again."
+        "resetFailedError": "Could not reset preferences. Please try again.",
+        "dailyCapLabel": "Daily application cap: {{count}}"
+      },
+      "tabs": {
+        "copilot": "Copilot",
+        "claims": "Claims",
+        "import": "Import",
+        "preferences": "Preferences"
       }
     },
     "onboarding": {
@@ -527,6 +534,18 @@
             "description": "Allow the agent to submit applications automatically on your behalf."
           }
         }
+      },
+      "consent": {
+        "title": "Privacy consents",
+        "desc": "Control how NextJob may process your career data.",
+        "dataProcessing": "Career data processing",
+        "dataProcessingDesc": "Required for imports, tailoring, and job matching.",
+        "aiAnalysis": "AI analysis",
+        "aiAnalysisDesc": "Lets AI refine imports, drafts, and mock feedback. Deterministic features keep working without it.",
+        "autoApply": "Bounded autopilot",
+        "autoApplyDesc": "Prepares applications for your review. Never submits.",
+        "saveFailed": "Could not update consent.",
+        "ariaPrefix": "Toggle "
       }
     },
     "diff": {
