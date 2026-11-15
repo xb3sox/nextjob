@@ -283,6 +283,7 @@ const buildDeterministicOutreachDraft = (params: {
     claimHighlight,
   } = params;
 
+  const contactTitle = contactRole ? `${contactRole} ` : "";
   const targetJob = jobTitle ?? "the open role";
   const targetCompany = company ?? contactCompany ?? "your team";
   const highlight =
@@ -292,7 +293,7 @@ const buildDeterministicOutreachDraft = (params: {
   if (language === "ar") {
     const opener =
       tone === "formal"
-        ? `السلام عليكم ${contactName}،`
+        ? `السلام عليكم ${contactTitle}${contactName}،`
         : tone === "direct"
           ? `مرحباً ${contactName}،`
           : `مرحباً ${contactName}، أتمنى أن تكون بخير.`;

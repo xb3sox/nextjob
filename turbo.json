@@ -3,8 +3,14 @@
   "ui": "tui",
   "tasks": {
     "build": {
-      "dependsOn": ["^build"],
-      "outputs": [".cache/tsbuildinfo.json", "dist/**", "build/**"]
+      "dependsOn": [
+        "^build"
+      ],
+      "outputs": [
+        ".cache/tsbuildinfo.json",
+        "dist/**",
+        "build/**"
+      ]
     },
     "//#lint": {},
     "//#lint:fix": {
@@ -15,7 +21,9 @@
       "cache": false
     },
     "dev": {
-      "dependsOn": ["^build"],
+      "dependsOn": [
+        "^build"
+      ],
       "cache": false,
       "persistent": false
     },
@@ -24,17 +32,26 @@
     },
     "setup": {
       "cache": false,
-      "dependsOn": ["@workspace/db#db:setup"]
+      "dependsOn": [
+        "@workspace/db#db:setup"
+      ]
     },
     "test": {
-      "outputs": ["coverage.json"]
+      "outputs": [
+        "coverage.json"
+      ]
     },
     "test:e2e": {
       "cache": false
     },
     "cf:build": {
-      "dependsOn": ["^build"],
-      "outputs": [".open-next/**", "!.open-next/cache/**"]
+      "dependsOn": [
+        "^build"
+      ],
+      "outputs": [
+        ".open-next/**",
+        "!.open-next/cache/**"
+      ]
     },
     "cf:deploy": {
       "cache": false
@@ -45,7 +62,9 @@
     },
     "cf:typegen": {
       "cache": false,
-      "outputs": ["cloudflare-env.d.ts"]
+      "outputs": [
+        "cloudflare-env.d.ts"
+      ]
     },
     "cf:upload": {
       "cache": false
@@ -60,9 +79,9 @@
     "EXTENSION_ID",
     "GREENHOUSE_WEBHOOK_SECRET",
     "LEVER_WEBHOOK_SECRET",
-    "ATS_WEBHOOK_SECRET"
+    "ATS_WEBHOOK_SECRET",
+    "NEXT_PUBLIC_URL"
   ],
-
   "globalPassThroughEnv": [
     "NODE_ENV",
     "SKIP_ENV_VALIDATION",
