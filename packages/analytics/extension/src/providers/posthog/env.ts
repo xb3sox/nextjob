@@ -17,6 +17,10 @@ export const preset = {
   },
 } as const satisfies Preset;
 
+const nodeEnv = (
+  globalThis as { process?: { env?: Record<string, string | undefined> } }
+).process?.env;
+
 export const env = defineEnv({
   ...envConfig,
   ...preset,
@@ -25,7 +29,13 @@ export const env = defineEnv({
     VITE_POSTHOG_HOST: import.meta.env.VITE_POSTHOG_HOST,
   },
   skip:
-    (!!import.meta.env.SKIP_ENV_VALIDATION &&
-      ["1", "true"].includes(import.meta.env.SKIP_ENV_VALIDATION)) ||
-    ["lint", "postinstall"].includes(import.meta.env.npm_lifecycle_event),
+    (!!(import.meta.env.SKIP_ENV_VALIDATION ?? nodeEnv?.SKIP_ENV_VALIDATION) &&
+      ["1", "true"].includes(
+        import.meta.env.SKIP_ENV_VALIDATION ??
+          nodeEnv?.SKIP_ENV_VALIDATION ??
+          "",
+      )) ||
+    ["lint", "postinstall"].includes(
+      import.meta.env.npm_lifecycle_event ?? nodeEnv?.npm_lifecycle_event ?? "",
+    ),
 });
