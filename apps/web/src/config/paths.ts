@@ -26,7 +26,6 @@ const pathsConfig = {
   marketing: {
     pricing: "/pricing",
     contact: "/contact",
-    waitlist: "/waitlist",
     blog: {
       index: BLOG_PREFIX,
       post: (slug: string) => `${BLOG_PREFIX}/${slug}`,
@@ -46,8 +45,9 @@ const pathsConfig = {
       index: DASHBOARD_PREFIX,
       jobs: `${DASHBOARD_PREFIX}/jobs`,
       career: `${DASHBOARD_PREFIX}/career`,
+      interview: `${DASHBOARD_PREFIX}/interview`,
+      network: `${DASHBOARD_PREFIX}/network`,
       applications: `${DASHBOARD_PREFIX}/applications`,
-      ai: `${DASHBOARD_PREFIX}/ai`,
       settings: {
         index: `${DASHBOARD_PREFIX}/settings`,
         security: `${DASHBOARD_PREFIX}/settings/security`,

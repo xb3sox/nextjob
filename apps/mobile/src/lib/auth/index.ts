@@ -48,7 +48,7 @@ export const authClient = createAuthClient({
     inferAdditionalFields<typeof auth>(),
     expoClient({
       storage: SecureStore,
-      cookiePrefix: "turbostarter",
+      cookiePrefix: "nextjob",
     }),
     {
       id: "locale-cookie",

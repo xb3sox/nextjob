@@ -5,7 +5,6 @@ import { getCareerWorkspace } from "@workspace/api/nextjob";
 
 import { pathsConfig } from "~/config/paths";
 import { getSession } from "~/lib/auth/server";
-import { getLocale } from "~/lib/i18n";
 import { getMetadata } from "~/lib/metadata";
 import {
   MyCareerWorkspace,
@@ -15,10 +14,11 @@ import {
 export const generateMetadata = getMetadata({
   title: "common:myCareer",
   description: "marketing:product.description",
+  path: pathsConfig.dashboard.user.career,
 });
 
 export default async function MyCareerPage() {
-  const [session, locale] = await Promise.all([getSession(), getLocale()]);
+  const session = await getSession();
 
   if (!session?.user) {
     return redirect(pathsConfig.auth.login);
@@ -28,7 +28,7 @@ export default async function MyCareerPage() {
 
   return (
     <Suspense fallback={<MyCareerWorkspaceSkeleton />}>
-      <MyCareerWorkspace initialData={initialData} locale={locale} />
+      <MyCareerWorkspace initialData={initialData} />
     </Suspense>
   );
 }

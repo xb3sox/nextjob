@@ -21,6 +21,8 @@ export default defineEnv({
    */
   server: {
     CONTACT_EMAIL: z.email(),
+    /** Bearer token guarding the daily digest cron route (/api/cron/daily). */
+    CRON_SECRET: z.string().min(16).optional(),
   },
 
   /**
@@ -46,7 +48,7 @@ export default defineEnv({
     NEXT_PUBLIC_THEME_COLOR: z
       .enum(ThemeColor)
       .optional()
-      .default(ThemeColor.EMERALD),
+      .default(ThemeColor.INK),
 
     NEXT_PUBLIC_C15T_BACKEND_URL: z.url().optional(),
   },

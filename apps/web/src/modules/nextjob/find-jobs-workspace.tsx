@@ -4,10 +4,12 @@ import { useRouter } from "next/navigation";
 import { parseAsBoolean, parseAsString, useQueryStates } from "nuqs";
 import { useEffect, useRef, useState } from "react";
 
+import { track } from "@workspace/analytics-web";
+import { useTranslation } from "@workspace/i18n";
+import { cn } from "@workspace/ui";
 import { Alert, AlertDescription, AlertTitle } from "@workspace/ui-web/alert";
 import { Badge } from "@workspace/ui-web/badge";
 import { BlurFade } from "@workspace/ui-web/blur-fade";
-import { BorderBeam } from "@workspace/ui-web/border-beam";
 import { Button } from "@workspace/ui-web/button";
 import {
   Card,
@@ -55,13 +57,18 @@ import {
 import { pathsConfig } from "~/config/paths";
 import {
   DashboardHeader,
+  DashboardHeaderDescription,
   DashboardHeaderTitle,
 } from "~/modules/common/layout/dashboard/header";
 import { TurboLink } from "~/modules/common/turbo-link";
+import { TrustBadge, TrustScoreCard } from "~/modules/nextjob/trust-badge";
 
+import { OnboardingChecklist } from "./onboarding-checklist";
+import { ReceiptEmpty } from "./receipt-empty";
 import { getSafeExternalUrl } from "./safe-url";
 
 import type { jobWithFitSchema } from "@workspace/api/schema";
+import type { TFunction } from "i18next";
 import type * as z from "zod";
 
 type JobWithFit = z.infer<typeof jobWithFitSchema>;
@@ -110,14 +117,33 @@ const formatCompactSalary = (
   min: number | null,
   max: number | null,
   currency: string | null,
+  locale: string,
 ): string | null => {
   if (!min && !max) return null;
-  const cur = currency ?? "$";
-  const fmt = (val: number) =>
-    val >= 1000 ? `${cur}${Math.round(val / 1000)}k` : `${cur}${val}`;
+  const fmt = (val: number): string => {
+    if (currency) {
+      try {
+        return new Intl.NumberFormat(locale, {
+          style: "currency",
+          currency,
+          notation: "compact",
+          maximumFractionDigits: 0,
+        }).format(val);
+      } catch {
+        // Fall through to the plain-symbol fallback for invalid currency codes.
+      }
+    }
+    const cur = currency ?? "$";
+    return val >= 1000 ? `${cur}${Math.round(val / 1000)}k` : `${cur}${val}`;
+  };
   if (min && max && min !== max) return `${fmt(min)} - ${fmt(max)}/yr`;
   return `${fmt(min ?? max ?? 0)}/yr`;
 };
+
+const formatEmploymentType = (
+  value: string,
+  labels: Record<string, string>,
+): string => labels[value] ?? value.replace(/_/g, "-");
 
 const getEligibilityBadgeVariant = (
   status: JobWithFit["eligibilityStatus"],
@@ -139,246 +165,24 @@ function resolveLocale(locale: string): SupportedLocale {
   return "en";
 }
 
-interface FindJobsCopy {
-  readonly eligible: string;
-  readonly ineligible: string;
-  readonly needsReview: string;
-  readonly refreshError: string;
-  readonly connectionError: string;
-  readonly filterError: string;
-  readonly syncSuccess: (source: string, count: number) => string;
-  readonly syncError: string;
-  readonly syncNetworkError: string;
-  readonly saveError: string;
-  readonly saveNetworkError: string;
-  readonly prepareError: string;
-  readonly prepareQuotaError: string;
-  readonly prepareNetworkError: string;
-  readonly updatesTitle: string;
-  readonly updatesDesc: (count: number) => string;
-  readonly reviewProfile: string;
-  readonly pageTitle: string;
-  readonly refresh: string;
-  readonly dismissError: string;
-  readonly dismiss: string;
-  readonly searchPlaceholder: string;
-  readonly clearSearch: string;
-  readonly filterAll: string;
-  readonly filterRemote: string;
-  readonly filterHybrid: string;
-  readonly filterOnSite: string;
-  readonly eligibleOnly: string;
-  readonly savedFilter: string;
-  readonly resetFilters: string;
-  readonly emptyTitle: string;
-  readonly emptyDesc: string;
-  readonly yrsSuffix: (years: number) => string;
-  readonly matchScoreAria: (score: number) => string;
-  readonly whyThisFits: string;
-  readonly saveAria: (saved: boolean) => string;
-  readonly saved: string;
-  readonly save: string;
-  readonly preparing: string;
-  readonly tailorAndApply: string;
-  readonly eligibilityHeading: string;
-  readonly eligibilityFallback: (label: string) => string;
-  readonly whyMatchesHeading: string;
-  readonly requirementsMetHeading: string;
-  readonly missingRequirementsHeading: string;
-  readonly allSkillsMatch: string;
-  readonly roleOverviewHeading: string;
-  readonly originalPosting: (source: string) => string;
-  readonly workModeLabels: Record<JobWithFit["workMode"], string>;
-}
-
-const FIND_JOBS_COPY: Record<SupportedLocale, FindJobsCopy> = {
-  en: {
-    eligible: "Eligible",
-    ineligible: "Ineligible",
-    needsReview: "Needs Review",
-    refreshError: "Unable to refresh job matches right now.",
-    connectionError: "Connection error while loading job matches.",
-    filterError: "Could not apply filters right now.",
-    syncSuccess: (source, count) => `Synced ${source}: ${count} active roles.`,
-    syncError: "Failed to sync job sources. Please try again.",
-    syncNetworkError: "Network error while refreshing jobs.",
-    saveError: "Could not update saved role status.",
-    saveNetworkError: "Network error while saving role.",
-    prepareError: "Could not prepare application. Please try again.",
-    prepareQuotaError:
-      "Daily tailoring limit reached. Upgrade your plan or try again tomorrow.",
-    prepareNetworkError: "Network error while preparing tailored application.",
-    updatesTitle: "Profile updates need review",
-    updatesDesc: (count) =>
-      `${count} imported item(s) waiting for confirmation before tailoring resumes.`,
-    reviewProfile: "Review Profile",
-    pageTitle: "Find Jobs",
-    refresh: "Refresh",
-    dismissError: "Dismiss error",
-    dismiss: "Dismiss",
-    searchPlaceholder: "Search by role, company, or skill...",
-    clearSearch: "Clear search",
-    filterAll: "All",
-    filterRemote: "Remote",
-    filterHybrid: "Hybrid",
-    filterOnSite: "On-site",
-    eligibleOnly: "Eligible only",
-    savedFilter: "Saved",
-    resetFilters: "Reset filters",
-    emptyTitle: "No matching jobs found",
-    emptyDesc: "Try adjusting your search keywords or clearing filters.",
-    yrsSuffix: (years) => `${years}+ yrs`,
-    matchScoreAria: (score) => `Match score ${score}%`,
-    whyThisFits: "Why this fits",
-    saveAria: (isSaved) => (isSaved ? "Unsave role" : "Save role"),
-    saved: "Saved",
-    save: "Save",
-    preparing: "Preparing...",
-    tailorAndApply: "Tailor & Apply",
-    eligibilityHeading: "Eligibility",
-    eligibilityFallback: (label) => `Eligibility status: ${label}`,
-    whyMatchesHeading: "Why this matches your profile",
-    requirementsMetHeading: "Requirements met",
-    missingRequirementsHeading: "Missing requirements",
-    allSkillsMatch: "All required skills match your profile.",
-    roleOverviewHeading: "Role overview",
-    originalPosting: (source) => `Original Posting (${source})`,
-    workModeLabels: {
-      remote: "Remote",
-      hybrid: "Hybrid",
-      "on-site": "On-site",
-      any: "Flexible",
-    },
-  },
-  ar: {
-    eligible: "مؤهل",
-    ineligible: "غير مؤهل",
-    needsReview: "يحتاج مراجعة",
-    refreshError: "تعذر تحديث قائمة الوظائف حالياً.",
-    connectionError: "حدث خطأ في الاتصال أثناء تحميل الوظائف.",
-    filterError: "تعذر تطبيق الفلاتر حالياً.",
-    syncSuccess: (source, count) =>
-      `تمت مزامنة ${source}: ${count} وظيفة نشطة.`,
-    syncError: "تعذر تحديث مصادر الوظائف. يرجى المحاولة لاحقاً.",
-    syncNetworkError: "تعذر الاتصال بخدمة الوظائف.",
-    saveError: "تعذر تحديث حالة الحفظ.",
-    saveNetworkError: "حدث خطأ أثناء حفظ الوظيفة.",
-    prepareError: "تعذر تجهيز الطلب. يرجى المحاولة مرة أخرى.",
-    prepareQuotaError:
-      "تم بلوغ الحد اليومي لتخصيص الطلبات. يرجى الترقية أو المحاولة غداً.",
-    prepareNetworkError: "حدث خطأ في الشبكة أثناء تجهيز الطلب.",
-    updatesTitle: "تجربة تحتاج لمراجعتك",
-    updatesDesc: (count) =>
-      `لديك ${count} خبرات جديدة بانتظار المراجعة لاستخدامها في طلباتك.`,
-    reviewProfile: "مراجعة الملف",
-    pageTitle: "الوظائف المتاحة",
-    refresh: "تحديث",
-    dismissError: "إغلاق الخطأ",
-    dismiss: "إغلاق",
-    searchPlaceholder: "ابحث بالمسمى أو الشركة أو المهارة...",
-    clearSearch: "مسح البحث",
-    filterAll: "الكل",
-    filterRemote: "عن بُعد",
-    filterHybrid: "هجين",
-    filterOnSite: "حضوري",
-    eligibleOnly: "المؤهلة فقط",
-    savedFilter: "المحفوظة",
-    resetFilters: "إعادة ضبط التصفية",
-    emptyTitle: "لا توجد نتائج مطابقة",
-    emptyDesc: "جرّب تعديل كلمات البحث أو إزالة الفلاتر.",
-    yrsSuffix: (years) => `${years}+ سنوات`,
-    matchScoreAria: (score) => `نسبة التطابق ${score}%`,
-    whyThisFits: "لماذا تناسبك؟",
-    saveAria: (isSaved) => (isSaved ? "إلغاء حفظ الوظيفة" : "حفظ الوظيفة"),
-    saved: "محفوظة",
-    save: "حفظ",
-    preparing: "جارٍ التحضير...",
-    tailorAndApply: "تخصيص وتقديم",
-    eligibilityHeading: "الأهلية",
-    eligibilityFallback: (label) => `حالة الأهلية: ${label}`,
-    whyMatchesHeading: "لماذا تناسب ملفك",
-    requirementsMetHeading: "المتطلبات المستوفاة",
-    missingRequirementsHeading: "المتطلبات الناقصة",
-    allSkillsMatch: "جميع المهارات المطلوبة متوفرة في ملفك.",
-    roleOverviewHeading: "وصف الوظيفة",
-    originalPosting: (source) => `الإعلان الأصلي (${source})`,
-    workModeLabels: {
-      remote: "عن بُعد",
-      hybrid: "هجين",
-      "on-site": "حضوري",
-      any: "مرن",
-    },
-  },
-  es: {
-    eligible: "Elegible",
-    ineligible: "No elegible",
-    needsReview: "Requiere revisión",
-    refreshError: "No se pueden actualizar las vacantes ahora mismo.",
-    connectionError: "Error de conexión al cargar vacantes compatibles.",
-    filterError: "No se pudieron aplicar los filtros ahora mismo.",
-    syncSuccess: (source, count) =>
-      `${source} sincronizado: ${count} vacantes activas.`,
-    syncError: "Error al sincronizar fuentes de empleo. Inténtalo de nuevo.",
-    syncNetworkError: "Error de red al actualizar las vacantes.",
-    saveError: "No se pudo actualizar el estado guardado.",
-    saveNetworkError: "Error de red al guardar la vacante.",
-    prepareError: "No se pudo preparar la postulación. Inténtalo de nuevo.",
-    prepareQuotaError:
-      "Límite diario de adaptación alcanzado. Mejora tu plan o inténtalo mañana.",
-    prepareNetworkError: "Error de red al preparar la postulación adaptada.",
-    updatesTitle: "Actualizaciones del perfil por revisar",
-    updatesDesc: (count) =>
-      `${count} elemento(s) importado(s) esperan confirmación antes de adaptar tu CV.`,
-    reviewProfile: "Revisar perfil",
-    pageTitle: "Buscar empleos",
-    refresh: "Actualizar",
-    dismissError: "Cerrar error",
-    dismiss: "Cerrar",
-    searchPlaceholder: "Buscar por puesto, empresa o habilidad...",
-    clearSearch: "Limpiar búsqueda",
-    filterAll: "Todas",
-    filterRemote: "Remoto",
-    filterHybrid: "Híbrido",
-    filterOnSite: "Presencial",
-    eligibleOnly: "Solo elegibles",
-    savedFilter: "Guardadas",
-    resetFilters: "Restablecer filtros",
-    emptyTitle: "No se encontraron vacantes",
-    emptyDesc: "Prueba ajustar tu búsqueda o limpiar los filtros.",
-    yrsSuffix: (years) => `${years}+ años`,
-    matchScoreAria: (score) => `Compatibilidad ${score}%`,
-    whyThisFits: "Por qué encaja",
-    saveAria: (isSaved) =>
-      isSaved ? "Quitar de guardadas" : "Guardar vacante",
-    saved: "Guardada",
-    save: "Guardar",
-    preparing: "Preparando...",
-    tailorAndApply: "Adaptar y postular",
-    eligibilityHeading: "Elegibilidad",
-    eligibilityFallback: (label) => `Estado de elegibilidad: ${label}`,
-    whyMatchesHeading: "Por qué coincide con tu perfil",
-    requirementsMetHeading: "Requisitos cumplidos",
-    missingRequirementsHeading: "Requisitos faltantes",
-    allSkillsMatch: "Todas las habilidades requeridas coinciden con tu perfil.",
-    roleOverviewHeading: "Descripción del puesto",
-    originalPosting: (source) => `Oferta original (${source})`,
-    workModeLabels: {
-      remote: "Remoto",
-      hybrid: "Híbrido",
-      "on-site": "Presencial",
-      any: "Flexible",
-    },
-  },
-};
-
 const getEligibilityLabel = (
   status: JobWithFit["eligibilityStatus"],
-  copy: FindJobsCopy,
-) => {
-  if (status === "eligible") return copy.eligible;
-  if (status === "ineligible") return copy.ineligible;
-  return copy.needsReview;
+  t: TFunction<"dashboard">,
+): string => {
+  if (status === "eligible") return t("nextjob.findJobs.workspace.eligible");
+  if (status === "ineligible") {
+    return t("nextjob.findJobs.workspace.ineligible");
+  }
+  return t("nextjob.findJobs.workspace.needsReview");
 };
+
+const getWorkModeLabel = (
+  mode: JobWithFit["workMode"],
+  t: TFunction<"dashboard">,
+): string =>
+  mode === "any"
+    ? t("nextjob.dashboard.workMode.flexible")
+    : t(`nextjob.dashboard.workMode.${mode}`);
 
 interface FindJobsWorkspaceProps {
   readonly initialJobs: JobWithFit[];
@@ -392,6 +196,7 @@ export const FindJobsWorkspace = ({
   locale,
 }: FindJobsWorkspaceProps) => {
   const router = useRouter();
+  const { t } = useTranslation("dashboard");
   const [filters, setFilters] = useQueryStates(jobQueryParsers, {
     shallow: true,
     clearOnDefault: true,
@@ -406,16 +211,32 @@ export const FindJobsWorkspace = ({
   const [preparingJobId, setPreparingJobId] = useState<string | null>(null);
   const [bannerMessage, setBannerMessage] = useState<string | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [showUpgradeCta, setShowUpgradeCta] = useState(false);
 
   const resolvedLocale = resolveLocale(locale);
-  const copy = FIND_JOBS_COPY[resolvedLocale];
   const isArabic = resolvedLocale === "ar";
+  const employmentTypeLabels: Record<string, string> = {
+    "full-time": t("nextjob.findJobs.workspace.employmentTypes.full-time"),
+    "part-time": t("nextjob.findJobs.workspace.employmentTypes.part-time"),
+    contract: t("nextjob.findJobs.workspace.employmentTypes.contract"),
+    internship: t("nextjob.findJobs.workspace.employmentTypes.internship"),
+    temporary: t("nextjob.findJobs.workspace.employmentTypes.temporary"),
+    freelance: t("nextjob.findJobs.workspace.employmentTypes.freelance"),
+    permanent: t("nextjob.findJobs.workspace.employmentTypes.permanent"),
+    other: t("nextjob.findJobs.workspace.employmentTypes.other"),
+  };
+  const filterError = t("nextjob.findJobs.workspace.filterError");
   const hasMountedRef = useRef(false);
   const activeFetchControllerRef = useRef<AbortController | null>(null);
   const queryParams = buildJobsQueryParams(filters);
   const safeInspectSourceUrl = inspectJob
     ? getSafeExternalUrl(inspectJob.sourceUrl)
     : null;
+  const inspectKeywordGap = inspectJob?.fitAnalysis.keywordGap ?? null;
+  const hasKeywordGapData =
+    inspectKeywordGap !== null &&
+    (inspectKeywordGap.matched.length > 0 ||
+      inspectKeywordGap.missing.length > 0);
 
   if (filters.search !== prevFilterSearch) {
     setPrevFilterSearch(filters.search);
@@ -439,14 +260,14 @@ export const FindJobsWorkspace = ({
         setJobs(nextJobs);
         setErrorMessage(null);
       } else {
-        setErrorMessage(copy.refreshError);
+        setErrorMessage(t("nextjob.findJobs.workspace.refreshError"));
       }
     } catch (err: unknown) {
       if (err instanceof DOMException && err.name === "AbortError") {
         return;
       }
       if (!controller.signal.aborted) {
-        setErrorMessage(copy.connectionError);
+        setErrorMessage(t("nextjob.findJobs.workspace.connectionError"));
       }
     } finally {
       if (activeFetchControllerRef.current === controller) {
@@ -475,7 +296,7 @@ export const FindJobsWorkspace = ({
             setJobs(nextJobs);
             setErrorMessage(null);
           } else {
-            setErrorMessage(copy.filterError);
+            setErrorMessage(filterError);
           }
           return null;
         })
@@ -484,7 +305,7 @@ export const FindJobsWorkspace = ({
             return;
           }
           if (!controller.signal.aborted) {
-            setErrorMessage(copy.filterError);
+            setErrorMessage(filterError);
           }
         })
         .finally(() => {
@@ -501,7 +322,7 @@ export const FindJobsWorkspace = ({
         activeFetchControllerRef.current = null;
       }
     };
-  }, [queryParams, copy.filterError, activeFetchControllerRef]);
+  }, [queryParams, filterError, activeFetchControllerRef]);
 
   const handleSyncSources = async () => {
     setIsSyncing(true);
@@ -515,17 +336,17 @@ export const FindJobsWorkspace = ({
           totalCatalogCount: number;
         };
         setBannerMessage(
-          copy.syncSuccess(
-            syncResult.syncedSource,
-            syncResult.totalCatalogCount,
-          ),
+          t("nextjob.findJobs.workspace.syncSuccess", {
+            source: syncResult.syncedSource,
+            count: syncResult.totalCatalogCount,
+          }),
         );
         await fetchFilteredJobs();
       } else {
-        setErrorMessage(copy.syncError);
+        setErrorMessage(t("nextjob.findJobs.workspace.syncError"));
       }
     } catch {
-      setErrorMessage(copy.syncNetworkError);
+      setErrorMessage(t("nextjob.findJobs.workspace.syncNetworkError"));
     } finally {
       setIsSyncing(false);
     }
@@ -540,15 +361,16 @@ export const FindJobsWorkspace = ({
         body: JSON.stringify({ jobId }),
       });
       if (res.ok) {
+        track("job_saved", { jobId });
         await fetchFilteredJobs();
         setInspectJob((prev) =>
           prev?.id === jobId ? { ...prev, isSaved: !prev.isSaved } : prev,
         );
       } else {
-        setErrorMessage(copy.saveError);
+        setErrorMessage(t("nextjob.findJobs.workspace.saveError"));
       }
     } catch {
-      setErrorMessage(copy.saveNetworkError);
+      setErrorMessage(t("nextjob.findJobs.workspace.saveNetworkError"));
     }
   };
 
@@ -557,6 +379,7 @@ export const FindJobsWorkspace = ({
     setPreparingJobId(jobId);
     setBannerMessage(null);
     setErrorMessage(null);
+    setShowUpgradeCta(false);
     try {
       const res = await fetch("/api/nextjob/applications/prepare", {
         method: "POST",
@@ -571,6 +394,7 @@ export const FindJobsWorkspace = ({
           application?: { id: string };
         };
         const appId = result.application?.id;
+        track("application_prepared", { jobId });
         router.refresh();
         router.push(
           appId
@@ -578,12 +402,13 @@ export const FindJobsWorkspace = ({
             : pathsConfig.dashboard.user.applications,
         );
       } else if (res.status === 402) {
-        setErrorMessage(copy.prepareQuotaError);
+        setShowUpgradeCta(true);
+        setErrorMessage(t("nextjob.findJobs.workspace.prepareQuotaError"));
       } else {
-        setErrorMessage(copy.prepareError);
+        setErrorMessage(t("nextjob.findJobs.workspace.prepareError"));
       }
     } catch {
-      setErrorMessage(copy.prepareNetworkError);
+      setErrorMessage(t("nextjob.findJobs.workspace.prepareNetworkError"));
     } finally {
       setPreparingJobId(null);
     }
@@ -610,26 +435,40 @@ export const FindJobsWorkspace = ({
       {unverifiedClaimsCount > 0 && (
         <Alert variant="primary">
           <Icons.AlertCircle />
-          <AlertTitle>{copy.updatesTitle}</AlertTitle>
+          <AlertTitle>
+            {t("nextjob.findJobs.workspace.updatesTitle")}
+          </AlertTitle>
           <AlertDescription className="flex w-full flex-wrap items-center justify-between gap-3">
-            <span>{copy.updatesDesc(unverifiedClaimsCount)}</span>
+            <span>
+              {t("nextjob.findJobs.workspace.updatesDesc", {
+                count: unverifiedClaimsCount,
+              })}
+            </span>
             <Button
               size="sm"
               variant="outline"
+              nativeButton={false}
               render={<TurboLink href={pathsConfig.dashboard.user.career} />}
             >
-              {copy.reviewProfile}
+              {t("nextjob.findJobs.workspace.reviewProfile")}
             </Button>
           </AlertDescription>
         </Alert>
       )}
 
       <DashboardHeader>
-        <div className="flex flex-wrap items-center gap-2">
-          <DashboardHeaderTitle>{copy.pageTitle}</DashboardHeaderTitle>
-          <Badge variant="secondary" className="tabular-nums">
-            {jobs.length}
-          </Badge>
+        <div className="flex flex-col gap-1">
+          <div className="flex flex-wrap items-center gap-2">
+            <DashboardHeaderTitle>
+              {t("nextjob.findJobs.workspace.pageTitle")}
+            </DashboardHeaderTitle>
+            <Badge variant="secondary" className="tabular-nums">
+              {jobs.length}
+            </Badge>
+          </div>
+          <DashboardHeaderDescription>
+            {t("nextjob.findJobs.workspace.pageSubtitle")}
+          </DashboardHeaderDescription>
         </div>
 
         <Button
@@ -643,24 +482,45 @@ export const FindJobsWorkspace = ({
           ) : (
             <Icons.Globe2 data-icon="inline-start" />
           )}
-          <span>{copy.refresh}</span>
+          <span>{t("nextjob.findJobs.workspace.refresh")}</span>
         </Button>
       </DashboardHeader>
+
+      <OnboardingChecklist />
 
       {errorMessage && (
         <Alert variant="destructive" role="alert">
           <Icons.AlertCircle />
           <AlertDescription className="flex w-full items-center justify-between gap-3">
             <span>{errorMessage}</span>
-            <Button
-              type="button"
-              size="icon-xs"
-              variant="ghost"
-              onClick={() => setErrorMessage(null)}
-              aria-label={copy.dismissError}
-            >
-              <Icons.X />
-            </Button>
+            <div className="flex shrink-0 items-center gap-1.5">
+              {showUpgradeCta && (
+                <Button
+                  size="sm"
+                  variant="outline"
+                  nativeButton={false}
+                  render={
+                    <TurboLink
+                      href={pathsConfig.dashboard.user.settings.billing}
+                    />
+                  }
+                >
+                  {t("nextjob.findJobs.workspace.upgradeCta")}
+                </Button>
+              )}
+              <Button
+                type="button"
+                size="icon-xs"
+                variant="ghost"
+                onClick={() => {
+                  setErrorMessage(null);
+                  setShowUpgradeCta(false);
+                }}
+                aria-label={t("nextjob.findJobs.workspace.dismissError")}
+              >
+                <Icons.X />
+              </Button>
+            </div>
           </AlertDescription>
         </Alert>
       )}
@@ -675,7 +535,7 @@ export const FindJobsWorkspace = ({
               size="icon-xs"
               variant="ghost"
               onClick={() => setBannerMessage(null)}
-              aria-label={copy.dismiss}
+              aria-label={t("nextjob.findJobs.workspace.dismiss")}
             >
               <Icons.X />
             </Button>
@@ -690,13 +550,14 @@ export const FindJobsWorkspace = ({
             <Icons.Search />
           </InputGroupAddon>
           <InputGroupInput
+            aria-label={t("nextjob.findJobs.workspace.searchAria")}
             value={searchInput}
             onChange={(e) => {
               const val = e.target.value;
               setSearchInput(val);
               void setFilters({ search: val });
             }}
-            placeholder={copy.searchPlaceholder}
+            placeholder={t("nextjob.findJobs.workspace.searchPlaceholder")}
           />
           {searchInput && (
             <InputGroupAddon align="inline-end">
@@ -706,7 +567,7 @@ export const FindJobsWorkspace = ({
                   setSearchInput("");
                   void setFilters({ search: "" });
                 }}
-                aria-label={copy.clearSearch}
+                aria-label={t("nextjob.findJobs.workspace.clearSearch")}
               >
                 <Icons.X />
               </InputGroupButton>
@@ -724,10 +585,18 @@ export const FindJobsWorkspace = ({
             if (next) void setFilters({ workMode: next });
           }}
         >
-          <ToggleGroupItem value="all">{copy.filterAll}</ToggleGroupItem>
-          <ToggleGroupItem value="remote">{copy.filterRemote}</ToggleGroupItem>
-          <ToggleGroupItem value="hybrid">{copy.filterHybrid}</ToggleGroupItem>
-          <ToggleGroupItem value="on-site">{copy.filterOnSite}</ToggleGroupItem>
+          <ToggleGroupItem value="all">
+            {t("nextjob.findJobs.filterAll")}
+          </ToggleGroupItem>
+          <ToggleGroupItem value="remote">
+            {t("nextjob.findJobs.remote")}
+          </ToggleGroupItem>
+          <ToggleGroupItem value="hybrid">
+            {t("nextjob.findJobs.hybrid")}
+          </ToggleGroupItem>
+          <ToggleGroupItem value="on-site">
+            {t("nextjob.findJobs.onsite")}
+          </ToggleGroupItem>
         </ToggleGroup>
 
         <Toggle
@@ -738,7 +607,7 @@ export const FindJobsWorkspace = ({
             void setFilters({ eligibility: pressed ? "eligible" : "all" })
           }
         >
-          {copy.eligibleOnly}
+          {t("nextjob.findJobs.workspace.eligibleOnly")}
         </Toggle>
 
         <Toggle
@@ -748,7 +617,7 @@ export const FindJobsWorkspace = ({
           onPressedChange={(pressed) => void setFilters({ savedOnly: pressed })}
         >
           <Icons.Bookmark data-icon="inline-start" />
-          <span>{copy.savedFilter}</span>
+          <span>{t("nextjob.findJobs.workspace.savedFilter")}</span>
         </Toggle>
 
         {hasActiveFilters && (
@@ -758,45 +627,60 @@ export const FindJobsWorkspace = ({
             size="sm"
             onClick={handleResetFilters}
           >
-            {copy.resetFilters}
+            {t("nextjob.findJobs.workspace.resetFilters")}
           </Button>
         )}
       </div>
 
       {/* Single-Column Job Rows */}
+      {isLoading && jobs.length > 0 && (
+        <Spinner className="text-muted-foreground size-4" />
+      )}
       {jobs.length === 0 ? (
         <Empty className="border py-16">
           <EmptyHeader>
-            <EmptyMedia variant="icon">
-              <Icons.Briefcase />
+            <EmptyMedia>
+              <ReceiptEmpty size={96} />
             </EmptyMedia>
-            <EmptyTitle>{copy.emptyTitle}</EmptyTitle>
-            <EmptyDescription>{copy.emptyDesc}</EmptyDescription>
+            <EmptyTitle>
+              {t("nextjob.findJobs.workspace.emptyTitle")}
+            </EmptyTitle>
+            <EmptyDescription>
+              {t("nextjob.findJobs.workspace.emptyDesc")}
+            </EmptyDescription>
           </EmptyHeader>
           <EmptyContent>
             <Button variant="outline" size="sm" onClick={handleResetFilters}>
-              {copy.resetFilters}
+              {t("nextjob.findJobs.workspace.resetFilters")}
             </Button>
           </EmptyContent>
         </Empty>
       ) : (
-        <div className="flex flex-col gap-4">
+        <div
+          className={cn(
+            "flex flex-col gap-4 transition-opacity duration-200",
+            isLoading && "pointer-events-none opacity-50",
+          )}
+        >
           {jobs.map((job, index) => {
             const salary = formatCompactSalary(
               job.salaryMin,
               job.salaryMax,
               job.salaryCurrency,
+              resolvedLocale,
             );
             const primaryReason = job.fitAnalysis.whyMatches[0];
             const isPreparing = preparingJobId === job.id;
 
             return (
               <BlurFade key={job.id} delay={Math.min(index * 0.04, 0.24)}>
-                <Card className="relative overflow-hidden">
-                  {job.overallScore >= 90 && (
-                    <BorderBeam size={140} duration={9} />
+                <Card
+                  className={cn(
+                    "relative overflow-hidden",
+                    job.overallScore >= 90 && "ring-primary/20 ring-1",
                   )}
-                  <CardHeader className="flex flex-row flex-wrap items-start justify-between gap-3 space-y-0">
+                >
+                  <CardHeader className="flex flex-row flex-wrap items-start justify-between gap-3">
                     <div className="flex min-w-0 flex-col gap-1">
                       <CardTitle className="text-base">{job.title}</CardTitle>
                       <CardDescription>
@@ -810,13 +694,23 @@ export const FindJobsWorkspace = ({
                           job.eligibilityStatus,
                         )}
                       >
-                        {getEligibilityLabel(job.eligibilityStatus, copy)}
+                        {getEligibilityLabel(job.eligibilityStatus, t)}
                       </Badge>
+                      {job.fitAnalysis.credibility.trustScore && (
+                        <TrustBadge
+                          trustScore={job.fitAnalysis.credibility.trustScore}
+                        />
+                      )}
                       <CircularProgress
                         value={job.overallScore}
                         size={42}
                         strokeWidth={3.5}
-                        aria-label={copy.matchScoreAria(job.overallScore)}
+                        aria-label={t(
+                          "nextjob.findJobs.workspace.matchScoreAria",
+                          {
+                            score: job.overallScore,
+                          },
+                        )}
                         progressClassName={
                           job.overallScore >= 80
                             ? "text-success"
@@ -830,10 +724,13 @@ export const FindJobsWorkspace = ({
                   <CardContent className="flex flex-col gap-3">
                     <div className="flex flex-wrap items-center gap-1.5">
                       <Badge variant="secondary">
-                        {copy.workModeLabels[job.workMode]}
+                        {getWorkModeLabel(job.workMode, t)}
                       </Badge>
                       <Badge variant="secondary" className="capitalize">
-                        {job.employmentType.replace(/_/g, "-")}
+                        {formatEmploymentType(
+                          job.employmentType,
+                          employmentTypeLabels,
+                        )}
                       </Badge>
                       {salary && (
                         <Badge
@@ -845,7 +742,9 @@ export const FindJobsWorkspace = ({
                       )}
                       {job.requiredExperienceYears !== null && (
                         <Badge variant="outline" className="tabular-nums">
-                          {copy.yrsSuffix(job.requiredExperienceYears)}
+                          {t("nextjob.findJobs.workspace.yrsSuffix", {
+                            years: job.requiredExperienceYears,
+                          })}
                         </Badge>
                       )}
                     </div>
@@ -869,20 +768,28 @@ export const FindJobsWorkspace = ({
                         variant="ghost"
                         onClick={() => setInspectJob(job)}
                       >
-                        {copy.whyThisFits}
+                        {t("nextjob.findJobs.workspace.whyThisFits")}
                       </Button>
                       <Toggle
                         size="sm"
                         variant="outline"
                         pressed={job.isSaved}
                         onPressedChange={() => void handleToggleSave(job.id)}
-                        aria-label={copy.saveAria(job.isSaved)}
+                        aria-label={
+                          job.isSaved
+                            ? t("nextjob.findJobs.workspace.unsaveAria")
+                            : t("nextjob.findJobs.workspace.saveAria")
+                        }
                       >
                         <Icons.Bookmark
                           data-icon="inline-start"
                           className={job.isSaved ? "fill-current" : undefined}
                         />
-                        <span>{job.isSaved ? copy.saved : copy.save}</span>
+                        <span>
+                          {job.isSaved
+                            ? t("nextjob.findJobs.workspace.saved")
+                            : t("nextjob.findJobs.workspace.save")}
+                        </span>
                       </Toggle>
                     </div>
 
@@ -898,7 +805,9 @@ export const FindJobsWorkspace = ({
                     >
                       {isPreparing && <Spinner data-icon="inline-start" />}
                       <span>
-                        {isPreparing ? copy.preparing : copy.tailorAndApply}
+                        {isPreparing
+                          ? t("nextjob.findJobs.workspace.preparing")
+                          : t("nextjob.findJobs.workspace.tailorAndApply")}
                       </span>
                       {!isPreparing && (
                         <Icons.ArrowRight
@@ -934,14 +843,16 @@ export const FindJobsWorkspace = ({
                     <SheetTitle>{inspectJob.title}</SheetTitle>
                     <SheetDescription>
                       {inspectJob.company} · {inspectJob.location} ·{" "}
-                      {copy.workModeLabels[inspectJob.workMode]}
+                      {getWorkModeLabel(inspectJob.workMode, t)}
                     </SheetDescription>
                   </div>
                   <CircularProgress
                     value={inspectJob.overallScore}
                     size={46}
                     strokeWidth={4}
-                    aria-label={copy.matchScoreAria(inspectJob.overallScore)}
+                    aria-label={t("nextjob.findJobs.workspace.matchScoreAria", {
+                      score: inspectJob.overallScore,
+                    })}
                     progressClassName={
                       inspectJob.overallScore >= 80
                         ? "text-success"
@@ -953,17 +864,23 @@ export const FindJobsWorkspace = ({
               </SheetHeader>
 
               <div className="flex flex-col gap-4 px-4">
+                {inspectJob.fitAnalysis.credibility.trustScore && (
+                  <TrustScoreCard
+                    postingFlags={inspectJob.postingFlags}
+                    trustScore={inspectJob.fitAnalysis.credibility.trustScore}
+                  />
+                )}
                 <Card>
-                  <CardHeader className="flex flex-row items-center justify-between gap-2 space-y-0 pb-2">
+                  <CardHeader className="flex flex-row items-center justify-between gap-2 pb-2">
                     <CardTitle className="text-sm">
-                      {copy.eligibilityHeading}
+                      {t("nextjob.findJobs.workspace.eligibilityHeading")}
                     </CardTitle>
                     <Badge
                       variant={getEligibilityBadgeVariant(
                         inspectJob.eligibilityStatus,
                       )}
                     >
-                      {getEligibilityLabel(inspectJob.eligibilityStatus, copy)}
+                      {getEligibilityLabel(inspectJob.eligibilityStatus, t)}
                     </Badge>
                   </CardHeader>
                   <CardContent className="text-muted-foreground text-xs leading-relaxed">
@@ -983,9 +900,12 @@ export const FindJobsWorkspace = ({
                       inspectJob.fitAnalysis.applicationProcess.unknownReasons.join(
                         "; ",
                       ) ||
-                      copy.eligibilityFallback(
-                        getEligibilityLabel(inspectJob.eligibilityStatus, copy),
-                      )}
+                      t("nextjob.findJobs.workspace.eligibilityFallback", {
+                        label: getEligibilityLabel(
+                          inspectJob.eligibilityStatus,
+                          t,
+                        ),
+                      })}
                   </CardContent>
                 </Card>
 
@@ -993,7 +913,7 @@ export const FindJobsWorkspace = ({
                   <Card>
                     <CardHeader className="pb-2">
                       <CardTitle className="text-sm">
-                        {copy.whyMatchesHeading}
+                        {t("nextjob.findJobs.workspace.whyMatchesHeading")}
                       </CardTitle>
                     </CardHeader>
                     <CardContent className="text-xs">
@@ -1019,7 +939,7 @@ export const FindJobsWorkspace = ({
                   <Card>
                     <CardHeader className="pb-2">
                       <CardTitle className="text-sm">
-                        {copy.requirementsMetHeading}
+                        {t("nextjob.findJobs.workspace.requirementsMetHeading")}
                       </CardTitle>
                     </CardHeader>
                     <CardContent className="text-xs">
@@ -1044,7 +964,9 @@ export const FindJobsWorkspace = ({
                 <Card>
                   <CardHeader className="pb-2">
                     <CardTitle className="text-sm">
-                      {copy.missingRequirementsHeading}
+                      {t(
+                        "nextjob.findJobs.workspace.missingRequirementsHeading",
+                      )}
                     </CardTitle>
                   </CardHeader>
                   <CardContent className="text-xs">
@@ -1055,7 +977,7 @@ export const FindJobsWorkspace = ({
                             <Icons.CheckCircle2 />
                           </TraceIcon>
                           <TraceTitle className="overflow-visible whitespace-normal">
-                            {copy.allSkillsMatch}
+                            {t("nextjob.findJobs.workspace.allSkillsMatch")}
                           </TraceTitle>
                         </TraceLine>
                       </Trace>
@@ -1082,10 +1004,56 @@ export const FindJobsWorkspace = ({
                   </CardContent>
                 </Card>
 
+                {hasKeywordGapData && inspectKeywordGap && (
+                  <Card>
+                    <CardHeader className="pb-2">
+                      <CardTitle className="text-sm">
+                        {t("nextjob.findJobs.workspace.keywordMatchHeading")}
+                      </CardTitle>
+                    </CardHeader>
+                    <CardContent className="flex flex-col gap-2 text-xs">
+                      {inspectKeywordGap.matched.length > 0 && (
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          <span className="text-muted-foreground text-[11px]">
+                            {t("nextjob.findJobs.workspace.matchedSkillsLabel")}
+                            :
+                          </span>
+                          {inspectKeywordGap.matched.map((skill) => (
+                            <Badge
+                              key={skill}
+                              variant="success"
+                              className="text-[11px]"
+                            >
+                              {skill}
+                            </Badge>
+                          ))}
+                        </div>
+                      )}
+                      {inspectKeywordGap.missing.length > 0 && (
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          <span className="text-muted-foreground text-[11px]">
+                            {t("nextjob.findJobs.workspace.missingSkillsLabel")}
+                            :
+                          </span>
+                          {inspectKeywordGap.missing.map((skill) => (
+                            <Badge
+                              key={skill}
+                              variant="destructive"
+                              className="text-[11px]"
+                            >
+                              {skill}
+                            </Badge>
+                          ))}
+                        </div>
+                      )}
+                    </CardContent>
+                  </Card>
+                )}
+
                 <Card>
                   <CardHeader className="pb-2">
                     <CardTitle className="text-sm">
-                      {copy.roleOverviewHeading}
+                      {t("nextjob.findJobs.workspace.roleOverviewHeading")}
                     </CardTitle>
                   </CardHeader>
                   <CardContent className="flex flex-col gap-2 text-xs">
@@ -1093,17 +1061,30 @@ export const FindJobsWorkspace = ({
                       {inspectJob.description}
                     </p>
                     {safeInspectSourceUrl && (
-                      <a
-                        href={safeInspectSourceUrl}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="text-foreground inline-flex w-fit items-center gap-1 pt-1 font-medium hover:underline"
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        className="w-fit"
+                        nativeButton={false}
+                        render={
+                          <a
+                            href={safeInspectSourceUrl}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            aria-label={t(
+                              "nextjob.findJobs.workspace.originalPosting",
+                              { source: inspectJob.sourceName },
+                            )}
+                          />
+                        }
                       >
                         <span>
-                          {copy.originalPosting(inspectJob.sourceName)}
+                          {t("nextjob.findJobs.workspace.originalPosting", {
+                            source: inspectJob.sourceName,
+                          })}
                         </span>
-                        <Icons.ArrowUpRight className="size-3" />
-                      </a>
+                        <Icons.ArrowUpRight data-icon="inline-end" />
+                      </Button>
                     )}
                   </CardContent>
                 </Card>
@@ -1127,8 +1108,8 @@ export const FindJobsWorkspace = ({
                   )}
                   <span>
                     {preparingJobId === inspectJob.id
-                      ? copy.preparing
-                      : copy.tailorAndApply}
+                      ? t("nextjob.findJobs.workspace.preparing")
+                      : t("nextjob.findJobs.workspace.tailorAndApply")}
                   </span>
                 </Button>
                 <Button
@@ -1138,7 +1119,11 @@ export const FindJobsWorkspace = ({
                   {inspectJob.isSaved && (
                     <Icons.Check data-icon="inline-start" />
                   )}
-                  <span>{inspectJob.isSaved ? copy.saved : copy.save}</span>
+                  <span>
+                    {inspectJob.isSaved
+                      ? t("nextjob.findJobs.workspace.saved")
+                      : t("nextjob.findJobs.workspace.save")}
+                  </span>
                 </Button>
               </SheetFooter>
             </>
@@ -1166,7 +1151,7 @@ export const FindJobsWorkspaceSkeleton = () => {
       <div className="flex flex-col gap-4">
         {Array.from({ length: 4 }).map((_, i) => (
           <Card key={i}>
-            <CardHeader className="flex flex-row justify-between gap-3 space-y-0">
+            <CardHeader className="flex flex-row justify-between gap-3">
               <div className="flex flex-col gap-2">
                 <Skeleton className="h-5 w-52" />
                 <Skeleton className="h-3.5 w-36" />

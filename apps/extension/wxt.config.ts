@@ -41,6 +41,8 @@ export default defineConfig({
       "*://*.lever.co/*",
       "*://*.myworkdayjobs.com/*",
       "*://*.ashbyhq.com/*",
+      "*://*.linkedin.com/jobs/*",
+      "*://*.indeed.com/*",
     ]);
 
     if (site) {
@@ -53,7 +55,7 @@ export default defineConfig({
 
     return {
       name: appConfig.name,
-      permissions: ["storage", "cookies"],
+      permissions: ["storage", "cookies", "alarms"],
       host_permissions: Array.from(hostPermissions),
       browser_specific_settings: {
         gecko: {

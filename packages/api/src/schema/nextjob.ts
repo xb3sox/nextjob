@@ -225,11 +225,28 @@ export const upsertReusableAnswerPayloadSchema = z.object({
   isApprovedForReuse: z.boolean().default(true),
 });
 
+export const jobKeywordGapSchema = z.object({
+  matched: z.array(z.string()),
+  missing: z.array(z.string()),
+});
+
+/**
+ * Deterministic posting trust score (0-100) computed by `computeTrustScore`
+ * in jobs-service from tampering flags, freshness, salary transparency, and
+ * source attribution. Rendered alongside the fit credibility analysis.
+ */
+export const trustScoreSchema = z.object({
+  score: z.number().min(0).max(100),
+  label: z.enum(["trusted", "review", "flagged"]),
+  reasons: z.array(z.string()),
+});
+
 export const jobFitQuestionAnalysisSchema = z.object({
   whyMatches: z.array(z.string()),
   requirementsMet: z.array(z.string()),
   missingRequired: z.array(z.string()),
   missingPreferred: z.array(z.string()),
+  keywordGap: jobKeywordGapSchema,
   credibility: z.object({
     isCredible: z.boolean(),
     sourceName: z.string(),
@@ -238,6 +255,7 @@ export const jobFitQuestionAnalysisSchema = z.object({
     status: z.enum(["active", "expired"]),
     hasSalaryTransparency: z.boolean(),
     signals: z.array(z.string()),
+    trustScore: trustScoreSchema,
   }),
   applicationProcess: z.object({
     eligibilityStatus: eligibilityStatusSchema,
@@ -246,6 +264,17 @@ export const jobFitQuestionAnalysisSchema = z.object({
     executionMode: z.enum(["manual_review_required", "assisted_with_approval"]),
     steps: z.array(z.string()),
   }),
+});
+
+/**
+ * Prompt-injection / posting-tampering flag produced by the posting guard
+ * (modules/nextjob/posting-guard.ts). Flags inform the human reviewer; they
+ * never block or reject a posting on their own.
+ */
+export const postingFlagSchema = z.object({
+  kind: z.string(),
+  excerpt: z.string(),
+  severity: z.enum(["info", "warning"]),
 });
 
 export const jobWithFitSchema = z.object({
@@ -272,6 +301,7 @@ export const jobWithFitSchema = z.object({
   fingerprint: z.string(),
   canonicalJobId: z.string().nullable(),
   duplicateOfIds: z.array(z.string()),
+  postingFlags: z.array(postingFlagSchema).optional(),
   status: z.enum(["active", "expired"]),
   freshnessScore: z.number(),
   postedAt: z.string(),
@@ -297,6 +327,7 @@ export const tailoredStatementSchema = z.object({
   confidence: z.number(),
   status: z.enum(["accepted", "edited", "rejected", "pending"]),
   relevanceReason: z.string(),
+  keywordsAdded: z.array(z.string()).optional(),
 });
 
 export const tailoredDocumentItemSchema = z.object({
@@ -307,10 +338,13 @@ export const tailoredDocumentItemSchema = z.object({
   language: z.enum(["en", "ar", "es"]),
   targetRole: z.string(),
   targetCompany: z.string(),
+  documentType: z.enum(["resume", "cover_letter"]).optional(),
   summary: z.string(),
   statements: z.array(tailoredStatementSchema),
   coverLetter: z.string().nullable(),
   sourceClaimIds: z.array(z.string()),
+  matchedKeywords: z.array(z.string()).optional(),
+  missingKeywords: z.array(z.string()).optional(),
   unsupportedClaimCount: z.number(),
   validationPassed: z.boolean(),
   payloadHash: z.string(),
@@ -323,6 +357,7 @@ export const generateTailoredDocumentPayloadSchema = z.object({
   jobId: z.string().min(1),
   language: z.enum(["en", "ar", "es"]).default("en"),
   includeCoverLetter: z.boolean().default(true),
+  documentType: z.enum(["resume", "cover_letter"]).optional(),
 });
 
 export const updateTailoredStatementPayloadSchema = z.object({
@@ -431,6 +466,7 @@ export const todayDashboardResponseSchema = z.object({
     uncertainSubmissionsCount: z.number(),
     upcomingInterviewsCount: z.number(),
     followUpRemindersCount: z.number(),
+    appliedTodayCount: z.number(),
   }),
   recommendedJobs: z.array(jobWithFitSchema),
   applicationsNeedingAction: z.array(applicationItemSchema),
@@ -484,8 +520,198 @@ export const atsProviderSchema = z.enum(["greenhouse", "lever"]);
 export const atsWebhookPayloadSchema = z.object({
   action: z.string().optional(),
   event: z.string().optional(),
+  applicationId: z.string().optional(),
   payload: z.record(z.string(), z.unknown()).optional(),
   data: z.record(z.string(), z.unknown()).optional(),
   triggeredAt: z.union([z.number(), z.string()]).optional(),
   signature: z.string().optional(),
+});
+
+export const captureJobPayloadSchema = z.object({
+  url: z.string().url(),
+  title: z.string().min(3).max(300),
+  text: z.string().min(50).max(20000),
+});
+
+// ---------------------------------------------------------------------------
+// Interview Prep (P1 wave)
+// ---------------------------------------------------------------------------
+
+export const interviewStoryItemSchema = z.object({
+  id: z.string(),
+  userId: z.string(),
+  title: z.string(),
+  situation: z.string(),
+  task: z.string(),
+  action: z.string(),
+  result: z.string(),
+  sourceClaimIds: z.array(z.string()),
+  updatedAt: z.string(),
+  createdAt: z.string(),
+});
+
+export const interviewRubricScoresSchema = z.object({
+  starCompleteness: z.number().min(0).max(100),
+  specificity: z.number().min(0).max(100),
+  structure: z.number().min(0).max(100),
+});
+
+export const interviewSessionItemSchema = z.object({
+  id: z.string(),
+  userId: z.string(),
+  applicationId: z.string().nullable(),
+  jobTitle: z.string().nullable(),
+  questions: z.array(z.string()),
+  answers: z.array(z.object({ question: z.string(), answer: z.string() })),
+  rubricScores: interviewRubricScoresSchema,
+  aiFeedback: z.string().nullable(),
+  completedAt: z.string().nullable(),
+  createdAt: z.string(),
+});
+
+export const upsertInterviewStoryPayloadSchema = z.object({
+  id: z.string().optional(),
+  title: z.string().min(1).max(200),
+  situation: z.string().min(1).max(8000),
+  task: z.string().min(1).max(8000),
+  action: z.string().min(1).max(8000),
+  result: z.string().min(1).max(8000),
+  sourceClaimIds: z.array(z.string()).max(50).default([]),
+});
+
+export const generateInterviewQuestionsPayloadSchema = z.object({
+  applicationId: z.string().optional(),
+  useAi: z.boolean().default(false),
+  locale: z.enum(["en", "ar", "es"]).optional(),
+});
+
+export const mockInterviewAnswerPayloadSchema = z.object({
+  sessionId: z.string().min(1),
+  question: z.string().min(1).max(500),
+  answer: z.string().min(1).max(8000),
+  locale: z.enum(["en", "ar", "es"]).optional(),
+});
+
+// ---------------------------------------------------------------------------
+// Networking CRM (P1 wave)
+// ---------------------------------------------------------------------------
+
+export const referralStatusSchema = z.enum([
+  "draft",
+  "sent",
+  "replied",
+  "accepted",
+  "declined",
+]);
+
+export const networkContactItemSchema = z.object({
+  id: z.string(),
+  userId: z.string(),
+  name: z.string(),
+  company: z.string().nullable(),
+  role: z.string().nullable(),
+  email: z.string().nullable(),
+  relationship: z.string(),
+  notes: z.string().nullable(),
+  linkedApplicationIds: z.array(z.string()),
+  createdAt: z.string(),
+  updatedAt: z.string(),
+});
+
+export const referralRequestItemSchema = z.object({
+  id: z.string(),
+  userId: z.string(),
+  contactId: z.string(),
+  applicationId: z.string().nullable(),
+  status: referralStatusSchema,
+  outreachDraft: z.string().nullable(),
+  jobTitle: z.string().nullable(),
+  company: z.string().nullable(),
+  sentAt: z.string().nullable(),
+  respondedAt: z.string().nullable(),
+  createdAt: z.string(),
+  updatedAt: z.string(),
+});
+
+export const upsertNetworkContactPayloadSchema = z.object({
+  id: z.string().optional(),
+  name: z.string().min(1).max(120),
+  company: z.string().max(160).optional(),
+  role: z.string().max(160).optional(),
+  email: z.string().email().optional(),
+  relationship: z.string().max(60).default("connection"),
+  notes: z.string().max(2000).optional(),
+  linkedApplicationIds: z.array(z.string().max(64)).max(100).default([]),
+});
+
+export const createReferralRequestPayloadSchema = z.object({
+  contactId: z.string().min(1),
+  applicationId: z.string().optional(),
+  jobTitle: z.string().max(200).optional(),
+  company: z.string().max(160).optional(),
+});
+
+export const transitionReferralPayloadSchema = z.object({
+  referralId: z.string().min(1),
+  status: referralStatusSchema,
+});
+
+export const generateOutreachDraftPayloadSchema = z.object({
+  referralId: z.string().min(1),
+  language: z.enum(["en", "ar", "es"]).default("en"),
+  tone: z.enum(["warm", "direct", "formal"]).default("warm"),
+});
+
+// ---------------------------------------------------------------------------
+// Notifications (P1 wave)
+// ---------------------------------------------------------------------------
+
+export const notificationStateSchema = z.object({
+  userId: z.string(),
+  digestEnabled: z.boolean(),
+  pushEnabled: z.boolean(),
+  quietHoursStart: z.string(),
+  quietHoursEnd: z.string(),
+  lastDigestSentAt: z.string().nullable(),
+});
+
+export const updateNotificationPreferencesPayloadSchema = z.object({
+  digestEnabled: z.boolean().optional(),
+  pushEnabled: z.boolean().optional(),
+  quietHoursStart: z
+    .string()
+    .regex(/^([01]\d|2[0-3]):[0-5]\d$/)
+    .optional(),
+  quietHoursEnd: z
+    .string()
+    .regex(/^([01]\d|2[0-3]):[0-5]\d$/)
+    .optional(),
+});
+
+export const registerPushDevicePayloadSchema = z.object({
+  expoToken: z.string().min(10).max(160),
+  platform: z.string().max(30).default("mobile"),
+});
+
+export const pushDeviceItemSchema = z.object({
+  id: z.string(),
+  userId: z.string(),
+  expoToken: z.string(),
+  platform: z.string(),
+  lastSeenAt: z.string(),
+});
+
+export const followUpReminderItemSchema = z.object({
+  applicationId: z.string(),
+  company: z.string(),
+  roleTitle: z.string(),
+  dueAt: z.string().nullable(),
+  daysWaiting: z.number().nullable(),
+});
+
+export const upcomingInterviewItemSchema = z.object({
+  applicationId: z.string(),
+  company: z.string(),
+  roleTitle: z.string(),
+  scheduledAt: z.string().nullable(),
 });

@@ -1,24 +1,30 @@
 import Constants from "expo-constants";
 
-import { logger } from "@workspace/shared/logger";
-
 import env from "../../../env.config";
 
+/**
+ * Resolves the API base URL.
+ *
+ * - In development builds with a Metro host (device/simulator connected to the
+ *   dev server), requests go to the local dev machine on port 3000.
+ * - In every other case, `EXPO_PUBLIC_SITE_URL` is required. Failing fast
+ *   prevents a misconfigured release from silently targeting an unrelated
+ *   production server.
+ */
 export const getBaseUrl = () => {
-  /**
-   * Gets the IP address of your host-machine. If it cannot automatically find it,
-   * you'll have to manually set it. NOTE: Port 3000 should work for most but confirm
-   * you don't have anything else running on it, or you'd have to change it.
-   *
-   * **NOTE**: This is only for development. In production, you'll want to set the
-   * baseUrl to your production API URL.
-   */
   const debuggerHost = Constants.expoConfig?.hostUri;
   const localhost = debuggerHost?.split(":")[0];
 
-  if (!localhost) {
-    logger.warn("Failed to get localhost. Pointing to production server...");
-    return env.EXPO_PUBLIC_SITE_URL;
+  if (__DEV__ && localhost) {
+    return `http://${localhost}:3000`;
   }
-  return `http://${localhost}:3000`;
+
+  const siteUrl = env.EXPO_PUBLIC_SITE_URL;
+  // eslint-disable-next-line @typescript-eslint/no-unnecessary-condition -- env validation runs at import; guard keeps the failure explicit
+  if (!siteUrl) {
+    throw new Error(
+      "EXPO_PUBLIC_SITE_URL is required when running outside local development.",
+    );
+  }
+  return siteUrl;
 };

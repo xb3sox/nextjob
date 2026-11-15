@@ -51,10 +51,12 @@ const handleAtsWebhookRequest = async (c: Context, provider: AtsProvider) => {
 
   const secret = resolveWebhookSecret(provider);
   if (!secret) {
+    // Generic message: whether a provider secret is configured is internal
+    // state and must not be disclosed to anonymous callers.
     return c.json(
       {
         error: "Unauthorized",
-        message: `Webhook secret not configured for ${provider}`,
+        message: "Invalid webhook signature",
       },
       401,
     );

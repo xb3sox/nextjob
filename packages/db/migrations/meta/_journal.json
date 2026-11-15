@@ -120,6 +120,20 @@
       "when": 1793794844001,
       "tag": "0016_free_nico_minoru",
       "breakpoints": true
+    },
+    {
+      "idx": 17,
+      "version": "7",
+      "when": 1794679070221,
+      "tag": "0017_nervous_maximus",
+      "breakpoints": true
+    },
+    {
+      "idx": 18,
+      "version": "7",
+      "when": 1794687612362,
+      "tag": "0018_silly_james_howlett",
+      "breakpoints": true
     }
   ]
 }

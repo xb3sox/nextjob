@@ -235,7 +235,7 @@ export const auth = betterAuth({
     },
   },
   advanced: {
-    cookiePrefix: "turbostarter",
+    cookiePrefix: "nextjob",
     database: {
       joins: true,
     },

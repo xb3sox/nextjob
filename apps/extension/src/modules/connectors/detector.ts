@@ -8,6 +8,20 @@ import type {
 } from "./types";
 
 export const detectPlatform = (root: ParentNode = document): AtsPlatform => {
+  // Hostname checks first: Indeed's apply form uses the same `#application-form`
+  // id that the Lever branch below would otherwise claim.
+  if (
+    typeof window !== "undefined" &&
+    window.location.hostname.includes("linkedin.com")
+  ) {
+    return "linkedin";
+  }
+  if (
+    typeof window !== "undefined" &&
+    window.location.hostname.includes("indeed.com")
+  ) {
+    return "indeed";
+  }
   if (
     root.querySelector(
       '#application_form, [action*="greenhouse.io"], [id*="greenhouse"]',
@@ -40,6 +54,27 @@ export const detectPlatform = (root: ParentNode = document): AtsPlatform => {
   }
   return "generic";
 };
+
+// Strict cues for full-name fields: bare `includes("name")` matched company
+// names and other name-bearing labels, so only exact normalized matches
+// (plus autocomplete="name") qualify now.
+const FULL_NAME_CUES = new Set([
+  "name",
+  "full name",
+  "fullname",
+  "your name",
+  "your full name",
+  "legal name",
+  "full legal name",
+]);
+
+const normalizeCueText = (value: string): string =>
+  value
+    .replace(/[*:]+$/, "")
+    .trim()
+    .toLowerCase()
+    .replace(/[_\-\s]+/g, " ")
+    .trim();
 
 const resolveFieldKey = (
   el: HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement,
@@ -95,7 +130,9 @@ const resolveFieldKey = (
   }
   if (
     auto === "name" ||
-    (text.includes("name") && !text.includes("first") && !text.includes("last"))
+    [name, id, auto, placeholder, automationId, labelText].some((part) =>
+      FULL_NAME_CUES.has(normalizeCueText(part)),
+    )
   ) {
     return { key: "fullName", confidence: 0.9 };
   }
@@ -158,32 +195,110 @@ export const detectFields = (
   });
 };
 
-export const fillField = (field: DetectedField, value: string): boolean => {
+// Yes/No option matching shared by every fill path. Word-boundary prefixes
+// keep "Yes, I am" matching while avoiding false hits like "North" for "no".
+const matchesBooleanOptionText = (
+  text: string,
+  affirmative: boolean,
+): boolean => {
+  const normalized = text.trim().toLowerCase();
+  if (affirmative) {
+    return (
+      /^(?:y|yes|true|1|si|sí|oui|ja)\b/.test(normalized) ||
+      ["是", "はい", "对"].includes(normalized)
+    );
+  }
+  return (
+    /^(?:n|no|false|0|non|nein|nej)\b/.test(normalized) ||
+    ["否", "いいえ", "不对"].includes(normalized)
+  );
+};
+
+const findSelectOption = (
+  element: HTMLSelectElement,
+  value: string,
+): HTMLOptionElement | null => {
+  const options = Array.from(element.options);
+  const byValue = options.find((opt) => opt.value === value);
+  if (byValue) {
+    return byValue;
+  }
+  if (value === "1" || value === "0") {
+    // Boolean payloads ("1"/"0") must not fall through to a substring match —
+    // "1" would otherwise match option texts like "Option 1".
+    return (
+      options.find((opt) =>
+        matchesBooleanOptionText(opt.text, value === "1"),
+      ) ?? null
+    );
+  }
+  const lowered = value.toLowerCase();
+  return (
+    options.find((opt) => opt.text.toLowerCase().includes(lowered)) ?? null
+  );
+};
+
+export interface FillElementOutcome {
+  ok: boolean;
+  error?: string;
+}
+
+/**
+ * Single element-level fill implementation shared by detector.fillField and
+ * the standalone Greenhouse connector (keeps Yes/No select handling in one
+ * place).
+ */
+export const applyFieldValue = (
+  element: HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement,
+  value: string,
+): FillElementOutcome => {
   try {
-    const el = field.element;
-    if (el instanceof HTMLSelectElement) {
-      const match = Array.from(el.options).find(
-        (opt) =>
-          opt.value === value ||
-          opt.text.toLowerCase().includes(value.toLowerCase()),
-      );
+    if (element instanceof HTMLSelectElement) {
+      const match = findSelectOption(element, value);
       if (match) {
-        el.value = match.value;
+        element.value = match.value;
       } else {
-        el.value = value;
+        element.value = value;
       }
     } else {
-      el.value = value;
+      element.value = value;
     }
 
-    el.dispatchEvent(new Event("input", { bubbles: true }));
-    el.dispatchEvent(new Event("change", { bubbles: true }));
-    el.dispatchEvent(new Event("blur", { bubbles: true }));
-    return true;
-  } catch {
-    return false;
+    element.dispatchEvent(new Event("input", { bubbles: true }));
+    element.dispatchEvent(new Event("change", { bubbles: true }));
+    element.dispatchEvent(new Event("blur", { bubbles: true }));
+    return { ok: true };
+  } catch (err) {
+    return {
+      ok: false,
+      error: err instanceof Error ? err.message : String(err),
+    };
   }
 };
+
+export const fillField = (field: DetectedField, value: string): boolean => {
+  return applyFieldValue(field.element, value).ok;
+};
+
+// Input types that cannot receive text values: file uploads need manual user
+// interaction; checkbox/radio state is driven by checked, not value.
+const NON_FILLABLE_INPUT_TYPES = new Set(["file", "checkbox", "radio"]);
+
+export const isNonFillableElement = (
+  element: HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement,
+): boolean =>
+  element instanceof HTMLInputElement &&
+  NON_FILLABLE_INPUT_TYPES.has(element.type);
+
+export const isFillExcludedField = (field: DetectedField): boolean =>
+  isNonFillableElement(field.element);
+
+export const detectRequiredFileInputs = (
+  container: ParentNode = document,
+): HTMLInputElement[] =>
+  Array.from(
+    container.querySelectorAll<HTMLInputElement>('input[type="file"]'),
+  ).filter((el) => el.required || el.getAttribute("aria-required") === "true");
 
 export const runSyntheticAtsFill = (
   container: ParentNode,
@@ -202,6 +317,13 @@ export const runSyntheticAtsFill = (
   let filledCount = 0;
 
   for (const field of detectedFields) {
+    if (isFillExcludedField(field)) {
+      logs.push(
+        `[FILL:SKIPPED] ${field.key} (${field.name}) -> Non-fillable input type (file/checkbox/radio)`,
+      );
+      continue;
+    }
+
     let valueToFill = "";
 
     switch (field.key) {
@@ -271,14 +393,22 @@ export const runSyntheticAtsFill = (
     }
   }
 
+  const unfilledRequired = detectedFields
+    .filter(
+      (field) =>
+        field.required && !isFillExcludedField(field) && !field.element.value,
+    )
+    .map((field) => field.name);
+
   logs.push(
-    `[REPORT] Platform: ${platform} | Detected: ${detectedFields.length} | Filled: ${filledCount}`,
+    `[REPORT] Platform: ${platform} | Detected: ${detectedFields.length} | Filled: ${filledCount} | Unfilled required: ${unfilledRequired.length}`,
   );
 
   return {
     platform,
     detectedCount: detectedFields.length,
     filledCount,
+    unfilledRequired,
     results,
     logs,
   };
@@ -363,6 +493,58 @@ export const createMockWorkdayHtml = (): string => `
         <input type="url" data-automation-id="linkedinInput" name="linkedin" />
       </div>
       <button type="button" data-automation-id="bottom-navigation-next-button">Next</button>
+    </form>
+  </div>
+`;
+
+export const createMockAshbyHtml = (): string => `
+  <div class="ashby-application-form">
+    <form data-qa="application-form" action="https://jobs.ashbyhq.com/company/job/apply" method="POST">
+      <label for="ashby-name">Full Name</label>
+      <input type="text" id="ashby-name" name="name" autocomplete="name" required />
+      <label for="ashby-email">Email</label>
+      <input type="email" id="ashby-email" name="email" autocomplete="email" required />
+      <label for="ashby-phone">Phone</label>
+      <input type="tel" id="ashby-phone" name="phone" autocomplete="tel" />
+      <label for="ashby-linkedin">LinkedIn Profile</label>
+      <input type="url" id="ashby-linkedin" name="linkedinUrl" />
+      <label for="ashby-resume">Resume</label>
+      <input type="file" id="ashby-resume" name="resume" />
+      <button type="submit">Submit Application</button>
+    </form>
+  </div>
+`;
+
+export const createMockLinkedinHtml = (): string => `
+  <div class="jobs-easy-apply-modal" data-test-modal="">
+    <form data-test-modal="">
+      <label for="li-first-name">First name</label>
+      <input type="text" id="li-first-name" name="firstName" autocomplete="given-name" required />
+      <label for="li-last-name">Last name</label>
+      <input type="text" id="li-last-name" name="lastName" autocomplete="family-name" required />
+      <label for="li-email">Email address</label>
+      <input type="email" id="li-email" name="email" autocomplete="email" required />
+      <label for="li-phone">Mobile phone number</label>
+      <input type="tel" id="li-phone" name="phoneNumber" autocomplete="tel" />
+      <button type="submit">Submit application</button>
+    </form>
+  </div>
+`;
+
+export const createMockIndeedHtml = (): string => `
+  <div class="indeed-apply-container">
+    <form name="applicationForm" class="iaform indeed-apply-form" action="https://www.indeed.com/apply" method="POST">
+      <label for="indeed-name">Full name</label>
+      <input type="text" id="indeed-name" name="name" autocomplete="name" required />
+      <label for="indeed-email">Email</label>
+      <input type="email" id="indeed-email" name="email" autocomplete="email" required />
+      <label for="indeed-phone">Phone</label>
+      <input type="tel" id="indeed-phone" name="phone" autocomplete="tel" />
+      <label for="indeed-linkedin">LinkedIn profile</label>
+      <input type="url" id="indeed-linkedin" name="linkedinUrl" />
+      <label for="indeed-resume">Resume</label>
+      <input type="file" id="indeed-resume" name="resume" />
+      <button type="submit">Submit your application</button>
     </form>
   </div>
 `;

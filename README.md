@@ -265,6 +265,8 @@ Comprehensive guides and architectural specifications are located in the reposit
 ## Security, Privacy & Compliance
 
 - **GDPR Articles 17 & 20 Compliance**: One-click full data portability archive with SHA-256 checksums, and cascading account erasure with cryptographic `DataDeletionReceipt`.
+- **Durable, Fail-Closed Persistence**: Every mutating endpoint commits through one atomic PostgreSQL transaction and returns `503` (never a silent in-memory acknowledgement) when the durable write fails; consent is persisted and read fail-closed — a revoked consent can never be silently re-enabled by an outage.
+- **Webhook Integrity**: ATS webhook signatures verified with timing-safe HMAC, a ±15-minute replay window on any timestamped payload, and per-event idempotency so retried deliveries never re-fire application transitions.
 - **Zero AI Training on User Data**: User data and candidate submissions are never used for model training or evaluation datasets.
 - **Sensitive Fields Protection**: Demographics, disability, and health questions are strictly user-gated and never autofilled without explicit real-time approval.
 

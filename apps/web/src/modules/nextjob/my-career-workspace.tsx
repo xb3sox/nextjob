@@ -3,12 +3,14 @@
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 
+import { useTranslation } from "@workspace/i18n";
 import { Alert, AlertDescription } from "@workspace/ui-web/alert";
 import { Badge } from "@workspace/ui-web/badge";
 import { Button } from "@workspace/ui-web/button";
 import { Card, CardContent, CardHeader } from "@workspace/ui-web/card";
 import { Icons } from "@workspace/ui-web/icons";
 import { Skeleton } from "@workspace/ui-web/skeleton";
+import { toast } from "@workspace/ui-web/toast";
 
 import {
   DashboardHeader,
@@ -28,115 +30,11 @@ import type {
 
 interface MyCareerWorkspaceProps {
   readonly initialData: CareerWorkspaceData;
-  readonly locale?: string;
 }
 
-type SupportedLocale = "en" | "ar" | "es";
-
-function resolveLocale(locale: string): SupportedLocale {
-  if (locale === "ar" || locale === "es") return locale;
-  return "en";
-}
-
-interface CareerCopy {
-  readonly title: string;
-  readonly needsReviewCount: (count: number) => string;
-  readonly yrsExperience: (years: number) => string;
-  readonly verifiedItems: (count: number) => string;
-  readonly importResume: string;
-  readonly exportJsonResume: string;
-  readonly addExperience: string;
-  readonly exportFailed: string;
-  readonly dismissError: string;
-  readonly dismissNotice: string;
-  readonly refreshFailed: string;
-  readonly updateFailed: string;
-  readonly updateNetworkError: string;
-  readonly profileUpdated: string;
-  readonly addFailed: string;
-  readonly addNetworkError: string;
-  readonly experienceAdded: string;
-  readonly prefsSaveFailed: string;
-  readonly prefsNetworkError: string;
-  readonly prefsSaved: string;
-}
-
-const CAREER_COPY: Record<SupportedLocale, CareerCopy> = {
-  en: {
-    title: "My Career",
-    needsReviewCount: (count) => `${count} needs review`,
-    yrsExperience: (years) => `${years} yrs experience`,
-    verifiedItems: (count) => `${count} verified items`,
-    importResume: "Import Resume",
-    exportJsonResume: "JSON Resume",
-    addExperience: "Add Experience",
-    exportFailed: "Could not export JSON Resume.",
-    dismissError: "Dismiss error",
-    dismissNotice: "Dismiss notice",
-    refreshFailed: "Could not refresh profile.",
-    updateFailed: "Could not update profile item.",
-    updateNetworkError: "Network error while updating profile item.",
-    profileUpdated: "Profile updated.",
-    addFailed: "Could not add experience item.",
-    addNetworkError: "Network error while adding experience item.",
-    experienceAdded: "Added experience to your profile.",
-    prefsSaveFailed: "Could not save job preferences.",
-    prefsNetworkError: "Network error while saving job preferences.",
-    prefsSaved: "Saved job preferences.",
-  },
-  ar: {
-    title: "ملفي المهني",
-    needsReviewCount: (count) => `${count} بانتظار المراجعة`,
-    yrsExperience: (years) => `${years} سنوات خبرة`,
-    verifiedItems: (count) => `${count} خبرات معتمدة`,
-    importResume: "استيراد سيرة ذاتية",
-    exportJsonResume: "تصدير JSON Resume",
-    addExperience: "إضافة خبرة",
-    exportFailed: "تعذر تصدير السيرة بصيغة JSON Resume.",
-    dismissError: "إغلاق الخطأ",
-    dismissNotice: "إغلاق الإشعار",
-    refreshFailed: "تعذر تحديث الملف المهني.",
-    updateFailed: "تعذر تحديث عنصر الملف.",
-    updateNetworkError: "حدث خطأ في الشبكة أثناء تحديث العنصر.",
-    profileUpdated: "تم تحديث الملف المهني.",
-    addFailed: "تعذر إضافة الخبرة.",
-    addNetworkError: "حدث خطأ في الشبكة أثناء إضافة الخبرة.",
-    experienceAdded: "تمت إضافة الخبرة إلى ملفك.",
-    prefsSaveFailed: "تعذر حفظ تفضيلات العمل.",
-    prefsNetworkError: "حدث خطأ في الشبكة أثناء حفظ تفضيلات العمل.",
-    prefsSaved: "تم حفظ تفضيلات العمل.",
-  },
-  es: {
-    title: "Mi Carrera",
-    needsReviewCount: (count) => `${count} por revisar`,
-    yrsExperience: (years) => `${years} años de experiencia`,
-    verifiedItems: (count) => `${count} elementos verificados`,
-    importResume: "Importar CV",
-    exportJsonResume: "JSON Resume",
-    addExperience: "Agregar experiencia",
-    exportFailed: "No se pudo exportar el JSON Resume.",
-    dismissError: "Cerrar error",
-    dismissNotice: "Cerrar aviso",
-    refreshFailed: "No se pudo actualizar el perfil.",
-    updateFailed: "No se pudo actualizar el elemento del perfil.",
-    updateNetworkError: "Error de red al actualizar el elemento del perfil.",
-    profileUpdated: "Perfil actualizado.",
-    addFailed: "No se pudo agregar el elemento de experiencia.",
-    addNetworkError: "Error de red al agregar la experiencia.",
-    experienceAdded: "Experiencia agregada a tu perfil.",
-    prefsSaveFailed: "No se pudieron guardar las preferencias.",
-    prefsNetworkError: "Error de red al guardar las preferencias.",
-    prefsSaved: "Preferencias guardadas.",
-  },
-};
-
-export function MyCareerWorkspace({
-  initialData,
-  locale = "en",
-}: MyCareerWorkspaceProps) {
+export function MyCareerWorkspace({ initialData }: MyCareerWorkspaceProps) {
   const router = useRouter();
-  const resolvedLocale = resolveLocale(locale);
-  const copy = CAREER_COPY[resolvedLocale];
+  const { t } = useTranslation("dashboard");
   const [data, setData] = useState<CareerWorkspaceData>(initialData);
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
@@ -147,7 +45,7 @@ export function MyCareerWorkspace({
   async function refreshWorkspace() {
     const response = await fetch("/api/nextjob/career", { cache: "no-store" });
     if (!response.ok) {
-      throw new Error(copy.refreshFailed);
+      throw new Error(t("nextjob.career.workspace.refreshFailed"));
     }
     const next = (await response.json()) as CareerWorkspaceData;
     setData(next);
@@ -166,14 +64,14 @@ export function MyCareerWorkspace({
         body: JSON.stringify(payload),
       });
       if (!response.ok) {
-        setErrorMessage(copy.updateFailed);
+        setErrorMessage(t("nextjob.career.workspace.updateFailed"));
         return false;
       }
       await refreshWorkspace();
-      setStatusMessage(copy.profileUpdated);
+      setStatusMessage(t("nextjob.career.workspace.profileUpdated"));
       return true;
     } catch {
-      setErrorMessage(copy.updateNetworkError);
+      setErrorMessage(t("nextjob.career.workspace.updateNetworkError"));
       return false;
     }
   }
@@ -197,14 +95,14 @@ export function MyCareerWorkspace({
         body: JSON.stringify(payload),
       });
       if (!response.ok) {
-        setErrorMessage(copy.addFailed);
+        setErrorMessage(t("nextjob.career.workspace.addFailed"));
         return false;
       }
       await refreshWorkspace();
-      setStatusMessage(copy.experienceAdded);
+      setStatusMessage(t("nextjob.career.workspace.experienceAdded"));
       return true;
     } catch {
-      setErrorMessage(copy.addNetworkError);
+      setErrorMessage(t("nextjob.career.workspace.addNetworkError"));
       return false;
     }
   }
@@ -218,7 +116,7 @@ export function MyCareerWorkspace({
         cache: "no-store",
       });
       if (!response.ok) {
-        setErrorMessage(copy.exportFailed);
+        setErrorMessage(t("nextjob.career.workspace.exportFailed"));
         return;
       }
       const jsonText = JSON.stringify(await response.json(), null, 2);
@@ -234,7 +132,7 @@ export function MyCareerWorkspace({
       anchor.remove();
       URL.revokeObjectURL(url);
     } catch {
-      setErrorMessage(copy.exportFailed);
+      setErrorMessage(t("nextjob.career.workspace.exportFailed"));
     } finally {
       setIsExporting(false);
     }
@@ -252,15 +150,45 @@ export function MyCareerWorkspace({
         body: JSON.stringify(next),
       });
       if (!response.ok) {
-        setErrorMessage(copy.prefsSaveFailed);
+        setErrorMessage(t("nextjob.career.workspace.prefsSaveFailed"));
         return false;
       }
       await refreshWorkspace();
-      setStatusMessage(copy.prefsSaved);
+      setStatusMessage(t("nextjob.career.workspace.prefsSaved"));
       return true;
     } catch {
-      setErrorMessage(copy.prefsNetworkError);
+      setErrorMessage(t("nextjob.career.workspace.prefsNetworkError"));
       return false;
+    }
+  }
+
+  async function handleResetPreferences(): Promise<CareerPreferences | null> {
+    setErrorMessage(null);
+    setStatusMessage(null);
+    try {
+      const response = await fetch("/api/nextjob/career/preferences/reset", {
+        method: "POST",
+      });
+      if (!response.ok) {
+        toast.add({
+          title: t("nextjob.career.workspace.prefsResetFailed"),
+          type: "error",
+        });
+        return null;
+      }
+      const next = (await response.json()) as CareerPreferences;
+      await refreshWorkspace();
+      toast.add({
+        title: t("nextjob.career.workspace.prefsReset"),
+        type: "success",
+      });
+      return next;
+    } catch {
+      toast.add({
+        title: t("nextjob.career.workspace.prefsResetFailed"),
+        type: "error",
+      });
+      return null;
     }
   }
 
@@ -279,10 +207,14 @@ export function MyCareerWorkspace({
       <DashboardHeader>
         <div className="flex flex-col gap-1">
           <div className="flex flex-wrap items-center gap-2">
-            <DashboardHeaderTitle>{copy.title}</DashboardHeaderTitle>
+            <DashboardHeaderTitle>
+              {t("nextjob.career.workspace.title")}
+            </DashboardHeaderTitle>
             {pendingCount > 0 && (
               <Badge variant="secondary" className="tabular-nums">
-                {copy.needsReviewCount(pendingCount)}
+                {t("nextjob.career.workspace.needsReviewCount", {
+                  count: pendingCount,
+                })}
               </Badge>
             )}
           </div>
@@ -290,8 +222,16 @@ export function MyCareerWorkspace({
             {data.profile.headline ? (
               <span>{data.profile.headline}</span>
             ) : null}
-            <span>{copy.yrsExperience(data.profile.yearsOfExperience)}</span>
-            <span>{copy.verifiedItems(verifiedCount)}</span>
+            <span>
+              {t("nextjob.career.workspace.yrsExperience", {
+                years: data.profile.yearsOfExperience,
+              })}
+            </span>
+            <span>
+              {t("nextjob.career.workspace.verifiedItems", {
+                count: verifiedCount,
+              })}
+            </span>
           </div>
         </div>
 
@@ -304,7 +244,7 @@ export function MyCareerWorkspace({
             onClick={handleExportJsonResume}
           >
             <Icons.Download data-icon="inline-start" />
-            {copy.exportJsonResume}
+            {t("nextjob.career.workspace.exportJsonResume")}
           </Button>
           <Button
             type="button"
@@ -313,7 +253,7 @@ export function MyCareerWorkspace({
             onClick={() => setIsImportOpen(true)}
           >
             <Icons.FileText data-icon="inline-start" />
-            {copy.importResume}
+            {t("nextjob.career.workspace.importResume")}
           </Button>
           <Button
             type="button"
@@ -321,7 +261,7 @@ export function MyCareerWorkspace({
             onClick={() => setIsAddClaimOpen(true)}
           >
             <Icons.Plus data-icon="inline-start" />
-            {copy.addExperience}
+            {t("nextjob.career.workspace.addExperience")}
           </Button>
         </div>
       </DashboardHeader>
@@ -336,7 +276,7 @@ export function MyCareerWorkspace({
               size="icon-xs"
               variant="ghost"
               onClick={() => setErrorMessage(null)}
-              aria-label={copy.dismissError}
+              aria-label={t("nextjob.career.workspace.dismissError")}
             >
               <Icons.X />
             </Button>
@@ -354,7 +294,7 @@ export function MyCareerWorkspace({
               size="icon-xs"
               variant="ghost"
               onClick={() => setStatusMessage(null)}
-              aria-label={copy.dismissNotice}
+              aria-label={t("nextjob.career.workspace.dismissNotice")}
             >
               <Icons.X />
             </Button>
@@ -365,7 +305,6 @@ export function MyCareerWorkspace({
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
         <div className="flex flex-col gap-6 lg:col-span-8">
           <CareerImportPanel
-            locale={locale}
             isImportOpen={isImportOpen}
             onImportOpenChange={setIsImportOpen}
             onSuccessMessage={(message) => {
@@ -380,7 +319,6 @@ export function MyCareerWorkspace({
           />
 
           <ClaimsLedger
-            locale={locale}
             claims={data.claims}
             isAddClaimOpen={isAddClaimOpen}
             onAddClaimOpenChange={setIsAddClaimOpen}
@@ -391,9 +329,9 @@ export function MyCareerWorkspace({
 
         <aside className="flex flex-col gap-6 lg:col-span-4">
           <WorkPreferencesForm
-            locale={locale}
             preferences={data.preferences}
             onSavePreferences={handleSavePreferences}
+            onResetPreferences={handleResetPreferences}
           />
         </aside>
       </div>

@@ -3,6 +3,8 @@ import { redirect } from "next/navigation";
 import { pathsConfig } from "~/config/paths";
 import { getSession } from "~/lib/auth/server";
 import { getMetadata } from "~/lib/metadata";
+import { NotificationsCard } from "~/modules/nextjob/notifications-card";
+import { PrivacyDataCard } from "~/modules/nextjob/privacy-data-card";
 import { DeleteAccount } from "~/modules/user/settings/general/delete-account";
 import { EditAvatar } from "~/modules/user/settings/general/edit-avatar";
 import { EditName } from "~/modules/user/settings/general/edit-name";
@@ -11,6 +13,7 @@ import { LanguageSwitcher } from "~/modules/user/settings/general/language-switc
 export const generateMetadata = getMetadata({
   title: "auth:account.settings.title",
   description: "auth:account.settings.header.description",
+  path: pathsConfig.dashboard.user.settings.index,
 });
 
 export default async function SettingsPage() {
@@ -27,6 +30,8 @@ export default async function SettingsPage() {
       <EditAvatar user={user} />
       <EditName user={user} />
       <LanguageSwitcher />
+      <NotificationsCard />
+      <PrivacyDataCard />
       <DeleteAccount user={user} />
     </>
   );

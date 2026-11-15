@@ -25,7 +25,7 @@ export const CtaButton = ({
       href={
         session?.session
           ? pathsConfig.dashboard.user.index
-          : pathsConfig.auth.login
+          : pathsConfig.auth.register
       }
       className={cn(buttonVariants(), props.className)}
     >

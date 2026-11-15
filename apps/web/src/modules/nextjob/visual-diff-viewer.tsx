@@ -1,7 +1,8 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 
+import { useTranslation } from "@workspace/i18n";
 import { Badge } from "@workspace/ui-web/badge";
 import { Button } from "@workspace/ui-web/button";
 import { Card, CardContent } from "@workspace/ui-web/card";
@@ -15,8 +16,10 @@ import {
   CodeBlockTitle,
 } from "@workspace/ui-web/code-block";
 import { Icons } from "@workspace/ui-web/icons";
+import { Separator } from "@workspace/ui-web/separator";
 import { Textarea } from "@workspace/ui-web/textarea";
 import { Toggle } from "@workspace/ui-web/toggle";
+import { ToggleGroup, ToggleGroupItem } from "@workspace/ui-web/toggle-group";
 import {
   Trace,
   TraceIcon,
@@ -40,87 +43,24 @@ export interface VisualDiffViewerProps {
   readonly onRejectStatement?: (id: string) => void;
   readonly onAcceptStatement?: (id: string) => void;
   readonly isReadOnly?: boolean;
-  readonly locale?: string;
+  readonly documentId?: string;
+  readonly documentType?: "resume" | "cover_letter";
+  readonly targetRole?: string;
+  readonly targetCompany?: string;
+  readonly coverLetter?: string | null;
+  readonly verifiedClaimCount?: number;
 }
 
-type SupportedLocale = "en" | "ar" | "es";
-
-interface VisualDiffCopy {
-  readonly heading: string;
-  readonly hideOriginal: string;
-  readonly compareOriginal: string;
-  readonly customDiff: string;
-  readonly originalToTailored: string;
-  readonly copy: string;
-  readonly copied: string;
-  readonly edit: string;
-  readonly reject: string;
-  readonly restore: string;
-  readonly cancel: string;
-  readonly save: string;
-  readonly statusEdited: string;
-  readonly statusRejected: string;
-  readonly editBulletPrefix: string;
+interface DocumentScores {
+  readonly documentId: string;
+  readonly jdMatchPct: number;
+  readonly bestPracticesScore: number;
+  readonly parseSafe: boolean;
+  readonly parseIssues: string[];
+  readonly keywordGap: { matched: string[]; missing: string[] };
 }
 
-const VISUAL_DIFF_COPY: Record<SupportedLocale, VisualDiffCopy> = {
-  en: {
-    heading: "Tailored Resume",
-    hideOriginal: "Hide original",
-    compareOriginal: "Compare original",
-    customDiff: "Custom Tailored Diff",
-    originalToTailored: "Original → Tailored Diff",
-    copy: "Copy",
-    copied: "Copied",
-    edit: "Edit",
-    reject: "Reject",
-    restore: "Restore",
-    cancel: "Cancel",
-    save: "Save",
-    statusEdited: "Edited",
-    statusRejected: "Rejected",
-    editBulletPrefix: "Edit bullet",
-  },
-  ar: {
-    heading: "السيرة المخصصة",
-    hideOriginal: "إخفاء الأصل",
-    compareOriginal: "مقارنة بالأصل",
-    customDiff: "تعديل مخصص على السطر",
-    originalToTailored: "الأصل ← الصياغة المخصصة",
-    copy: "نسخ",
-    copied: "تم النسخ",
-    edit: "تعديل",
-    reject: "رفض",
-    restore: "استعادة",
-    cancel: "إلغاء",
-    save: "حفظ",
-    statusEdited: "معدّل",
-    statusRejected: "مرفوض",
-    editBulletPrefix: "تعديل البند",
-  },
-  es: {
-    heading: "Currículum adaptado",
-    hideOriginal: "Ocultar original",
-    compareOriginal: "Comparar original",
-    customDiff: "Diferencia personalizada",
-    originalToTailored: "Original → Adaptado",
-    copy: "Copiar",
-    copied: "Copiado",
-    edit: "Editar",
-    reject: "Rechazar",
-    restore: "Restaurar",
-    cancel: "Cancelar",
-    save: "Guardar",
-    statusEdited: "Editado",
-    statusRejected: "Rechazado",
-    editBulletPrefix: "Editar punto",
-  },
-};
-
-function resolveLocale(locale?: string): SupportedLocale {
-  if (locale === "ar" || locale === "es") return locale;
-  return "en";
-}
+const DIFF_PREFIX = "nextjob.diff.viewer";
 
 function computeAddedWords(original: string, proposed: string): string[] {
   const origWords = new Set(
@@ -146,211 +86,442 @@ export const VisualDiffViewer = ({
   onRejectStatement,
   onAcceptStatement,
   isReadOnly = false,
-  locale = "en",
+  documentId,
+  documentType = "resume",
+  targetRole,
+  targetCompany,
+  coverLetter,
+  verifiedClaimCount,
 }: VisualDiffViewerProps) => {
+  const { t } = useTranslation("dashboard");
   const [editingId, setEditingId] = useState<string | null>(null);
   const [draftText, setDraftText] = useState("");
   const [showOriginalDiff, setShowOriginalDiff] = useState(false);
-  const copy = VISUAL_DIFF_COPY[resolveLocale(locale)];
+  const [viewMode, setViewMode] = useState<"diff" | "preview">("diff");
+  const [scoresRecord, setScoresRecord] = useState<
+    Record<string, DocumentScores>
+  >({});
+
+  const activeScores = documentId ? (scoresRecord[documentId] ?? null) : null;
+
+  useEffect(() => {
+    if (!documentId) return;
+    if (scoresRecord[documentId]) return;
+    const controller = new AbortController();
+    const loadScores = async () => {
+      try {
+        const res = await fetch(
+          `/api/nextjob/tailoring/scores?documentId=${encodeURIComponent(documentId)}`,
+          { cache: "no-store", signal: controller.signal },
+        );
+        if (controller.signal.aborted || !res.ok) return;
+        const data = (await res.json()) as DocumentScores;
+        if (controller.signal.aborted || data.documentId !== documentId) {
+          return;
+        }
+        setScoresRecord((prev) => ({ ...prev, [documentId]: data }));
+      } catch {
+        // Graceful failure: scores card is simply hidden.
+      }
+    };
+    void loadScores();
+    return () => {
+      controller.abort();
+    };
+  }, [documentId, scoresRecord]);
+
+  const activeStatements = statements.filter(
+    (stmt) => stmt.status !== "rejected",
+  );
+  const totalClaimsUsed =
+    verifiedClaimCount ??
+    new Set(statements.flatMap((stmt) => stmt.sourceClaimIds)).size;
 
   return (
     <div className="flex flex-col gap-3">
-      <div className="flex items-center justify-between gap-2">
-        <span className="text-sm font-medium">{copy.heading}</span>
-        <Toggle
-          size="sm"
-          variant="outline"
-          pressed={showOriginalDiff}
-          onPressedChange={setShowOriginalDiff}
-        >
-          {showOriginalDiff ? copy.hideOriginal : copy.compareOriginal}
-        </Toggle>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <span className="text-sm font-medium">
+          {documentType === "cover_letter"
+            ? t(`${DIFF_PREFIX}.coverLetterHeading`)
+            : t(`${DIFF_PREFIX}.heading`)}
+        </span>
+
+        <div className="flex flex-wrap items-center gap-2">
+          <ToggleGroup
+            variant="outline"
+            size="sm"
+            multiple={false}
+            value={[viewMode]}
+            onValueChange={(values) => {
+              const next = values[0];
+              if (next === "diff" || next === "preview") {
+                setViewMode(next);
+              }
+            }}
+          >
+            <ToggleGroupItem value="diff" className="text-xs">
+              <Icons.Code data-icon="inline-start" />
+              <span>{t(`${DIFF_PREFIX}.diffViewMode`)}</span>
+            </ToggleGroupItem>
+            <ToggleGroupItem value="preview" className="text-xs">
+              <Icons.FileText data-icon="inline-start" />
+              <span>{t(`${DIFF_PREFIX}.previewMode`)}</span>
+            </ToggleGroupItem>
+          </ToggleGroup>
+
+          {viewMode === "diff" && (
+            <Toggle
+              size="sm"
+              variant="outline"
+              pressed={showOriginalDiff}
+              onPressedChange={setShowOriginalDiff}
+            >
+              {showOriginalDiff
+                ? t(`${DIFF_PREFIX}.hideOriginal`)
+                : t(`${DIFF_PREFIX}.compareOriginal`)}
+            </Toggle>
+          )}
+        </div>
       </div>
 
-      <Card>
-        <CardContent className="divide-y p-0">
-          {statements.map((stmt, idx) => {
-            const added = showOriginalDiff
-              ? computeAddedWords(stmt.originalText, stmt.proposedText)
-              : [];
-            const isEditing = editingId === stmt.id;
-            const handleStartEdit = () => {
-              setEditingId(stmt.id);
-              setDraftText(stmt.proposedText);
-            };
-            const handleCancelEdit = () => {
-              setEditingId(null);
-              setDraftText("");
-            };
-            const handleSaveEdit = () => {
-              const cleaned = draftText.trim();
-              if (cleaned && onEditStatement) {
-                onEditStatement(stmt.id, cleaned);
-              }
-              handleCancelEdit();
-            };
+      {activeScores && (
+        <Card className="bg-muted/25">
+          <CardContent className="flex flex-col gap-2 p-4">
+            <span className="text-xs font-medium">
+              {t(`${DIFF_PREFIX}.scoresHeading`)}
+            </span>
+            <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-xs">
+              <span className="text-muted-foreground">
+                {t(`${DIFF_PREFIX}.keywordMatchLabel`)}{" "}
+                <span className="text-foreground font-medium tabular-nums">
+                  {activeScores.jdMatchPct}%
+                </span>
+              </span>
+              <span className="text-muted-foreground">
+                {t(`${DIFF_PREFIX}.bestPracticesLabel`)}{" "}
+                <span className="text-foreground font-medium tabular-nums">
+                  {activeScores.bestPracticesScore}/100
+                </span>
+              </span>
+              <span className="text-muted-foreground flex items-center gap-1.5">
+                {t(`${DIFF_PREFIX}.parseCheckLabel`)}
+                {activeScores.parseSafe ? (
+                  <Badge variant="success" className="text-[11px]">
+                    {t(`${DIFF_PREFIX}.parsePass`)}
+                  </Badge>
+                ) : (
+                  <Badge variant="destructive" className="text-[11px]">
+                    {t(`${DIFF_PREFIX}.parseFail`)}
+                  </Badge>
+                )}
+              </span>
+            </div>
 
-            return (
-              <div key={stmt.id} className="flex flex-col gap-3 p-4">
-                {(stmt.status === "edited" || stmt.status === "rejected") && (
-                  <div className="flex items-center gap-2">
-                    <Badge
-                      variant={
-                        stmt.status === "rejected" ? "destructive" : "secondary"
-                      }
-                      className="text-xs"
-                    >
-                      {stmt.status === "rejected"
-                        ? copy.statusRejected
-                        : copy.statusEdited}
-                    </Badge>
+            {!activeScores.parseSafe && activeScores.parseIssues.length > 0 && (
+              <div className="flex flex-col gap-1">
+                <span className="text-muted-foreground text-[11px]">
+                  {t(`${DIFF_PREFIX}.parseIssuesLabel`)}:
+                </span>
+                <ul className="text-muted-foreground list-disc space-y-0.5 ps-4 text-[11px]">
+                  {activeScores.parseIssues.map((issue, idx) => (
+                    <li key={idx}>{issue}</li>
+                  ))}
+                </ul>
+              </div>
+            )}
+
+            {(activeScores.keywordGap.matched.length > 0 ||
+              activeScores.keywordGap.missing.length > 0) && (
+              <div className="flex flex-col gap-1.5">
+                {activeScores.keywordGap.matched.length > 0 && (
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <span className="text-muted-foreground text-[11px]">
+                      {t(`${DIFF_PREFIX}.matchedSkillsLabel`)}:
+                    </span>
+                    {activeScores.keywordGap.matched.map((skill) => (
+                      <Badge
+                        key={skill}
+                        variant="success"
+                        className="text-[11px]"
+                      >
+                        {skill}
+                      </Badge>
+                    ))}
                   </div>
                 )}
-                {showOriginalDiff ? (
-                  <>
-                    {isEditing ? (
-                      <div className="flex flex-col gap-3">
+                {activeScores.keywordGap.missing.length > 0 && (
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <span className="text-muted-foreground text-[11px]">
+                      {t(`${DIFF_PREFIX}.missingSkillsLabel`)}:
+                    </span>
+                    {activeScores.keywordGap.missing.map((skill) => (
+                      <Badge
+                        key={skill}
+                        variant="destructive"
+                        className="text-[11px]"
+                      >
+                        {skill}
+                      </Badge>
+                    ))}
+                  </div>
+                )}
+              </div>
+            )}
+          </CardContent>
+        </Card>
+      )}
+
+      {viewMode === "preview" ? (
+        <Card>
+          <CardContent className="flex flex-col gap-4 p-5">
+            <div className="flex flex-wrap items-start justify-between gap-3">
+              <div className="flex flex-col gap-0.5">
+                {targetRole && (
+                  <h3 className="font-serif text-lg font-semibold">
+                    {targetRole}
+                  </h3>
+                )}
+                {targetCompany && (
+                  <p className="text-muted-foreground text-xs">
+                    {targetCompany}
+                  </p>
+                )}
+              </div>
+              <Badge variant="success" className="tabular-nums">
+                <Icons.BadgeCheck data-icon="inline-start" />
+                <span>
+                  {t(`${DIFF_PREFIX}.verifiedClaimsLabel`, {
+                    count: totalClaimsUsed,
+                  })}
+                </span>
+              </Badge>
+            </div>
+
+            <Separator />
+
+            {activeStatements.length === 0 ? (
+              coverLetter && documentType === "cover_letter" ? (
+                <p
+                  dir="auto"
+                  className="text-foreground text-sm leading-relaxed whitespace-pre-line"
+                >
+                  {coverLetter}
+                </p>
+              ) : (
+                <p className="text-muted-foreground text-xs">
+                  {t(`${DIFF_PREFIX}.noActiveStatements`)}
+                </p>
+              )
+            ) : (
+              <div className="flex flex-col gap-3">
+                {activeStatements.map((stmt) => (
+                  <p
+                    key={stmt.id}
+                    dir="auto"
+                    className="text-foreground text-sm leading-relaxed"
+                  >
+                    {stmt.proposedText}
+                  </p>
+                ))}
+              </div>
+            )}
+          </CardContent>
+        </Card>
+      ) : (
+        <Card>
+          <CardContent className="divide-y p-0">
+            {statements.map((stmt, idx) => {
+              const added = showOriginalDiff
+                ? stmt.keywordsAdded && stmt.keywordsAdded.length > 0
+                  ? stmt.keywordsAdded
+                  : computeAddedWords(stmt.originalText, stmt.proposedText)
+                : [];
+              const isEditing = editingId === stmt.id;
+              const handleStartEdit = () => {
+                setEditingId(stmt.id);
+                setDraftText(stmt.proposedText);
+              };
+              const handleCancelEdit = () => {
+                setEditingId(null);
+                setDraftText("");
+              };
+              const handleSaveEdit = () => {
+                const cleaned = draftText.trim();
+                if (cleaned && onEditStatement) {
+                  onEditStatement(stmt.id, cleaned);
+                }
+                handleCancelEdit();
+              };
+
+              return (
+                <div key={stmt.id} className="flex flex-col gap-3 p-4">
+                  {(stmt.status === "edited" || stmt.status === "rejected") && (
+                    <div className="flex items-center gap-2">
+                      <Badge
+                        variant={
+                          stmt.status === "rejected"
+                            ? "destructive"
+                            : "secondary"
+                        }
+                        className="text-xs"
+                      >
+                        {stmt.status === "rejected"
+                          ? t(`${DIFF_PREFIX}.statusRejected`)
+                          : t(`${DIFF_PREFIX}.statusEdited`)}
+                      </Badge>
+                    </div>
+                  )}
+                  {showOriginalDiff ? (
+                    <>
+                      {isEditing ? (
+                        <div className="flex flex-col gap-3">
+                          <CodeBlock size="sm" className="bg-muted/25">
+                            <CodeBlockContent
+                              wrap
+                              dir="auto"
+                              className="py-2 text-xs"
+                            >
+                              <CodeBlockLine variant="removed">
+                                {stmt.originalText}
+                              </CodeBlockLine>
+                            </CodeBlockContent>
+                          </CodeBlock>
+                          <StatementEditor
+                            index={idx}
+                            value={draftText}
+                            onChange={setDraftText}
+                            onCancel={handleCancelEdit}
+                            onSave={handleSaveEdit}
+                            textareaClassName="bg-background text-xs leading-relaxed"
+                            ariaLabelPrefix={t(
+                              `${DIFF_PREFIX}.editBulletPrefix`,
+                            )}
+                            cancelLabel={t(`${DIFF_PREFIX}.cancel`)}
+                            saveLabel={t(`${DIFF_PREFIX}.save`)}
+                          />
+                        </div>
+                      ) : (
                         <CodeBlock size="sm" className="bg-muted/25">
+                          <CodeBlockHeader className="border-b pb-2">
+                            <CodeBlockTitle className="text-xs">
+                              {stmt.status === "edited"
+                                ? t(`${DIFF_PREFIX}.customDiff`)
+                                : t(`${DIFF_PREFIX}.originalToTailored`)}
+                            </CodeBlockTitle>
+                            <CodeBlockActions>
+                              <CodeBlockCopyButton
+                                value={stmt.proposedText}
+                                copyLabel={t(`${DIFF_PREFIX}.copy`)}
+                                copiedLabel={t(`${DIFF_PREFIX}.copied`)}
+                              />
+                            </CodeBlockActions>
+                          </CodeBlockHeader>
                           <CodeBlockContent
                             wrap
                             dir="auto"
-                            className="py-2 text-xs"
+                            className="py-2.5 text-xs"
                           >
                             <CodeBlockLine variant="removed">
                               {stmt.originalText}
                             </CodeBlockLine>
+                            <CodeBlockLine variant="added">
+                              {stmt.proposedText}
+                            </CodeBlockLine>
                           </CodeBlockContent>
                         </CodeBlock>
-                        <StatementEditor
-                          index={idx}
-                          value={draftText}
-                          onChange={setDraftText}
-                          onCancel={handleCancelEdit}
-                          onSave={handleSaveEdit}
-                          textareaClassName="bg-background text-xs leading-relaxed"
-                          ariaLabelPrefix={copy.editBulletPrefix}
-                          cancelLabel={copy.cancel}
-                          saveLabel={copy.save}
+                      )}
+
+                      {added.length > 0 && (
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          {added.slice(0, 5).map((kw, kIdx) => (
+                            <Badge key={`${kw}-${kIdx}`} variant="secondary">
+                              +{kw}
+                            </Badge>
+                          ))}
+                        </div>
+                      )}
+                    </>
+                  ) : isEditing ? (
+                    <StatementEditor
+                      index={idx}
+                      value={draftText}
+                      onChange={setDraftText}
+                      onCancel={handleCancelEdit}
+                      onSave={handleSaveEdit}
+                      textareaClassName="text-sm leading-relaxed"
+                      ariaLabelPrefix={t(`${DIFF_PREFIX}.editBulletPrefix`)}
+                      cancelLabel={t(`${DIFF_PREFIX}.cancel`)}
+                      saveLabel={t(`${DIFF_PREFIX}.save`)}
+                    />
+                  ) : (
+                    <div className="flex items-start justify-between gap-3">
+                      <p
+                        dir="auto"
+                        className="text-foreground text-sm leading-relaxed"
+                      >
+                        {stmt.proposedText}
+                      </p>
+                      {!isReadOnly && (
+                        <StatementActions
+                          onEdit={onEditStatement ? handleStartEdit : undefined}
+                          isRejected={stmt.status === "rejected"}
+                          onReject={
+                            onRejectStatement
+                              ? () => onRejectStatement(stmt.id)
+                              : undefined
+                          }
+                          onRestore={
+                            onAcceptStatement
+                              ? () => onAcceptStatement(stmt.id)
+                              : undefined
+                          }
+                          editLabel={t(`${DIFF_PREFIX}.edit`)}
+                          rejectLabel={t(`${DIFF_PREFIX}.reject`)}
+                          restoreLabel={t(`${DIFF_PREFIX}.restore`)}
                         />
-                      </div>
-                    ) : (
-                      <CodeBlock size="sm" className="bg-muted/25">
-                        <CodeBlockHeader className="border-b pb-2">
-                          <CodeBlockTitle className="text-xs">
-                            {stmt.status === "edited"
-                              ? copy.customDiff
-                              : copy.originalToTailored}
-                          </CodeBlockTitle>
-                          <CodeBlockActions>
-                            <CodeBlockCopyButton
-                              value={stmt.proposedText}
-                              copyLabel={copy.copy}
-                              copiedLabel={copy.copied}
-                            />
-                          </CodeBlockActions>
-                        </CodeBlockHeader>
-                        <CodeBlockContent
-                          wrap
-                          dir="auto"
-                          className="py-2.5 text-xs"
-                        >
-                          <CodeBlockLine variant="removed">
-                            {stmt.originalText}
-                          </CodeBlockLine>
-                          <CodeBlockLine variant="added">
-                            {stmt.proposedText}
-                          </CodeBlockLine>
-                        </CodeBlockContent>
-                      </CodeBlock>
-                    )}
+                      )}
+                    </div>
+                  )}
 
-                    {added.length > 0 && (
-                      <div className="flex flex-wrap items-center gap-1.5">
-                        {added.slice(0, 5).map((kw, kIdx) => (
-                          <Badge key={`${kw}-${kIdx}`} variant="secondary">
-                            +{kw}
-                          </Badge>
-                        ))}
-                      </div>
-                    )}
-                  </>
-                ) : isEditing ? (
-                  <StatementEditor
-                    index={idx}
-                    value={draftText}
-                    onChange={setDraftText}
-                    onCancel={handleCancelEdit}
-                    onSave={handleSaveEdit}
-                    textareaClassName="text-sm leading-relaxed"
-                    ariaLabelPrefix={copy.editBulletPrefix}
-                    cancelLabel={copy.cancel}
-                    saveLabel={copy.save}
-                  />
-                ) : (
-                  <div className="flex items-start justify-between gap-3">
-                    <p className="text-foreground text-sm leading-relaxed">
-                      {stmt.proposedText}
-                    </p>
-                    {!isReadOnly && (
-                      <StatementActions
-                        onEdit={onEditStatement ? handleStartEdit : undefined}
-                        isRejected={stmt.status === "rejected"}
-                        onReject={
-                          onRejectStatement
-                            ? () => onRejectStatement(stmt.id)
-                            : undefined
-                        }
-                        onRestore={
-                          onAcceptStatement
-                            ? () => onAcceptStatement(stmt.id)
-                            : undefined
-                        }
-                        editLabel={copy.edit}
-                        rejectLabel={copy.reject}
-                        restoreLabel={copy.restore}
-                      />
-                    )}
-                  </div>
-                )}
+                  {stmt.explanation && (
+                    <Trace>
+                      <TraceLine className="text-xs">
+                        <TraceIcon className="text-success">
+                          <Icons.BadgeCheck />
+                        </TraceIcon>
+                        <TraceTitle className="overflow-visible whitespace-normal">
+                          {stmt.explanation}
+                        </TraceTitle>
+                      </TraceLine>
+                    </Trace>
+                  )}
 
-                {stmt.explanation && (
-                  <Trace>
-                    <TraceLine className="text-xs">
-                      <TraceIcon className="text-success">
-                        <Icons.BadgeCheck />
-                      </TraceIcon>
-                      <TraceTitle className="overflow-visible whitespace-normal">
-                        {stmt.explanation}
-                      </TraceTitle>
-                    </TraceLine>
-                  </Trace>
-                )}
-
-                {!isReadOnly && !isEditing && showOriginalDiff && (
-                  <StatementActions
-                    className="justify-end"
-                    onEdit={onEditStatement ? handleStartEdit : undefined}
-                    isRejected={stmt.status === "rejected"}
-                    onReject={
-                      onRejectStatement
-                        ? () => onRejectStatement(stmt.id)
-                        : undefined
-                    }
-                    onRestore={
-                      onAcceptStatement
-                        ? () => onAcceptStatement(stmt.id)
-                        : undefined
-                    }
-                    editLabel={copy.edit}
-                    rejectLabel={copy.reject}
-                    restoreLabel={copy.restore}
-                  />
-                )}
-              </div>
-            );
-          })}
-        </CardContent>
-      </Card>
+                  {!isReadOnly && !isEditing && showOriginalDiff && (
+                    <StatementActions
+                      className="justify-end"
+                      onEdit={onEditStatement ? handleStartEdit : undefined}
+                      isRejected={stmt.status === "rejected"}
+                      onReject={
+                        onRejectStatement
+                          ? () => onRejectStatement(stmt.id)
+                          : undefined
+                      }
+                      onRestore={
+                        onAcceptStatement
+                          ? () => onAcceptStatement(stmt.id)
+                          : undefined
+                      }
+                      editLabel={t(`${DIFF_PREFIX}.edit`)}
+                      rejectLabel={t(`${DIFF_PREFIX}.reject`)}
+                      restoreLabel={t(`${DIFF_PREFIX}.restore`)}
+                    />
+                  )}
+                </div>
+              );
+            })}
+          </CardContent>
+        </Card>
+      )}
     </div>
   );
 };

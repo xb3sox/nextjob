@@ -6,19 +6,29 @@ import { getCustomersWithPurchasesByReferenceId } from "@workspace/billing/serve
 import { HttpStatusCode } from "@workspace/shared/constants";
 import { HttpException } from "@workspace/shared/utils";
 
-import { enforceAuth, validate } from "../../middleware";
+import { enforceAuth, enforceUserRateLimit, validate } from "../../middleware";
 import {
   approveApplicationPayloadSchema,
+  captureJobPayloadSchema,
   careerPreferencesSchema,
   conversationalUpdatePayloadSchema,
   createApplicationPayloadSchema,
   createManualClaimPayloadSchema,
+  createReferralRequestPayloadSchema,
   evaluateFieldPolicyPayloadSchema,
+  generateInterviewQuestionsPayloadSchema,
+  generateOutreachDraftPayloadSchema,
   generateTailoredDocumentPayloadSchema,
   importCareerPayloadSchema,
+  mockInterviewAnswerPayloadSchema,
+  registerPushDevicePayloadSchema,
   submitApplicationPayloadSchema,
   transitionApplicationPayloadSchema,
+  transitionReferralPayloadSchema,
+  updateNotificationPreferencesPayloadSchema,
   updateTailoredStatementPayloadSchema,
+  upsertInterviewStoryPayloadSchema,
+  upsertNetworkContactPayloadSchema,
   upsertReusableAnswerPayloadSchema,
   verifyClaimPayloadSchema,
 } from "../../schema/nextjob";
@@ -35,6 +45,7 @@ import {
   transitionApplicationStatus,
   verifySubmissionReceiptIntegrity,
 } from "./applications-service";
+import { runAutopilotTick } from "./autopilot-service";
 import {
   createManualCareerClaim,
   exportProfileAsJsonResume,
@@ -47,28 +58,93 @@ import {
   verifyOrUpdateCareerClaim,
 } from "./career-service";
 import {
+  findPushTokenOwnerInPostgres,
   hydrateWorkspaceFromPostgres,
+  requireDurableSync,
   syncUserWorkspaceWithPostgres,
 } from "./db-persistence";
+import { listFollowUpsAndInterviews } from "./digest-service";
 import {
+  completeMockSession,
+  deleteInterviewStory,
+  generateQuestionBank,
+  listInterviewStories,
+  listMockSessions,
+  startMockSession,
+  submitMockAnswer,
+  suggestStoriesFromClaims,
+  upsertInterviewStory,
+} from "./interview-service";
+import {
+  captureJobFromPage,
   listJobsWithFitForUser,
   syncPermittedPublicJobSources,
   toggleSavedJob,
 } from "./jobs-service";
+import {
+  createReferralRequest,
+  deleteContact,
+  findVouchMatches,
+  generateOutreachDraft,
+  getNotificationState,
+  listContacts,
+  listReferrals,
+  registerPushDevice,
+  transitionReferral,
+  updateNotificationPreferences,
+  upsertContact,
+} from "./network-service";
 import { defaultPolicyEvaluator } from "./policy-service";
 import {
   eraseCandidateData,
+  ensureDataProcessingConsent,
   exportCandidateData,
   getCandidateConsent,
   updateCandidateConsent,
 } from "./privacy-service";
 import { getUserStore } from "./store";
 import {
+  computeDocumentScores,
   exportTailoredDocument,
-  generateTailoredDocumentForJob,
   updateTailoredStatement,
 } from "./tailoring-service";
 import { atsWebhookRouter } from "./webhook-router";
+
+/**
+ * Fire-and-forget product analytics. Resolves the server analytics provider
+ * lazily (its env validation must never run at import time) and never lets
+ * analytics failures propagate into the request path.
+ */
+const trackAnalyticsEvent = (
+  event: string,
+  data: Record<string, string | number | boolean>,
+): void => {
+  void (async () => {
+    try {
+      const { track } = await import("@workspace/analytics-web/server");
+      track(event, data);
+    } catch {
+      // Analytics is best-effort; ignore transport or env failures.
+    }
+  })();
+};
+
+const handleGenerateTailoredDocument = async (
+  userId: string,
+  payload: z.infer<typeof generateTailoredDocumentPayloadSchema>,
+) => {
+  const store = getUserStore(userId);
+  const verifiedClaims = store.claims.filter(
+    (claim) => claim.verificationStatus === "verified",
+  );
+  const result = await generateTailoredDocumentWithAi(
+    userId,
+    payload,
+    verifiedClaims,
+  );
+  await requireDurableSync(userId);
+  return result;
+};
 
 const assertApplicationQuota = async (userId: string) => {
   const store = getUserStore(userId);
@@ -103,6 +179,18 @@ const consentPayloadSchema = z.object({
   autoApplyConsent: z.boolean().optional(),
 });
 
+const ensureStoreHydrated = async (userId: string): Promise<void> => {
+  if (!getUserStore(userId).postgresHydrated) {
+    await hydrateWorkspaceFromPostgres(userId);
+  }
+};
+
+const startMockSessionPayloadSchema = z.object({
+  applicationId: z.string().optional().nullable(),
+  jobTitle: z.string().max(200).optional().nullable(),
+  questions: z.array(z.string().min(1).max(500)).min(1).max(20),
+});
+
 export const nextjobRouter = new Hono()
   .route("/webhooks", atsWebhookRouter)
   .route("/webhook", atsWebhookRouter)
@@ -119,8 +207,9 @@ export const nextjobRouter = new Hono()
     "/career/import",
     validate("json", importCareerPayloadSchema),
     async (c) => {
+      await ensureDataProcessingConsent(c.var.user.id);
       const result = importCareerDocument(c.var.user.id, c.req.valid("json"));
-      await syncUserWorkspaceWithPostgres(c.var.user.id);
+      await requireDurableSync(c.var.user.id);
       return c.json(result);
     },
   )
@@ -132,7 +221,7 @@ export const nextjobRouter = new Hono()
         c.var.user.id,
         c.req.valid("json"),
       );
-      await syncUserWorkspaceWithPostgres(c.var.user.id);
+      await requireDurableSync(c.var.user.id);
       return c.json(result);
     },
   )
@@ -144,19 +233,21 @@ export const nextjobRouter = new Hono()
         c.var.user.id,
         c.req.valid("json"),
       );
-      await syncUserWorkspaceWithPostgres(c.var.user.id);
+      await requireDurableSync(c.var.user.id);
       return c.json(result);
     },
   )
   .post(
     "/career/conversational",
+    enforceUserRateLimit(),
     validate("json", conversationalUpdatePayloadSchema),
     async (c) => {
+      await ensureDataProcessingConsent(c.var.user.id);
       const result = proposeConversationalCareerUpdate(
         c.var.user.id,
         c.req.valid("json"),
       );
-      await syncUserWorkspaceWithPostgres(c.var.user.id);
+      await requireDurableSync(c.var.user.id);
       return c.json(result);
     },
   )
@@ -168,13 +259,13 @@ export const nextjobRouter = new Hono()
         c.var.user.id,
         c.req.valid("json"),
       );
-      await syncUserWorkspaceWithPostgres(c.var.user.id);
+      await requireDurableSync(c.var.user.id);
       return c.json(result);
     },
   )
   .post("/career/preferences/reset", async (c) => {
     const result = resetCareerPreferences(c.var.user.id);
-    await syncUserWorkspaceWithPostgres(c.var.user.id);
+    await requireDurableSync(c.var.user.id);
     return c.json(result);
   })
   .post(
@@ -182,7 +273,7 @@ export const nextjobRouter = new Hono()
     validate("json", upsertReusableAnswerPayloadSchema),
     async (c) => {
       const result = upsertReusableAnswer(c.var.user.id, c.req.valid("json"));
-      await syncUserWorkspaceWithPostgres(c.var.user.id);
+      await requireDurableSync(c.var.user.id);
       return c.json(result);
     },
   )
@@ -233,13 +324,43 @@ export const nextjobRouter = new Hono()
     validate("json", z.object({ jobId: z.string().min(1) })),
     async (c) => {
       const result = toggleSavedJob(c.var.user.id, c.req.valid("json").jobId);
-      await syncUserWorkspaceWithPostgres(c.var.user.id);
+      await requireDurableSync(c.var.user.id);
       return c.json(result);
     },
   )
   .post("/jobs/sync", async (c) => {
     const result = await syncPermittedPublicJobSources(c.var.user.id);
-    await syncUserWorkspaceWithPostgres(c.var.user.id);
+    await requireDurableSync(c.var.user.id);
+    return c.json(result);
+  })
+  .post(
+    "/jobs/capture",
+    enforceUserRateLimit(),
+    validate("json", captureJobPayloadSchema),
+    async (c) => {
+      await ensureDataProcessingConsent(c.var.user.id);
+      const result = await captureJobFromPage(
+        c.var.user.id,
+        c.req.valid("json"),
+      );
+      trackAnalyticsEvent("job_captured", {
+        isDuplicate: result.isDuplicate,
+      });
+      await requireDurableSync(c.var.user.id);
+      return c.json(result);
+    },
+  )
+  .post("/autopilot/tick", async (c) => {
+    await ensureDataProcessingConsent(c.var.user.id);
+    const result = await runAutopilotTick(c.var.user.id);
+    const tickPayload: Record<string, string | number | boolean> = {
+      prepared: result.prepared,
+    };
+    if (result.skippedReason !== undefined) {
+      tickPayload.skippedReason = result.skippedReason;
+    }
+    trackAnalyticsEvent("autopilot_tick", tickPayload);
+    await requireDurableSync(c.var.user.id);
     return c.json(result);
   })
   .get("/tailoring", (c) => {
@@ -251,11 +372,10 @@ export const nextjobRouter = new Hono()
     "/tailoring/generate",
     validate("json", generateTailoredDocumentPayloadSchema),
     async (c) => {
-      const result = generateTailoredDocumentForJob(
+      const result = await handleGenerateTailoredDocument(
         c.var.user.id,
         c.req.valid("json"),
       );
-      await syncUserWorkspaceWithPostgres(c.var.user.id);
       return c.json(result);
     },
   )
@@ -267,7 +387,7 @@ export const nextjobRouter = new Hono()
         c.var.user.id,
         c.req.valid("json"),
       );
-      await syncUserWorkspaceWithPostgres(c.var.user.id);
+      await requireDurableSync(c.var.user.id);
       return c.json(result);
     },
   )
@@ -283,6 +403,15 @@ export const nextjobRouter = new Hono()
     (c) => {
       const { documentId, format } = c.req.valid("json");
       return c.json(exportTailoredDocument(c.var.user.id, documentId, format));
+    },
+  )
+  .get(
+    "/tailoring/scores",
+    validate("query", z.object({ documentId: z.string().min(1) })),
+    (c) => {
+      return c.json(
+        computeDocumentScores(c.var.user.id, c.req.valid("query").documentId),
+      );
     },
   )
   .get("/applications", (c) => {
@@ -307,7 +436,7 @@ export const nextjobRouter = new Hono()
         await assertApplicationQuota(userId);
       }
       const result = createOrPrepareApplication(userId, payload);
-      await syncUserWorkspaceWithPostgres(userId);
+      await requireDurableSync(userId);
       return c.json(result);
     },
   )
@@ -319,7 +448,7 @@ export const nextjobRouter = new Hono()
         c.var.user.id,
         c.req.valid("json"),
       );
-      await syncUserWorkspaceWithPostgres(c.var.user.id);
+      await requireDurableSync(c.var.user.id);
       return c.json(result);
     },
   )
@@ -331,7 +460,7 @@ export const nextjobRouter = new Hono()
         c.var.user.id,
         c.req.valid("json"),
       );
-      await syncUserWorkspaceWithPostgres(c.var.user.id);
+      await requireDurableSync(c.var.user.id);
       return c.json(result);
     },
   )
@@ -343,7 +472,7 @@ export const nextjobRouter = new Hono()
         c.var.user.id,
         c.req.valid("json"),
       );
-      await syncUserWorkspaceWithPostgres(c.var.user.id);
+      await requireDurableSync(c.var.user.id);
       return c.json(result);
     },
   )
@@ -378,37 +507,37 @@ export const nextjobRouter = new Hono()
     },
   )
   .post("/career/sync-db", async (c) => {
-    return c.json(await syncUserWorkspaceWithPostgres(c.var.user.id));
+    const summary = await syncUserWorkspaceWithPostgres(c.var.user.id);
+    // Strip the internal error string (driver/SQL text) from the response.
+    return c.json({ ...summary, error: undefined });
   })
   .post("/career/hydrate-db", async (c) => {
     return c.json(await hydrateWorkspaceFromPostgres(c.var.user.id));
   })
   .post(
     "/career/import-ai",
+    enforceUserRateLimit(),
     validate("json", importCareerPayloadSchema),
     async (c) => {
+      await ensureDataProcessingConsent(c.var.user.id);
       const result = await importCareerDocumentWithAi(
         c.var.user.id,
         c.req.valid("json"),
       );
-      await syncUserWorkspaceWithPostgres(c.var.user.id);
+      await requireDurableSync(c.var.user.id);
       return c.json(result);
     },
   )
   .post(
     "/tailoring/generate-ai",
+    enforceUserRateLimit(),
     validate("json", generateTailoredDocumentPayloadSchema),
     async (c) => {
-      const store = getUserStore(c.var.user.id);
-      const verifiedClaims = store.claims.filter(
-        (claim) => claim.verificationStatus === "verified",
-      );
-      const result = await generateTailoredDocumentWithAi(
+      await ensureDataProcessingConsent(c.var.user.id);
+      const result = await handleGenerateTailoredDocument(
         c.var.user.id,
         c.req.valid("json"),
-        verifiedClaims,
       );
-      await syncUserWorkspaceWithPostgres(c.var.user.id);
       return c.json(result);
     },
   )
@@ -434,6 +563,28 @@ export const nextjobRouter = new Hono()
       { key: "disability_status", label: "Voluntary Disability Self-ID" },
     ]);
 
+    // Server-side policy enforcement (FR-03): an approved reusable answer is
+    // only offered as a custom auto-fill answer when the policy evaluator
+    // classifies its category as `auto_fill`. Sensitive categories (e.g.
+    // disability, gender, demographics) classify as `user_only_input` under
+    // legal_safety authority and are excluded from the bundle.
+    const customAnswers = Object.fromEntries(
+      store.reusableAnswers
+        .filter((a) => a.isApprovedForReuse)
+        .filter((a) => {
+          const classification = defaultPolicyEvaluator.evaluateField({
+            key: a.questionCategory.toLowerCase(),
+            label: a.questionCategory,
+            category: a.questionCategory.toLowerCase(),
+            contextQuestion: a.questionPattern,
+          }).effectiveClassification;
+          return (
+            classification.action === "auto_fill" && classification.canAutoFill
+          );
+        })
+        .map((a) => [a.questionCategory.toLowerCase(), a.verifiedAnswer]),
+    );
+
     return c.json({
       profile: {
         firstName,
@@ -453,22 +604,41 @@ export const nextjobRouter = new Hono()
             ? "yes"
             : "no",
         sponsorship: store.preferences.requiresSponsorship ? "yes" : "no",
-        customAnswers: Object.fromEntries(
-          store.reusableAnswers
-            .filter((a) => a.isApprovedForReuse)
-            .map((a) => [a.questionCategory.toLowerCase(), a.verifiedAnswer]),
-        ),
+        customAnswers,
       },
-      automationPaused: store.preferences.dailyApplicationCap <= 0,
+      // Real pause flag from the store (toggled by /extension/pause), OR a
+      // zero daily cap; both pause extension automation.
+      automationPaused:
+        store.automationPaused || store.preferences.dailyApplicationCap <= 0,
       automationMode: store.preferences.automationMode,
       requireApprovalBeforeSubmit:
         store.preferences.requireApprovalBeforeSubmit,
       workAuthorizationCountries: store.preferences.workAuthorizationCountries,
       requiresSponsorship: store.preferences.requiresSponsorship,
-      reusableAnswers: store.reusableAnswers,
+      // Only approved answers are reusable outside the approval flow.
+      reusableAnswers: store.reusableAnswers.filter(
+        (a) => a.isApprovedForReuse,
+      ),
       policyPreview: standardFields,
     });
   })
+  .post(
+    "/extension/pause",
+    validate("json", z.object({ paused: z.boolean() })),
+    async (c) => {
+      const store = getUserStore(c.var.user.id);
+      const { paused } = c.req.valid("json");
+      // Real pause flag: toggling pause must never rewrite the user's daily
+      // application cap (the previous `Math.max(current, 15)` destroyed the
+      // user-configured cap).
+      store.automationPaused = paused;
+      await requireDurableSync(c.var.user.id);
+      return c.json({
+        automationPaused: store.automationPaused,
+        dailyApplicationCap: store.preferences.dailyApplicationCap,
+      });
+    },
+  )
   .get("/privacy/export", (c) => {
     c.header("Cache-Control", "no-store");
     return c.json(exportCandidateData(c.var.user.id));
@@ -476,10 +646,230 @@ export const nextjobRouter = new Hono()
   .post("/privacy/delete", async (c) => {
     return c.json(await eraseCandidateData(c.var.user.id));
   })
-  .get("/privacy/consent", (c) => {
+  .get("/privacy/consent", async (c) => {
     c.header("Cache-Control", "no-store");
-    return c.json(getCandidateConsent(c.var.user.id));
+    return c.json(await getCandidateConsent(c.var.user.id));
   })
-  .post("/privacy/consent", validate("json", consentPayloadSchema), (c) => {
-    return c.json(updateCandidateConsent(c.var.user.id, c.req.valid("json")));
+  .post(
+    "/privacy/consent",
+    validate("json", consentPayloadSchema),
+    async (c) => {
+      return c.json(
+        await updateCandidateConsent(c.var.user.id, c.req.valid("json")),
+      );
+    },
+  )
+  // -------------------------------------------------------------------------
+  // Interview Prep (P1 wave)
+  // -------------------------------------------------------------------------
+  .get("/interview/stories", async (c) => {
+    await ensureStoreHydrated(c.var.user.id);
+    return c.json({ stories: listInterviewStories(c.var.user.id) });
+  })
+  .post(
+    "/interview/stories",
+    enforceUserRateLimit(),
+    validate("json", upsertInterviewStoryPayloadSchema),
+    async (c) => {
+      await ensureDataProcessingConsent(c.var.user.id);
+      await ensureStoreHydrated(c.var.user.id);
+      const result = upsertInterviewStory(c.var.user.id, c.req.valid("json"));
+      await requireDurableSync(c.var.user.id);
+      return c.json(result);
+    },
+  )
+  .delete("/interview/stories/:id", async (c) => {
+    await ensureStoreHydrated(c.var.user.id);
+    const removed = deleteInterviewStory(c.var.user.id, c.req.param("id"));
+    await requireDurableSync(c.var.user.id);
+    return c.json({ removed });
+  })
+  .get("/interview/suggestions", async (c) => {
+    await ensureStoreHydrated(c.var.user.id);
+    return c.json({ suggestions: suggestStoriesFromClaims(c.var.user.id) });
+  })
+  .get("/interview/questions", async (c) => {
+    await ensureStoreHydrated(c.var.user.id);
+    // Deterministic bank only — unmetered read for page loads; the
+    // rate-limited POST remains the AI-augmented variant.
+    return c.json(
+      await generateQuestionBank(c.var.user.id, {
+        applicationId: c.req.query("applicationId"),
+        useAi: false,
+      }),
+    );
+  })
+  .post(
+    "/interview/questions",
+    enforceUserRateLimit(),
+    validate("json", generateInterviewQuestionsPayloadSchema),
+    async (c) => {
+      const payload = c.req.valid("json");
+      // AI augmentation sends verified-claim context to the LLM: require the
+      // processing-consent gate as well as aiAnalysisConsent.
+      if (payload.useAi) {
+        await ensureDataProcessingConsent(c.var.user.id);
+      }
+      await ensureStoreHydrated(c.var.user.id);
+      return c.json(await generateQuestionBank(c.var.user.id, payload));
+    },
+  )
+  .post(
+    "/interview/mock",
+    enforceUserRateLimit(),
+    validate("json", startMockSessionPayloadSchema),
+    async (c) => {
+      await ensureDataProcessingConsent(c.var.user.id);
+      await ensureStoreHydrated(c.var.user.id);
+      const session = startMockSession(c.var.user.id, c.req.valid("json"));
+      await requireDurableSync(c.var.user.id);
+      return c.json(session);
+    },
+  )
+  .post(
+    "/interview/mock/answer",
+    enforceUserRateLimit(),
+    validate("json", mockInterviewAnswerPayloadSchema),
+    async (c) => {
+      await ensureDataProcessingConsent(c.var.user.id);
+      await ensureStoreHydrated(c.var.user.id);
+      const result = await submitMockAnswer(c.var.user.id, c.req.valid("json"));
+      await requireDurableSync(c.var.user.id);
+      return c.json(result);
+    },
+  )
+  .post(
+    "/interview/mock/complete",
+    validate("json", z.object({ sessionId: z.string().min(1) })),
+    async (c) => {
+      await ensureStoreHydrated(c.var.user.id);
+      const { sessionId } = c.req.valid("json");
+      const session = completeMockSession(c.var.user.id, sessionId);
+      await requireDurableSync(c.var.user.id);
+      return c.json(session);
+    },
+  )
+  .get("/interview/sessions", async (c) => {
+    await ensureStoreHydrated(c.var.user.id);
+    return c.json({ sessions: listMockSessions(c.var.user.id) });
+  })
+  // -------------------------------------------------------------------------
+  // Networking CRM (P1 wave)
+  // -------------------------------------------------------------------------
+  .get("/network/contacts", async (c) => {
+    await ensureStoreHydrated(c.var.user.id);
+    return c.json({ contacts: listContacts(c.var.user.id) });
+  })
+  .post(
+    "/network/contacts",
+    validate("json", upsertNetworkContactPayloadSchema),
+    async (c) => {
+      // Contacts hold third-party PII: processing consent required.
+      await ensureDataProcessingConsent(c.var.user.id);
+      await ensureStoreHydrated(c.var.user.id);
+      const result = upsertContact(c.var.user.id, c.req.valid("json"));
+      await requireDurableSync(c.var.user.id);
+      return c.json(result);
+    },
+  )
+  .delete("/network/contacts/:id", async (c) => {
+    await ensureStoreHydrated(c.var.user.id);
+    const removed = deleteContact(c.var.user.id, c.req.param("id"));
+    await requireDurableSync(c.var.user.id);
+    return c.json({ removed });
+  })
+  .get("/network/contacts/:id/vouch", async (c) => {
+    await ensureStoreHydrated(c.var.user.id);
+    return c.json({
+      matches: findVouchMatches(c.var.user.id, c.req.param("id")),
+    });
+  })
+  .get("/network/referrals", async (c) => {
+    await ensureStoreHydrated(c.var.user.id);
+    return c.json({ referrals: listReferrals(c.var.user.id) });
+  })
+  .post(
+    "/network/referrals",
+    validate("json", createReferralRequestPayloadSchema),
+    async (c) => {
+      await ensureDataProcessingConsent(c.var.user.id);
+      await ensureStoreHydrated(c.var.user.id);
+      const result = createReferralRequest(c.var.user.id, c.req.valid("json"));
+      await requireDurableSync(c.var.user.id);
+      return c.json(result);
+    },
+  )
+  .post(
+    "/network/referrals/transition",
+    validate("json", transitionReferralPayloadSchema),
+    async (c) => {
+      await ensureStoreHydrated(c.var.user.id);
+      const result = transitionReferral(c.var.user.id, c.req.valid("json"));
+      await requireDurableSync(c.var.user.id);
+      return c.json(result);
+    },
+  )
+  .post(
+    "/network/referrals/draft",
+    enforceUserRateLimit(),
+    validate("json", generateOutreachDraftPayloadSchema),
+    async (c) => {
+      await ensureDataProcessingConsent(c.var.user.id);
+      await ensureStoreHydrated(c.var.user.id);
+      const result = await generateOutreachDraft(
+        c.var.user.id,
+        c.req.valid("json"),
+      );
+      // generateOutreachDraft writes referral.outreachDraft — durable sync.
+      await requireDurableSync(c.var.user.id);
+      return c.json(result);
+    },
+  )
+  // -------------------------------------------------------------------------
+  // Notifications (P1 wave)
+  // -------------------------------------------------------------------------
+  .post(
+    "/notifications/register",
+    validate("json", registerPushDevicePayloadSchema),
+    async (c) => {
+      const userId = c.var.user.id;
+      await ensureDataProcessingConsent(userId);
+      await ensureStoreHydrated(userId);
+      const payload = c.req.valid("json");
+      const existingOwner = await findPushTokenOwnerInPostgres(
+        payload.expoToken,
+      );
+      if (existingOwner && existingOwner !== userId) {
+        throw new HttpException(HttpStatusCode.CONFLICT, {
+          code: "error.tokenAlreadyRegistered",
+          message: "This push token is already registered to another account.",
+        });
+      }
+      const result = registerPushDevice(userId, payload);
+      await requireDurableSync(userId);
+      return c.json(result);
+    },
+  )
+  .get("/notifications/preferences", async (c) => {
+    await ensureStoreHydrated(c.var.user.id);
+    c.header("Cache-Control", "private, no-cache, no-store, must-revalidate");
+    return c.json(getNotificationState(c.var.user.id));
+  })
+  .put(
+    "/notifications/preferences",
+    validate("json", updateNotificationPreferencesPayloadSchema),
+    async (c) => {
+      await ensureStoreHydrated(c.var.user.id);
+      const result = updateNotificationPreferences(
+        c.var.user.id,
+        c.req.valid("json"),
+      );
+      await requireDurableSync(c.var.user.id);
+      return c.json(result);
+    },
+  )
+  .get("/reminders", async (c) => {
+    await ensureStoreHydrated(c.var.user.id);
+    c.header("Cache-Control", "private, no-cache, no-store, must-revalidate");
+    return c.json(listFollowUpsAndInterviews(c.var.user.id));
   });

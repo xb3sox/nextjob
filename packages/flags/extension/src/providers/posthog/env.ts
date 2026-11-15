@@ -25,7 +25,17 @@ export const env = defineEnv({
     VITE_POSTHOG_HOST: import.meta.env.VITE_POSTHOG_HOST,
   },
   skip:
-    (!!import.meta.env.SKIP_ENV_VALIDATION &&
-      ["1", "true"].includes(import.meta.env.SKIP_ENV_VALIDATION)) ||
-    ["lint", "postinstall"].includes(import.meta.env.npm_lifecycle_event),
+    (!!(
+      import.meta.env.SKIP_ENV_VALIDATION ?? process.env.SKIP_ENV_VALIDATION
+    ) &&
+      ["1", "true"].includes(
+        import.meta.env.SKIP_ENV_VALIDATION ??
+          process.env.SKIP_ENV_VALIDATION ??
+          "",
+      )) ||
+    ["lint", "postinstall"].includes(
+      import.meta.env.npm_lifecycle_event ??
+        process.env.npm_lifecycle_event ??
+        "",
+    ),
 });

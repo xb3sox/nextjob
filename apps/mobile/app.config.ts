@@ -29,20 +29,19 @@ const FONTS = [
 
 export default ({ config }: ConfigContext): ExpoConfig => ({
   ...config,
-  name: "TurboStarter",
-  slug: "turbostarter",
-  scheme: "turbostarter",
+  name: "NextJob",
+  slug: "nextjob",
+  scheme: "nextjob",
   version: "1.8.0",
   orientation: "portrait",
   icon: "./public/images/icon/ios.png",
   userInterfaceStyle: "automatic",
-  assetBundlePatterns: ["**/*"],
   platforms: ["ios", "android"],
   updates: {
     url: "https://u.expo.dev/a7958179-7450-4e6f-8791-da222215909e",
   },
   ios: {
-    bundleIdentifier: "com.turbostarter.core",
+    bundleIdentifier: "com.nextjob.app",
     supportsTablet: true,
     usesAppleSignIn: true,
     infoPlist: {
@@ -50,7 +49,7 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
     },
   },
   android: {
-    package: "com.turbostarter.core",
+    package: "com.nextjob.app",
     googleServicesFile: "./google-services.json",
     adaptiveIcon: {
       monochromeImage: "./public/images/icon/android/monochrome.png",
@@ -119,14 +118,6 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
           /* https://github.com/react-native-google-signin/google-signin/issues/1517 */
           extraPods: [{ name: "AppCheckCore", version: "11.2.0" }],
         },
-      },
-    ],
-    [
-      "expo-tracking-transparency",
-      {
-        /* 🍎 Describe why you need access to the user's data */
-        userTrackingPermission:
-          "This identifier will be used to deliver personalized ads to you.",
       },
     ],
     ["expo-splash-screen", SPLASH],

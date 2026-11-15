@@ -63,7 +63,7 @@ apps/
   extension/   WXT + React (src/app/{background,content,popup,options,sidepanel,...})
 
 packages/
-  api/         @workspace/api       Hono modules (admin,ai,auth,billing,organization,storage)
+  api/         @workspace/api       Hono modules (admin,ai,auth,billing,nextjob,organization,user)
   auth/        @workspace/auth      Better Auth server + clients (src/client/{web,mobile}.ts)
   billing/     @workspace/billing   Shared + web (Stripe,LemonSqueezy,Polar) + mobile (RevenueCat,Superwall)
   flags/       @workspace/flags     OpenFeature helpers + flags-web / flags-mobile / flags-extension
@@ -125,3 +125,15 @@ Environment: create `.env` at repo root with `DATABASE_URL`, `PRODUCT_NAME`, `UR
 | Services refused | `pnpm services:start`, verify Docker running |
 | Env not loaded   | Create `.env` at root; use `pnpm with-env`   |
 | Module issues    | `pnpm clean && pnpm install`                 |
+
+<!-- CODEGRAPH_START -->
+
+## CodeGraph
+
+In repositories indexed by CodeGraph (a `.codegraph/` directory exists at the repo root), reach for it BEFORE grep/find or reading files when you need to understand or locate code:
+
+- **MCP tool** (when available): `codegraph_explore` answers most code questions in one call — "how does X work", a flow ("how does X reach Y"), or surveying an area — returning relevant symbols' verbatim source grouped by file, call paths between them, and a blast-radius summary. Name a file or symbol in the query to read its current line-numbered source.
+- **Shell** (always works): `codegraph explore "<symbol names or question>"` prints the same output.
+
+If there is no `.codegraph/` directory, skip CodeGraph entirely — indexing is the user's decision.
+<!-- CODEGRAPH_END -->

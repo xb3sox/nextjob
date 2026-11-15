@@ -3,11 +3,13 @@
 import { useTable } from "@tanstack/react-table";
 import { useRouter } from "next/navigation";
 import { parseAsString, useQueryState } from "nuqs";
-import { useMemo, useState } from "react";
+import { useCallback, useMemo, useState } from "react";
 
+import { track } from "@workspace/analytics-web";
+import { useTranslation } from "@workspace/i18n";
+import { cn } from "@workspace/ui";
 import { Alert, AlertDescription } from "@workspace/ui-web/alert";
 import { Badge } from "@workspace/ui-web/badge";
-import { BorderBeam } from "@workspace/ui-web/border-beam";
 import { Button } from "@workspace/ui-web/button";
 import {
   Card,
@@ -30,6 +32,13 @@ import {
   DialogTitle,
 } from "@workspace/ui-web/dialog";
 import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuGroup,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@workspace/ui-web/dropdown-menu";
+import {
   Empty,
   EmptyContent,
   EmptyDescription,
@@ -38,17 +47,27 @@ import {
   EmptyTitle,
 } from "@workspace/ui-web/empty";
 import { Icons } from "@workspace/ui-web/icons";
+import { Progress } from "@workspace/ui-web/progress";
 import { Separator } from "@workspace/ui-web/separator";
 import { Spinner } from "@workspace/ui-web/spinner";
+import { Tabs, TabsList, TabsTrigger } from "@workspace/ui-web/tabs";
 import { ToggleGroup, ToggleGroupItem } from "@workspace/ui-web/toggle-group";
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipTrigger,
+} from "@workspace/ui-web/tooltip";
 
 import { pathsConfig } from "~/config/paths";
 import {
   DashboardHeader,
+  DashboardHeaderDescription,
   DashboardHeaderTitle,
 } from "~/modules/common/layout/dashboard/header";
 import { TurboLink } from "~/modules/common/turbo-link";
 
+import { ReceiptEmpty } from "./receipt-empty";
+import { RemindersStrip } from "./reminders-strip";
 import { getSafeExternalUrl } from "./safe-url";
 import { VisualDiffViewer } from "./visual-diff-viewer";
 
@@ -89,32 +108,20 @@ const POST_SUBMISSION_READONLY_STATUSES: ReadonlySet<ApplicationUiStatus> =
     "Failed",
   ]);
 
-type SupportedLocale = "en" | "ar" | "es";
-
-function resolveLocale(locale: string): SupportedLocale {
-  if (locale === "ar" || locale === "es") return locale;
-  return "en";
-}
+type PipelineGroupId = "all" | "review" | "active" | "closed";
 
 interface PipelineStatusGroup {
-  readonly id: string;
-  readonly labels: Record<SupportedLocale, string>;
+  readonly id: PipelineGroupId;
   readonly statuses: ApplicationUiStatus[];
 }
 
 const PIPELINE_STATUS_GROUPS: PipelineStatusGroup[] = [
   {
     id: "all",
-    labels: { en: "All", ar: "الكل", es: "Todas" },
     statuses: [],
   },
   {
     id: "review",
-    labels: {
-      en: "Needs Review",
-      ar: "بانتظار المراجعة",
-      es: "Por revisar",
-    },
     statuses: [
       "Saved",
       "Preparing",
@@ -125,12 +132,10 @@ const PIPELINE_STATUS_GROUPS: PipelineStatusGroup[] = [
   },
   {
     id: "active",
-    labels: { en: "Active", ar: "نشطة", es: "Activas" },
     statuses: ["Submitting", "Confirmed", "Interview", "Offer"],
   },
   {
     id: "closed",
-    labels: { en: "Closed", ar: "مغلقة", es: "Cerradas" },
     statuses: ["Rejected", "Withdrawn", "Failed"],
   },
 ];
@@ -143,249 +148,103 @@ const STAGE_OPTIONS: readonly ApplicationUiStatus[] = [
   "Withdrawn",
 ];
 
-const STATUS_LABELS: Record<
-  ApplicationUiStatus,
-  Record<SupportedLocale, string>
-> = {
-  Saved: { en: "Saved", ar: "محفوظ", es: "Guardada" },
-  Preparing: { en: "Preparing", ar: "قيد التجهيز", es: "Preparando" },
-  "Needs Approval": {
-    en: "Needs Approval",
-    ar: "بانتظار الاعتماد",
-    es: "Requiere aprobación",
-  },
-  Ready: { en: "Ready", ar: "جاهز للتقديم", es: "Lista" },
-  Submitting: { en: "Submitting", ar: "جارٍ الإرسال", es: "Enviando" },
-  "Submission Uncertain": {
-    en: "Submission Uncertain",
-    ar: "إرسال غير مؤكد",
-    es: "Envío incierto",
-  },
-  Confirmed: { en: "Confirmed", ar: "مؤكد", es: "Confirmada" },
-  Interview: { en: "Interview", ar: "مقابلة", es: "Entrevista" },
-  Offer: { en: "Offer", ar: "عرض عمل", es: "Oferta" },
-  Rejected: { en: "Rejected", ar: "مرفوض", es: "Rechazada" },
-  Withdrawn: { en: "Withdrawn", ar: "منسحب", es: "Retirada" },
-  Failed: { en: "Failed", ar: "فشل", es: "Fallida" },
+type ApplicationUiStatusKey =
+  | "saved"
+  | "preparing"
+  | "needsApproval"
+  | "ready"
+  | "submitting"
+  | "submissionUncertain"
+  | "confirmed"
+  | "interview"
+  | "offer"
+  | "rejected"
+  | "withdrawn"
+  | "failed";
+
+const STATUS_LABEL_KEYS: Record<ApplicationUiStatus, ApplicationUiStatusKey> = {
+  Saved: "saved",
+  Preparing: "preparing",
+  "Needs Approval": "needsApproval",
+  Ready: "ready",
+  Submitting: "submitting",
+  "Submission Uncertain": "submissionUncertain",
+  Confirmed: "confirmed",
+  Interview: "interview",
+  Offer: "offer",
+  Rejected: "rejected",
+  Withdrawn: "withdrawn",
+  Failed: "failed",
 };
 
-interface ApplicationsCopy {
-  readonly title: string;
-  readonly findJobs: string;
-  readonly applicationColumn: string;
-  readonly statusColumn: string;
-  readonly selectAppAria: (role: string, company: string) => string;
-  readonly dismissError: string;
-  readonly dismiss: string;
-  readonly noAppsTitle: string;
-  readonly noAppsDesc: string;
-  readonly exploreJobs: string;
-  readonly noFilteredTitle: string;
-  readonly noFilteredDesc: string;
-  readonly noSelectionTitle: string;
-  readonly noSelectionDesc: string;
-  readonly approveAndOpen: string;
-  readonly approve: string;
-  readonly approving: string;
-  readonly confirmSubmitted: string;
-  readonly confirming: string;
-  readonly confirmDialogTitle: string;
-  readonly confirmDialogDescription: (role: string, company: string) => string;
-  readonly cancel: string;
-  readonly jobPosting: string;
-  readonly opensInNewTab: string;
-  readonly stageLabel: string;
-  readonly approveFailed: string;
-  readonly approveNetworkError: string;
-  readonly approvedBanner: string;
-  readonly approvedNoUrlBanner: string;
-  readonly submitFailed: string;
-  readonly submitNetworkError: string;
-  readonly submittedBanner: string;
-  readonly transitionFailed: string;
-  readonly transitionNetworkError: string;
-  readonly bulletSaveFailed: string;
-  readonly bulletSaveNetworkError: string;
-  readonly coverLetterTitle: string;
-  readonly exportFailed: string;
-  readonly exportDocx: string;
-  readonly exportPdf: string;
-  readonly exportJson: string;
+type KanbanColumnId =
+  | "savedPreparing"
+  | "approvalReady"
+  | "submittedConfirmed"
+  | "interviewOutcome";
+
+interface KanbanColumnDef {
+  readonly id: KanbanColumnId;
+  readonly statuses: readonly ApplicationUiStatus[];
 }
 
-const APPLICATIONS_COPY: Record<SupportedLocale, ApplicationsCopy> = {
-  en: {
-    title: "Applications",
-    findJobs: "Find Jobs",
-    applicationColumn: "Application",
-    statusColumn: "Status",
-    selectAppAria: (role, company) =>
-      `Select application for ${role} at ${company}`,
-    dismissError: "Dismiss error",
-    dismiss: "Dismiss",
-    noAppsTitle: "No applications yet",
-    noAppsDesc:
-      "Discover a matched role and prepare your first evidence-grounded application.",
-    exploreJobs: "Explore Jobs",
-    noFilteredTitle: "No matching applications",
-    noFilteredDesc: "Switch filter tabs above to view other stages.",
-    noSelectionTitle: "No application selected",
-    noSelectionDesc:
-      "Choose an application row to inspect tailored bullets and submit.",
-    approveAndOpen: "Approve & Open",
-    approve: "Approve",
-    approving: "Approving...",
-    confirmSubmitted: "Confirm Submitted",
-    confirming: "Confirming...",
-    confirmDialogTitle: "Confirm submission",
-    confirmDialogDescription: (role, company) =>
-      `Confirm that you submitted your application for ${role} at ${company}. This records a submission receipt.`,
-    cancel: "Cancel",
-    jobPosting: "Job Posting",
-    opensInNewTab: "opens in new tab",
-    stageLabel: "Stage:",
-    approveFailed: "Could not approve application.",
-    approveNetworkError: "Network error while approving application.",
-    approvedBanner:
-      "Application approved. Complete submission in the job tab, then click Confirm Submitted.",
-    approvedNoUrlBanner:
-      "Application approved and marked Ready. Click Confirm Submitted once submitted.",
-    submitFailed: "Could not record submission.",
-    submitNetworkError: "Network error while recording submission.",
-    submittedBanner: "Application submission confirmed.",
-    transitionFailed: "Could not update application stage.",
-    transitionNetworkError: "Network error while updating stage.",
-    bulletSaveFailed: "Could not save tailored bullet update.",
-    bulletSaveNetworkError: "Network error while saving edit.",
-    coverLetterTitle: "Tailored Cover Letter",
-    exportFailed: "Could not export tailored document.",
-    exportDocx: "DOCX",
-    exportPdf: "HTML/PDF",
-    exportJson: "JSON",
+const KANBAN_COLUMNS: readonly KanbanColumnDef[] = [
+  {
+    id: "savedPreparing",
+    statuses: ["Saved", "Preparing"],
   },
-  ar: {
-    title: "مسار الطلبات",
-    findJobs: "وظيفة جديدة",
-    applicationColumn: "الدور الوظيفي",
-    statusColumn: "الحالة",
-    selectAppAria: (role, company) => `اختيار طلب ${role} لدى ${company}`,
-    dismissError: "إغلاق الخطأ",
-    dismiss: "إغلاق",
-    noAppsTitle: "لا توجد طلبات بعد",
-    noAppsDesc:
-      "اختر وظيفة مناسبة من قائمة الوظائف للبدء في تجهيز سيرتك المخصصة.",
-    exploreJobs: "استكشاف الوظائف",
-    noFilteredTitle: "لا توجد طلبات في هذا التصفية",
-    noFilteredDesc: "اختر تبويباً آخر لعرض الطلبات.",
-    noSelectionTitle: "لم يتم تحديد طلب",
-    noSelectionDesc: "اختر طلباً من الجدول لمراجعة السيرة المخصصة أو التقديم.",
-    approveAndOpen: "اعتماد وفتح الرابط",
-    approve: "اعتماد",
-    approving: "جارٍ الاعتماد...",
-    confirmSubmitted: "تأكيد التقديم",
-    confirming: "جارٍ التأكيد...",
-    confirmDialogTitle: "تأكيد إرسال الطلب",
-    confirmDialogDescription: (role, company) =>
-      `هل أتممت إرسال طلبك لوظيفة ${role} لدى ${company}؟ سيتم تسجيل إيصال تأكيد التقديم.`,
-    cancel: "إلغاء",
-    jobPosting: "الإعلان",
-    opensInNewTab: "يفتح في علامة تبويب جديدة",
-    stageLabel: "المرحلة:",
-    approveFailed: "تعذر اعتماد الطلب.",
-    approveNetworkError: "حدث خطأ في الاتصال أثناء اعتماد الطلب.",
-    approvedBanner:
-      "تم اعتماد الطلب وتجهيزه. أكمل التقديم في الصفحة المفتوحة ثم اضغط تأكيد التقديم.",
-    approvedNoUrlBanner:
-      "تم اعتماد الطلب وتجهيزه للتقديم. اضغط تأكيد التقديم بعد الإرسال.",
-    submitFailed: "تعذر تسجيل التقديم.",
-    submitNetworkError: "حدث خطأ في الاتصال أثناء تسجيل التقديم.",
-    submittedBanner: "تم تأكيد إرسال الطلب بنجاح.",
-    transitionFailed: "تعذر تحديث مرحلة الطلب.",
-    transitionNetworkError: "حدث خطأ في الاتصال أثناء تحديث المرحلة.",
-    bulletSaveFailed: "تعذر تحديث السطر المخصص.",
-    bulletSaveNetworkError: "حدث خطأ في الاتصال أثناء حفظ التعديل.",
-    coverLetterTitle: "خطاب التغطية المخصص",
-    exportFailed: "تعذر تصدير المستند المخصص.",
-    exportDocx: "DOCX",
-    exportPdf: "HTML/PDF",
-    exportJson: "JSON",
+  {
+    id: "approvalReady",
+    statuses: ["Needs Approval", "Ready"],
   },
-  es: {
-    title: "Postulaciones",
-    findJobs: "Buscar empleos",
-    applicationColumn: "Postulación",
-    statusColumn: "Estado",
-    selectAppAria: (role, company) =>
-      `Seleccionar postulación para ${role} en ${company}`,
-    dismissError: "Cerrar error",
-    dismiss: "Cerrar",
-    noAppsTitle: "Aún no hay postulaciones",
-    noAppsDesc:
-      "Encuentra una vacante compatible y prepara tu primera postulación basada en evidencia.",
-    exploreJobs: "Explorar empleos",
-    noFilteredTitle: "Sin postulaciones en esta etapa",
-    noFilteredDesc: "Cambia el filtro superior para ver otras etapas.",
-    noSelectionTitle: "Ninguna postulación seleccionada",
-    noSelectionDesc:
-      "Elige una fila de la tabla para revisar los puntos adaptados y confirmar el envío.",
-    approveAndOpen: "Aprobar y abrir",
-    approve: "Aprobar",
-    approving: "Aprobando...",
-    confirmSubmitted: "Confirmar envío",
-    confirming: "Confirmando...",
-    confirmDialogTitle: "Confirmar postulación enviada",
-    confirmDialogDescription: (role, company) =>
-      `Confirma que enviaste tu postulación para ${role} en ${company}. Esto registrará un comprobante de envío.`,
-    cancel: "Cancelar",
-    jobPosting: "Oferta",
-    opensInNewTab: "se abre en una nueva pestaña",
-    stageLabel: "Etapa:",
-    approveFailed: "No se pudo aprobar la postulación.",
-    approveNetworkError: "Error de red al aprobar la postulación.",
-    approvedBanner:
-      "Postulación aprobada. Completa el envío en la pestaña abierta y luego pulsa Confirmar envío.",
-    approvedNoUrlBanner:
-      "Postulación aprobada y lista. Pulsa Confirmar envío cuando termines de postularte.",
-    submitFailed: "No se pudo registrar el envío.",
-    submitNetworkError: "Error de red al registrar el envío.",
-    submittedBanner: "Envío de postulación confirmado.",
-    transitionFailed: "No se pudo actualizar la etapa.",
-    transitionNetworkError: "Error de red al actualizar la etapa.",
-    bulletSaveFailed: "No se pudo guardar el cambio del punto adaptado.",
-    bulletSaveNetworkError: "Error de red al guardar el cambio.",
-    coverLetterTitle: "Carta de presentación adaptada",
-    exportFailed: "No se pudo exportar el documento adaptado.",
-    exportDocx: "DOCX",
-    exportPdf: "HTML/PDF",
-    exportJson: "JSON",
+  {
+    id: "submittedConfirmed",
+    statuses: ["Submitting", "Submission Uncertain", "Confirmed"],
   },
-};
+  {
+    id: "interviewOutcome",
+    statuses: ["Interview", "Offer", "Rejected", "Withdrawn", "Failed"],
+  },
+];
+
+interface ReceiptVerificationResult {
+  readonly appId: string;
+  readonly verified: boolean;
+  readonly receiptHash: string | null;
+  readonly detail: string | null;
+  readonly hasError: boolean;
+}
 
 interface ApplicationsWorkspaceProps {
   readonly initialApplications: ApplicationItem[];
   readonly initialDocuments: TailoredDocumentItem[];
-  readonly locale: string;
 }
 
 export const ApplicationsWorkspace = ({
   initialApplications,
   initialDocuments,
-  locale,
 }: ApplicationsWorkspaceProps) => {
   const router = useRouter();
+  const { t } = useTranslation("dashboard");
   const [applications, setApplications] =
     useState<ApplicationItem[]>(initialApplications);
   const [documents, setDocuments] =
     useState<TailoredDocumentItem[]>(initialDocuments);
   const [activeGroupFilter, setActiveGroupFilter] = useState<string>("all");
+  const [pipelineView, setPipelineView] = useState<"table" | "board">("table");
+  const [activeDocType, setActiveDocType] = useState<"resume" | "cover_letter">(
+    "resume",
+  );
+  const [isGeneratingCover, setIsGeneratingCover] = useState(false);
   const [selectedAppId, setSelectedAppId] = useQueryState("id", parseAsString);
   const [statusBanner, setStatusBanner] = useState<string | null>(null);
   const [errorBanner, setErrorBanner] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(false);
   const [confirmApp, setConfirmApp] = useState<ApplicationItem | null>(null);
-
-  const resolvedLocale = resolveLocale(locale);
-  const copy = APPLICATIONS_COPY[resolvedLocale];
+  const [isVerifyingReceipt, setIsVerifyingReceipt] = useState(false);
+  const [isExporting, setIsExporting] = useState(false);
+  const [receiptVerification, setReceiptVerification] =
+    useState<ReceiptVerificationResult | null>(null);
 
   const refreshApplications = async () => {
     const res = await fetch("/api/nextjob/applications", { cache: "no-store" });
@@ -417,15 +276,19 @@ export const ApplicationsWorkspace = ({
       });
       await refreshApplications();
       if (!approveRes.ok) {
-        setErrorBanner(copy.approveFailed);
+        setErrorBanner(t("nextjob.applications.workspace.approveFailed"));
         return;
       }
       if (safeUrl) {
         window.open(safeUrl, "_blank", "noopener,noreferrer");
       }
-      setStatusBanner(safeUrl ? copy.approvedBanner : copy.approvedNoUrlBanner);
+      setStatusBanner(
+        safeUrl
+          ? t("nextjob.applications.workspace.approvedBanner")
+          : t("nextjob.applications.workspace.approvedNoUrlBanner"),
+      );
     } catch {
-      setErrorBanner(copy.approveNetworkError);
+      setErrorBanner(t("nextjob.applications.workspace.approveNetworkError"));
     } finally {
       setIsLoading(false);
     }
@@ -436,6 +299,7 @@ export const ApplicationsWorkspace = ({
     format: "docx" | "pdf_html" | "json",
   ) => {
     setErrorBanner(null);
+    setIsExporting(true);
     try {
       const res = await fetch("/api/nextjob/tailoring/export", {
         method: "POST",
@@ -443,7 +307,7 @@ export const ApplicationsWorkspace = ({
         body: JSON.stringify({ documentId, format }),
       });
       if (!res.ok) {
-        setErrorBanner(copy.exportFailed);
+        setErrorBanner(t("nextjob.applications.workspace.exportFailed"));
         return;
       }
       const data = (await res.json()) as {
@@ -460,8 +324,11 @@ export const ApplicationsWorkspace = ({
       link.click();
       link.remove();
       URL.revokeObjectURL(url);
+      track("document_exported", { format });
     } catch {
-      setErrorBanner(copy.exportFailed);
+      setErrorBanner(t("nextjob.applications.workspace.exportFailed"));
+    } finally {
+      setIsExporting(false);
     }
   };
 
@@ -484,15 +351,60 @@ export const ApplicationsWorkspace = ({
       });
       await refreshApplications();
       if (!submitRes.ok) {
-        setErrorBanner(copy.submitFailed);
+        setErrorBanner(t("nextjob.applications.workspace.submitFailed"));
         return;
       }
       setConfirmApp(null);
-      setStatusBanner(copy.submittedBanner);
+      setStatusBanner(t("nextjob.applications.workspace.submittedBanner"));
     } catch {
-      setErrorBanner(copy.submitNetworkError);
+      setErrorBanner(t("nextjob.applications.workspace.submitNetworkError"));
     } finally {
       setIsLoading(false);
+    }
+  };
+
+  const handleVerifyReceipt = async (app: ApplicationItem) => {
+    if (isVerifyingReceipt) return;
+    setIsVerifyingReceipt(true);
+    try {
+      const res = await fetch("/api/nextjob/applications/verify-receipt", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ applicationId: app.id }),
+      });
+      if (!res.ok) {
+        setReceiptVerification({
+          appId: app.id,
+          verified: false,
+          receiptHash: null,
+          detail: null,
+          hasError: true,
+        });
+        return;
+      }
+      const data = (await res.json()) as {
+        verified: boolean;
+        receiptHash?: string;
+        reason?: string;
+      };
+      track("receipt_verified", { valid: data.verified });
+      setReceiptVerification({
+        appId: app.id,
+        verified: data.verified,
+        receiptHash: data.receiptHash ?? null,
+        detail: data.reason ?? null,
+        hasError: false,
+      });
+    } catch {
+      setReceiptVerification({
+        appId: app.id,
+        verified: false,
+        receiptHash: null,
+        detail: null,
+        hasError: true,
+      });
+    } finally {
+      setIsVerifyingReceipt(false);
     }
   };
 
@@ -516,12 +428,47 @@ export const ApplicationsWorkspace = ({
       if (res.ok) {
         await refreshApplications();
       } else {
-        setErrorBanner(copy.transitionFailed);
+        setErrorBanner(t("nextjob.applications.workspace.transitionFailed"));
       }
     } catch {
-      setErrorBanner(copy.transitionNetworkError);
+      setErrorBanner(
+        t("nextjob.applications.workspace.transitionNetworkError"),
+      );
     } finally {
       setIsLoading(false);
+    }
+  };
+
+  const handleGenerateCoverLetter = async (
+    app: ApplicationItem,
+    language: "en" | "ar" | "es",
+  ) => {
+    if (isGeneratingCover) return;
+    setIsGeneratingCover(true);
+    setErrorBanner(null);
+    setStatusBanner(null);
+    try {
+      const res = await fetch("/api/nextjob/tailoring/generate", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          jobId: app.jobId,
+          language,
+          includeCoverLetter: true,
+          documentType: "cover_letter",
+        }),
+      });
+      if (!res.ok) {
+        setErrorBanner(t("nextjob.applications.workspace.coverLetterFailed"));
+        return;
+      }
+      await refreshApplications();
+      setActiveDocType("cover_letter");
+      setStatusBanner(t("nextjob.applications.workspace.coverLetterGenerated"));
+    } catch {
+      setErrorBanner(t("nextjob.applications.workspace.coverLetterFailed"));
+    } finally {
+      setIsGeneratingCover(false);
     }
   };
 
@@ -548,10 +495,12 @@ export const ApplicationsWorkspace = ({
       if (res.ok) {
         await refreshApplications();
       } else {
-        setErrorBanner(copy.bulletSaveFailed);
+        setErrorBanner(t("nextjob.applications.workspace.bulletSaveFailed"));
       }
     } catch {
-      setErrorBanner(copy.bulletSaveNetworkError);
+      setErrorBanner(
+        t("nextjob.applications.workspace.bulletSaveNetworkError"),
+      );
     } finally {
       setIsLoading(false);
     }
@@ -574,34 +523,95 @@ export const ApplicationsWorkspace = ({
     filteredApplications[0] ??
     null;
 
+  const isDeepLinkFilteredOut =
+    selectedAppId !== null &&
+    applications.some((a) => a.id === selectedAppId) &&
+    selectedApp?.id !== selectedAppId;
+
   const safeSelectedSourceUrl = selectedApp
     ? getSafeExternalUrl(selectedApp.sourceUrl)
     : null;
 
-  const selectedDoc = selectedApp?.tailoredDocumentId
+  const resumeDoc = selectedApp?.tailoredDocumentId
     ? (documents.find((d) => d.id === selectedApp.tailoredDocumentId) ?? null)
     : null;
+
+  const coverLetterDoc = selectedApp
+    ? (documents.find(
+        (d) =>
+          d.jobId === selectedApp.jobId &&
+          d.documentType === "cover_letter" &&
+          (!resumeDoc || d.language === resumeDoc.language),
+      ) ?? null)
+    : null;
+
+  const selectedDoc =
+    activeDocType === "cover_letter" && coverLetterDoc
+      ? coverLetterDoc
+      : resumeDoc;
+
+  const matchedKeywords = selectedDoc?.matchedKeywords ?? [];
+  const missingKeywords = selectedDoc?.missingKeywords ?? [];
+  const totalKeywords = matchedKeywords.length + missingKeywords.length;
+  const keywordCoveragePercent =
+    totalKeywords > 0
+      ? Math.round((matchedKeywords.length / totalKeywords) * 100)
+      : selectedDoc && selectedDoc.sourceClaimIds.length > 0
+        ? 100
+        : 0;
 
   const isSelectedReadOnly = selectedApp
     ? POST_SUBMISSION_READONLY_STATUSES.has(selectedApp.uiStatus)
     : false;
 
+  const activeReceiptVerification =
+    receiptVerification && receiptVerification.appId === selectedApp?.id
+      ? receiptVerification
+      : null;
+
+  const handleSelectApplication = useCallback(
+    (appId: string) => {
+      void setSelectedAppId(appId);
+      const nextApp = applications.find((a) => a.id === appId);
+      const nextResume = nextApp?.tailoredDocumentId
+        ? documents.find((d) => d.id === nextApp.tailoredDocumentId)
+        : undefined;
+      const hasCover = nextApp
+        ? documents.some(
+            (d) =>
+              d.jobId === nextApp.jobId &&
+              d.documentType === "cover_letter" &&
+              (!nextResume || d.language === nextResume.language),
+          )
+        : false;
+      if (!hasCover) {
+        setActiveDocType("resume");
+      }
+    },
+    [applications, documents, setSelectedAppId],
+  );
+
   const tableColumns = useMemo<ColumnDef<DataTableFeatures, ApplicationItem>[]>(
     () => [
       {
         id: "role",
-        header: copy.applicationColumn,
+        header: t("nextjob.applications.workspace.applicationColumn"),
         cell: ({ row }) => {
           const app = row.original;
           const isSelected = selectedApp?.id === app.id;
           return (
             <button
               type="button"
-              onClick={() => void setSelectedAppId(app.id)}
-              aria-label={copy.selectAppAria(app.roleTitle, app.company)}
-              className={`w-full cursor-pointer text-start ${
-                isSelected ? "font-semibold" : ""
-              }`}
+              onClick={() => handleSelectApplication(app.id)}
+              aria-label={t("nextjob.applications.workspace.selectAppAria", {
+                role: app.roleTitle,
+                company: app.company,
+              })}
+              aria-current={isSelected ? "true" : undefined}
+              className={cn(
+                "w-full cursor-pointer text-start",
+                isSelected && "font-semibold",
+              )}
             >
               <div className="text-foreground truncate text-xs font-medium">
                 {app.roleTitle}
@@ -615,18 +625,20 @@ export const ApplicationsWorkspace = ({
       },
       {
         id: "status",
-        header: copy.statusColumn,
+        header: t("nextjob.applications.workspace.statusColumn"),
         cell: ({ row }) => {
           const app = row.original;
           return (
             <Badge variant={getStatusBadgeVariant(app.uiStatus)}>
-              {STATUS_LABELS[app.uiStatus][resolvedLocale]}
+              {t(
+                `nextjob.applications.workspace.statuses.${STATUS_LABEL_KEYS[app.uiStatus]}`,
+              )}
             </Badge>
           );
         },
       },
     ],
-    [selectedApp?.id, resolvedLocale, copy, setSelectedAppId],
+    [selectedApp?.id, t, handleSelectApplication],
   );
 
   const table = useTable({
@@ -638,22 +650,32 @@ export const ApplicationsWorkspace = ({
   return (
     <div className="flex w-full flex-col gap-6">
       <DashboardHeader>
-        <div className="flex flex-wrap items-center gap-2">
-          <DashboardHeaderTitle>{copy.title}</DashboardHeaderTitle>
-          <Badge variant="secondary" className="tabular-nums">
-            {applications.length}
-          </Badge>
+        <div className="flex flex-col gap-1">
+          <div className="flex flex-wrap items-center gap-2">
+            <DashboardHeaderTitle>
+              {t("nextjob.applications.workspace.title")}
+            </DashboardHeaderTitle>
+            <Badge variant="secondary" className="tabular-nums">
+              {applications.length}
+            </Badge>
+          </div>
+          <DashboardHeaderDescription>
+            {t("nextjob.applications.workspace.subtitle")}
+          </DashboardHeaderDescription>
         </div>
 
         <Button
           size="sm"
           variant="outline"
+          nativeButton={false}
           render={<TurboLink href={pathsConfig.dashboard.user.jobs} />}
         >
           <Icons.Plus data-icon="inline-start" />
-          <span>{copy.findJobs}</span>
+          <span>{t("nextjob.applications.workspace.findJobs")}</span>
         </Button>
       </DashboardHeader>
+
+      <RemindersStrip />
 
       {errorBanner && (
         <Alert variant="destructive" role="alert">
@@ -665,7 +687,7 @@ export const ApplicationsWorkspace = ({
               size="icon-xs"
               variant="ghost"
               onClick={() => setErrorBanner(null)}
-              aria-label={copy.dismissError}
+              aria-label={t("nextjob.applications.workspace.dismissError")}
             >
               <Icons.X />
             </Button>
@@ -683,7 +705,7 @@ export const ApplicationsWorkspace = ({
               size="icon-xs"
               variant="ghost"
               onClick={() => setStatusBanner(null)}
-              aria-label={copy.dismiss}
+              aria-label={t("nextjob.applications.workspace.dismiss")}
             >
               <Icons.X />
             </Button>
@@ -691,79 +713,211 @@ export const ApplicationsWorkspace = ({
         </Alert>
       )}
 
-      <ToggleGroup
-        variant="outline"
-        size="sm"
-        multiple={false}
-        value={[activeGroupFilter]}
-        onValueChange={(values) => {
-          const next = values[0];
-          if (next) setActiveGroupFilter(next);
-        }}
-      >
-        {PIPELINE_STATUS_GROUPS.map((group) => {
-          const count =
-            group.id === "all"
-              ? applications.length
-              : applications.filter((a) => group.statuses.includes(a.uiStatus))
-                  .length;
-          return (
-            <ToggleGroupItem
-              key={group.id}
-              value={group.id}
-              className="gap-1.5 text-xs"
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <ToggleGroup
+          variant="outline"
+          size="sm"
+          multiple={false}
+          value={[activeGroupFilter]}
+          onValueChange={(values) => {
+            const next = values[0];
+            if (next) setActiveGroupFilter(next);
+          }}
+        >
+          {PIPELINE_STATUS_GROUPS.map((group) => {
+            const count =
+              group.id === "all"
+                ? applications.length
+                : applications.filter((a) =>
+                    group.statuses.includes(a.uiStatus),
+                  ).length;
+            return (
+              <ToggleGroupItem
+                key={group.id}
+                value={group.id}
+                className="gap-1.5 text-xs"
+              >
+                <span>
+                  {t(`nextjob.applications.workspace.groups.${group.id}`)}
+                </span>
+                <span className="font-mono text-[10px] tabular-nums opacity-75">
+                  {count}
+                </span>
+              </ToggleGroupItem>
+            );
+          })}
+        </ToggleGroup>
+
+        <ToggleGroup
+          variant="outline"
+          size="sm"
+          multiple={false}
+          value={[pipelineView]}
+          onValueChange={(values) => {
+            const next = values[0];
+            if (next === "table" || next === "board") {
+              setPipelineView(next);
+            }
+          }}
+        >
+          <ToggleGroupItem value="table" className="text-xs">
+            <Icons.ChartNoAxesGantt data-icon="inline-start" />
+            <span>{t("nextjob.applications.workspace.tableView")}</span>
+          </ToggleGroupItem>
+          <ToggleGroupItem value="board" className="text-xs">
+            <Icons.Menu data-icon="inline-start" />
+            <span>{t("nextjob.applications.workspace.boardView")}</span>
+          </ToggleGroupItem>
+        </ToggleGroup>
+      </div>
+
+      {isDeepLinkFilteredOut && (
+        <Alert variant="primary" role="status">
+          <Icons.Info />
+          <AlertDescription className="flex w-full flex-wrap items-center justify-between gap-3">
+            <span>{t("nextjob.applications.workspace.deepLinkHidden")}</span>
+            <Button
+              size="sm"
+              variant="outline"
+              onClick={() => setActiveGroupFilter("all")}
             >
-              <span>{group.labels[resolvedLocale]}</span>
-              <span className="font-mono text-[10px] tabular-nums opacity-75">
-                {count}
-              </span>
-            </ToggleGroupItem>
-          );
-        })}
-      </ToggleGroup>
+              {t("nextjob.applications.workspace.deepLinkShowAll")}
+            </Button>
+          </AlertDescription>
+        </Alert>
+      )}
 
       {applications.length === 0 ? (
         <Empty className="py-16">
           <EmptyHeader>
-            <EmptyMedia variant="icon">
-              <Icons.FileText />
+            <EmptyMedia>
+              <ReceiptEmpty size={96} />
             </EmptyMedia>
-            <EmptyTitle>{copy.noAppsTitle}</EmptyTitle>
-            <EmptyDescription>{copy.noAppsDesc}</EmptyDescription>
+            <EmptyTitle>
+              {t("nextjob.applications.workspace.noAppsTitle")}
+            </EmptyTitle>
+            <EmptyDescription>
+              {t("nextjob.applications.workspace.noAppsDesc")}
+            </EmptyDescription>
           </EmptyHeader>
           <EmptyContent>
             <Button
               size="sm"
+              nativeButton={false}
               render={<TurboLink href={pathsConfig.dashboard.user.jobs} />}
             >
               <Icons.Search data-icon="inline-start" />
-              <span>{copy.exploreJobs}</span>
+              <span>{t("nextjob.applications.workspace.exploreJobs")}</span>
             </Button>
           </EmptyContent>
         </Empty>
       ) : (
-        <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
-          {/* Left Column: Pipeline DataTable */}
-          <div className="lg:col-span-5">
-            {filteredApplications.length === 0 ? (
-              <Empty className="py-12">
-                <EmptyHeader>
-                  <EmptyTitle>{copy.noFilteredTitle}</EmptyTitle>
-                  <EmptyDescription>{copy.noFilteredDesc}</EmptyDescription>
-                </EmptyHeader>
-              </Empty>
-            ) : (
-              <DataTable table={table} showPagination={false} />
-            )}
-          </div>
-
-          {/* Right Column: Detail Studio & Diff Inspector */}
-          {selectedApp ? (
-            <Card className="relative overflow-hidden lg:col-span-7">
-              {selectedApp.uiStatus === "Needs Approval" && (
-                <BorderBeam size={160} duration={9} />
+        <div
+          className={
+            pipelineView === "board"
+              ? "flex flex-col gap-5"
+              : "grid grid-cols-1 gap-5 lg:grid-cols-12"
+          }
+        >
+          {/* Pipeline View: Kanban Board or DataTable */}
+          {pipelineView === "board" ? (
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
+              {KANBAN_COLUMNS.map((column) => {
+                const colApps = filteredApplications.filter((a) =>
+                  column.statuses.includes(a.uiStatus),
+                );
+                return (
+                  <Card key={column.id} className="bg-muted/25">
+                    <CardHeader className="flex flex-row items-center justify-between gap-2 pb-2">
+                      <CardTitle className="text-xs font-semibold">
+                        {t(
+                          `nextjob.applications.workspace.kanban.${column.id}`,
+                        )}
+                      </CardTitle>
+                      <Badge variant="secondary" className="tabular-nums">
+                        {colApps.length}
+                      </Badge>
+                    </CardHeader>
+                    <CardContent className="flex flex-col gap-2">
+                      {colApps.length === 0 ? (
+                        <p className="text-muted-foreground py-3 text-center text-xs">
+                          {t("nextjob.applications.workspace.emptyColumn")}
+                        </p>
+                      ) : (
+                        colApps.map((app) => {
+                          const isSelected = selectedApp?.id === app.id;
+                          return (
+                            <button
+                              key={app.id}
+                              type="button"
+                              onClick={() => handleSelectApplication(app.id)}
+                              aria-label={t(
+                                "nextjob.applications.workspace.selectAppAria",
+                                { role: app.roleTitle, company: app.company },
+                              )}
+                              aria-current={isSelected ? "true" : undefined}
+                              className={cn(
+                                "bg-card hover:border-primary/50 flex w-full cursor-pointer flex-col gap-1.5 rounded-lg border p-3 text-start transition-colors",
+                                isSelected
+                                  ? "border-primary ring-primary/20 ring-1"
+                                  : "border-border",
+                              )}
+                            >
+                              <div className="flex items-start justify-between gap-2">
+                                <span className="line-clamp-2 text-xs font-medium">
+                                  {app.roleTitle}
+                                </span>
+                                <Badge
+                                  variant={getStatusBadgeVariant(app.uiStatus)}
+                                  className="shrink-0 text-[10px]"
+                                >
+                                  {t(
+                                    `nextjob.applications.workspace.statuses.${STATUS_LABEL_KEYS[app.uiStatus]}`,
+                                  )}
+                                </Badge>
+                              </div>
+                              <span className="text-muted-foreground truncate text-[11px]">
+                                {app.company}
+                              </span>
+                            </button>
+                          );
+                        })
+                      )}
+                    </CardContent>
+                  </Card>
+                );
+              })}
+            </div>
+          ) : (
+            <div className="lg:col-span-5">
+              {filteredApplications.length === 0 ? (
+                <Empty className="py-12">
+                  <EmptyHeader>
+                    <EmptyTitle>
+                      {t("nextjob.applications.workspace.noFilteredTitle")}
+                    </EmptyTitle>
+                    <EmptyDescription>
+                      {t("nextjob.applications.workspace.noFilteredDesc")}
+                    </EmptyDescription>
+                  </EmptyHeader>
+                </Empty>
+              ) : (
+                <DataTable table={table} showPagination={false} />
               )}
-              <CardHeader className="flex flex-row flex-wrap items-start justify-between gap-3 space-y-0 border-b">
+            </div>
+          )}
+
+          {/* Right Column / Detail Studio & Diff Inspector */}
+          {selectedApp ? (
+            <Card
+              className={cn(
+                "relative overflow-hidden",
+                pipelineView === "table" && "lg:col-span-7",
+                selectedApp.uiStatus === "Needs Approval" &&
+                  "ring-primary/20 ring-1",
+              )}
+            >
+              <CardHeader className="flex flex-row flex-wrap items-start justify-between gap-3 border-b">
                 <div className="flex flex-col gap-1">
                   <div className="flex flex-wrap items-center gap-2">
                     <CardTitle className="text-xl">
@@ -772,7 +926,9 @@ export const ApplicationsWorkspace = ({
                     <Badge
                       variant={getStatusBadgeVariant(selectedApp.uiStatus)}
                     >
-                      {STATUS_LABELS[selectedApp.uiStatus][resolvedLocale]}
+                      {t(
+                        `nextjob.applications.workspace.statuses.${STATUS_LABEL_KEYS[selectedApp.uiStatus]}`,
+                      )}
                     </Badge>
                   </div>
                   <CardDescription>{selectedApp.company}</CardDescription>
@@ -792,10 +948,10 @@ export const ApplicationsWorkspace = ({
                       )}
                       <span>
                         {isLoading
-                          ? copy.approving
+                          ? t("nextjob.applications.workspace.approving")
                           : safeSelectedSourceUrl
-                            ? copy.approveAndOpen
-                            : copy.approve}
+                            ? t("nextjob.applications.workspace.approveAndOpen")
+                            : t("nextjob.applications.workspace.approve")}
                       </span>
                     </Button>
                   )}
@@ -812,60 +968,94 @@ export const ApplicationsWorkspace = ({
                         <Icons.Send data-icon="inline-start" />
                       )}
                       <span>
-                        {isLoading ? copy.confirming : copy.confirmSubmitted}
+                        {isLoading
+                          ? t("nextjob.applications.workspace.confirming")
+                          : t(
+                              "nextjob.applications.workspace.confirmSubmitted",
+                            )}
                       </span>
                     </Button>
                   )}
 
                   {selectedDoc && (
-                    <>
-                      <Button
-                        size="xs"
-                        variant="outline"
-                        onClick={() =>
-                          void handleExportDocument(selectedDoc.id, "docx")
+                    <DropdownMenu>
+                      <DropdownMenuTrigger
+                        render={
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            disabled={isExporting}
+                            aria-busy={isExporting}
+                          />
                         }
                       >
-                        <Icons.Download data-icon="inline-start" />
-                        <span>{copy.exportDocx}</span>
-                      </Button>
-                      <Button
-                        size="xs"
-                        variant="outline"
-                        onClick={() =>
-                          void handleExportDocument(selectedDoc.id, "pdf_html")
-                        }
-                      >
-                        <Icons.Download data-icon="inline-start" />
-                        <span>{copy.exportPdf}</span>
-                      </Button>
-                      <Button
-                        size="xs"
-                        variant="outline"
-                        onClick={() =>
-                          void handleExportDocument(selectedDoc.id, "json")
-                        }
-                      >
-                        <Icons.Download data-icon="inline-start" />
-                        <span>{copy.exportJson}</span>
-                      </Button>
-                    </>
+                        {isExporting ? (
+                          <Spinner data-icon="inline-start" />
+                        ) : (
+                          <Icons.Download data-icon="inline-start" />
+                        )}
+                        <span>
+                          {t("nextjob.applications.workspace.exportLabel")}
+                        </span>
+                        <Icons.ChevronDown data-icon="inline-end" />
+                      </DropdownMenuTrigger>
+                      <DropdownMenuContent align="end">
+                        <DropdownMenuGroup>
+                          <DropdownMenuItem
+                            onClick={() =>
+                              void handleExportDocument(selectedDoc.id, "docx")
+                            }
+                          >
+                            <Icons.FileText data-icon="inline-start" />
+                            <span>
+                              {t("nextjob.applications.workspace.exportDocx")}
+                            </span>
+                          </DropdownMenuItem>
+                          <DropdownMenuItem
+                            onClick={() =>
+                              void handleExportDocument(
+                                selectedDoc.id,
+                                "pdf_html",
+                              )
+                            }
+                          >
+                            <Icons.FileText data-icon="inline-start" />
+                            <span>
+                              {t("nextjob.applications.workspace.exportPdf")}
+                            </span>
+                          </DropdownMenuItem>
+                          <DropdownMenuItem
+                            onClick={() =>
+                              void handleExportDocument(selectedDoc.id, "json")
+                            }
+                          >
+                            <Icons.Code data-icon="inline-start" />
+                            <span>
+                              {t("nextjob.applications.workspace.exportJson")}
+                            </span>
+                          </DropdownMenuItem>
+                        </DropdownMenuGroup>
+                      </DropdownMenuContent>
+                    </DropdownMenu>
                   )}
 
                   {safeSelectedSourceUrl && (
                     <Button
                       size="sm"
                       variant="outline"
+                      nativeButton={false}
                       render={
                         <a
                           href={safeSelectedSourceUrl}
                           target="_blank"
                           rel="noopener noreferrer"
-                          aria-label={`${copy.jobPosting} (${copy.opensInNewTab})`}
+                          aria-label={`${t("nextjob.applications.workspace.jobPosting")} (${t("nextjob.applications.workspace.opensInNewTab")})`}
                         />
                       }
                     >
-                      <span>{copy.jobPosting}</span>
+                      <span>
+                        {t("nextjob.applications.workspace.jobPosting")}
+                      </span>
                       <Icons.ArrowUpRight data-icon="inline-end" />
                     </Button>
                   )}
@@ -875,7 +1065,7 @@ export const ApplicationsWorkspace = ({
               <CardContent className="flex flex-col gap-6 pt-6">
                 <div className="flex flex-wrap items-center gap-2">
                   <span className="text-muted-foreground text-xs font-medium">
-                    {copy.stageLabel}
+                    {t("nextjob.applications.workspace.stageLabel")}
                   </span>
                   <ToggleGroup
                     variant="outline"
@@ -914,7 +1104,9 @@ export const ApplicationsWorkspace = ({
                           value={stage}
                           disabled={isStageDisabled}
                         >
-                          {STATUS_LABELS[stage][resolvedLocale]}
+                          {t(
+                            `nextjob.applications.workspace.statuses.${STATUS_LABEL_KEYS[stage]}`,
+                          )}
                         </ToggleGroupItem>
                       );
                     })}
@@ -933,17 +1125,243 @@ export const ApplicationsWorkspace = ({
 
                 {selectedApp.receipt && (
                   <div className="flex flex-wrap items-center gap-2">
-                    <Badge variant="outline" className="font-mono text-xs">
-                      SHA-256: {selectedApp.receipt.receiptHash.slice(0, 16)}…
-                    </Badge>
+                    <Tooltip>
+                      <TooltipTrigger
+                        render={
+                          <Badge
+                            variant="outline"
+                            className="cursor-help font-mono text-xs"
+                          />
+                        }
+                      >
+                        SHA-256: {selectedApp.receipt.receiptHash.slice(0, 16)}…
+                      </TooltipTrigger>
+                      <TooltipContent className="max-w-xs font-mono text-[11px] break-all">
+                        {t(
+                          "nextjob.applications.workspace.receiptTooltipLabel",
+                        )}
+                        : {selectedApp.receipt.receiptHash}
+                      </TooltipContent>
+                    </Tooltip>
+
+                    <Button
+                      type="button"
+                      size="xs"
+                      variant="outline"
+                      disabled={isVerifyingReceipt}
+                      onClick={() => void handleVerifyReceipt(selectedApp)}
+                    >
+                      {isVerifyingReceipt ? (
+                        <Spinner data-icon="inline-start" />
+                      ) : (
+                        <Icons.ShieldCheck data-icon="inline-start" />
+                      )}
+                      <span>
+                        {isVerifyingReceipt
+                          ? t("nextjob.applications.workspace.verifyingReceipt")
+                          : t("nextjob.applications.workspace.verifyReceipt")}
+                      </span>
+                    </Button>
+
+                    {activeReceiptVerification && (
+                      <div
+                        role="status"
+                        className="flex flex-wrap items-center gap-2"
+                      >
+                        {activeReceiptVerification.verified && (
+                          <>
+                            <Badge variant="success" className="text-xs">
+                              <Icons.BadgeCheck data-icon="inline-start" />
+                              <span>
+                                {t(
+                                  "nextjob.applications.workspace.receiptValid",
+                                )}
+                              </span>
+                            </Badge>
+                            {activeReceiptVerification.receiptHash && (
+                              <span className="text-muted-foreground font-mono text-[11px] break-all">
+                                {t(
+                                  "nextjob.applications.workspace.receiptHashLabel",
+                                )}
+                                : {activeReceiptVerification.receiptHash}
+                              </span>
+                            )}
+                          </>
+                        )}
+
+                        {!activeReceiptVerification.verified &&
+                          !activeReceiptVerification.hasError && (
+                            <>
+                              <Badge variant="destructive" className="text-xs">
+                                <Icons.AlertCircle data-icon="inline-start" />
+                                <span>
+                                  {t(
+                                    "nextjob.applications.workspace.receiptInvalid",
+                                  )}
+                                </span>
+                              </Badge>
+                              {activeReceiptVerification.detail && (
+                                <span className="text-muted-foreground text-[11px]">
+                                  {activeReceiptVerification.detail}
+                                </span>
+                              )}
+                            </>
+                          )}
+
+                        {activeReceiptVerification.hasError && (
+                          <span className="text-destructive text-[11px]">
+                            {t(
+                              "nextjob.applications.workspace.receiptVerifyFailed",
+                            )}
+                          </span>
+                        )}
+                      </div>
+                    )}
                   </div>
                 )}
 
                 {selectedDoc && (
                   <>
                     <Separator />
+
+                    {/* Document Studio Header: Resume vs Cover Letter + Keyword Coverage */}
+                    <div className="flex flex-col gap-3 rounded-lg border p-3.5">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <Tabs
+                          value={
+                            activeDocType === "cover_letter" && coverLetterDoc
+                              ? "cover_letter"
+                              : "resume"
+                          }
+                          onValueChange={(value) => {
+                            if (value === "cover_letter" && coverLetterDoc) {
+                              setActiveDocType("cover_letter");
+                            } else {
+                              setActiveDocType("resume");
+                            }
+                          }}
+                        >
+                          <TabsList>
+                            <TabsTrigger value="resume" className="text-xs">
+                              {t("nextjob.applications.workspace.resumeDocTab")}
+                            </TabsTrigger>
+                            <TabsTrigger
+                              value="cover_letter"
+                              disabled={!coverLetterDoc}
+                              className="text-xs"
+                            >
+                              {t(
+                                "nextjob.applications.workspace.coverLetterDocTab",
+                              )}
+                            </TabsTrigger>
+                          </TabsList>
+                        </Tabs>
+
+                        <Button
+                          type="button"
+                          size="xs"
+                          variant="outline"
+                          disabled={isGeneratingCover || isSelectedReadOnly}
+                          onClick={() =>
+                            void handleGenerateCoverLetter(
+                              selectedApp,
+                              selectedDoc.language,
+                            )
+                          }
+                        >
+                          {isGeneratingCover ? (
+                            <Spinner data-icon="inline-start" />
+                          ) : (
+                            <Icons.Sparkles data-icon="inline-start" />
+                          )}
+                          <span>
+                            {isGeneratingCover
+                              ? t(
+                                  "nextjob.applications.workspace.generatingCoverLetter",
+                                )
+                              : t(
+                                  "nextjob.applications.workspace.generateCoverLetter",
+                                )}
+                          </span>
+                        </Button>
+                      </div>
+
+                      <div className="flex flex-col gap-2">
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <span className="text-xs font-medium">
+                            {t(
+                              "nextjob.applications.workspace.keywordCoverageTitle",
+                            )}
+                          </span>
+                          <div className="flex items-center gap-2">
+                            <Badge variant="success" className="tabular-nums">
+                              {t(
+                                "nextjob.applications.workspace.verifiedClaimsBadge",
+                                { count: selectedDoc.sourceClaimIds.length },
+                              )}
+                            </Badge>
+                            <span className="font-mono text-xs tabular-nums">
+                              {keywordCoveragePercent}%
+                            </span>
+                          </div>
+                        </div>
+                        <Progress
+                          value={keywordCoveragePercent}
+                          aria-label={t(
+                            "nextjob.applications.workspace.keywordCoverageTitle",
+                          )}
+                        />
+                        {(matchedKeywords.length > 0 ||
+                          missingKeywords.length > 0) && (
+                          <div className="flex flex-wrap items-center gap-1.5 pt-1">
+                            {matchedKeywords.length > 0 && (
+                              <span className="text-muted-foreground text-[11px]">
+                                {t(
+                                  "nextjob.applications.workspace.matchedKeywordsLabel",
+                                )}
+                                :
+                              </span>
+                            )}
+                            {matchedKeywords.slice(0, 6).map((kw) => (
+                              <Badge
+                                key={kw}
+                                variant="secondary"
+                                className="text-[11px]"
+                              >
+                                {kw}
+                              </Badge>
+                            ))}
+                            {missingKeywords.length > 0 && (
+                              <>
+                                <span className="text-muted-foreground ms-1 text-[11px]">
+                                  {t(
+                                    "nextjob.applications.workspace.missingKeywordsLabel",
+                                  )}
+                                  :
+                                </span>
+                                {missingKeywords.slice(0, 4).map((kw) => (
+                                  <Badge
+                                    key={kw}
+                                    variant="outline"
+                                    className="text-[11px]"
+                                  >
+                                    {kw}
+                                  </Badge>
+                                ))}
+                              </>
+                            )}
+                          </div>
+                        )}
+                      </div>
+                    </div>
+
                     <VisualDiffViewer
-                      locale={locale}
+                      documentId={selectedDoc.id}
+                      documentType={selectedDoc.documentType ?? "resume"}
+                      targetRole={selectedDoc.targetRole}
+                      targetCompany={selectedDoc.targetCompany}
+                      coverLetter={selectedDoc.coverLetter}
+                      verifiedClaimCount={selectedDoc.sourceClaimIds.length}
                       statements={selectedDoc.statements.map((s) => ({
                         id: s.id,
                         originalText: s.originalText,
@@ -951,6 +1369,7 @@ export const ApplicationsWorkspace = ({
                         status: s.status,
                         sourceClaimIds: s.sourceClaimIds,
                         explanation: s.relevanceReason,
+                        keywordsAdded: s.keywordsAdded,
                       }))}
                       onEditStatement={(stmtId, text) => {
                         void handleUpdateStatement(
@@ -976,36 +1395,28 @@ export const ApplicationsWorkspace = ({
                       }}
                       isReadOnly={isSelectedReadOnly}
                     />
-                    {selectedDoc.coverLetter && (
-                      <Card>
-                        <CardHeader className="pb-2">
-                          <CardTitle className="text-sm">
-                            {copy.coverLetterTitle}
-                          </CardTitle>
-                        </CardHeader>
-                        <CardContent>
-                          <p
-                            dir="auto"
-                            className="text-muted-foreground text-xs leading-relaxed whitespace-pre-line"
-                          >
-                            {selectedDoc.coverLetter}
-                          </p>
-                        </CardContent>
-                      </Card>
-                    )}
                   </>
                 )}
               </CardContent>
             </Card>
           ) : (
-            <Card className="flex min-h-[260px] items-center justify-center lg:col-span-7">
+            <Card
+              className={cn(
+                "flex min-h-[260px] items-center justify-center",
+                pipelineView === "table" && "lg:col-span-7",
+              )}
+            >
               <Empty className="border-0 py-10">
                 <EmptyHeader>
                   <EmptyMedia variant="icon">
                     <Icons.FileText />
                   </EmptyMedia>
-                  <EmptyTitle>{copy.noSelectionTitle}</EmptyTitle>
-                  <EmptyDescription>{copy.noSelectionDesc}</EmptyDescription>
+                  <EmptyTitle>
+                    {t("nextjob.applications.workspace.noSelectionTitle")}
+                  </EmptyTitle>
+                  <EmptyDescription>
+                    {t("nextjob.applications.workspace.noSelectionDesc")}
+                  </EmptyDescription>
                 </EmptyHeader>
               </Empty>
             </Card>
@@ -1021,13 +1432,15 @@ export const ApplicationsWorkspace = ({
       >
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>{copy.confirmDialogTitle}</DialogTitle>
+            <DialogTitle>
+              {t("nextjob.applications.workspace.confirmDialogTitle")}
+            </DialogTitle>
             {confirmApp && (
               <DialogDescription>
-                {copy.confirmDialogDescription(
-                  confirmApp.roleTitle,
-                  confirmApp.company,
-                )}
+                {t("nextjob.applications.workspace.confirmDialogDescription", {
+                  role: confirmApp.roleTitle,
+                  company: confirmApp.company,
+                })}
               </DialogDescription>
             )}
           </DialogHeader>
@@ -1038,7 +1451,7 @@ export const ApplicationsWorkspace = ({
               disabled={isLoading}
               onClick={() => setConfirmApp(null)}
             >
-              {copy.cancel}
+              {t("nextjob.applications.workspace.cancel")}
             </Button>
             <Button
               type="button"
@@ -1050,7 +1463,11 @@ export const ApplicationsWorkspace = ({
               }}
             >
               {isLoading && <Spinner data-icon="inline-start" />}
-              <span>{isLoading ? copy.confirming : copy.confirmSubmitted}</span>
+              <span>
+                {isLoading
+                  ? t("nextjob.applications.workspace.confirming")
+                  : t("nextjob.applications.workspace.confirmSubmitted")}
+              </span>
             </Button>
           </DialogFooter>
         </DialogContent>

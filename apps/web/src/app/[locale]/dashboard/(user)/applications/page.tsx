@@ -6,17 +6,17 @@ import { Skeleton } from "@workspace/ui-web/skeleton";
 
 import { pathsConfig } from "~/config/paths";
 import { getSession } from "~/lib/auth/server";
-import { getLocale } from "~/lib/i18n";
 import { getMetadata } from "~/lib/metadata";
 import { ApplicationsWorkspace } from "~/modules/nextjob/applications-workspace";
 
 export const generateMetadata = getMetadata({
   title: "common:applications",
   description: "marketing:product.description",
+  path: pathsConfig.dashboard.user.applications,
 });
 
 export default async function ApplicationsPage() {
-  const [session, locale] = await Promise.all([getSession(), getLocale()]);
+  const session = await getSession();
 
   if (!session?.user) {
     return redirect(pathsConfig.auth.login);
@@ -37,7 +37,6 @@ export default async function ApplicationsPage() {
       <ApplicationsWorkspace
         initialApplications={initialApplications}
         initialDocuments={store.tailoredDocuments}
-        locale={locale}
       />
     </Suspense>
   );

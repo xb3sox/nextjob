@@ -40,6 +40,17 @@ const menu: Menu = [
         icon: <Icons.UserRound />,
         badgeKey: "claimsNeedingVerificationCount",
       },
+      {
+        title: "interviewPrep",
+        href: pathsConfig.dashboard.user.interview,
+        icon: <Icons.GraduationCap />,
+        badgeKey: "upcomingInterviewsCount",
+      },
+      {
+        title: "networking",
+        href: pathsConfig.dashboard.user.network,
+        icon: <Icons.UsersRound />,
+      },
     ],
   },
   {
@@ -61,6 +72,11 @@ const menu: Menu = [
                 title: "security",
                 href: pathsConfig.dashboard.user.settings.security,
                 icon: <Icons.Lock />,
+              },
+              {
+                title: "billing",
+                href: pathsConfig.dashboard.user.settings.billing,
+                icon: <Icons.CreditCard />,
               },
             ],
           },

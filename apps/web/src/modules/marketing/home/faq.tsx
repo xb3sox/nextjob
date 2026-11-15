@@ -11,42 +11,45 @@ import { Icons } from "@workspace/ui-web/icons";
 import { pathsConfig } from "~/config/paths";
 import { getTranslation } from "~/lib/i18n";
 import { TurboLink } from "~/modules/common/turbo-link";
-import {
-  Section,
-  SectionHeader,
-  SectionBadge,
-  SectionTitle,
-  SectionDescription,
-} from "~/modules/marketing/layout/section";
+import { SectionHeader } from "~/modules/marketing/home/section-header";
+import { Section } from "~/modules/marketing/layout/section";
 
 const questions = [
   {
-    question: "faq.question.whatDoesOurPlatformDo.question",
-    answer: "faq.question.whatDoesOurPlatformDo.answer",
+    question: "faq.question.whatIsNextjob.question",
+    answer: "faq.question.whatIsNextjob.answer",
   },
   {
-    question: "faq.question.howWillThisBenefitMyBusiness.question",
-    answer: "faq.question.howWillThisBenefitMyBusiness.answer",
+    question: "faq.question.howNoFabrication.question",
+    answer: "faq.question.howNoFabrication.answer",
   },
   {
-    question: "faq.question.isMyDataSafe.question",
-    answer: "faq.question.isMyDataSafe.answer",
+    question: "faq.question.verifySubmissions.question",
+    answer: "faq.question.verifySubmissions.answer",
   },
   {
-    question: "faq.question.whatKindOfIntegrationsAreAvailable.question",
-    answer: "faq.question.whatKindOfIntegrationsAreAvailable.answer",
+    question: "faq.question.uncertainSubmissions.question",
+    answer: "faq.question.uncertainSubmissions.answer",
   },
   {
-    question: "faq.question.howEasyIsItToOnboardMyTeam.question",
-    answer: "faq.question.howEasyIsItToOnboardMyTeam.answer",
+    question: "faq.question.extensionAutofill.question",
+    answer: "faq.question.extensionAutofill.answer",
   },
   {
-    question: "faq.question.whatTypesOfBusinessesCanUseThis.question",
-    answer: "faq.question.whatTypesOfBusinessesCanUseThis.answer",
+    question: "faq.question.importExport.question",
+    answer: "faq.question.importExport.answer",
   },
   {
-    question: "faq.question.canICustomizeThisToFitMyBusinessNeeds.question",
-    answer: "faq.question.canICustomizeThisToFitMyBusinessNeeds.answer",
+    question: "faq.question.conversationalUpdates.question",
+    answer: "faq.question.conversationalUpdates.answer",
+  },
+  {
+    question: "faq.question.rtlSupport.question",
+    answer: "faq.question.rtlSupport.answer",
+  },
+  {
+    question: "faq.question.privacy.question",
+    answer: "faq.question.privacy.answer",
   },
 ] as const;
 
@@ -56,24 +59,22 @@ export const Faq = async () => {
   return (
     <Section
       id="faq"
-      className="gap-10 py-12 sm:py-16 md:py-20 lg:flex-row lg:items-start lg:gap-14"
+      className="items-start! gap-10! py-24! sm:max-w-6xl! md:gap-12! md:py-32! lg:flex-row lg:items-start lg:gap-14"
     >
-      <SectionHeader className="grow basis-0 gap-4 lg:items-start lg:text-start">
-        <SectionBadge>{t("faq.label")}</SectionBadge>
-        <SectionTitle className="mt-2 lg:text-start">
-          {t("faq.title")}
-        </SectionTitle>
-        <SectionDescription className="text-sm leading-relaxed sm:text-base lg:text-start">
-          {t("faq.description")}
-        </SectionDescription>
-
+      <SectionHeader
+        kicker={t("faq.label")}
+        title={t("faq.title")}
+        description={t("faq.description")}
+        descriptionClassName="max-w-[44ch]"
+        className="grow basis-0"
+      >
         <div className="pt-2">
           <TurboLink
             href={pathsConfig.marketing.contact}
             className={buttonVariants({
               variant: "outline",
               className:
-                "group h-10 px-4 text-xs sm:text-sm font-medium border-border/70 hover:bg-muted/50 transition-all",
+                "group border-border/70 hover:bg-muted/50 h-10 px-4 text-xs font-medium transition-colors sm:text-sm",
             })}
           >
             <span>{t("faq.cta")}</span>
@@ -82,12 +83,12 @@ export const Faq = async () => {
         </div>
       </SectionHeader>
 
-      <Accordion multiple className="w-full grow basis-0 space-y-2.5">
+      <Accordion multiple className="w-full grow basis-0 gap-2.5">
         {questions.map((question) => (
           <AccordionItem
             key={question.question}
             value={question.question}
-            className="border-border/60 bg-card/70 hover:bg-card/95 rounded-xl border px-4 shadow-xs transition-colors sm:px-5"
+            className="border-border/60 hover:bg-muted/30 rounded-xl border px-4 transition-colors sm:px-5"
           >
             <AccordionTrigger className="text-foreground py-4 text-start text-sm font-medium hover:no-underline sm:text-base">
               {t(question.question)}

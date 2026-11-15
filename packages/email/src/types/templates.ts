@@ -35,17 +35,54 @@ type AuthEmailVariables = Record<
   };
 };
 
+const NextJobEmailTemplate = {
+  DAILY_DIGEST: "daily-digest",
+} as const;
+
+type NextJobEmailTemplate =
+  (typeof NextJobEmailTemplate)[keyof typeof NextJobEmailTemplate];
+
 export const EmailTemplate = {
   ...AuthEmailTemplate,
+  ...NextJobEmailTemplate,
   CONTACT_FORM: "contact-form",
 } as const;
 
 export type EmailTemplate = (typeof EmailTemplate)[keyof typeof EmailTemplate];
+
+interface DigestNewMatchVariable {
+  jobId: string;
+  title: string;
+  company: string;
+  overallScore: number;
+  sourceUrl: string;
+}
+
+interface DigestFollowUpVariable {
+  applicationId: string;
+  company: string;
+  roleTitle: string;
+  dueAt: string | null;
+  daysWaiting: number | null;
+}
+
+interface DigestUpcomingInterviewVariable {
+  applicationId: string;
+  company: string;
+  roleTitle: string;
+  scheduledAt: string | null;
+}
 
 export type EmailVariables = AuthEmailVariables & {
   [EmailTemplate.CONTACT_FORM]: {
     name: string;
     email: string;
     message: string;
+  };
+  [NextJobEmailTemplate.DAILY_DIGEST]: {
+    newMatches: DigestNewMatchVariable[];
+    followUpsDue: DigestFollowUpVariable[];
+    upcomingInterviews: DigestUpcomingInterviewVariable[];
+    dashboardUrl: string;
   };
 };

@@ -1,7 +1,8 @@
 import { HttpStatusCode } from "@workspace/shared/constants";
 import { HttpException } from "@workspace/shared/utils";
 
-import { redactPII } from "./career-service";
+import { exportProfileAsJsonResume, redactPII } from "./career-service";
+import { computeJobKeywordGap } from "./jobs-service";
 import {
   assertResourceOwnership,
   computeSha256,
@@ -103,10 +104,12 @@ export const generateTailoredDocumentForJob = (
     });
   }
 
-  const jobSkillSet = new Set(
-    [...job.requiredSkills, ...job.preferredSkills].map((s) => s.toLowerCase()),
+  const allJobSkills = Array.from(
+    new Set([...job.requiredSkills, ...job.preferredSkills]),
   );
+  const jobSkillSet = new Set(allJobSkills.map((s) => s.toLowerCase()));
 
+  const documentType = payload.documentType ?? "resume";
   const statements: TailoredStatement[] = [];
   const usedClaimIds = new Set<string>();
 
@@ -118,27 +121,29 @@ export const generateTailoredDocumentForJob = (
   const allVerifiedSkills = Array.from(
     new Set(verifiedClaims.flatMap((c) => c.skills)),
   );
+  const verifiedSkillSet = new Set(
+    allVerifiedSkills.map((s) => s.toLowerCase()),
+  );
   const matchedJobSkills = allVerifiedSkills.filter((skill) =>
     jobSkillSet.has(skill.toLowerCase()),
   );
+  const missingJobSkills = allJobSkills.filter(
+    (skill) => !verifiedSkillSet.has(skill.toLowerCase()),
+  );
 
   const isArabic = payload.language === "ar";
+  const isSpanish = payload.language === "es";
+  const topVerifiedSkillsText =
+    matchedJobSkills.length > 0
+      ? matchedJobSkills.join(isArabic ? "، " : ", ")
+      : allVerifiedSkills.slice(0, 5).join(isArabic ? "، " : ", ");
+
   const tailoredSummaryText = isArabic
-    ? `${summaryClaim.title} — خبرة موثقة في ${matchedJobSkills.length > 0 ? matchedJobSkills.join("، ") : allVerifiedSkills.slice(0, 5).join("، ")}. ${summaryClaim.description}`
-    : `${summaryClaim.title} aligned for ${job.title} at ${job.company}. Proven track record in ${matchedJobSkills.length > 0 ? matchedJobSkills.join(", ") : allVerifiedSkills.slice(0, 5).join(", ")}. ${summaryClaim.description}`;
+    ? `${summaryClaim.title} — خبرة موثقة في ${topVerifiedSkillsText || summaryClaim.title}. ${summaryClaim.description}`
+    : isSpanish
+      ? `${summaryClaim.title} alineado para ${job.title} en ${job.company}. Experiencia verificada en ${topVerifiedSkillsText || summaryClaim.title}. ${summaryClaim.description}`
+      : `${summaryClaim.title} aligned for ${job.title} at ${job.company}. Proven track record in ${topVerifiedSkillsText || summaryClaim.title}. ${summaryClaim.description}`;
 
-  statements.push({
-    id: createId("stmt-sum"),
-    section: "summary",
-    originalText: summaryClaim.description,
-    proposedText: tailoredSummaryText,
-    sourceClaimIds: [summaryClaim.id],
-    confidence: summaryClaim.confidence,
-    status: "accepted",
-    relevanceReason: `Highlights verified competencies (${matchedJobSkills.join(", ") || "core stack"}) directly requested by ${job.company}.`,
-  });
-
-  // 2. Experience statements ordered by relevance to target job skills
   const experienceClaims = verifiedClaims
     .filter((c) => c.category === "experience")
     .map((claim) => {
@@ -149,106 +154,225 @@ export const generateTailoredDocumentForJob = (
     })
     .sort((a, b) => b.overlapCount - a.overlapCount);
 
-  for (const { claim, overlap } of experienceClaims) {
-    usedClaimIds.add(claim.id);
-    const dateRange = `${claim.startDate ?? "N/A"} – ${claim.isCurrent ? (isArabic ? "حتى الآن" : "Present") : (claim.endDate ?? "N/A")}`;
-    const metricsSuffix =
-      claim.metrics.length > 0
-        ? ` Key outcomes: ${claim.metrics.join("; ")}.`
-        : "";
-
-    const proposedExpText = `${claim.title} at ${claim.organization ?? "Organization"} (${dateRange}): ${claim.description}${metricsSuffix}`;
-
-    statements.push({
-      id: createId("stmt-exp"),
-      section: "experience",
-      originalText: `${claim.title} at ${claim.organization ?? "Organization"} (${dateRange}): ${claim.description}`,
-      proposedText: proposedExpText,
-      sourceClaimIds: [claim.id],
-      confidence: claim.confidence,
-      status: "accepted",
-      relevanceReason:
-        overlap.length > 0
-          ? `Emphasizes verified ${overlap.join(", ")} experience while preserving exact employer and dates.`
-          : "Preserves chronological employment history with verified facts.",
-    });
-  }
-
-  // 3. Verified Skills statement (never includes missing job skills that the user lacks!)
-  const prioritizedSkills = [
-    ...matchedJobSkills,
-    ...allVerifiedSkills.filter((s) => !matchedJobSkills.includes(s)),
-  ];
   const skillBackingClaimIds = verifiedClaims
     .filter((c) => c.skills.length > 0)
     .map((c) => c.id);
-  for (const id of skillBackingClaimIds) usedClaimIds.add(id);
 
-  statements.push({
-    id: createId("stmt-skl"),
-    section: "skills",
-    originalText: allVerifiedSkills.join(", "),
-    proposedText: prioritizedSkills.join(", "),
-    sourceClaimIds:
-      skillBackingClaimIds.length > 0
-        ? skillBackingClaimIds
-        : [summaryClaim.id],
-    confidence: 0.99,
-    status: "accepted",
-    relevanceReason:
-      "Reorders your verified skills to place job-matching skills first; zero unverified skills added.",
-  });
+  const buildCoverLetterParagraphs = (): {
+    opening: string;
+    body: string;
+    closing: string;
+  } => {
+    const primaryExp = experienceClaims[0]?.claim;
+    const expHighlight = primaryExp
+      ? `${primaryExp.title} at ${primaryExp.organization ?? "my current organization"}: ${primaryExp.description}${primaryExp.metrics.length > 0 ? ` (${primaryExp.metrics.join("; ")})` : ""}`
+      : summaryClaim.description;
 
-  // 4. Projects & Education statements
-  for (const projClaim of verifiedClaims.filter(
-    (c) => c.category === "project",
-  )) {
-    usedClaimIds.add(projClaim.id);
+    if (isArabic) {
+      return {
+        opening: `السادة فريق التوظيف في ${job.company}، أتقدم بطلبي لشغل وظيفة ${job.title} استناداً إلى خبرتي الموثقة في ${topVerifiedSkillsText || summaryClaim.title}.`,
+        body: primaryExp
+          ? `في دوري كـ ${primaryExp.title}${primaryExp.organization ? ` لدى ${primaryExp.organization}` : ""}، أنجزت أعمالاً موثقة تشمل: ${primaryExp.description}`
+          : summaryClaim.description,
+        closing: `يسعدني مناقشة كيف تسهم خبراتي الموثقة في تحقيق أهداف ${job.company}. مع خالص التحية.`,
+      };
+    }
+
+    if (isSpanish) {
+      return {
+        opening: `Estimado equipo de ${job.company}, presento mi postulación para ${job.title} respaldado por mi experiencia verificada en ${topVerifiedSkillsText || summaryClaim.title}.`,
+        body: expHighlight,
+        closing: `Agradezco su consideración y la oportunidad de aportar mi experiencia comprobada al equipo de ${job.company}.`,
+      };
+    }
+
+    return {
+      opening: `Dear ${job.company} Hiring Team, I am writing to apply for the ${job.title} role. Backed by verified experience in ${topVerifiedSkillsText || summaryClaim.title}, my background aligns directly with your technical priorities.`,
+      body: expHighlight,
+      closing: `Thank you for your time and consideration. I welcome the opportunity to discuss how these verified outcomes can support ${job.company}.`,
+    };
+  };
+
+  const coverLetterParagraphs = buildCoverLetterParagraphs();
+  const coverLetter =
+    documentType === "cover_letter"
+      ? [
+          coverLetterParagraphs.opening,
+          ...(experienceClaims[0] ? [coverLetterParagraphs.body] : []),
+          coverLetterParagraphs.closing,
+        ].join("\n\n")
+      : payload.includeCoverLetter
+        ? `${coverLetterParagraphs.opening}\n\n${coverLetterParagraphs.body}\n\n${coverLetterParagraphs.closing}`
+        : null;
+
+  if (documentType === "cover_letter") {
     statements.push({
-      id: createId("stmt-prj"),
-      section: "projects",
-      originalText: `${projClaim.title}: ${projClaim.description}`,
-      proposedText: `${projClaim.title} (${projClaim.skills.join(", ")}): ${projClaim.description}`,
-      sourceClaimIds: [projClaim.id],
-      confidence: projClaim.confidence,
+      id: createId("stmt-cl-open"),
+      section: "summary",
+      originalText: summaryClaim.description,
+      proposedText: coverLetterParagraphs.opening,
+      sourceClaimIds: [summaryClaim.id],
+      confidence: summaryClaim.confidence,
+      status: "accepted",
+      relevanceReason: `Anchors your opening pitch to verified competencies (${matchedJobSkills.join(", ") || "core stack"}) requested by ${job.company}.`,
+      keywordsAdded: matchedJobSkills,
+    });
+
+    const leadExp = experienceClaims[0];
+    if (leadExp) {
+      usedClaimIds.add(leadExp.claim.id);
+      statements.push({
+        id: createId("stmt-cl-impact"),
+        section: "experience",
+        originalText: `${leadExp.claim.title} at ${leadExp.claim.organization ?? "Organization"}: ${leadExp.claim.description}`,
+        proposedText: coverLetterParagraphs.body,
+        sourceClaimIds: [leadExp.claim.id],
+        confidence: leadExp.claim.confidence,
+        status: "accepted",
+        relevanceReason:
+          leadExp.overlap.length > 0
+            ? `Highlights verified ${leadExp.overlap.join(", ")} outcomes without fabrication.`
+            : "Highlights top verified career impact from your profile.",
+        keywordsAdded: leadExp.overlap,
+      });
+    }
+
+    for (const id of skillBackingClaimIds) usedClaimIds.add(id);
+    statements.push({
+      id: createId("stmt-cl-close"),
+      section: "skills",
+      originalText: allVerifiedSkills.join(", ") || summaryClaim.title,
+      proposedText: coverLetterParagraphs.closing,
+      sourceClaimIds:
+        skillBackingClaimIds.length > 0
+          ? skillBackingClaimIds
+          : [summaryClaim.id],
+      confidence: 0.98,
       status: "accepted",
       relevanceReason:
-        "Demonstrates hands-on project execution backed by verified profile evidence.",
+        "Closes with a clear, verifiable alignment statement tied directly to your approved career graph.",
+      keywordsAdded: matchedJobSkills,
     });
-  }
-
-  for (const eduClaim of verifiedClaims.filter(
-    (c) => c.category === "education",
-  )) {
-    usedClaimIds.add(eduClaim.id);
+  } else {
     statements.push({
-      id: createId("stmt-edu"),
-      section: "education",
-      originalText: `${eduClaim.title} — ${eduClaim.organization ?? ""}`,
-      proposedText: `${eduClaim.title}, ${eduClaim.organization ?? ""} (${eduClaim.startDate ?? ""}–${eduClaim.endDate ?? ""})`,
-      sourceClaimIds: [eduClaim.id],
-      confidence: eduClaim.confidence,
+      id: createId("stmt-sum"),
+      section: "summary",
+      originalText: summaryClaim.description,
+      proposedText: tailoredSummaryText,
+      sourceClaimIds: [summaryClaim.id],
+      confidence: summaryClaim.confidence,
+      status: "accepted",
+      relevanceReason: `Highlights verified competencies (${matchedJobSkills.join(", ") || "core stack"}) directly requested by ${job.company}.`,
+      keywordsAdded: matchedJobSkills,
+    });
+
+    // 2. Experience statements ordered by relevance to target job skills
+    for (const { claim, overlap } of experienceClaims) {
+      usedClaimIds.add(claim.id);
+      const dateRange = `${claim.startDate ?? "N/A"} – ${claim.isCurrent ? (isArabic ? "حتى الآن" : "Present") : (claim.endDate ?? "N/A")}`;
+      const metricsSuffix =
+        claim.metrics.length > 0
+          ? ` Key outcomes: ${claim.metrics.join("; ")}.`
+          : "";
+
+      const proposedExpText = `${claim.title} at ${claim.organization ?? "Organization"} (${dateRange}): ${claim.description}${metricsSuffix}`;
+
+      statements.push({
+        id: createId("stmt-exp"),
+        section: "experience",
+        originalText: `${claim.title} at ${claim.organization ?? "Organization"} (${dateRange}): ${claim.description}`,
+        proposedText: proposedExpText,
+        sourceClaimIds: [claim.id],
+        confidence: claim.confidence,
+        status: "accepted",
+        relevanceReason:
+          overlap.length > 0
+            ? `Emphasizes verified ${overlap.join(", ")} experience while preserving exact employer and dates.`
+            : "Preserves chronological employment history with verified facts.",
+        keywordsAdded: overlap,
+      });
+    }
+
+    // 3. Verified Skills statement (never includes missing job skills that the user lacks!)
+    const prioritizedSkills = [
+      ...matchedJobSkills,
+      ...allVerifiedSkills.filter((s) => !matchedJobSkills.includes(s)),
+    ];
+    for (const id of skillBackingClaimIds) usedClaimIds.add(id);
+
+    statements.push({
+      id: createId("stmt-skl"),
+      section: "skills",
+      originalText: allVerifiedSkills.join(", "),
+      proposedText: prioritizedSkills.join(", "),
+      sourceClaimIds:
+        skillBackingClaimIds.length > 0
+          ? skillBackingClaimIds
+          : [summaryClaim.id],
+      confidence: 0.99,
       status: "accepted",
       relevanceReason:
-        "Verifies academic credentials with exact institution and graduation dates.",
+        "Reorders your verified skills to place job-matching skills first; zero unverified skills added.",
+      keywordsAdded: matchedJobSkills,
     });
+
+    // 4. Projects & Education statements
+    for (const projClaim of verifiedClaims.filter(
+      (c) => c.category === "project",
+    )) {
+      usedClaimIds.add(projClaim.id);
+      const projOverlap = projClaim.skills.filter((s) =>
+        jobSkillSet.has(s.toLowerCase()),
+      );
+      statements.push({
+        id: createId("stmt-prj"),
+        section: "projects",
+        originalText: `${projClaim.title}: ${projClaim.description}`,
+        proposedText: `${projClaim.title} (${projClaim.skills.join(", ")}): ${projClaim.description}`,
+        sourceClaimIds: [projClaim.id],
+        confidence: projClaim.confidence,
+        status: "accepted",
+        relevanceReason:
+          "Demonstrates hands-on project execution backed by verified profile evidence.",
+        keywordsAdded: projOverlap,
+      });
+    }
+
+    for (const eduClaim of verifiedClaims.filter(
+      (c) => c.category === "education",
+    )) {
+      usedClaimIds.add(eduClaim.id);
+      statements.push({
+        id: createId("stmt-edu"),
+        section: "education",
+        originalText: `${eduClaim.title} — ${eduClaim.organization ?? ""}`,
+        proposedText: `${eduClaim.title}, ${eduClaim.organization ?? ""} (${eduClaim.startDate ?? ""}–${eduClaim.endDate ?? ""})`,
+        sourceClaimIds: [eduClaim.id],
+        confidence: eduClaim.confidence,
+        status: "accepted",
+        relevanceReason:
+          "Verifies academic credentials with exact institution and graduation dates.",
+      });
+    }
   }
 
-  const coverLetter = payload.includeCoverLetter
-    ? isArabic
-      ? `السادة فريق التوظيف في ${job.company}،\n\nأتقدم بطلبي لشغل وظيفة ${job.title}. استناداً إلى خبرتي الموثقة في ${matchedJobSkills.join("، ") || allVerifiedSkills.slice(0, 4).join("، ")}، يسعدني المساهمة في تحقيق أهداف فريقكم التقنية.\n\nمع خالص التحية.`
-      : `Dear ${job.company} Hiring Team,\n\nI am writing to apply for the ${job.title} position. Backed by my verified experience in ${matchedJobSkills.join(", ") || allVerifiedSkills.slice(0, 4).join(", ")}, I have delivered production systems aligned with your requirements (${experienceClaims[0]?.claim.title ?? "Senior Engineering"} at ${experienceClaims[0]?.claim.organization ?? "my current organization"}).\n\nThank you for your time and consideration.`
-    : null;
+  const resolvedSummary =
+    documentType === "cover_letter"
+      ? coverLetterParagraphs.opening
+      : tailoredSummaryText;
 
   const payloadHash = computeDocumentPayloadHash(
-    tailoredSummaryText,
+    resolvedSummary,
     statements,
     coverLetter,
   );
   const now = new Date().toISOString();
 
   const existingIndex = store.tailoredDocuments.findIndex(
-    (doc) => doc.jobId === job.id && doc.language === payload.language,
+    (doc) =>
+      doc.jobId === job.id &&
+      doc.language === payload.language &&
+      (doc.documentType ?? "resume") === documentType,
   );
 
   const doc: TailoredDocumentItem = {
@@ -258,14 +382,20 @@ export const generateTailoredDocumentForJob = (
         : createId("doc"),
     userId,
     jobId: job.id,
-    title: `${job.title} — ${job.company} (${payload.language.toUpperCase()})`,
+    title:
+      documentType === "cover_letter"
+        ? `${job.title} — ${job.company} Cover Letter (${payload.language.toUpperCase()})`
+        : `${job.title} — ${job.company} (${payload.language.toUpperCase()})`,
     language: payload.language,
     targetRole: job.title,
     targetCompany: job.company,
-    summary: tailoredSummaryText,
+    documentType,
+    summary: resolvedSummary,
     statements,
     coverLetter,
     sourceClaimIds: Array.from(usedClaimIds),
+    matchedKeywords: matchedJobSkills,
+    missingKeywords: missingJobSkills,
     unsupportedClaimCount: 0,
     validationPassed: true,
     payloadHash,
@@ -323,6 +453,15 @@ export const updateTailoredStatement = (
     if (stmt.section === "summary") {
       doc.summary = stmt.proposedText;
     }
+  }
+
+  if ((doc.documentType ?? "resume") === "cover_letter") {
+    const activeCoverStatements = doc.statements.filter(
+      (s) => s.status !== "rejected",
+    );
+    doc.coverLetter = activeCoverStatements
+      .map((s) => s.proposedText)
+      .join("\n\n");
   }
 
   // Recompute payload hash and invalidate any stale application approval bound to the old hash
@@ -407,7 +546,9 @@ export const exportTailoredDocument = (
     (s) => s.status !== "rejected",
   );
   const direction = doc.language === "ar" ? "rtl" : "ltr";
-  const safeBaseName = `${doc.targetCompany}_${doc.targetRole}_Resume`
+  const docSuffix =
+    doc.documentType === "cover_letter" ? "Cover_Letter" : "Resume";
+  const safeBaseName = `${doc.targetCompany}_${doc.targetRole}_${docSuffix}`
     .replace(/[^a-zA-Z0-9_-]/g, "_")
     .replace(/_+/g, "_");
 
@@ -455,17 +596,25 @@ export const exportTailoredDocument = (
 
   if (format === "docx") {
     const bidiTag = direction === "rtl" ? "<w:bidi/>" : "";
-    const paragraphs = [
-      escapeXml(doc.title),
-      escapeXml(`Target Role: ${doc.targetRole} at ${doc.targetCompany}`),
-      escapeXml(`Summary: ${doc.summary}`),
-      ...activeStatements.map((s) =>
-        escapeXml(`[${s.section.toUpperCase()}] ${s.proposedText}`),
-      ),
-      ...(doc.coverLetter
-        ? [escapeXml(`Cover Letter:\n${doc.coverLetter}`)]
-        : []),
-    ]
+    const paragraphs = (
+      doc.documentType === "cover_letter"
+        ? [
+            escapeXml(doc.title),
+            escapeXml(`Target Role: ${doc.targetRole} at ${doc.targetCompany}`),
+            ...activeStatements.map((s) => escapeXml(s.proposedText)),
+          ]
+        : [
+            escapeXml(doc.title),
+            escapeXml(`Target Role: ${doc.targetRole} at ${doc.targetCompany}`),
+            escapeXml(`Summary: ${doc.summary}`),
+            ...activeStatements.map((s) =>
+              escapeXml(`[${s.section.toUpperCase()}] ${s.proposedText}`),
+            ),
+            ...(doc.coverLetter
+              ? [escapeXml(`Cover Letter:\n${doc.coverLetter}`)]
+              : []),
+          ]
+    )
       .map(
         (text) =>
           `<w:p><w:pPr>${bidiTag}</w:pPr><w:r><w:t>${text}</w:t></w:r></w:p>`,
@@ -484,8 +633,7 @@ export const exportTailoredDocument = (
       documentId: doc.id,
       format: "docx",
       fileName: `${safeBaseName}.doc`,
-      mimeType:
-        "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+      mimeType: "application/msword",
       direction,
       content: wordXml,
     };
@@ -499,18 +647,49 @@ export const exportTailoredDocument = (
     const items = activeStatements.filter((s) => s.section === sectionKey);
     if (items.length === 0) return "";
     return `<section style="margin-top: 18px;">
-      <h2 style="font-size: 14pt; border-bottom: 1px solid #cbd5e1; padding-bottom: 4px; color: #0f172a;">${heading}</h2>
+      <h2 style="font-size: 14pt; border-bottom: 1px solid #cbd5e1; padding-bottom: 4px; color: #0f172a;">${escapeXml(heading)}</h2>
       <ul style="padding-inline-start: 20px; margin-top: 8px;">
-        ${items.map((item) => `<li style="margin-bottom: 6px; line-height: 1.5;">${item.proposedText}</li>`).join("")}
+        ${items.map((item) => `<li style="margin-bottom: 6px; line-height: 1.5;">${escapeXml(item.proposedText)}</li>`).join("")}
       </ul>
     </section>`;
   };
+
+  const coverLetterHeading =
+    doc.language === "ar"
+      ? "خطاب التغطية"
+      : doc.language === "es"
+        ? "Carta de presentación"
+        : "Cover Letter";
+
+  const coverLetterSection =
+    doc.documentType === "cover_letter"
+      ? `<section style="margin-top: 20px;">
+        <h2 style="font-size: 14pt; border-bottom: 1px solid #cbd5e1; padding-bottom: 4px; color: #0f172a;">${coverLetterHeading}</h2>
+        ${
+          activeStatements.length > 0
+            ? activeStatements
+                .map(
+                  (s) =>
+                    `<p style="line-height: 1.6; font-size: 11pt; margin-top: 10px;">${escapeXml(s.proposedText)}</p>`,
+                )
+                .join("")
+            : doc.coverLetter
+              ? `<p style="line-height: 1.6; white-space: pre-line; margin-top: 8px;">${escapeXml(doc.coverLetter)}</p>`
+              : ""
+        }
+      </section>`
+      : doc.coverLetter
+        ? `<section style="margin-top: 20px;">
+        <h2 style="font-size: 14pt; border-bottom: 1px solid #cbd5e1; padding-bottom: 4px; color: #0f172a;">${coverLetterHeading}</h2>
+        <p style="line-height: 1.6; white-space: pre-line; margin-top: 8px;">${escapeXml(doc.coverLetter)}</p>
+      </section>`
+        : "";
 
   const htmlContent = `<!DOCTYPE html>
 <html lang="${doc.language}" dir="${direction}">
 <head>
   <meta charset="UTF-8" />
-  <title>${doc.title}</title>
+  <title>${escapeXml(doc.title)}</title>
   <style>
     @page { size: A4; margin: 20mm; }
     body {
@@ -526,13 +705,18 @@ export const exportTailoredDocument = (
   </style>
 </head>
 <body>
-  <h1 style="font-size: 20pt; margin-bottom: 4px;">${doc.targetRole} — ${doc.targetCompany}</h1>
-  <div class="meta">Evidence-Verified Resume • Payload SHA-256: ${doc.payloadHash.slice(0, 16)}…</div>
-  <p style="line-height: 1.6; font-size: 11pt;">${doc.summary}</p>
-  ${renderSection(doc.language === "ar" ? "الخبرات المهنية" : "Professional Experience", "experience")}
-  ${renderSection(doc.language === "ar" ? "المهارات التقنية الموثقة" : "Verified Skills", "skills")}
-  ${renderSection(doc.language === "ar" ? "المشاريع" : "Key Projects", "projects")}
-  ${renderSection(doc.language === "ar" ? "التعليم" : "Education", "education")}
+  <h1 style="font-size: 20pt; margin-bottom: 4px;">${escapeXml(doc.targetRole)} — ${escapeXml(doc.targetCompany)}</h1>
+  <div class="meta">Evidence-Verified ${doc.documentType === "cover_letter" ? "Cover Letter" : "Resume"} • Payload SHA-256: ${doc.payloadHash.slice(0, 16)}…</div>
+  ${
+    doc.documentType === "cover_letter"
+      ? coverLetterSection
+      : `<p style="line-height: 1.6; font-size: 11pt;">${escapeXml(doc.summary)}</p>
+  ${renderSection(doc.language === "ar" ? "الخبرات المهنية" : doc.language === "es" ? "Experiencia profesional" : "Professional Experience", "experience")}
+  ${renderSection(doc.language === "ar" ? "المهارات التقنية الموثقة" : doc.language === "es" ? "Habilidades verificadas" : "Verified Skills", "skills")}
+  ${renderSection(doc.language === "ar" ? "المشاريع" : doc.language === "es" ? "Proyectos destacados" : "Key Projects", "projects")}
+  ${renderSection(doc.language === "ar" ? "التعليم" : doc.language === "es" ? "Educación" : "Education", "education")}
+  ${coverLetterSection}`
+  }
 </body>
 </html>`;
 
@@ -543,5 +727,250 @@ export const exportTailoredDocument = (
     mimeType: "text/html",
     direction,
     content: htmlContent,
+  };
+};
+
+// ---------------------------------------------------------------------------
+// Document scores (JD match, best practices, parse safety, keyword gap)
+// ---------------------------------------------------------------------------
+
+const JD_TOKEN_STOPWORDS = new Set([
+  "and",
+  "the",
+  "for",
+  "with",
+  "you",
+  "your",
+  "our",
+  "will",
+  "are",
+  "have",
+  "this",
+  "that",
+  "from",
+  "they",
+  "their",
+  "about",
+  "into",
+  "across",
+  "within",
+  "using",
+  "work",
+  "role",
+  "team",
+  "teams",
+  "job",
+  "join",
+  "all",
+  "any",
+  "can",
+  "not",
+  "who",
+  "what",
+  "how",
+  "why",
+  "more",
+  "than",
+  "also",
+  "was",
+  "has",
+  "had",
+  "may",
+  "per",
+  "via",
+  "plus",
+  "other",
+  "including",
+  "experience",
+  "years",
+]);
+
+const extractFrequentJdTokens = (
+  description: string,
+  minCount = 2,
+  maxTokens = 15,
+): string[] => {
+  const counts = new Map<string, number>();
+  const tokens =
+    description.toLowerCase().match(/[a-z][a-z0-9+#.-]{2,}/g) ?? [];
+  for (const token of tokens) {
+    counts.set(token, (counts.get(token) ?? 0) + 1);
+  }
+  return Array.from(counts.entries())
+    .filter(
+      ([token, count]) =>
+        count >= minCount &&
+        token.length >= 3 &&
+        !JD_TOKEN_STOPWORDS.has(token),
+    )
+    .sort((a, b) => b[1] - a[1])
+    .slice(0, maxTokens)
+    .map(([token]) => token);
+};
+
+export interface DocumentScoreResult {
+  documentId: string;
+  jdMatchPct: number;
+  bestPracticesScore: number;
+  parseSafe: boolean;
+  parseIssues: string[];
+  keywordGap: { matched: string[]; missing: string[] };
+}
+
+/**
+ * Deterministic document scoring for the Fit Sheet:
+ * - jdMatchPct: keyword overlap between the job description (required/preferred
+ *   skills plus frequent JD tokens) and the candidate evidence (verified claim
+ *   skills plus the tailored document statement text).
+ * - bestPracticesScore: structural resume checks (headline, summary, sections,
+ *   quantified statements, statement count and length bounds) scored 0-100.
+ * - parseSafe: JSON round-trip of the JSON Resume export shape plus required
+ *   JSON Resume field validation; failures are collected in parseIssues.
+ * - keywordGap: job required/preferred skills vs skills proven by verified
+ *   claims (same computation as the job fit engine).
+ */
+export const computeDocumentScores = (
+  userId: string,
+  documentId: string,
+): DocumentScoreResult => {
+  const store = getUserStore(userId);
+  const doc = store.tailoredDocuments.find((d) => d.id === documentId);
+
+  if (!doc) {
+    throw new HttpException(HttpStatusCode.NOT_FOUND, {
+      code: "error.notFound",
+      message: "Tailored document not found.",
+    });
+  }
+
+  assertResourceOwnership(userId, doc.userId, "tailored document");
+
+  const job = getGlobalJobCatalog().find((j) => j.id === doc.jobId) ?? null;
+  const verifiedClaims = store.claims.filter(
+    (c) => c.verificationStatus === "verified",
+  );
+
+  const keywordGap = job
+    ? computeJobKeywordGap(job, verifiedClaims)
+    : { matched: [], missing: [] };
+
+  const claimSkills = new Set(
+    verifiedClaims
+      .flatMap((claim) =>
+        claim.skills.map((skill) => skill.trim().toLowerCase()),
+      )
+      .filter(Boolean),
+  );
+  const activeStatements = doc.statements.filter(
+    (statement) => statement.status !== "rejected",
+  );
+  const docText = [
+    doc.summary,
+    ...activeStatements.map((statement) => statement.proposedText),
+    doc.coverLetter ?? "",
+  ]
+    .join(" ")
+    .toLowerCase();
+
+  const jdSkills = job
+    ? [...job.requiredSkills, ...job.preferredSkills]
+        .map((skill) => skill.trim().toLowerCase())
+        .filter(Boolean)
+    : [];
+  const jdTokens = job ? extractFrequentJdTokens(job.description) : [];
+  const jdKeywords = Array.from(new Set([...jdSkills, ...jdTokens]));
+
+  const matchedKeywords = jdKeywords.filter(
+    (keyword) => claimSkills.has(keyword) || docText.includes(keyword),
+  );
+  const jdMatchPct =
+    jdKeywords.length === 0
+      ? 0
+      : Math.round((matchedKeywords.length / jdKeywords.length) * 100);
+
+  // Deterministic best-practices checks (weights sum to 100)
+  const countStatementsIn = (section: TailoredStatement["section"]): number =>
+    activeStatements.filter((statement) => statement.section === section)
+      .length;
+  const totalLength = [
+    doc.summary,
+    ...activeStatements.map((statement) => statement.proposedText),
+  ].join("").length;
+  const quantifiedStatementCount = activeStatements.filter((statement) =>
+    /\d/.test(statement.proposedText),
+  ).length;
+
+  let bestPracticesScore = 0;
+  if (doc.title.trim().length > 0 && doc.targetRole.trim().length > 0) {
+    bestPracticesScore += 10; // headline present
+  }
+  if (doc.summary.trim().length >= 40) {
+    bestPracticesScore += 15; // summary present
+  }
+  if (countStatementsIn("experience") >= 1) bestPracticesScore += 15;
+  if (countStatementsIn("skills") >= 1) bestPracticesScore += 15;
+  if (
+    countStatementsIn("education") >= 1 ||
+    countStatementsIn("projects") >= 1
+  ) {
+    bestPracticesScore += 10;
+  }
+  if (quantifiedStatementCount >= 1) bestPracticesScore += 15;
+  if (activeStatements.length >= 4 && activeStatements.length <= 15) {
+    bestPracticesScore += 10; // statement count bounds
+  }
+  if (totalLength >= 400 && totalLength <= 8000) {
+    bestPracticesScore += 10; // total length bounds
+  }
+
+  // Parse safety: JSON round-trip of the JSON Resume export shape
+  const parseIssues: string[] = [];
+  try {
+    const jsonResume = exportProfileAsJsonResume(userId);
+    const roundTripped = JSON.parse(JSON.stringify(jsonResume)) as Record<
+      string,
+      unknown
+    >;
+
+    const basics = roundTripped.basics as Record<string, unknown> | undefined;
+    if (!basics || typeof basics !== "object") {
+      parseIssues.push("JSON Resume export is missing the basics section.");
+    } else if (
+      typeof basics.name !== "string" ||
+      basics.name.trim().length === 0
+    ) {
+      parseIssues.push("JSON Resume export is missing basics.name.");
+    }
+
+    const hasContentEntries = ["work", "education", "skills", "projects"].some(
+      (key) => {
+        const entries = roundTripped[key];
+        return Array.isArray(entries) && entries.length > 0;
+      },
+    );
+    if (!hasContentEntries) {
+      parseIssues.push(
+        "JSON Resume export has no work, education, skills, or projects entries.",
+      );
+    }
+
+    if (!Array.isArray(roundTripped.skills)) {
+      parseIssues.push("JSON Resume export is missing the skills section.");
+    }
+  } catch (error) {
+    parseIssues.push(
+      error instanceof Error
+        ? `JSON Resume export round-trip failed: ${error.message}`
+        : "JSON Resume export round-trip failed.",
+    );
+  }
+
+  return {
+    documentId: doc.id,
+    jdMatchPct,
+    bestPracticesScore,
+    parseSafe: parseIssues.length === 0,
+    parseIssues,
+    keywordGap,
   };
 };

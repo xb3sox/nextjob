@@ -12,7 +12,7 @@ import type { AppRouter } from "@workspace/api";
 
 export const { api } = hc<AppRouter>(getBaseUrl(), {
   headers: async () => ({
-    cookie: `${config.cookie}=${useI18nConfig.getState().config.locale};${await authClient.getCookie()}`,
+    cookie: `${config.cookie}=${useI18nConfig.getState().config.locale};${(await authClient.getCookie()) ?? ""}`,
     "x-client-platform": Platform.MOBILE,
   }),
   init: {

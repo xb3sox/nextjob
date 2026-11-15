@@ -1,11 +1,14 @@
 import Constants from "expo-constants";
 import * as Notifications from "expo-notifications";
 import { useCallback, useEffect, useState } from "react";
+import { Platform } from "react-native";
 
 import { logger } from "@workspace/shared/logger";
 
 import { useNotificationsPermissions } from "~/modules/common/hooks/notifications/use-notifications-permissions";
 import { isAndroid } from "~/utils/device";
+
+const registeredTokens = new Set<string>();
 
 const fetchPushToken = async () => {
   if (isAndroid) {
@@ -58,6 +61,30 @@ export const usePushToken = () => {
         const data = await fetchPushToken();
         if (!cancelled) {
           setToken(data);
+          // Register with the NextJob digest loop (fire-and-forget; one
+          // attempt per token per app session).
+          if (data && !registeredTokens.has(data)) {
+            registeredTokens.add(data);
+            void (async () => {
+              try {
+                const { api } = await import("~/lib/api");
+                const res = await api.nextjob.notifications.register.$post({
+                  json: {
+                    expoToken: data,
+                    platform: Platform.OS,
+                  },
+                });
+                if (!res.ok) {
+                  throw new Error(
+                    `Push token registration failed: ${res.status}`,
+                  );
+                }
+              } catch (error) {
+                logger.warn("Push token registration failed:", error);
+                registeredTokens.delete(data);
+              }
+            })();
+          }
         }
       } catch (error) {
         logger.error("Failed to get Expo push token:", error);

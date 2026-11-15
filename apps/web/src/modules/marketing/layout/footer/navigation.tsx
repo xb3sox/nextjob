@@ -31,8 +31,8 @@ const links = [
     label: "resources",
     items: [
       {
-        title: "marketing:blog.label",
-        href: pathsConfig.marketing.blog.index,
+        title: "billing:pricing.label",
+        href: pathsConfig.marketing.pricing,
       },
       {
         title: "marketing:contact.label",

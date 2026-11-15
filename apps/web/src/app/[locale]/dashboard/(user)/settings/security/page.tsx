@@ -14,6 +14,7 @@ import { TwoFactorAuthentication } from "~/modules/user/settings/security/two-fa
 export const generateMetadata = getMetadata({
   title: "auth:account.settings.security.title",
   description: "auth:account.settings.security.description",
+  path: pathsConfig.dashboard.user.settings.security,
 });
 
 export default async function SettingsPage() {

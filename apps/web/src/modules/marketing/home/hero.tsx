@@ -1,266 +1,188 @@
+import { cn } from "@workspace/ui";
 /* oxlint-disable i18next/no-literal-string */
-import {
-  Attachment,
-  AttachmentContent,
-  AttachmentDescription,
-  AttachmentMedia,
-  AttachmentTitle,
-} from "@workspace/ui-web/attachment";
 import { Badge } from "@workspace/ui-web/badge";
 import { BlurFade } from "@workspace/ui-web/blur-fade";
-import { BorderBeam } from "@workspace/ui-web/border-beam";
 import { Button } from "@workspace/ui-web/button";
 import {
   Card,
   CardContent,
+  CardFooter,
   CardHeader,
   CardTitle,
 } from "@workspace/ui-web/card";
-import { CircularProgress } from "@workspace/ui-web/circular-progress";
-import {
-  CodeBlock,
-  CodeBlockContent,
-  CodeBlockHeader,
-  CodeBlockLine,
-  CodeBlockTitle,
-} from "@workspace/ui-web/code-block";
 import { Icons } from "@workspace/ui-web/icons";
-import {
-  Trace,
-  TraceIcon,
-  TraceLine,
-  TraceTitle,
-} from "@workspace/ui-web/trace";
 
 import { pathsConfig } from "~/config/paths";
 import { getSession } from "~/lib/auth/server";
 import { getTranslation } from "~/lib/i18n";
 import { TurboLink } from "~/modules/common/turbo-link";
 import { CtaButton } from "~/modules/marketing/layout/cta-button";
-import { Section, SectionBadge } from "~/modules/marketing/layout/section";
+import { Section } from "~/modules/marketing/layout/section";
 
-interface HeroPreviewLocaleCopy {
-  fileName: string;
-  fileSummary: string;
-  targetLabel: string;
-  targetRole: string;
-  gateBadge: string;
-  fitAriaLabel: string;
-  diffHeader: string;
-  removedLine: string;
-  addedLine: string;
-  trace1: string;
-  trace2: string;
-  trace3: string;
+interface ReceiptTraceRowProps {
+  status: "done" | "current" | "pending";
+  label: string;
+  statusText?: string;
 }
 
-const HERO_PREVIEW_COPY: Record<"en" | "ar" | "es", HeroPreviewLocaleCopy> = {
-  en: {
-    fileName: "Verified_Career_Profile.pdf",
-    fileSummary: "18 verified claims · 0 unverified",
-    targetLabel: "Target ATS Role",
-    targetRole: "Staff Platform Engineer · Stripe",
-    gateBadge: "Human Approval Gate",
-    fitAriaLabel: "ATS job match score 94%",
-    diffHeader: "Resume Bullet Diff · Verified Facts Only",
-    removedLine:
-      "Built distributed TypeScript services for internal product teams.",
-    addedLine:
-      "Architected TypeScript & PostgreSQL APIs serving 1.2M daily requests with 99.98% uptime.",
-    trace1: "Every metric traced to claim ledger",
-    trace2: "Zero invented titles, dates, or tools",
-    trace3: "Ready for one-click approve & submit",
-  },
-  ar: {
-    fileName: "السيرة_الموحدة.pdf",
-    fileSummary: "١٨ نقطة خبرة موثقة",
-    targetLabel: "الوظيفة المستهدفة",
-    targetRole: "مهندس منصات أول · العمل عن بُعد",
-    gateBadge: "بانتظار موافقتك",
-    fitAriaLabel: "نسبة التطابق 94%",
-    diffHeader: "معاينة الفرق المرئي للسيرة المخصصة",
-    removedLine: "طوّرت خدمات TypeScript موزعة لفرق المنتجات الداخلية.",
-    addedLine:
-      "صممت واجهات TypeScript وPostgreSQL تخدم 1.2 مليون طلب يومياً بجاهزية 99.98%.",
-    trace1: "تم ربط جميع الأرقام بملفك الموثق",
-    trace2: "نسبة اختلاق ٠٪ وفق سياسة الصدق الصارمة",
-    trace3: "جاهز للاعتماد والإرسال الفوري",
-  },
-  es: {
-    fileName: "Perfil_Profesional_Verificado.pdf",
-    fileSummary: "18 logros verificados · 0 sin verificar",
-    targetLabel: "Puesto ATS objetivo",
-    targetRole: "Ingeniero de Plataforma Staff · Stripe",
-    gateBadge: "Puerta de aprobación humana",
-    fitAriaLabel: "Compatibilidad ATS del 94%",
-    diffHeader: "Diferencias del currículum · Solo hechos verificados",
-    removedLine:
-      "Desarrollé servicios distribuidos en TypeScript para equipos internos.",
-    addedLine:
-      "Arquitecté APIs en TypeScript y PostgreSQL con 1.2M de peticiones diarias y 99.98% de disponibilidad.",
-    trace1: "Cada métrica vinculada a tu registro",
-    trace2: "Cero cargos, fechas ni herramientas inventadas",
-    trace3: "Listo para aprobar y enviar en un clic",
-  },
-};
+const ReceiptTraceRow = ({
+  status,
+  label,
+  statusText,
+}: ReceiptTraceRowProps) => (
+  <div className="flex items-center gap-2.5 text-[13px] leading-snug">
+    <span
+      className={cn(
+        "grid size-4 shrink-0 place-items-center rounded-full border-[1.5px]",
+        status === "done" &&
+          "border-success bg-success text-success-foreground",
+        status === "current" && "border-secondary dark:border-primary",
+        status === "pending" && "border-border",
+      )}
+    >
+      {status === "done" ? (
+        <Icons.Check className="size-2.5" strokeWidth={3} />
+      ) : null}
+    </span>
+    <span className="text-foreground">{label}</span>
+    {statusText ? (
+      <Badge variant="secondary" className="ms-auto">
+        {statusText}
+      </Badge>
+    ) : null}
+  </div>
+);
 
 export const Hero = async () => {
-  const { t, i18n } = await getTranslation({ ns: ["common", "marketing"] });
+  const { t } = await getTranslation({ ns: ["common", "marketing"] });
   const session = await getSession();
-  const localeKey =
-    i18n.language === "ar" || i18n.language === "es" ? i18n.language : "en";
-  const preview = HERO_PREVIEW_COPY[localeKey];
 
   return (
     <Section
       id="hero"
-      className="gap-6 pt-6 pb-8 sm:gap-8 sm:pt-10 sm:pb-12 md:pt-14"
+      className="items-start! py-16! sm:max-w-6xl! sm:py-20! md:py-24!"
     >
-      {/* Announcement Pill Badge */}
-      <BlurFade delay={0.02}>
-        <TurboLink
-          href={pathsConfig.dashboard.user.index}
-          className="inline-flex transition-transform hover:scale-[1.01]"
-        >
-          <SectionBadge className="border-border/60 bg-muted/40 hover:bg-muted/70 gap-2 px-3 py-1 text-xs backdrop-blur-sm">
-            <span className="relative flex size-2 shrink-0">
-              <span className="bg-primary absolute inline-flex h-full w-full animate-ping rounded-full opacity-75 motion-reduce:animate-none" />
-              <span className="bg-primary relative inline-flex size-2 rounded-full" />
-            </span>
-            <span className="text-foreground font-semibold tracking-tight">
-              {t("hero.badge")}
-            </span>
-            <span
-              data-orientation="vertical"
-              role="none"
-              className="bg-border/80 h-3.5 w-px shrink-0"
-            />
-            <span className="text-muted-foreground max-w-[260px] truncate font-normal sm:max-w-none">
-              {t("announcement")}
-            </span>
-            <Icons.ChevronRight className="text-muted-foreground ms-1 size-3.5 shrink-0 transition-transform group-hover:translate-x-0.5 rtl:rotate-180 rtl:group-hover:-translate-x-0.5" />
-          </SectionBadge>
-        </TurboLink>
-      </BlurFade>
+      <div className="grid w-full grid-cols-1 items-center gap-14 md:grid-cols-[1.05fr_0.95fr] md:gap-12 lg:gap-16">
+        {/* Editorial copy column */}
+        <div className="flex flex-col items-start">
+          <BlurFade delay={0.02}>
+            <p className="text-secondary dark:text-primary flex items-center gap-2.5 font-mono text-xs tracking-[0.02em]">
+              <span aria-hidden className="h-px w-7 bg-current opacity-70" />
+              {t("hero.kicker")}
+            </p>
+          </BlurFade>
 
-      {/* Main Headline */}
-      <BlurFade delay={0.08}>
-        <h1 className="mt-2 max-w-4xl text-center text-4xl leading-[1.06] font-semibold tracking-[-0.035em] text-balance sm:text-6xl md:text-7xl lg:text-[5.25rem]">
-          {t("product.title")}
-        </h1>
-      </BlurFade>
+          <BlurFade delay={0.08}>
+            <h1 className="font-display mt-5 text-4xl leading-[1.08] font-semibold tracking-[-0.015em] text-balance sm:text-5xl md:text-6xl">
+              {t("hero.headline.lead")}{" "}
+              <span className="text-secondary dark:text-primary">
+                {t("hero.headline.accent")}
+              </span>
+            </h1>
+          </BlurFade>
 
-      {/* Product Subtitle */}
-      <BlurFade delay={0.14}>
-        <p className="text-muted-foreground mx-auto max-w-2xl text-center text-base leading-relaxed font-normal text-balance sm:text-lg md:text-xl">
-          {t("product.description")}
-        </p>
-      </BlurFade>
+          <BlurFade delay={0.14}>
+            <p className="text-muted-foreground mt-4 max-w-[44ch] text-base leading-[1.6] sm:text-[17px]">
+              {t("product.description")}
+            </p>
+          </BlurFade>
 
-      {/* Action Buttons */}
-      <BlurFade delay={0.2}>
-        <div className="mx-auto flex w-full flex-col gap-2.5 sm:w-auto sm:flex-row sm:gap-3">
-          <CtaButton
-            initialSession={session}
-            className="h-11 px-6 text-sm font-medium shadow-sm transition-all hover:shadow-md sm:h-12 sm:px-8 sm:text-base"
-          />
-
-          <Button
-            variant="outline"
-            render={<TurboLink href={pathsConfig.dashboard.user.jobs} />}
-            className="border-border/70 hover:bg-muted/50 h-11 px-6 text-sm font-medium transition-all sm:h-12 sm:px-8 sm:text-base"
-          >
-            {t("cta.buy.join.button")}
-          </Button>
-        </div>
-      </BlurFade>
-
-      {/* Live Tailoring Preview */}
-      <BlurFade delay={0.26} className="mt-2 w-full max-w-4xl">
-        <Card className="bg-card/95 relative overflow-hidden text-start shadow-lg backdrop-blur-sm">
-          <BorderBeam size={180} duration={10} borderWidth={1.5} />
-          <CardHeader className="flex flex-col justify-between gap-4 space-y-0 border-b pb-4 sm:flex-row sm:items-center">
-            <div className="flex flex-wrap items-center gap-3">
-              <Attachment size="sm" className="bg-muted/40">
-                <AttachmentMedia>
-                  <Icons.FileText className="text-primary" />
-                </AttachmentMedia>
-                <AttachmentContent>
-                  <AttachmentTitle>{preview.fileName}</AttachmentTitle>
-                  <AttachmentDescription>
-                    {preview.fileSummary}
-                  </AttachmentDescription>
-                </AttachmentContent>
-              </Attachment>
-              <Icons.ArrowRight className="text-muted-foreground hidden size-4 sm:block rtl:rotate-180" />
-              <div className="flex flex-col gap-0.5">
-                <span className="text-muted-foreground text-xs">
-                  {preview.targetLabel}
-                </span>
-                <CardTitle className="text-sm font-semibold">
-                  {preview.targetRole}
-                </CardTitle>
-              </div>
-            </div>
-
-            <div className="flex items-center gap-3 self-end sm:self-center">
-              <Badge variant="outline" className="font-mono text-xs">
-                {preview.gateBadge}
-              </Badge>
-              <CircularProgress
-                value={94}
-                size={44}
-                strokeWidth={4}
-                aria-label={preview.fitAriaLabel}
-                progressClassName="text-success"
+          <BlurFade delay={0.2} className="w-full">
+            <div className="mt-7 flex flex-col gap-2.5 sm:flex-row sm:items-center sm:gap-3">
+              <CtaButton
+                initialSession={session}
+                className="h-11 px-6 text-sm font-medium sm:h-12 sm:px-7 sm:text-[15px]"
               />
+              <Button
+                variant="outline"
+                render={<TurboLink href={pathsConfig.marketing.pricing} />}
+                className="h-11 px-6 text-sm font-medium sm:h-12 sm:px-7 sm:text-[15px]"
+              >
+                {t("cta.pricing")}
+              </Button>
             </div>
-          </CardHeader>
+            <p className="text-muted-foreground mt-6 text-sm">
+              {t("hero.note")}
+            </p>
+          </BlurFade>
+        </div>
 
-          <CardContent className="grid gap-5 pt-5 lg:grid-cols-12">
-            <div className="lg:col-span-7">
-              <CodeBlock size="sm" className="bg-muted/25">
-                <CodeBlockHeader className="border-b pb-2.5">
-                  <CodeBlockTitle>{preview.diffHeader}</CodeBlockTitle>
-                </CodeBlockHeader>
-                <CodeBlockContent wrap dir="auto" className="py-2.5 text-xs">
-                  <CodeBlockLine variant="removed">
-                    {preview.removedLine}
-                  </CodeBlockLine>
-                  <CodeBlockLine variant="added">
-                    {preview.addedLine}
-                  </CodeBlockLine>
-                </CodeBlockContent>
-              </CodeBlock>
+        {/* Receipt artifact column */}
+        <BlurFade delay={0.26} className="w-full">
+          <Card className="shadow-foreground/10 relative w-full rounded-xl shadow-lg dark:shadow-black/40">
+            {/* Wax-style seal, overlapping the top edge */}
+            <div
+              aria-hidden
+              className="border-secondary dark:border-primary text-secondary dark:text-primary bg-card font-display absolute end-5 -top-4 z-10 grid size-11 rotate-[-8deg] place-items-center rounded-full border-[1.5px] text-[15px] font-semibold"
+            >
+              N
             </div>
 
-            <div className="flex flex-col justify-center lg:col-span-5">
-              <Trace className="gap-2.5">
-                <TraceLine>
-                  <TraceIcon className="text-success">
-                    <Icons.BadgeCheck />
-                  </TraceIcon>
-                  <TraceTitle className="text-foreground font-medium">
-                    {preview.trace1}
-                  </TraceTitle>
-                </TraceLine>
-                <TraceLine>
-                  <TraceIcon className="text-success">
-                    <Icons.ShieldCheck />
-                  </TraceIcon>
-                  <TraceTitle>{preview.trace2}</TraceTitle>
-                </TraceLine>
-                <TraceLine>
-                  <TraceIcon className="text-primary">
-                    <Icons.Send />
-                  </TraceIcon>
-                  <TraceTitle>{preview.trace3}</TraceTitle>
-                </TraceLine>
-              </Trace>
-            </div>
-          </CardContent>
-        </Card>
-      </BlurFade>
+            <CardHeader className="border-border relative border-b border-dashed pb-3.5">
+              <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
+                <CardTitle className="font-display text-[17px] leading-snug">
+                  {t("hero.receipt.title")}
+                </CardTitle>
+                <Badge variant="secondary">{t("hero.receipt.tag")}</Badge>
+              </div>
+              {/* Punched perforation circles along the dashed divider */}
+              <span
+                aria-hidden
+                className="border-border bg-background absolute top-full left-[-9px] size-[18px] -translate-y-1/2 rounded-full border"
+              />
+              <span
+                aria-hidden
+                className="border-border bg-background absolute top-full right-[-9px] size-[18px] -translate-y-1/2 rounded-full border"
+              />
+            </CardHeader>
+
+            <CardContent className="flex flex-col gap-4">
+              {/* Sample diff */}
+              <div className="border-border flex flex-col gap-0.5 border-s-2 ps-3.5">
+                <p className="text-destructive/75 decoration-destructive/40 text-[12.5px] leading-[1.75] line-through">
+                  {t("hero.receipt.removed")}
+                </p>
+                <p className="text-success text-[12.5px] leading-[1.75]">
+                  {t("hero.receipt.added")}
+                </p>
+              </div>
+
+              {/* Trace checklist */}
+              <div className="grid gap-2.5">
+                <ReceiptTraceRow
+                  status="done"
+                  label={t("hero.receipt.traceVerify")}
+                  statusText={t("hero.receipt.statusDone")}
+                />
+                <ReceiptTraceRow
+                  status="current"
+                  label={t("hero.receipt.traceApprove")}
+                />
+                <ReceiptTraceRow
+                  status="pending"
+                  label={t("hero.receipt.traceSubmit")}
+                />
+                <ReceiptTraceRow
+                  status="pending"
+                  label={t("hero.receipt.traceReceipt")}
+                />
+              </div>
+            </CardContent>
+
+            <CardFooter className="justify-between">
+              <span className="text-muted-foreground text-xs">
+                {t("hero.receipt.payload")}
+              </span>
+              <span
+                dir="ltr"
+                className="text-muted-foreground font-mono text-[11px]"
+              >
+                {t("hero.receipt.digest")}
+              </span>
+            </CardFooter>
+          </Card>
+        </BlurFade>
+      </div>
     </Section>
   );
 };

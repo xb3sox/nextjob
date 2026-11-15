@@ -57,11 +57,12 @@
     "URL",
     "DEFAULT_LOCALE",
     "OPENAI_API_KEY",
+    "EXTENSION_ID",
     "GREENHOUSE_WEBHOOK_SECRET",
     "LEVER_WEBHOOK_SECRET",
-    "ATS_WEBHOOK_SECRET"
+    "ATS_WEBHOOK_SECRET",
+    "NEXT_PUBLIC_URL"
   ],
-
   "globalPassThroughEnv": [
     "NODE_ENV",
     "SKIP_ENV_VALIDATION",

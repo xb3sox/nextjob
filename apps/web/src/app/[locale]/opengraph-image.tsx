@@ -9,6 +9,13 @@ export const size = {
 };
 export const contentType = "image/png";
 
+/* Ink/brass hex values mirror the `ink` theme tokens (see
+   packages/ui/shared/src/styles/themes/colors/ink.ts); the OG renderer has no
+   access to app CSS variables, so the equivalents are inlined here.
+   oklch(0.17 0.02 260) = #0a1018, oklch(0.20 0.02 260) = #11161f,
+   oklch(0.93 0.005 95) = #e9e8e4, oklch(0.70 0.012 260) = #9a9fa6,
+   oklch(0.72 0.10 80) = #c69e58, oklch(0.28 0.015 260) = #252930. */
+
 export default async function Image({
   params,
 }: {
@@ -39,8 +46,8 @@ export default async function Image({
         flexDirection: "column",
         alignItems: "flex-start",
         justifyContent: "space-between",
-        backgroundColor: "#09090b",
-        color: "#fafafa",
+        backgroundColor: "#0a1018",
+        color: "#e9e8e4",
         padding: 64,
         fontFamily: "system-ui, sans-serif",
         direction: isArabic ? "rtl" : "ltr",
@@ -58,13 +65,13 @@ export default async function Image({
             width: 48,
             height: 48,
             borderRadius: 12,
-            background: "linear-gradient(135deg, #10b981, #059669)",
+            background: "linear-gradient(135deg, #b8892f, #8a6520)",
             display: "flex",
             alignItems: "center",
             justifyContent: "center",
             fontSize: 28,
             fontWeight: 900,
-            color: "#ffffff",
+            color: "#0a1018",
           }}
         >
           N
@@ -77,9 +84,9 @@ export default async function Image({
             fontSize: 14,
             padding: "4px 12px",
             borderRadius: 9999,
-            border: "1px solid rgba(16, 185, 129, 0.4)",
-            backgroundColor: "rgba(16, 185, 129, 0.1)",
-            color: "#34d399",
+            border: "1px solid rgba(198, 158, 88, 0.45)",
+            backgroundColor: "rgba(198, 158, 88, 0.12)",
+            color: "#c69e58",
             fontWeight: 600,
             marginLeft: 8,
           }}
@@ -96,7 +103,7 @@ export default async function Image({
             lineHeight: 1.15,
             margin: 0,
             letterSpacing: -1,
-            background: "linear-gradient(to right, #ffffff, #a1a1aa)",
+            background: "linear-gradient(to right, #e9e8e4, #9a9fa6)",
             backgroundClip: "text",
             color: "transparent",
           }}
@@ -106,7 +113,7 @@ export default async function Image({
         <p
           style={{
             fontSize: 24,
-            color: "#a1a1aa",
+            color: "#9a9fa6",
             margin: 0,
             maxWidth: 900,
             lineHeight: 1.4,
@@ -122,19 +129,32 @@ export default async function Image({
           alignItems: "center",
           justifyContent: "space-between",
           width: "100%",
-          borderTop: "1px solid #27272a",
+          borderTop: "1px solid #252930",
           paddingTop: 32,
           fontSize: 16,
-          color: "#71717a",
+          color: "#9a9fa6",
         }}
       >
         <div style={{ display: "flex", gap: 24 }}>
-          <span>✓ Zero-Fabrication Guarantee</span>
-          <span>✓ SHA-256 Receipts</span>
-          <span>✓ 50,000+ Career Sites</span>
+          <span>
+            <span style={{ color: "#c69e58" }}>✓</span> Zero-Fabrication
+            Tailoring
+          </span>
+          <span>
+            <span style={{ color: "#c69e58" }}>✓</span> SHA-256 Receipts
+          </span>
+          <span>
+            <span style={{ color: "#c69e58" }}>✓</span> Human Approval Gates
+          </span>
         </div>
-        <span style={{ fontFamily: "monospace", color: "#10b981" }}>
-          nextjob.io
+        <span
+          style={{
+            fontWeight: 700,
+            letterSpacing: 1,
+            color: "#c69e58",
+          }}
+        >
+          NextJob
         </span>
       </div>
     </div>,

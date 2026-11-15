@@ -2,9 +2,9 @@
 
 import { useMemo, useState } from "react";
 
+import { useTranslation } from "@workspace/i18n";
 import { Alert, AlertDescription, AlertTitle } from "@workspace/ui-web/alert";
 import { Badge } from "@workspace/ui-web/badge";
-import { BorderBeam } from "@workspace/ui-web/border-beam";
 import { Button } from "@workspace/ui-web/button";
 import {
   Card,
@@ -36,10 +36,12 @@ import { Input } from "@workspace/ui-web/input";
 import {
   Select,
   SelectContent,
+  SelectGroup,
   SelectItem,
   SelectTrigger,
   SelectValue,
 } from "@workspace/ui-web/select";
+import { Spinner } from "@workspace/ui-web/spinner";
 import { Textarea } from "@workspace/ui-web/textarea";
 import { ToggleGroup, ToggleGroupItem } from "@workspace/ui-web/toggle-group";
 import {
@@ -50,14 +52,9 @@ import {
   TraceTitle,
 } from "@workspace/ui-web/trace";
 
+import { ReceiptEmpty } from "../receipt-empty";
+
 import type { CareerClaimItem, ClaimActionPayload } from "./types";
-
-type SupportedLocale = "en" | "ar" | "es";
-
-function resolveLocale(locale: string): SupportedLocale {
-  if (locale === "ar" || locale === "es") return locale;
-  return "en";
-}
 
 interface ClaimsLedgerProps {
   readonly claims: CareerClaimItem[];
@@ -74,7 +71,6 @@ interface ClaimsLedgerProps {
     description: string;
     skills: string[];
   }) => Promise<boolean>;
-  readonly locale?: string;
 }
 
 const SELECTABLE_CATEGORIES: readonly CareerClaimItem["category"][] = [
@@ -90,274 +86,7 @@ const SELECTABLE_CATEGORIES: readonly CareerClaimItem["category"][] = [
   "summary",
 ];
 
-interface ClaimsLedgerCopy {
-  readonly categories: Record<CareerClaimItem["category"], string>;
-  readonly statuses: Record<CareerClaimItem["verificationStatus"], string>;
-  readonly needsReviewAria: string;
-  readonly needsReviewTitle: string;
-  readonly needsReviewDesc: string;
-  readonly conflictingDetails: string;
-  readonly keepExisting: string;
-  readonly acceptUpdate: string;
-  readonly approve: string;
-  readonly edit: string;
-  readonly dismiss: string;
-  readonly sectionAria: string;
-  readonly sectionTitle: string;
-  readonly sectionDesc: string;
-  readonly addExperience: string;
-  readonly filterAll: string;
-  readonly emptyTitle: string;
-  readonly emptyDesc: string;
-  readonly present: string;
-  readonly archive: string;
-  readonly restore: string;
-  readonly editDialogTitle: string;
-  readonly editDialogDesc: string;
-  readonly addDialogTitle: string;
-  readonly addDialogDesc: string;
-  readonly categoryLabel: string;
-  readonly titleLabel: string;
-  readonly orgLabel: string;
-  readonly locationLabel: string;
-  readonly startDateLabel: string;
-  readonly endDateLabel: string;
-  readonly startDatePlaceholder: string;
-  readonly endDatePlaceholder: string;
-  readonly descLabel: string;
-  readonly detailsImpactLabel: string;
-  readonly skillsLabel: string;
-  readonly orgPlaceholder: string;
-  readonly titlePlaceholder: string;
-  readonly locationPlaceholder: string;
-  readonly detailsPlaceholder: string;
-  readonly skillsPlaceholder: string;
-  readonly cancel: string;
-  readonly saveChanges: string;
-  readonly adding: string;
-  readonly saveExperience: string;
-  readonly missingFieldsError: string;
-  readonly editFailedError: string;
-  readonly createFailedError: string;
-}
-
-const CLAIMS_LEDGER_COPY: Record<SupportedLocale, ClaimsLedgerCopy> = {
-  en: {
-    categories: {
-      summary: "Summary",
-      experience: "Experience",
-      education: "Education",
-      skill: "Skill",
-      project: "Project",
-      certification: "Certification",
-      achievement: "Achievement",
-      recommendation: "Recommendation",
-      portfolio: "Portfolio",
-      language: "Language",
-    },
-    statuses: {
-      verified: "Verified",
-      pending_review: "Needs Review",
-      unverified: "Needs Review",
-      disputed: "Conflict",
-      rejected: "Rejected",
-      archived: "Archived",
-    },
-    needsReviewAria: "Needs Review Queue",
-    needsReviewTitle: "Needs Review",
-    needsReviewDesc:
-      "Approve imported items before tailored resumes can cite them.",
-    conflictingDetails: "Conflicting Details",
-    keepExisting: "Keep Existing",
-    acceptUpdate: "Accept Update",
-    approve: "Approve",
-    edit: "Edit",
-    dismiss: "Dismiss",
-    sectionAria: "Experience & Skills",
-    sectionTitle: "Experience & Skills",
-    sectionDesc: "Approved items used to build tailored applications.",
-    addExperience: "Add Experience",
-    filterAll: "All",
-    emptyTitle: "No experience items yet",
-    emptyDesc:
-      "Import a resume or add your work history, projects, and skills.",
-    present: "Present",
-    archive: "Archive",
-    restore: "Restore",
-    editDialogTitle: "Edit Experience",
-    editDialogDesc: "Update details used to tailor your resume.",
-    addDialogTitle: "Add Experience",
-    addDialogDesc:
-      "Add a role, project, skill, or achievement to your profile.",
-    categoryLabel: "Category",
-    titleLabel: "Title",
-    orgLabel: "Organization",
-    locationLabel: "Location",
-    startDateLabel: "Start Date",
-    endDateLabel: "End Date",
-    startDatePlaceholder: "YYYY-MM",
-    endDatePlaceholder: "YYYY-MM (or blank)",
-    descLabel: "Description",
-    detailsImpactLabel: "Details & Impact",
-    skillsLabel: "Skills (comma-separated)",
-    orgPlaceholder: "Acme Cloud",
-    titlePlaceholder: "Staff Frontend Engineer",
-    locationPlaceholder: "Remote",
-    detailsPlaceholder:
-      "Describe your responsibilities, achievements, and metrics...",
-    skillsPlaceholder: "TypeScript, React, Next.js",
-    cancel: "Cancel",
-    saveChanges: "Save Changes",
-    adding: "Adding...",
-    saveExperience: "Save Experience",
-    missingFieldsError: "Title and description are required.",
-    editFailedError: "Could not save changes. Please check inputs and retry.",
-    createFailedError:
-      "Could not add experience. Please check inputs and retry.",
-  },
-  ar: {
-    categories: {
-      summary: "ملخص",
-      experience: "خبرة",
-      education: "تعليم",
-      skill: "مهارة",
-      project: "مشروع",
-      certification: "شهادة",
-      achievement: "إنجاز",
-      recommendation: "توصية",
-      portfolio: "معرض أعمال",
-      language: "لغة",
-    },
-    statuses: {
-      verified: "معتمد",
-      pending_review: "بانتظار المراجعة",
-      unverified: "بانتظار المراجعة",
-      disputed: "تعارض",
-      rejected: "مرفوض",
-      archived: "مؤرشف",
-    },
-    needsReviewAria: "قائمة بانتظار المراجعة",
-    needsReviewTitle: "بانتظار المراجعة",
-    needsReviewDesc:
-      "اعتمد العناصر المستوردة قبل الاستشهاد بها في السير الذاتية المخصصة.",
-    conflictingDetails: "تفاصيل متعارضة",
-    keepExisting: "الإبقاء على الحالي",
-    acceptUpdate: "اعتماد التحديث",
-    approve: "اعتماد",
-    edit: "تعديل",
-    dismiss: "رفض",
-    sectionAria: "الخبرات والمهارات",
-    sectionTitle: "الخبرات والمهارات",
-    sectionDesc: "العناصر المعتمدة المستخدمة في إعداد الطلبات المخصصة.",
-    addExperience: "إضافة خبرة",
-    filterAll: "الكل",
-    emptyTitle: "لا توجد خبرات بعد",
-    emptyDesc: "استورد سيرة ذاتية أو أضف خبراتك ومشاريعك ومهاراتك.",
-    present: "حتى الآن",
-    archive: "أرشفة",
-    restore: "استعادة",
-    editDialogTitle: "تعديل الخبرة",
-    editDialogDesc: "حدّث التفاصيل المستخدمة في تخصيص سيرتك الذاتية.",
-    addDialogTitle: "إضافة خبرة",
-    addDialogDesc: "أضف دوراً وظيفياً أو مشروعاً أو مهارة أو إنجازاً إلى ملفك.",
-    categoryLabel: "الفئة",
-    titleLabel: "المسمى / العنوان",
-    orgLabel: "الجهة / الشركة",
-    locationLabel: "الموقع",
-    startDateLabel: "تاريخ البدء",
-    endDateLabel: "تاريخ الانتهاء",
-    startDatePlaceholder: "YYYY-MM",
-    endDatePlaceholder: "YYYY-MM (أو فارغ)",
-    descLabel: "الوصف",
-    detailsImpactLabel: "التفاصيل والأثر",
-    skillsLabel: "المهارات (مفصولة بفاصلة)",
-    orgPlaceholder: "شركة أكمي السحابية",
-    titlePlaceholder: "مهندس واجهات أمامية رئيسي",
-    locationPlaceholder: "عن بُعد",
-    detailsPlaceholder: "اشرح مسؤولياتك وإنجازاتك والأرقام المحققة...",
-    skillsPlaceholder: "TypeScript, React, Next.js",
-    cancel: "إلغاء",
-    saveChanges: "حفظ التعديلات",
-    adding: "جارٍ الإضافة...",
-    saveExperience: "حفظ الخبرة",
-    missingFieldsError: "العنوان والوصف مطلوبان.",
-    editFailedError: "تعذر حفظ التعديلات. تحقق من الحقول وحاول مجدداً.",
-    createFailedError: "تعذر إضافة الخبرة. تحقق من الحقول وحاول مجدداً.",
-  },
-  es: {
-    categories: {
-      summary: "Resumen",
-      experience: "Experiencia",
-      education: "Educación",
-      skill: "Habilidad",
-      project: "Proyecto",
-      certification: "Certificación",
-      achievement: "Logro",
-      recommendation: "Recomendación",
-      portfolio: "Portafolio",
-      language: "Idioma",
-    },
-    statuses: {
-      verified: "Verificado",
-      pending_review: "Por revisar",
-      unverified: "Por revisar",
-      disputed: "Conflicto",
-      rejected: "Rechazado",
-      archived: "Archivado",
-    },
-    needsReviewAria: "Cola por revisar",
-    needsReviewTitle: "Por revisar",
-    needsReviewDesc:
-      "Aprueba los elementos importados antes de citarlos en tus CV adaptados.",
-    conflictingDetails: "Detalles en conflicto",
-    keepExisting: "Mantener actual",
-    acceptUpdate: "Aceptar actualización",
-    approve: "Aprobar",
-    edit: "Editar",
-    dismiss: "Descartar",
-    sectionAria: "Experiencia y Habilidades",
-    sectionTitle: "Experiencia y Habilidades",
-    sectionDesc:
-      "Elementos aprobados que se utilizan en postulaciones adaptadas.",
-    addExperience: "Agregar experiencia",
-    filterAll: "Todas",
-    emptyTitle: "Aún no hay experiencia",
-    emptyDesc:
-      "Importa un CV o agrega tu historial laboral, proyectos y habilidades.",
-    present: "Actualidad",
-    archive: "Archivar",
-    restore: "Restaurar",
-    editDialogTitle: "Editar experiencia",
-    editDialogDesc: "Actualiza los detalles usados para adaptar tu currículum.",
-    addDialogTitle: "Agregar experiencia",
-    addDialogDesc: "Agrega un puesto, proyecto, habilidad o logro a tu perfil.",
-    categoryLabel: "Categoría",
-    titleLabel: "Título",
-    orgLabel: "Organización",
-    locationLabel: "Ubicación",
-    startDateLabel: "Fecha de inicio",
-    endDateLabel: "Fecha de fin",
-    startDatePlaceholder: "AAAA-MM",
-    endDatePlaceholder: "AAAA-MM (o vacío)",
-    descLabel: "Descripción",
-    detailsImpactLabel: "Detalles e impacto",
-    skillsLabel: "Habilidades (separadas por comas)",
-    orgPlaceholder: "Acme Cloud",
-    titlePlaceholder: "Staff Frontend Engineer",
-    locationPlaceholder: "Remoto",
-    detailsPlaceholder: "Describe tus responsabilidades, logros y métricas...",
-    skillsPlaceholder: "TypeScript, React, Next.js",
-    cancel: "Cancelar",
-    saveChanges: "Guardar cambios",
-    adding: "Agregando...",
-    saveExperience: "Guardar experiencia",
-    missingFieldsError: "El título y la descripción son obligatorios.",
-    editFailedError:
-      "No se pudieron guardar los cambios. Revisa los datos e inténtalo de nuevo.",
-    createFailedError:
-      "No se pudo agregar la experiencia. Revisa los datos e inténtalo de nuevo.",
-  },
-};
+const CLAIMS_PREFIX = "nextjob.career.claims";
 
 function getStatusBadgeVariant(status: CareerClaimItem["verificationStatus"]) {
   switch (status) {
@@ -373,26 +102,62 @@ function getStatusBadgeVariant(status: CareerClaimItem["verificationStatus"]) {
   }
 }
 
+const formatYearMonth = (value: string, locale: string): string => {
+  const [year, month] = value.split("-");
+  const monthNumber = Number(month);
+  if (
+    !year ||
+    !month ||
+    !/^\d{4}$/.test(year) ||
+    monthNumber < 1 ||
+    monthNumber > 12
+  ) {
+    return value;
+  }
+  try {
+    return new Intl.DateTimeFormat(locale, {
+      year: "numeric",
+      month: "long",
+      timeZone: "UTC",
+    }).format(new Date(Date.UTC(Number(year), monthNumber - 1, 1)));
+  } catch {
+    return value;
+  }
+};
+
 export function ClaimsLedger({
   claims,
   isAddClaimOpen,
   onAddClaimOpenChange,
   onVerifyAction,
   onCreateManualClaim,
-  locale = "en",
 }: ClaimsLedgerProps) {
-  const copy = CLAIMS_LEDGER_COPY[resolveLocale(locale)];
+  const { t, i18n } = useTranslation("dashboard");
   const categoryOptions = useMemo(
     () =>
       SELECTABLE_CATEGORIES.map((value) => ({
         value,
-        label: copy.categories[value],
+        label: t(`${CLAIMS_PREFIX}.categories.${value}`),
       })),
-    [copy],
+    [t],
   );
+  const conflictFieldLabels: Record<string, string> = {
+    title: t(`${CLAIMS_PREFIX}.conflictFieldLabels.title`),
+    organization: t(`${CLAIMS_PREFIX}.conflictFieldLabels.organization`),
+    location: t(`${CLAIMS_PREFIX}.conflictFieldLabels.location`),
+    startDate: t(`${CLAIMS_PREFIX}.conflictFieldLabels.startDate`),
+    endDate: t(`${CLAIMS_PREFIX}.conflictFieldLabels.endDate`),
+    description: t(`${CLAIMS_PREFIX}.conflictFieldLabels.description`),
+    skills: t(`${CLAIMS_PREFIX}.conflictFieldLabels.skills`),
+    metrics: t(`${CLAIMS_PREFIX}.conflictFieldLabels.metrics`),
+  };
 
   const [selectedCategory, setSelectedCategory] = useState<string>("all");
   const [busyClaimId, setBusyClaimId] = useState<string | null>(null);
+  const [confirmAction, setConfirmAction] = useState<{
+    claimId: string;
+    action: "reject" | "archive";
+  } | null>(null);
 
   const [editingClaim, setEditingClaim] = useState<CareerClaimItem | null>(
     null,
@@ -454,6 +219,23 @@ export function ClaimsLedger({
     }
   }
 
+  function handleConfirmDialogOpenChange(open: boolean) {
+    if (!open) {
+      setConfirmAction(null);
+    }
+  }
+
+  async function handleConfirmAction() {
+    if (!confirmAction) return;
+    const ok = await runAction({
+      claimId: confirmAction.claimId,
+      action: confirmAction.action,
+    });
+    if (ok) {
+      setConfirmAction(null);
+    }
+  }
+
   function handleEditDialogOpenChange(open: boolean) {
     if (!open) {
       setEditingClaim(null);
@@ -484,7 +266,7 @@ export function ClaimsLedger({
     const trimmedTitle = editTitle.trim();
     const trimmedDescription = editDescription.trim();
     if (!trimmedTitle || !trimmedDescription) {
-      setEditError(copy.missingFieldsError);
+      setEditError(t(`${CLAIMS_PREFIX}.missingFieldsError`));
       return;
     }
 
@@ -508,10 +290,10 @@ export function ClaimsLedger({
         setEditingClaim(null);
         setEditError(null);
       } else {
-        setEditError(copy.editFailedError);
+        setEditError(t(`${CLAIMS_PREFIX}.editFailedError`));
       }
     } catch {
-      setEditError(copy.editFailedError);
+      setEditError(t(`${CLAIMS_PREFIX}.editFailedError`));
     }
   }
 
@@ -519,7 +301,7 @@ export function ClaimsLedger({
     event.preventDefault();
     setCreateError(null);
     if (!newTitle.trim() || !newDescription.trim()) {
-      setCreateError(copy.missingFieldsError);
+      setCreateError(t(`${CLAIMS_PREFIX}.missingFieldsError`));
       return;
     }
     setIsCreating(true);
@@ -548,10 +330,10 @@ export function ClaimsLedger({
         setCreateError(null);
         onAddClaimOpenChange(false);
       } else {
-        setCreateError(copy.createFailedError);
+        setCreateError(t(`${CLAIMS_PREFIX}.createFailedError`));
       }
     } catch {
-      setCreateError(copy.createFailedError);
+      setCreateError(t(`${CLAIMS_PREFIX}.createFailedError`));
     } finally {
       setIsCreating(false);
     }
@@ -561,21 +343,22 @@ export function ClaimsLedger({
     <div className="flex flex-col gap-6">
       {pendingClaims.length > 0 ? (
         <Card
-          aria-label={copy.needsReviewAria}
-          className="relative overflow-hidden"
+          aria-label={t(`${CLAIMS_PREFIX}.needsReviewAria`)}
+          className="ring-primary/20 relative overflow-hidden ring-1"
         >
-          <BorderBeam size={160} duration={10} />
           <CardHeader>
             <div className="flex flex-wrap items-center gap-2">
               <Icons.AlertCircle className="text-primary size-4" />
               <CardTitle className="text-base">
-                {copy.needsReviewTitle}
+                {t(`${CLAIMS_PREFIX}.needsReviewTitle`)}
               </CardTitle>
               <Badge variant="secondary" className="tabular-nums">
                 {pendingClaims.length}
               </Badge>
             </div>
-            <CardDescription>{copy.needsReviewDesc}</CardDescription>
+            <CardDescription>
+              {t(`${CLAIMS_PREFIX}.needsReviewDesc`)}
+            </CardDescription>
           </CardHeader>
 
           <CardContent className="flex flex-col gap-3">
@@ -584,12 +367,14 @@ export function ClaimsLedger({
                 <CardHeader className="flex flex-col gap-2">
                   <div className="flex flex-wrap items-center gap-2">
                     <Badge variant="outline">
-                      {copy.categories[claim.category]}
+                      {t(`${CLAIMS_PREFIX}.categories.${claim.category}`)}
                     </Badge>
                     <Badge
                       variant={getStatusBadgeVariant(claim.verificationStatus)}
                     >
-                      {copy.statuses[claim.verificationStatus]}
+                      {t(
+                        `${CLAIMS_PREFIX}.statuses.${claim.verificationStatus}`,
+                      )}
                     </Badge>
                   </div>
                   <div className="flex flex-col gap-0.5">
@@ -609,7 +394,9 @@ export function ClaimsLedger({
                   {claim.conflictDetails ? (
                     <Alert variant="destructive">
                       <Icons.AlertCircle />
-                      <AlertTitle>{copy.conflictingDetails}</AlertTitle>
+                      <AlertTitle>
+                        {t(`${CLAIMS_PREFIX}.conflictingDetails`)}
+                      </AlertTitle>
                       <AlertDescription className="flex w-full flex-col gap-2 text-xs">
                         <p>{claim.conflictDetails.reason}</p>
                         <Trace>
@@ -623,7 +410,7 @@ export function ClaimsLedger({
                                 <Icons.AlertCircle />
                               </TraceIcon>
                               <TraceTitle className="overflow-visible font-medium whitespace-normal capitalize">
-                                {diff.field}:
+                                {conflictFieldLabels[diff.field] ?? diff.field}:
                               </TraceTitle>
                               <TraceDescription className="whitespace-normal">
                                 {diff.existingValue} → {diff.proposedValue}
@@ -651,7 +438,7 @@ export function ClaimsLedger({
                           })
                         }
                       >
-                        {copy.keepExisting}
+                        {t(`${CLAIMS_PREFIX}.keepExisting`)}
                       </Button>
                       <Button
                         type="button"
@@ -664,7 +451,7 @@ export function ClaimsLedger({
                           })
                         }
                       >
-                        {copy.acceptUpdate}
+                        {t(`${CLAIMS_PREFIX}.acceptUpdate`)}
                       </Button>
                     </>
                   ) : (
@@ -677,7 +464,7 @@ export function ClaimsLedger({
                       }
                     >
                       <Icons.Check data-icon="inline-start" />
-                      {copy.approve}
+                      {t(`${CLAIMS_PREFIX}.approve`)}
                     </Button>
                   )}
                   <Button
@@ -687,7 +474,7 @@ export function ClaimsLedger({
                     disabled={busyClaimId === claim.id}
                     onClick={() => openEditDialog(claim)}
                   >
-                    {copy.edit}
+                    {t(`${CLAIMS_PREFIX}.edit`)}
                   </Button>
                   <Button
                     type="button"
@@ -695,10 +482,10 @@ export function ClaimsLedger({
                     variant="ghost"
                     disabled={busyClaimId === claim.id}
                     onClick={() =>
-                      runAction({ claimId: claim.id, action: "reject" })
+                      setConfirmAction({ claimId: claim.id, action: "reject" })
                     }
                   >
-                    {copy.dismiss}
+                    {t(`${CLAIMS_PREFIX}.dismiss`)}
                   </Button>
                 </CardFooter>
               </Card>
@@ -707,13 +494,18 @@ export function ClaimsLedger({
         </Card>
       ) : null}
 
-      <section aria-label={copy.sectionAria} className="flex flex-col gap-4">
+      <section
+        aria-label={t(`${CLAIMS_PREFIX}.sectionAria`)}
+        className="flex flex-col gap-4"
+      >
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           <div>
             <h2 className="text-lg font-semibold tracking-tight">
-              {copy.sectionTitle}
+              {t(`${CLAIMS_PREFIX}.sectionTitle`)}
             </h2>
-            <p className="text-muted-foreground text-xs">{copy.sectionDesc}</p>
+            <p className="text-muted-foreground text-xs">
+              {t(`${CLAIMS_PREFIX}.sectionDesc`)}
+            </p>
           </div>
           <Button
             type="button"
@@ -722,7 +514,7 @@ export function ClaimsLedger({
             onClick={() => handleAddDialogOpenChange(true)}
           >
             <Icons.Plus data-icon="inline-start" />
-            {copy.addExperience}
+            {t(`${CLAIMS_PREFIX}.addExperience`)}
           </Button>
         </div>
 
@@ -737,7 +529,7 @@ export function ClaimsLedger({
           }}
         >
           <ToggleGroupItem value="all">
-            {copy.filterAll} ({activeLedgerClaims.length})
+            {t(`${CLAIMS_PREFIX}.filterAll`)} ({activeLedgerClaims.length})
           </ToggleGroupItem>
           {categoryOptions.map((category) => {
             const count = activeLedgerClaims.filter(
@@ -755,11 +547,13 @@ export function ClaimsLedger({
         {ledgerClaims.length === 0 ? (
           <Empty className="border py-12">
             <EmptyHeader>
-              <EmptyMedia variant="icon">
-                <Icons.FileText />
+              <EmptyMedia>
+                <ReceiptEmpty size={96} />
               </EmptyMedia>
-              <EmptyTitle>{copy.emptyTitle}</EmptyTitle>
-              <EmptyDescription>{copy.emptyDesc}</EmptyDescription>
+              <EmptyTitle>{t(`${CLAIMS_PREFIX}.emptyTitle`)}</EmptyTitle>
+              <EmptyDescription>
+                {t(`${CLAIMS_PREFIX}.emptyDesc`)}
+              </EmptyDescription>
             </EmptyHeader>
             <EmptyContent>
               <Button
@@ -768,7 +562,7 @@ export function ClaimsLedger({
                 variant="outline"
                 onClick={() => handleAddDialogOpenChange(true)}
               >
-                {copy.addExperience}
+                {t(`${CLAIMS_PREFIX}.addExperience`)}
               </Button>
             </EmptyContent>
           </Empty>
@@ -779,19 +573,23 @@ export function ClaimsLedger({
                 <CardHeader className="flex flex-col gap-2">
                   <div className="flex flex-wrap items-center gap-2">
                     <Badge variant="secondary">
-                      {copy.categories[claim.category]}
+                      {t(`${CLAIMS_PREFIX}.categories.${claim.category}`)}
                     </Badge>
                     <Badge
                       variant={getStatusBadgeVariant(claim.verificationStatus)}
                     >
-                      {copy.statuses[claim.verificationStatus]}
+                      {t(
+                        `${CLAIMS_PREFIX}.statuses.${claim.verificationStatus}`,
+                      )}
                     </Badge>
                     {claim.startDate ? (
                       <span className="text-muted-foreground text-xs tabular-nums">
-                        {claim.startDate} –{" "}
+                        {formatYearMonth(claim.startDate, i18n.language)} –{" "}
                         {claim.isCurrent
-                          ? copy.present
-                          : (claim.endDate ?? copy.present)}
+                          ? t(`${CLAIMS_PREFIX}.present`)
+                          : claim.endDate
+                            ? formatYearMonth(claim.endDate, i18n.language)
+                            : t(`${CLAIMS_PREFIX}.present`)}
                       </span>
                     ) : null}
                   </div>
@@ -838,7 +636,7 @@ export function ClaimsLedger({
                     disabled={busyClaimId === claim.id}
                     onClick={() => openEditDialog(claim)}
                   >
-                    {copy.edit}
+                    {t(`${CLAIMS_PREFIX}.edit`)}
                   </Button>
                   {claim.verificationStatus === "verified" ? (
                     <Button
@@ -847,10 +645,13 @@ export function ClaimsLedger({
                       variant="ghost"
                       disabled={busyClaimId === claim.id}
                       onClick={() =>
-                        runAction({ claimId: claim.id, action: "archive" })
+                        setConfirmAction({
+                          claimId: claim.id,
+                          action: "archive",
+                        })
                       }
                     >
-                      {copy.archive}
+                      {t(`${CLAIMS_PREFIX}.archive`)}
                     </Button>
                   ) : (
                     <Button
@@ -862,7 +663,7 @@ export function ClaimsLedger({
                         runAction({ claimId: claim.id, action: "confirm" })
                       }
                     >
-                      {copy.restore}
+                      {t(`${CLAIMS_PREFIX}.restore`)}
                     </Button>
                   )}
                 </CardFooter>
@@ -878,8 +679,10 @@ export function ClaimsLedger({
       >
         <DialogContent className="sm:max-w-lg">
           <DialogHeader>
-            <DialogTitle>{copy.editDialogTitle}</DialogTitle>
-            <DialogDescription>{copy.editDialogDesc}</DialogDescription>
+            <DialogTitle>{t(`${CLAIMS_PREFIX}.editDialogTitle`)}</DialogTitle>
+            <DialogDescription>
+              {t(`${CLAIMS_PREFIX}.editDialogDesc`)}
+            </DialogDescription>
           </DialogHeader>
 
           {editError ? (
@@ -893,7 +696,7 @@ export function ClaimsLedger({
             <FieldGroup>
               <Field>
                 <FieldLabel htmlFor="edit-claim-title">
-                  {copy.titleLabel}
+                  {t(`${CLAIMS_PREFIX}.titleLabel`)}
                 </FieldLabel>
                 <Input
                   id="edit-claim-title"
@@ -904,7 +707,7 @@ export function ClaimsLedger({
               </Field>
               <Field>
                 <FieldLabel htmlFor="edit-claim-org">
-                  {copy.orgLabel}
+                  {t(`${CLAIMS_PREFIX}.orgLabel`)}
                 </FieldLabel>
                 <Input
                   id="edit-claim-org"
@@ -915,30 +718,30 @@ export function ClaimsLedger({
               <div className="grid gap-4 sm:grid-cols-2">
                 <Field>
                   <FieldLabel htmlFor="edit-claim-start-date">
-                    {copy.startDateLabel}
+                    {t(`${CLAIMS_PREFIX}.startDateLabel`)}
                   </FieldLabel>
                   <Input
                     id="edit-claim-start-date"
                     value={editStartDate}
                     onChange={(event) => setEditStartDate(event.target.value)}
-                    placeholder={copy.startDatePlaceholder}
+                    placeholder={t(`${CLAIMS_PREFIX}.startDatePlaceholder`)}
                   />
                 </Field>
                 <Field>
                   <FieldLabel htmlFor="edit-claim-end-date">
-                    {copy.endDateLabel}
+                    {t(`${CLAIMS_PREFIX}.endDateLabel`)}
                   </FieldLabel>
                   <Input
                     id="edit-claim-end-date"
                     value={editEndDate}
                     onChange={(event) => setEditEndDate(event.target.value)}
-                    placeholder={copy.endDatePlaceholder}
+                    placeholder={t(`${CLAIMS_PREFIX}.endDatePlaceholder`)}
                   />
                 </Field>
               </div>
               <Field>
                 <FieldLabel htmlFor="edit-claim-desc">
-                  {copy.descLabel}
+                  {t(`${CLAIMS_PREFIX}.descLabel`)}
                 </FieldLabel>
                 <Textarea
                   id="edit-claim-desc"
@@ -950,7 +753,7 @@ export function ClaimsLedger({
               </Field>
               <Field>
                 <FieldLabel htmlFor="edit-claim-skills">
-                  {copy.skillsLabel}
+                  {t(`${CLAIMS_PREFIX}.skillsLabel`)}
                 </FieldLabel>
                 <Input
                   id="edit-claim-skills"
@@ -965,7 +768,7 @@ export function ClaimsLedger({
                 variant="outline"
                 onClick={() => handleEditDialogOpenChange(false)}
               >
-                {copy.cancel}
+                {t(`${CLAIMS_PREFIX}.cancel`)}
               </Button>
               <Button
                 type="submit"
@@ -975,7 +778,7 @@ export function ClaimsLedger({
                   busyClaimId === editingClaim?.id
                 }
               >
-                {copy.saveChanges}
+                {t(`${CLAIMS_PREFIX}.saveChanges`)}
               </Button>
             </DialogFooter>
           </form>
@@ -985,8 +788,10 @@ export function ClaimsLedger({
       <Dialog open={isAddClaimOpen} onOpenChange={handleAddDialogOpenChange}>
         <DialogContent className="sm:max-w-lg">
           <DialogHeader>
-            <DialogTitle>{copy.addDialogTitle}</DialogTitle>
-            <DialogDescription>{copy.addDialogDesc}</DialogDescription>
+            <DialogTitle>{t(`${CLAIMS_PREFIX}.addDialogTitle`)}</DialogTitle>
+            <DialogDescription>
+              {t(`${CLAIMS_PREFIX}.addDialogDesc`)}
+            </DialogDescription>
           </DialogHeader>
 
           {createError ? (
@@ -1001,7 +806,7 @@ export function ClaimsLedger({
               <div className="grid gap-4 sm:grid-cols-2">
                 <Field>
                   <FieldLabel htmlFor="claim-category-select">
-                    {copy.categoryLabel}
+                    {t(`${CLAIMS_PREFIX}.categoryLabel`)}
                   </FieldLabel>
                   <Select
                     items={categoryOptions}
@@ -1022,23 +827,28 @@ export function ClaimsLedger({
                       <SelectValue />
                     </SelectTrigger>
                     <SelectContent>
-                      {categoryOptions.map((category) => (
-                        <SelectItem key={category.value} value={category.value}>
-                          {category.label}
-                        </SelectItem>
-                      ))}
+                      <SelectGroup>
+                        {categoryOptions.map((category) => (
+                          <SelectItem
+                            key={category.value}
+                            value={category.value}
+                          >
+                            {category.label}
+                          </SelectItem>
+                        ))}
+                      </SelectGroup>
                     </SelectContent>
                   </Select>
                 </Field>
                 <Field>
                   <FieldLabel htmlFor="new-claim-org">
-                    {copy.orgLabel}
+                    {t(`${CLAIMS_PREFIX}.orgLabel`)}
                   </FieldLabel>
                   <Input
                     id="new-claim-org"
                     value={newOrg}
                     onChange={(event) => setNewOrg(event.target.value)}
-                    placeholder={copy.orgPlaceholder}
+                    placeholder={t(`${CLAIMS_PREFIX}.orgPlaceholder`)}
                   />
                 </Field>
               </div>
@@ -1046,25 +856,25 @@ export function ClaimsLedger({
               <div className="grid gap-4 sm:grid-cols-2">
                 <Field>
                   <FieldLabel htmlFor="new-claim-title">
-                    {copy.titleLabel}
+                    {t(`${CLAIMS_PREFIX}.titleLabel`)}
                   </FieldLabel>
                   <Input
                     id="new-claim-title"
                     value={newTitle}
                     onChange={(event) => setNewTitle(event.target.value)}
-                    placeholder={copy.titlePlaceholder}
+                    placeholder={t(`${CLAIMS_PREFIX}.titlePlaceholder`)}
                     required
                   />
                 </Field>
                 <Field>
                   <FieldLabel htmlFor="new-claim-location">
-                    {copy.locationLabel}
+                    {t(`${CLAIMS_PREFIX}.locationLabel`)}
                   </FieldLabel>
                   <Input
                     id="new-claim-location"
                     value={newLocation}
                     onChange={(event) => setNewLocation(event.target.value)}
-                    placeholder={copy.locationPlaceholder}
+                    placeholder={t(`${CLAIMS_PREFIX}.locationPlaceholder`)}
                   />
                 </Field>
               </div>
@@ -1072,51 +882,51 @@ export function ClaimsLedger({
               <div className="grid gap-4 sm:grid-cols-2">
                 <Field>
                   <FieldLabel htmlFor="new-claim-start-date">
-                    {copy.startDateLabel}
+                    {t(`${CLAIMS_PREFIX}.startDateLabel`)}
                   </FieldLabel>
                   <Input
                     id="new-claim-start-date"
                     value={newStartDate}
                     onChange={(event) => setNewStartDate(event.target.value)}
-                    placeholder={copy.startDatePlaceholder}
+                    placeholder={t(`${CLAIMS_PREFIX}.startDatePlaceholder`)}
                   />
                 </Field>
                 <Field>
                   <FieldLabel htmlFor="new-claim-end-date">
-                    {copy.endDateLabel}
+                    {t(`${CLAIMS_PREFIX}.endDateLabel`)}
                   </FieldLabel>
                   <Input
                     id="new-claim-end-date"
                     value={newEndDate}
                     onChange={(event) => setNewEndDate(event.target.value)}
-                    placeholder={copy.endDatePlaceholder}
+                    placeholder={t(`${CLAIMS_PREFIX}.endDatePlaceholder`)}
                   />
                 </Field>
               </div>
 
               <Field>
                 <FieldLabel htmlFor="new-claim-desc">
-                  {copy.detailsImpactLabel}
+                  {t(`${CLAIMS_PREFIX}.detailsImpactLabel`)}
                 </FieldLabel>
                 <Textarea
                   id="new-claim-desc"
                   rows={4}
                   value={newDescription}
                   onChange={(event) => setNewDescription(event.target.value)}
-                  placeholder={copy.detailsPlaceholder}
+                  placeholder={t(`${CLAIMS_PREFIX}.detailsPlaceholder`)}
                   required
                 />
               </Field>
 
               <Field>
                 <FieldLabel htmlFor="new-claim-skills">
-                  {copy.skillsLabel}
+                  {t(`${CLAIMS_PREFIX}.skillsLabel`)}
                 </FieldLabel>
                 <Input
                   id="new-claim-skills"
                   value={newSkills}
                   onChange={(event) => setNewSkills(event.target.value)}
-                  placeholder={copy.skillsPlaceholder}
+                  placeholder={t(`${CLAIMS_PREFIX}.skillsPlaceholder`)}
                 />
               </Field>
             </FieldGroup>
@@ -1127,13 +937,61 @@ export function ClaimsLedger({
                 variant="outline"
                 onClick={() => handleAddDialogOpenChange(false)}
               >
-                {copy.cancel}
+                {t(`${CLAIMS_PREFIX}.cancel`)}
               </Button>
               <Button type="submit" disabled={isCreating}>
-                {isCreating ? copy.adding : copy.saveExperience}
+                {isCreating && <Spinner data-icon="inline-start" />}
+                <span>
+                  {isCreating
+                    ? t(`${CLAIMS_PREFIX}.adding`)
+                    : t(`${CLAIMS_PREFIX}.saveExperience`)}
+                </span>
               </Button>
             </DialogFooter>
           </form>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog
+        open={confirmAction !== null}
+        onOpenChange={handleConfirmDialogOpenChange}
+      >
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>
+              {confirmAction?.action === "archive"
+                ? t(`${CLAIMS_PREFIX}.archiveConfirmTitle`)
+                : t(`${CLAIMS_PREFIX}.dismissConfirmTitle`)}
+            </DialogTitle>
+            <DialogDescription>
+              {confirmAction?.action === "archive"
+                ? t(`${CLAIMS_PREFIX}.archiveConfirmDesc`)
+                : t(`${CLAIMS_PREFIX}.dismissConfirmDesc`)}
+            </DialogDescription>
+          </DialogHeader>
+          <DialogFooter>
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => setConfirmAction(null)}
+            >
+              {t(`${CLAIMS_PREFIX}.cancel`)}
+            </Button>
+            <Button
+              type="button"
+              disabled={busyClaimId === confirmAction?.claimId}
+              onClick={() => void handleConfirmAction()}
+            >
+              {busyClaimId === confirmAction?.claimId && (
+                <Spinner data-icon="inline-start" />
+              )}
+              <span>
+                {confirmAction?.action === "archive"
+                  ? t(`${CLAIMS_PREFIX}.archive`)
+                  : t(`${CLAIMS_PREFIX}.dismiss`)}
+              </span>
+            </Button>
+          </DialogFooter>
         </DialogContent>
       </Dialog>
     </div>

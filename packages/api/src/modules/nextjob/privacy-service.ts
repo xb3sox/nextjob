@@ -8,23 +8,36 @@ import {
   careerPreference,
   careerProfile,
   careerRevision,
+  interviewSession,
+  interviewStory,
   jobApplication,
   matchEvaluation,
+  networkContact,
+  notificationState,
+  privacyConsent,
+  pushDevice,
+  referralRequest,
   reusableAnswer,
   savedJob,
   submissionReceiptTable,
   tailoredDocument,
 } from "@workspace/db/schema";
+import { HttpStatusCode } from "@workspace/shared/constants";
 import { logger } from "@workspace/shared/logger";
+import { HttpException } from "@workspace/shared/utils";
 
 import {
   computeSha256,
   createId,
+  deleteUserCaptureBudget,
   deleteUserStore,
+  getUserConsentStore,
   getUserStore,
 } from "./store";
 
-import type { UserCareerStore } from "./store";
+import type { ConsentRecord, UserCareerStore } from "./store";
+
+export type { ConsentRecord };
 
 export interface GdprExportBundle {
   exportMetadata: {
@@ -44,6 +57,11 @@ export interface GdprExportBundle {
   tailoredDocuments: UserCareerStore["tailoredDocuments"];
   applications: UserCareerStore["applications"];
   receipts: UserCareerStore["receipts"];
+  interviewStories: UserCareerStore["interviewStories"];
+  interviewSessions: UserCareerStore["interviewSessions"];
+  contacts: UserCareerStore["contacts"];
+  referrals: UserCareerStore["referrals"];
+  notificationState: UserCareerStore["notificationState"];
 }
 
 export interface ErasureResult {
@@ -54,15 +72,22 @@ export interface ErasureResult {
   dbRecordsRemoved?: boolean;
 }
 
-export interface ConsentRecord {
-  userId: string;
-  dataProcessingConsent: boolean;
-  aiAnalysisConsent: boolean;
-  autoApplyConsent: boolean;
-  updatedAt: string;
-}
-
-const userConsents = new Map<string, ConsentRecord>();
+/**
+ * Consent gate map (see `ConsentRecord` in ./store for what each flag gates):
+ * - `dataProcessingConsent` (default true, TOS basis) — lawful basis for
+ *   processing the candidate's career data.
+ * - `aiAnalysisConsent` (default true) — when false, `importCareerDocumentWithAi`
+ *   and `generateTailoredDocumentWithAi` skip the LLM entirely and use the
+ *   deterministic parser/refinement path.
+ * - `autoApplyConsent` (default false) — when false, `runAutopilotTick` in
+ *   bounded autopilot mode is skipped with `auto_apply_consent_required`.
+ *
+ * Consents are persisted to PostgreSQL (`privacy_consent` table) with the
+ * in-memory store as the synchronous gate and fallback when the database is
+ * unavailable (or in the in-memory dev mode without DATABASE_URL). The
+ * database copy is authoritative across restarts; memory wins per-process.
+ */
+const userConsents = getUserConsentStore();
 
 /**
  * GDPR Article 20 - Right to Data Portability
@@ -81,7 +106,11 @@ export const exportCandidateData = (userId: string): GdprExportBundle => {
     store.reusableAnswers.length +
     store.tailoredDocuments.length +
     store.applications.length +
-    store.receipts.length;
+    store.receipts.length +
+    store.interviewStories.length +
+    store.interviewSessions.length +
+    store.contacts.length +
+    store.referrals.length;
 
   const rawPayload = JSON.stringify({
     profile: store.profile,
@@ -93,6 +122,11 @@ export const exportCandidateData = (userId: string): GdprExportBundle => {
     tailoredDocuments: store.tailoredDocuments,
     applications: store.applications,
     receipts: store.receipts,
+    interviewStories: store.interviewStories,
+    interviewSessions: store.interviewSessions,
+    contacts: store.contacts,
+    referrals: store.referrals,
+    notificationState: store.notificationState,
   });
 
   const sha256Checksum = computeSha256(rawPayload);
@@ -115,6 +149,11 @@ export const exportCandidateData = (userId: string): GdprExportBundle => {
     tailoredDocuments: store.tailoredDocuments,
     applications: store.applications,
     receipts: store.receipts,
+    interviewStories: store.interviewStories,
+    interviewSessions: store.interviewSessions,
+    contacts: store.contacts,
+    referrals: store.referrals,
+    notificationState: store.notificationState,
   };
 };
 
@@ -129,9 +168,10 @@ export const eraseCandidateData = async (
   const erasedAt = new Date().toISOString();
   let dbRecordsRemoved = false;
 
-  // 1. Clear in-memory state
+  // 1. Clear in-memory state (including the userId-keyed capture budget)
   deleteUserStore(userId);
   userConsents.delete(userId);
+  deleteUserCaptureBudget(userId);
 
   // 2. Cascade delete from PostgreSQL atomically if connected
   if (process.env.DATABASE_URL) {
@@ -172,6 +212,25 @@ export const eraseCandidateData = async (
           .delete(approvalCheckpoint)
           .where(eq(approvalCheckpoint.userId, userId));
         await tx.delete(auditEvent).where(eq(auditEvent.userId, userId));
+        await tx
+          .delete(privacyConsent)
+          .where(eq(privacyConsent.userId, userId));
+        await tx
+          .delete(interviewStory)
+          .where(eq(interviewStory.userId, userId));
+        await tx
+          .delete(interviewSession)
+          .where(eq(interviewSession.userId, userId));
+        await tx
+          .delete(referralRequest)
+          .where(eq(referralRequest.userId, userId));
+        await tx
+          .delete(networkContact)
+          .where(eq(networkContact.userId, userId));
+        await tx.delete(pushDevice).where(eq(pushDevice.userId, userId));
+        await tx
+          .delete(notificationState)
+          .where(eq(notificationState.userId, userId));
       });
       dbRecordsRemoved = true;
     } catch (error) {
@@ -208,54 +267,203 @@ export const eraseCandidateData = async (
       "jobApplications",
       "approvalCheckpoints",
       "auditEvents",
+      "interviewStories",
+      "interviewSessions",
+      "networkContacts",
+      "referralRequests",
+      "pushDevices",
+      "notificationState",
     ],
     dbRecordsRemoved,
   };
 };
 
+const DEFAULT_CONSENT = (userId: string): ConsentRecord => ({
+  userId,
+  dataProcessingConsent: true,
+  aiAnalysisConsent: true,
+  autoApplyConsent: false,
+  updatedAt: new Date().toISOString(),
+});
+
 /**
- * Updates or queries candidate consent preferences for processing,
- * AI tailoring, and automated submissions.
+ * Fail-closed record used when the persisted consent state is UNKNOWN (the
+ * consent database read failed). Every feature gate denies rather than
+ * trusting permissive defaults: a GDPR revocation must never be silently
+ * re-enabled by a transient database outage.
  */
-export const updateCandidateConsent = (
+const UNKNOWN_CONSENT_FAIL_CLOSED = (userId: string): ConsentRecord => ({
+  userId,
+  dataProcessingConsent: false,
+  aiAnalysisConsent: false,
+  autoApplyConsent: false,
+  updatedAt: new Date().toISOString(),
+});
+
+const loadConsentFromDb = async (
+  userId: string,
+): Promise<ConsentRecord | null> => {
+  if (!process.env.DATABASE_URL) {
+    return null;
+  }
+  // No swallow-and-continue here: the caller must distinguish "no row"
+  // (defaults) from "database failed" (fail closed).
+  const { db } = await import("@workspace/db/server");
+  const rows = await db
+    .select()
+    .from(privacyConsent)
+    .where(eq(privacyConsent.userId, userId))
+    .limit(1);
+  const row = rows[0];
+  if (!row) {
+    return null;
+  }
+  return {
+    userId,
+    dataProcessingConsent: row.dataProcessingConsent,
+    aiAnalysisConsent: row.aiAnalysisConsent,
+    autoApplyConsent: row.autoApplyConsent,
+    updatedAt: row.updatedAt.toISOString(),
+  };
+};
+
+const saveConsentToDb = async (
+  record: ConsentRecord,
+  provided: {
+    dataProcessingConsent?: boolean;
+    aiAnalysisConsent?: boolean;
+    autoApplyConsent?: boolean;
+  },
+): Promise<boolean> => {
+  if (!process.env.DATABASE_URL) {
+    return true;
+  }
+  try {
+    const { db } = await import("@workspace/db/server");
+    const updatedAt = new Date(record.updatedAt);
+    await db
+      .insert(privacyConsent)
+      .values({
+        userId: record.userId,
+        dataProcessingConsent: record.dataProcessingConsent,
+        aiAnalysisConsent: record.aiAnalysisConsent,
+        autoApplyConsent: record.autoApplyConsent,
+        updatedAt,
+      })
+      .onConflictDoUpdate({
+        target: privacyConsent.userId,
+        // Field-level merge: concurrent updates touching different flags
+        // must not overwrite each other with stale whole-row snapshots.
+        set: {
+          ...(provided.dataProcessingConsent !== undefined && {
+            dataProcessingConsent: provided.dataProcessingConsent,
+          }),
+          ...(provided.aiAnalysisConsent !== undefined && {
+            aiAnalysisConsent: provided.aiAnalysisConsent,
+          }),
+          ...(provided.autoApplyConsent !== undefined && {
+            autoApplyConsent: provided.autoApplyConsent,
+          }),
+          updatedAt,
+        },
+      });
+    return true;
+  } catch (error) {
+    logger.error("Consent database write failed", {
+      userId: record.userId,
+      error,
+    });
+    return false;
+  }
+};
+
+/**
+ * Updates candidate consent preferences for processing, AI tailoring, and
+ * automated submissions. Writes through to PostgreSQL and fails closed with
+ * 503 when the durable write cannot be persisted (compliance data must not
+ * silently stay memory-only).
+ */
+export const updateCandidateConsent = async (
   userId: string,
   consents: {
     dataProcessingConsent?: boolean;
     aiAnalysisConsent?: boolean;
     autoApplyConsent?: boolean;
   },
-): ConsentRecord => {
-  const existing = userConsents.get(userId) ?? {
-    userId,
-    dataProcessingConsent: true,
-    aiAnalysisConsent: true,
-    autoApplyConsent: false,
-    updatedAt: new Date().toISOString(),
-  };
+): Promise<ConsentRecord> => {
+  // Ensure the DB-backed record is loaded once; then read the cache
+  // synchronously so a concurrent update that landed meanwhile is merged,
+  // not lost.
+  await getCandidateConsent(userId);
+  const cached = userConsents.get(userId) ?? DEFAULT_CONSENT(userId);
 
   const updated: ConsentRecord = {
     userId,
     dataProcessingConsent:
-      consents.dataProcessingConsent ?? existing.dataProcessingConsent,
-    aiAnalysisConsent: consents.aiAnalysisConsent ?? existing.aiAnalysisConsent,
-    autoApplyConsent: consents.autoApplyConsent ?? existing.autoApplyConsent,
+      consents.dataProcessingConsent ?? cached.dataProcessingConsent,
+    aiAnalysisConsent: consents.aiAnalysisConsent ?? cached.aiAnalysisConsent,
+    autoApplyConsent: consents.autoApplyConsent ?? cached.autoApplyConsent,
     updatedAt: new Date().toISOString(),
   };
 
   userConsents.set(userId, updated);
+  const persisted = await saveConsentToDb(updated, consents);
+  if (!persisted && process.env.DATABASE_URL) {
+    throw new HttpException(HttpStatusCode.SERVICE_UNAVAILABLE, {
+      code: "error.persistenceUnavailable",
+      message:
+        "Your consent change could not be saved durably. Please try again in a moment.",
+    });
+  }
   return updated;
 };
 
-export const getCandidateConsent = (userId: string): ConsentRecord => {
+/**
+ * Returns the candidate's effective consent record: the in-memory cache when
+ * present, otherwise the persisted PostgreSQL copy, otherwise defaults. When
+ * the persisted state exists but cannot be read, this fails closed (all
+ * features denied) instead of falling back to permissive defaults.
+ */
+export const getCandidateConsent = async (
+  userId: string,
+): Promise<ConsentRecord> => {
   const existing = userConsents.get(userId);
-  if (!existing) {
-    return {
-      userId,
-      dataProcessingConsent: true,
-      aiAnalysisConsent: true,
-      autoApplyConsent: false,
-      updatedAt: new Date().toISOString(),
-    };
+  if (existing) {
+    return existing;
   }
-  return existing;
+  if (!process.env.DATABASE_URL) {
+    return DEFAULT_CONSENT(userId);
+  }
+  try {
+    const persisted = await loadConsentFromDb(userId);
+    if (persisted) {
+      userConsents.set(userId, persisted);
+      return persisted;
+    }
+    return DEFAULT_CONSENT(userId);
+  } catch (error) {
+    logger.error(
+      "Consent database read failed; failing closed (features denied)",
+      { userId, error },
+    );
+    return UNKNOWN_CONSENT_FAIL_CLOSED(userId);
+  }
+};
+
+/**
+ * GDPR Article 6 enforcement (§4 launch blocker): throws 403
+ * `error.consentRequired` when `dataProcessingConsent` is revoked. Fail
+ * closed — processing endpoints call this before touching candidate data.
+ */
+export const ensureDataProcessingConsent = async (
+  userId: string,
+): Promise<void> => {
+  const consent = await getCandidateConsent(userId);
+  if (!consent.dataProcessingConsent) {
+    throw new HttpException(HttpStatusCode.FORBIDDEN, {
+      code: "error.consentRequired",
+      message:
+        "Data processing consent is required for this action. Enable it in privacy settings.",
+    });
+  }
 };

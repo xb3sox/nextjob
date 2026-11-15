@@ -9,11 +9,18 @@ import type {
   careerEvidenceItemSchema,
   careerPreferencesSchema,
   careerRevisionItemSchema,
+  interviewSessionItemSchema,
+  interviewStoryItemSchema,
   jobWithFitSchema,
+  networkContactItemSchema,
+  notificationStateSchema,
+  pushDeviceItemSchema,
+  referralRequestItemSchema,
   reusableAnswerItemSchema,
   submissionReceiptSchema,
   tailoredDocumentItemSchema,
 } from "../../schema/nextjob";
+import type { PostingFlag } from "./posting-guard";
 import type * as z from "zod";
 
 export type CareerClaimItem = z.infer<typeof careerClaimItemSchema>;
@@ -25,6 +32,12 @@ export type JobWithFitItem = z.infer<typeof jobWithFitSchema>;
 export type TailoredDocumentItem = z.infer<typeof tailoredDocumentItemSchema>;
 export type ApplicationItem = z.infer<typeof applicationItemSchema>;
 export type SubmissionReceiptItem = z.infer<typeof submissionReceiptSchema>;
+export type InterviewStoryItem = z.infer<typeof interviewStoryItemSchema>;
+export type InterviewSessionItem = z.infer<typeof interviewSessionItemSchema>;
+export type NetworkContactItem = z.infer<typeof networkContactItemSchema>;
+export type ReferralRequestItem = z.infer<typeof referralRequestItemSchema>;
+export type PushDeviceItem = z.infer<typeof pushDeviceItemSchema>;
+export type NotificationState = z.infer<typeof notificationStateSchema>;
 
 export interface RawJobListing {
   id: string;
@@ -49,6 +62,12 @@ export interface RawJobListing {
   allowedCountries: string[];
   status: "active" | "expired";
   postedAt: string;
+  /**
+   * Posting-tampering / prompt-injection flags computed by the posting guard
+   * (`posting-guard.ts`). Undefined for listings that have not been inspected.
+   * Advisory only: flags inform the human reviewer, never block.
+   */
+  postingFlags?: PostingFlag[];
 }
 
 export interface UserCareerStore {
@@ -70,7 +89,51 @@ export interface UserCareerStore {
   tailoredDocuments: TailoredDocumentItem[];
   applications: ApplicationItem[];
   receipts: SubmissionReceiptItem[];
+  interviewStories: InterviewStoryItem[];
+  interviewSessions: InterviewSessionItem[];
+  contacts: NetworkContactItem[];
+  referrals: ReferralRequestItem[];
+  pushDevices: PushDeviceItem[];
+  notificationState: NotificationState;
+  /**
+   * Real pause flag for browser-extension automation. Toggling it must never
+   * rewrite `preferences.dailyApplicationCap`; the autofill bundle reports
+   * `automationPaused: this flag OR cap <= 0`.
+   */
+  automationPaused: boolean;
+  /**
+   * Set once `updateNotificationPreferences` mutates `notificationState` in
+   * memory so an overlapping hydration cannot revert the user's change.
+   */
+  notificationStateDirty?: boolean;
+  /**
+   * Set once `hydrateWorkspaceFromPostgres` has merged the persisted
+   * PostgreSQL state into this store (per process). `requireDurableSync` /
+   * sync must hydrate before their first write: a fresh (empty or seeded)
+   * store with an empty `savedJobIds` set would otherwise full-replace-wipe
+   * the persisted `saved_job` rows on its first durable sync.
+   */
+  postgresHydrated?: boolean;
 }
+
+/**
+ * Candidate consent record (GDPR). Consent gates:
+ * - `dataProcessingConsent`: lawful basis for processing career data (TOS).
+ * - `aiAnalysisConsent`: LLM-assisted CV import / tailoring refinement; when
+ *   false the AI provider falls back to the deterministic path.
+ * - `autoApplyConsent`: bounded autopilot prepare (`auto_apply` mode); when
+ *   false the autopilot tick is skipped.
+ */
+export interface ConsentRecord {
+  userId: string;
+  dataProcessingConsent: boolean;
+  aiAnalysisConsent: boolean;
+  autoApplyConsent: boolean;
+  updatedAt: string;
+}
+
+/** Maximum distinct job pages a single user may capture into the catalog. */
+export const MAX_CAPTURED_JOBS_PER_USER = 50;
 
 export const computeSha256 = (payload: string): string => {
   return createHash("sha256").update(payload).digest("hex");
@@ -258,6 +321,10 @@ const createInitialPublicJobListings = (): RawJobListing[] => [
 interface NextJobGlobalStore {
   userStores: Map<string, UserCareerStore>;
   globalJobCatalog: RawJobListing[];
+  /** Centralized per-user consent records (see `ConsentRecord`). */
+  userConsents: Map<string, ConsentRecord>;
+  /** Per-user capture budget counters for the extension capture flow. */
+  captureBudgets: Map<string, number>;
 }
 
 const globalForNextJob = globalThis as typeof globalThis & {
@@ -269,12 +336,47 @@ const getGlobalStoreState = (): NextJobGlobalStore => {
     globalForNextJob.__nextjobGlobalStore = {
       userStores: new Map<string, UserCareerStore>(),
       globalJobCatalog: createInitialPublicJobListings(),
+      userConsents: new Map<string, ConsentRecord>(),
+      captureBudgets: new Map<string, number>(),
     };
   }
   return globalForNextJob.__nextjobGlobalStore;
 };
 
-const createDefaultSeedForUser = (userId: string): UserCareerStore => {
+/**
+ * Centralized consent storage shared by the privacy service and the consent
+ * enforcement points (autopilot, AI provider).
+ */
+export const getUserConsentStore = (): Map<string, ConsentRecord> => {
+  return getGlobalStoreState().userConsents;
+};
+
+/**
+ * Consumes one unit of the per-user capture budget. Throws 429 when the user
+ * has already captured `MAX_CAPTURED_JOBS_PER_USER` distinct job pages.
+ */
+export const consumeCaptureBudget = (userId: string): void => {
+  const { captureBudgets } = getGlobalStoreState();
+  const used = captureBudgets.get(userId) ?? 0;
+  if (used >= MAX_CAPTURED_JOBS_PER_USER) {
+    throw new HttpException(HttpStatusCode.TOO_MANY_REQUESTS, {
+      code: "error.rateLimited",
+      message:
+        "Captured job limit reached. You can capture up to 50 jobs; please clean up your saved jobs or try again later.",
+    });
+  }
+  captureBudgets.set(userId, used + 1);
+};
+
+/**
+ * Clears the per-user capture budget counter (used by GDPR erasure so no
+ * userId-keyed residue survives a right-to-be-forgotten request).
+ */
+export const deleteUserCaptureBudget = (userId: string): void => {
+  getGlobalStoreState().captureBudgets.delete(userId);
+};
+
+const createSeedStoreForUser = (userId: string): UserCareerStore => {
   const profileId = `prof-${userId}`;
   const initialEvidenceId = `ev-seed-${userId}`;
   const now = new Date().toISOString();
@@ -544,7 +646,82 @@ const createDefaultSeedForUser = (userId: string): UserCareerStore => {
     tailoredDocuments: [],
     applications: [],
     receipts: [],
+    interviewStories: [],
+    interviewSessions: [],
+    contacts: [],
+    referrals: [],
+    pushDevices: [],
+    notificationState: createDefaultNotificationState(userId),
+    automationPaused: false,
   };
+};
+
+const createEmptyStoreForUser = (userId: string): UserCareerStore => {
+  return {
+    userId,
+    profile: {
+      id: `prof-${userId}`,
+      userId,
+      headline: "",
+      summary: "",
+      location: "",
+      yearsOfExperience: 0,
+    },
+    claims: [],
+    evidence: [],
+    revisions: [],
+    preferences: {
+      targetRoles: [],
+      locations: [],
+      workModes: [],
+      minSalary: null,
+      maxSalary: null,
+      currency: "USD",
+      seniorityLevels: [],
+      employmentTypes: [],
+      excludedCompanies: [],
+      excludedKeywords: [],
+      requireApprovalBeforeSubmit: true,
+      requireApprovalForProfileChanges: true,
+      workAuthorizationCountries: [],
+      requiresSponsorship: false,
+      automationMode: "review_first",
+      autoApplyMinMatchScore: 85,
+      dailyApplicationCap: 15,
+      autoApplyKeywords: [],
+    },
+    reusableAnswers: [],
+    savedJobIds: new Set<string>(),
+    tailoredDocuments: [],
+    applications: [],
+    receipts: [],
+    interviewStories: [],
+    interviewSessions: [],
+    contacts: [],
+    referrals: [],
+    pushDevices: [],
+    notificationState: createDefaultNotificationState(userId),
+    automationPaused: false,
+  };
+};
+
+const createDefaultNotificationState = (userId: string): NotificationState => ({
+  userId,
+  digestEnabled: true,
+  pushEnabled: true,
+  quietHoursStart: "22:00",
+  quietHoursEnd: "07:00",
+  lastDigestSentAt: null,
+});
+
+const isSeedDataEnabled = (): boolean => {
+  // P0 security fix: the seed store contains fabricated "verified" career
+  // claims (fictional employers, education, certifications). Tailoring uses
+  // verified claims directly and db persistence syncs them to Postgres, so
+  // seeding must never run in production — real users start with an empty
+  // profile until they import or verify their own facts. Dev/test keep the
+  // seeds (vitest sets NODE_ENV=test).
+  return process.env.NODE_ENV !== "production";
 };
 
 export const getUserStore = (userId: string): UserCareerStore => {
@@ -558,7 +735,9 @@ export const getUserStore = (userId: string): UserCareerStore => {
   const { userStores } = getGlobalStoreState();
   let store = userStores.get(userId);
   if (!store) {
-    store = createDefaultSeedForUser(userId);
+    store = isSeedDataEnabled()
+      ? createSeedStoreForUser(userId)
+      : createEmptyStoreForUser(userId);
     userStores.set(userId, store);
   }
   return store;
@@ -607,10 +786,21 @@ export const resetStoreForTesting = (): void => {
   const state = getGlobalStoreState();
   state.userStores.clear();
   state.globalJobCatalog = createInitialPublicJobListings();
+  state.userConsents.clear();
+  state.captureBudgets.clear();
 };
 
 export const deleteUserStore = (userId: string): boolean => {
   return getGlobalStoreState().userStores.delete(userId);
+};
+
+/**
+ * Enumerates every materialized user store. Used by server-to-server flows
+ * (e.g. inbound ATS webhooks) that carry no authenticated session but must
+ * resolve an application record conservatively before mutating it.
+ */
+export const listAllUserStores = (): UserCareerStore[] => {
+  return Array.from(getGlobalStoreState().userStores.values());
 };
 
 export const createId = (prefix: string): string => {

@@ -1,7 +1,10 @@
 import * as AvatarPrimitive from "@rn-primitives/avatar";
 import * as React from "react";
+import { View } from "react-native";
 
 import { cn } from "@workspace/ui";
+
+import { Text } from "./text";
 
 function Avatar({
   className,
@@ -44,4 +47,48 @@ function AvatarFallback({
     />
   );
 }
-export { Avatar, AvatarFallback, AvatarImage };
+function getInitials(name: string): string {
+  return (
+    name
+      .trim()
+      .split(/\s+/)
+      .slice(0, 2)
+      .map((word) => word.charAt(0).toUpperCase())
+      .join("") || "?"
+  );
+}
+
+function InitialsAvatar({
+  name,
+  className,
+  textClassName,
+}: {
+  name: string;
+  className?: string;
+  textClassName?: string;
+}) {
+  const initials = getInitials(name);
+
+  return (
+    <View
+      accessibilityLabel={name}
+      className={cn(
+        "bg-primary items-center justify-center rounded-xl",
+        className,
+      )}
+    >
+      <Text
+        className={cn(
+          "text-primary-foreground text-sm font-semibold",
+          textClassName,
+        )}
+        accessibilityElementsHidden
+        importantForAccessibility="no-hide-descendants"
+      >
+        {initials}
+      </Text>
+    </View>
+  );
+}
+
+export { Avatar, AvatarFallback, AvatarImage, InitialsAvatar };

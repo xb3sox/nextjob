@@ -3,10 +3,20 @@
  * https://ui.shadcn.com/docs/typeset.
  */
 
+/* Arabic locales: remap the sans and serif voices to IBM Plex Sans Arabic
+   (Source Serif 4 has no Arabic glyphs; Geist falls back to system Arabic).
+   Unlayered + higher specificity than the next/font variable classes, so it
+   applies without inline styles. The runtime font switcher (inline style on
+   <html>) still overrides it when a user picks a font explicitly. */
+html[lang="ar"] {
+  --font-sans: var(--font-arabic);
+  --font-serif: var(--font-arabic);
+}
+
 @layer components {
   .typeset {
     --typeset-font-body: var(--font-sans);
-    --typeset-font-heading: var(--font-sans);
+    --typeset-font-heading: var(--font-serif);
     --typeset-font-mono: var(--font-mono);
     --typeset-size: 1em;
     --typeset-leading: 1.75;
@@ -502,7 +512,7 @@
 @layer components {
   .typeset-prose {
     --typeset-font-body: var(--font-sans);
-    --typeset-font-heading: var(--font-sans);
+    --typeset-font-heading: var(--font-serif);
     --typeset-font-mono: var(--font-mono);
     --typeset-size: 1rem;
     --typeset-leading: 1.75;
@@ -544,5 +554,12 @@
     --typeset-size: 1em;
     --typeset-leading: 1.6;
     --typeset-flow: 1em;
+  }
+
+  /* Display voice: Source Serif 4 for marketing/editorial headings.
+     Falls back to Plex Arabic automatically for Arabic locales, where
+     the html element remaps --font-serif (see BaseLayout). */
+  .font-display {
+    font-family: var(--font-serif);
   }
 }

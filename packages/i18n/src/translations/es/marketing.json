@@ -1,81 +1,12 @@
 {
-  "banner": {
-    "title": "¿Listo para poner tu búsqueda de empleo en piloto automático?",
-    "subtitle": "Únete a miles de profesionales automatizando postulaciones laborales con precisión de diferencias visuales y cero alucinaciones.",
-    "trust": "25 postulaciones gratuitas • Sin tarjeta de crédito • Criptográficamente verificado"
-  },
-  "hero": {
-    "badge": "NextJob 2.0",
-    "preview": {
-      "title": "Motor Autónomo NextJob",
-      "status": "Autónomo Activo",
-      "cap": "Presupuesto Diario: 18 / 25",
-      "minMatch": "Coincidencia Mín: >= 85%",
-      "tabs": {
-        "feed": "Flujo de Postulación",
-        "diff": "Estudio de Diferencias",
-        "fit": "Ajuste de 5 Preguntas"
-      },
-      "ticker": {
-        "label": "Monitores ATS en Vivo",
-        "ashby": "Ashby Directo",
-        "greenhouse": "Greenhouse API",
-        "lever": "Lever Directo",
-        "workday": "Portal Workday"
-      },
-      "feed": {
-        "item1Title": "Staff Infrastructure Engineer",
-        "item1Company": "Stripe",
-        "item1Loc": "Remoto • $215k - $275k",
-        "item1Status": "Enviado • Recibo Confirmado",
-        "item1Diff": "14 viñetas alineadas • 0 alucinaciones",
-        "item2Title": "Senior Frontend Architect",
-        "item2Company": "Linear",
-        "item2Loc": "Remoto (US/EU) • $190k - $240k",
-        "item2Status": "Esperando Puerta de Aprobación",
-        "item2Diff": "+12 palabras verificadas • 2 citas",
-        "item2Approve": "Aprobar y Enviar",
-        "item2Inspect": "Inspeccionar Diferencias",
-        "item3Title": "Principal Systems Engineer",
-        "item3Company": "Vercel",
-        "item3Loc": "Remoto • $220k - $290k",
-        "item3Status": "42/42 campos mapeados",
-        "item3Diff": "Control Cero-Fabricación Aprobado"
-      },
-      "diff": {
-        "title": "Revisión de Diferencias — Senior Platform Engineer",
-        "company": "Stripe • Greenhouse ATS",
-        "source": "Fuente: Afirmación Verificada #104 (CloudScale)",
-        "confidence": "Confianza: 0.98",
-        "original": "Viñeta original del CV (genérica):",
-        "tailored": "Viñeta adaptada con evidencia (con citas):",
-        "stats": "+28 palabras adaptadas • 0 afirmaciones infundadas • 100% puntuación de verdad",
-        "badge": "Sellado Cero-Alucinación"
-      },
-      "fit": {
-        "title": "Motor de Ajuste de 5 Preguntas — OpenAI Platform Role",
-        "status": "94% Coincidencia • Elegible",
-        "q1": "1. Elegibilidad estricta y autorización: Autorizado US",
-        "q2": "2. Experiencia mínima: 7+ Años (Usuario: 8.5 años)",
-        "q3": "3. Pila obligatoria: Kubernetes, Go, Rust (100% Coincidencia)",
-        "q4": "4. Habilidades preferidas: ClickHouse, Kafka (Cubierto en #82)",
-        "q5": "5. Ubicación y remoto: 100% Remoto Permitido"
-      }
-    },
-    "trust": {
-      "guarantee": "Garantía de Cero Fabricación",
-      "platforms": "Ingesta Directa de ATS",
-      "safeguards": "Límites Acotados y Puertas de Aprobación"
-    }
-  },
   "home": {
     "seo": {
-      "title": "NextJob: Agente de IA para postulaciones automáticas con revisión visual de diferencias"
+      "title": "NextJob: asistente de búsqueda de empleo con IA y envíos verificables"
     }
   },
   "product": {
-    "title": "Un agente de IA que postula a empleos por ti.",
-    "description": "Deja de rellenar formularios interminables manualmente. NextJob monitoriza páginas de empleo, adapta tu currículum con diferencias palabra por palabra y postula sin inventar datos.",
+    "title": "El asistente de búsqueda de empleo con IA que puedes verificar.",
+    "description": "NextJob convierte tus logros verificados en postulaciones adaptadas. Revisa cada cambio, aprueba cada envío y guarda un recibo que puedes volver a verificar.",
     "mobile": {
       "ios": {
         "title": "App para iOS",
@@ -101,20 +32,34 @@
       }
     }
   },
-
-  "announcement": "NextJob 2.0: Agente profesional de IA con revisión visual y cero invenciones",
-  "shippedWith": "Impulsado por NextJob Intelligence Engine • Compatible con más de 30 plataformas ATS",
+  "hero": {
+    "kicker": "Construido sobre garantías verificables",
+    "headline": {
+      "lead": "El asistente de búsqueda de empleo con IA",
+      "accent": "que puedes verificar."
+    },
+    "note": "Nada se envía sin tu aprobación.",
+    "receipt": {
+      "title": "Recibo de envío",
+      "tag": "Ejemplo",
+      "removed": "Responsable de gestionar migraciones a AWS y mejorar la disponibilidad.",
+      "added": "Reduje las reversiones de despliegue un 38% al mover las migraciones de staging a AWS (de tus logros verificados).",
+      "traceVerify": "Cotejado con tus logros verificados",
+      "traceApprove": "Esperando tu aprobación",
+      "traceSubmit": "Tú envías",
+      "traceReceipt": "Confirmación guardada",
+      "statusDone": "hecho",
+      "payload": "Huella del documento",
+      "digest": "a3f9c2d1…7be10492"
+    }
+  },
   "cta": {
-    "question": "¿Listo para automatizar tus postulaciones?",
-    "button": "Empieza 25 envíos gratis",
+    "button": "Empieza gratis",
+    "pricing": "Ver precios",
     "buy": {
-      "question": "¿Listo para poner tu búsqueda en piloto automático?",
-      "description": "Importa tu CV una vez. Nuestro agente analiza ofertas, adapta tu currículum con diferencias línea por línea y postula solo con hechos verificados.",
-      "button": "Comenzar gratis",
-      "join": {
-        "description": "Experimenta automatización profesional diseñada para conseguir entrevistas, no envíos masivos sin control.",
-        "button": "Explorar empleos en vivo"
-      }
+      "question": "¿Listo para automatizar tus postulaciones?",
+      "description": "Importa tu CV una vez. NextJob lo adapta solo con tus logros verificados y envía únicamente lo que apruebas.",
+      "button": "Comenzar gratis"
     }
   },
   "editToReload": "Edita <code>{{file}}</code> y guarda para recargar.",
@@ -122,102 +67,109 @@
     "title": "¡Estamos trabajando en ello!",
     "description": "Actualmente {{feature}} no está disponible. Estamos trabajando en ello y estará disponible pronto."
   },
-
   "features": {
     "label": "Capacidades",
-    "title": "Velocidad autónoma con transparencia total",
-    "description": "El único agente profesional que combina postulación directa en ATS con revisión visual palabra por palabra.",
-    "feature": {
-      "core": {
-        "title": "Estudio visual de diferencias",
-        "description": "Inspecciona exactamente cada cambio en rojo y verde antes de aprobar tu currículum. Sin cambios ocultos."
+    "title": "Postula más rápido sin perder el control",
+    "description": "NextJob combina adaptación con IA y controles verificables, para que siempre sepas qué se envió y por qué.",
+    "items": {
+      "ledger": {
+        "title": "Registro profesional verificado",
+        "description": "Un perfil construido con logros que tú verificas, para que cada afirmación se pueda rastrear hasta su fuente."
       },
-      "ai": {
+      "tailoring": {
         "title": "Adaptación sin invenciones",
-        "description": "Adapta tu currículum únicamente con logros verificados de tu perfil y trazabilidad criptográfica."
+        "description": "Los currículums se adaptan solo con tus logros verificados; se bloquean empresas, fechas o habilidades inventadas antes de la revisión."
       },
-      "mobile": {
-        "title": "Monitorización directa de ATS",
-        "description": "Fuentes directas de Ashby, Greenhouse, Lever y Workday antes que los agregadores tradicionales."
+      "gates": {
+        "title": "Envíos con aprobación humana",
+        "description": "Nada se envía hasta que revisas y apruebas el contenido exacto de la postulación."
       },
-      "extension": {
-        "title": "Motor acotado con aprobación",
-        "description": "Define límites diarios y puntuación mínima de ajuste. Ejecuta en modo revisión o autónomo."
+      "receipts": {
+        "title": "Recibos y registro de auditoría",
+        "description": "Cada envío deja un recibo SHA-256 con un endpoint de verificación, para que puedas comprobarlo cuando quieras."
+      },
+      "fit": {
+        "title": "Ajuste laboral explicable",
+        "description": "Los resultados de coincidencia incluyen códigos de motivo que explican por qué un puesto encaja contigo, o por qué no."
+      },
+      "languages": {
+        "title": "Trilingüe, incluido árabe RTL",
+        "description": "La interfaz funciona en inglés, árabe y español, y los documentos exportados admiten árabe de derecha a izquierda."
       }
     }
   },
-
-  "testimonials": {
-    "label": "Principios",
-    "title": "Diseñado para confianza, privacidad y cero invenciones",
-    "description": "Por qué ingenieros y profesionales confían en el flujo respaldado por evidencia de NextJob.",
-    "rating": "{{rating}} en más de {{count}} flujos verificados",
-    "reviews": {
-      "jack": {
-        "name": "Amira K.",
-        "position": "Ingeniera Full-Stack Sénior",
-        "body": "NextJob detectó un conflicto de fechas entre dos CV anteriores al importarlos y me permitió resolverlo antes de adaptar nada."
+  "proof": {
+    "label": "Verificable por diseño",
+    "title": "Las garantías, y dónde comprobarlas",
+    "description": "Cada garantía corresponde a un mecanismo que ya existe en el producto, no a una promesa en una diapositiva.",
+    "inApp": "En la aplicación:",
+    "items": {
+      "fabrication": {
+        "title": "Adaptación sin invenciones",
+        "mechanism": "Cada afirmación adaptada se contrasta con los logros que tú verificaste; empresas, fechas o habilidades inventadas no pasan el filtro.",
+        "where": "Trayectoria · la revisión muestra el logro detrás de cada línea"
       },
-      "jill": {
-        "name": "David M.",
-        "position": "Arquitecto de Plataforma Staff",
-        "body": "El análisis de ajuste de 5 preguntas separa al instante los requisitos obligatorios de las habilidades deseables."
+      "receipts": {
+        "title": "Recibos de envío",
+        "mechanism": "Cada envío aprobado genera un recibo con el hash SHA-256 del contenido exacto, con un endpoint para volver a verificarlo.",
+        "where": "Postulaciones · Verificar recibo"
       },
-      "john": {
-        "name": "Tariq H.",
-        "position": "Ingeniero Frontend Principal",
-        "body": "La exportación instantánea a DOCX, PDF y JSON Resume con soporte completo en inglés y árabe me ahorró horas cada semana."
+      "gates": {
+        "title": "Puertas de aprobación humana",
+        "mechanism": "Los envíos recorren un flujo de 12 estados y nada sale de la aplicación hasta que apruebas el contenido exacto.",
+        "where": "Postulaciones · Cola de aprobación"
       },
-      "sarah": {
-        "name": "Elena R.",
-        "position": "Líder de Ingeniería de Producto",
-        "body": "Cada línea adaptada enlaza directamente con mis logros verificados. Nunca inventa empresas ni herramientas."
-      },
-      "mike": {
-        "name": "Marcus V.",
-        "position": "Ingeniero de Seguridad",
-        "body": "Las aprobaciones vinculadas al hash y el estado de envío incierto evitan postulaciones accidentales o duplicadas."
+      "rights": {
+        "title": "Tus datos, tus derechos",
+        "mechanism": "Exportación y borrado de tu espacio de trabajo en un clic, integrados como endpoints de GDPR y no como solicitud de soporte.",
+        "where": "Configuración · Privacidad y datos"
       }
     }
   },
-
   "faq": {
     "label": "Preguntas frecuentes",
     "title": "Preguntas frecuentes",
-    "description": "Descubre cómo NextJob protege tus datos profesionales, evita invenciones de IA y te mantiene al mando.",
+    "description": "Cómo NextJob protege tus datos, evita invenciones y te mantiene al mando.",
     "cta": "Contáctanos",
     "question": {
-      "whatDoesOurPlatformDo": {
+      "whatIsNextjob": {
         "question": "¿Qué hace NextJob?",
-        "answer": "NextJob mantiene un único perfil profesional verificado y lo reutiliza para descubrir empleos, evaluar tu ajuste, adaptar currículums con evidencia y registrar postulaciones."
+        "answer": "NextJob mantiene un único registro profesional verificado y lo reutiliza para descubrir empleos, evaluar tu ajuste, adaptar currículums con evidencia y registrar postulaciones. Funciona en la web, en el móvil y como extensión de navegador."
       },
-      "howWillThisBenefitMyBusiness": {
-        "question": "¿Cómo evita NextJob las invenciones de la IA?",
-        "answer": "Nuestro motor solo utiliza hechos marcados como verificados en tu registro y conserva exactamente tus empresas, instituciones y fechas."
+      "howNoFabrication": {
+        "question": "¿Cómo evita NextJob el contenido inventado en el currículum?",
+        "answer": "El motor de adaptación solo utiliza logros que tú marcaste como verificados (confianza 0.8 o superior), comprueba cada término del resultado contra ellos y conserva exactamente tus empresas, instituciones y fechas."
       },
-      "isMyDataSafe": {
-        "question": "¿Qué ocurre si un envío no tiene confirmación clara?",
-        "answer": "NextJob nunca marca un envío como confirmado sin evidencia. Los intentos inciertos pasan a revisión manual y bloquean reintentos automáticos."
+      "uncertainSubmissions": {
+        "question": "¿Qué ocurre cuando un envío no tiene confirmación?",
+        "answer": "NextJob nunca marca una postulación como confirmada sin evidencia de confirmación. Los intentos inciertos pasan a un estado de envío incierto que bloquea los reintentos automáticos."
       },
-      "whatKindOfIntegrationsAreAvailable": {
+      "importExport": {
         "question": "¿Qué formatos de importación y exportación admite?",
-        "answer": "Puedes importar PDF, DOCX, texto plano y JSON Resume, y exportar documentos adaptados en DOCX, PDF/HTML listo para imprimir y JSON Resume."
+        "answer": "Puedes importar PDF, DOCX, texto plano y JSON Resume, y exportar documentos adaptados a DOCX, PDF/HTML listo para imprimir y JSON Resume. Las exportaciones admiten diseños en árabe de derecha a izquierda."
       },
-      "howEasyIsItToOnboardMyTeam": {
+      "verifySubmissions": {
+        "question": "¿Puedo verificar exactamente qué se envió?",
+        "answer": "Sí. Cada envío aprobado genera un recibo con el hash SHA-256 del contenido exacto. Puedes volver a verificarlo en cualquier momento desde Postulaciones, con la acción de verificar recibo."
+      },
+      "conversationalUpdates": {
         "question": "¿Cómo funcionan las actualizaciones conversacionales?",
-        "answer": "Cuéntale un ascenso o nueva habilidad al asistente; genera una propuesta pendiente que solo modifica tu perfil cuando tú la apruebas."
+        "answer": "Cuéntale al asistente un ascenso o una habilidad nueva; crea una propuesta estructurada en revisión pendiente y tu registro oficial solo cambia cuando tú la apruebas."
       },
-      "whatTypesOfBusinessesCanUseThis": {
-        "question": "¿Admite diseño RTL en árabe además de inglés y español?",
-        "answer": "Sí. Tanto la aplicación web como los currículums exportados admiten diseños LTR y RTL completos."
+      "rtlSupport": {
+        "question": "¿Admite NextJob árabe y diseños RTL?",
+        "answer": "Sí. La interfaz está disponible en inglés, árabe y español, y tanto la aplicación web como los documentos exportados admiten árabe de derecha a izquierda."
       },
-      "canICustomizeThisToFitMyBusinessNeeds": {
-        "question": "¿Son privados y seguros mis datos profesionales?",
-        "answer": "Sí. Tu información profesional permanece aislada en tu espacio de trabajo y nunca se fabrica ni comparte sin tu aprobación."
+      "extensionAutofill": {
+        "question": "¿Dónde rellena formularios la extensión de navegador?",
+        "answer": "La extensión rellena automáticamente los formularios de Greenhouse, Lever, Workday y Ashby, y guarda las ofertas de LinkedIn e Indeed en tu espacio de trabajo."
+      },
+      "privacy": {
+        "question": "¿Son privados mis datos profesionales?",
+        "answer": "Sí. Tus datos profesionales permanecen privados en tu espacio de trabajo y nunca se comparten ni se envían sin tu aprobación. Puedes exportarlos o borrarlos tú mismo en cualquier momento desde Configuración."
       }
     }
   },
-
   "contact": {
     "label": "Contacto",
     "title": "Ponte en contacto con nosotros hoy para soporte",
@@ -244,7 +196,6 @@
       "body": "Nuevo envío del formulario de contacto"
     }
   },
-
   "blog": {
     "label": "Blog",
     "title": "Noticias y actualizaciones sobre la plataforma",
@@ -260,7 +211,6 @@
       "launch": "lanzamiento"
     }
   },
-
   "api": {
     "title": "Referencia de API",
     "description": "Crea integraciones con nuestra API"
@@ -273,22 +223,9 @@
     "title": "Hoja de ruta",
     "description": "Descubre lo que viene después"
   },
-
   "docs": {
     "title": "Documentación",
     "description": "Aprende a usar NextJob"
-  },
-  "ai": {
-    "description": "Usa el Asistente de Carrera NextJob para proponer actualizaciones estructuradas de tu perfil (ej. 'Fui ascendido a Gerente de Información'), evaluar tu ajuste laboral o preparar postulaciones personalizadas.",
-    "prompt": {
-      "history": "Fui ascendido a Information Manager en CloudScale",
-      "capitals": "Obtuve la certificación AWS Certified Solutions Architect",
-      "quantum": "Agregué habilidades de Kubernetes, Go y OpenTelemetry",
-      "realWorld": "Revisa mis empleos recomendados y aprobaciones pendientes"
-    },
-    "placeholder": "Cuéntale a NextJob sobre un ascenso, certificación o logro...",
-    "cta": "Proponer actualización",
-    "thinking": "Analizando actualización profesional..."
   },
   "setup": {
     "steps": {
@@ -339,30 +276,6 @@
     "description": "Un perfil. Cada oportunidad. Menos trabajo.",
     "link": "Explorar empleos"
   },
-  "waitlist": {
-    "label": "Lista de espera",
-    "description": "Únete al acceso anticipado de NextJob",
-    "title": "Recibe aviso cuando abramos acceso",
-    "subtitle": "Registra tu correo para recibir novedades del agente profesional NextJob",
-    "proof": "Más de <highlight>1,500+</highlight> profesionales ya se han unido.",
-    "submit": "Avísame",
-    "success": {
-      "title": "¡Estás en la lista!",
-      "description": "Te avisaremos cuando lancemos.",
-      "cta": "¡Nos vemos!"
-    }
-  },
-  "newsletter": {
-    "label": "Newsletter",
-    "title": "Mantente al día",
-    "subtitle": "Actualizaciones del producto, consejos de lanzamiento y consejos prácticos — directo a tu bandeja de entrada",
-    "submit": "Suscribirse",
-    "success": {
-      "title": "¡Estás suscrito!",
-      "description": "Gracias por unirte. Te mantendremos informado.",
-      "cta": "¡Listo!"
-    }
-  },
   "status": {
     "operational": "Todos los sistemas en funcionamiento",
     "degraded": "Sistemas degradados"
@@ -371,5 +284,9 @@
     "demo": {
       "banner": "Feature flag \"{{flag}}\" está activado"
     }
+  },
+  "ai": {
+    "placeholder": "Añade una novedad profesional o haz una pregunta…",
+    "cta": "Enviar mensaje"
   }
 }

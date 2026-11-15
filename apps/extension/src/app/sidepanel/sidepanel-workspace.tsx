@@ -11,8 +11,9 @@ import {
   CardHeader,
   CardTitle,
 } from "@workspace/ui-web/card";
-import { CircularProgress } from "@workspace/ui-web/circular-progress";
 import { Icons } from "@workspace/ui-web/icons";
+import { Separator } from "@workspace/ui-web/separator";
+import { Spinner } from "@workspace/ui-web/spinner";
 import { Switch } from "@workspace/ui-web/switch";
 import {
   Tabs,
@@ -22,6 +23,7 @@ import {
 } from "@workspace/ui-web/tabs";
 
 import { getApiBaseUrl } from "~/config/app";
+import { extensionFetch } from "~/lib/api/fetch";
 
 interface BundleProfile {
   firstName: string;
@@ -66,18 +68,18 @@ interface AutofillBundle {
   policyPreview: PolicyPreviewItem[];
 }
 
-const FALLBACK_JOB = {
-  title: "Senior Full-Stack Engineer",
-  company: "Greenhouse Partner Role",
-  ats: "Greenhouse ATS",
-  matchScore: 92,
-  matchingSkills: ["TypeScript", "Next.js", "PostgreSQL", "React", "AI Agents"],
-  gapSkills: ["Ruby on Rails"],
-  tailoredPitch:
-    "Full-stack engineer shipping verified TypeScript & Next.js systems with deterministic auditability and zero-fabrication guardrails.",
-  receiptDigest:
-    "sha256-e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
-};
+interface ApplicationItem {
+  id: string;
+  roleTitle: string;
+  company: string;
+  sourceUrl: string;
+  uiStatus: string;
+  uncertaintyReason: string | null;
+  updatedAt: string;
+  receipt: {
+    receiptHash: string;
+  } | null;
+}
 
 function formatPolicyBadge(action: string): string {
   switch (action) {
@@ -96,9 +98,8 @@ function formatPolicyBadge(action: string): string {
 
 async function loadAutofillBundle(): Promise<AutofillBundle | null> {
   try {
-    const response = await fetch(
-      `${getApiBaseUrl()}/api/nextjob/extension/autofill-bundle`,
-      { credentials: "include" },
+    const response = await extensionFetch(
+      "/api/nextjob/extension/autofill-bundle",
     );
     if (!response.ok) return null;
     return (await response.json()) as AutofillBundle;
@@ -107,12 +108,36 @@ async function loadAutofillBundle(): Promise<AutofillBundle | null> {
   }
 }
 
+async function loadApplications(): Promise<ApplicationItem[]> {
+  try {
+    const response = await extensionFetch("/api/nextjob/applications");
+    if (!response.ok) return [];
+    const data = (await response.json()) as {
+      applications?: ApplicationItem[];
+    };
+    return data.applications ?? [];
+  } catch {
+    return [];
+  }
+}
+
+const selectMatchApplication = (
+  applications: ApplicationItem[],
+): ApplicationItem | null =>
+  applications.find((item) => item.uiStatus === "Needs Approval") ??
+  applications.find((item) => item.uiStatus === "Ready") ??
+  null;
+
 export const SidepanelWorkspace = () => {
   const [autofilling, setAutofilling] = useState(false);
   const [autofilled, setAutofilled] = useState(false);
   const [isPaused, setIsPaused] = useState(false);
+  const [isPausePending, setIsPausePending] = useState(false);
+  const [pauseError, setPauseError] = useState<string | null>(null);
   const [tailoredPitchCopied, setTailoredPitchCopied] = useState(false);
   const [bundle, setBundle] = useState<AutofillBundle | null>(null);
+  const [matchApplication, setMatchApplication] =
+    useState<ApplicationItem | null>(null);
   const [syncState, setSyncState] = useState<"loading" | "live" | "offline">(
     "loading",
   );
@@ -127,6 +152,8 @@ export const SidepanelWorkspace = () => {
     setBundle(payload);
     setIsPaused(payload.automationPaused);
     setSyncState("live");
+    const applications = await loadApplications();
+    setMatchApplication(selectMatchApplication(applications));
   };
 
   useEffect(() => {
@@ -142,10 +169,42 @@ export const SidepanelWorkspace = () => {
       setSyncState("live");
       return null;
     });
+    void loadApplications().then((applications) => {
+      if (cancelled) return null;
+      setMatchApplication(selectMatchApplication(applications));
+      return null;
+    });
     return () => {
       cancelled = true;
     };
   }, []);
+
+  const handleTogglePause = async (checked: boolean) => {
+    const previous = isPaused;
+    setIsPausePending(true);
+    setPauseError(null);
+    try {
+      const response = await extensionFetch("/api/nextjob/extension/pause", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ paused: checked }),
+      });
+      if (!response.ok) {
+        setIsPaused(previous);
+        setPauseError(
+          `Failed to ${checked ? "pause" : "resume"} autofill (status ${response.status}).`,
+        );
+        return;
+      }
+      // Only reflect the new state once the server has confirmed it.
+      setIsPaused(checked);
+    } catch {
+      setIsPaused(previous);
+      setPauseError("Network error while updating autofill pause state.");
+    } finally {
+      setIsPausePending(false);
+    }
+  };
 
   const handleAutofill = async () => {
     if (isPaused) return;
@@ -171,17 +230,13 @@ export const SidepanelWorkspace = () => {
     }
   };
 
-  const pitchText = bundle?.profile.summary || FALLBACK_JOB.tailoredPitch;
+  const pitchText = bundle?.profile.summary || "";
 
   const handleCopyPitch = () => {
     void navigator.clipboard.writeText(pitchText);
     setTailoredPitchCopied(true);
     setTimeout(() => setTailoredPitchCopied(false), 2000);
   };
-
-  const headlineCompany = bundle?.profile.currentCompany
-    ? `Graph synced • ${bundle.profile.currentCompany}`
-    : `${FALLBACK_JOB.company} • Remote`;
 
   return (
     <div className="text-foreground flex h-full w-full flex-col gap-3.5 font-sans text-sm">
@@ -203,10 +258,14 @@ export const SidepanelWorkspace = () => {
         <div className="flex shrink-0 items-center gap-1.5">
           <Badge
             variant="outline"
-            className="gap-1 border-emerald-500/25 bg-emerald-500/10 px-1.5 py-0.5 text-[10px] text-emerald-700 dark:text-emerald-300"
+            className="border-success/25 bg-success/10 text-success gap-1 px-1.5 py-0.5 text-[10px]"
           >
-            <span className="size-1.5 rounded-full bg-emerald-500" />
-            {syncState === "live" ? "Live Sync" : FALLBACK_JOB.ats}
+            <span className="bg-success size-1.5 rounded-full" />
+            {syncState === "live"
+              ? "Live Sync"
+              : syncState === "loading"
+                ? "Syncing"
+                : "Offline"}
           </Badge>
           <Button
             type="button"
@@ -218,49 +277,44 @@ export const SidepanelWorkspace = () => {
             }}
             aria-label="Refresh autofill bundle"
           >
-            <Icons.Undo2 className="size-3.5" />
+            <Icons.Undo2 />
           </Button>
         </div>
       </div>
 
       {/* Match Header Card */}
-      <Card className="bg-surface-pastel-mint border-surface-pastel-mint-border rounded-xl border shadow-none">
-        <CardHeader className="p-3.5 pb-2">
-          <div className="flex items-start justify-between gap-3">
-            <div className="min-w-0">
-              <CardTitle className="truncate text-sm font-semibold">
-                {bundle?.profile.currentTitle || FALLBACK_JOB.title}
-              </CardTitle>
-              <CardDescription className="text-muted-foreground mt-0.5 truncate text-xs">
-                {headlineCompany}
-              </CardDescription>
+      {matchApplication ? (
+        <Card className="bg-surface-pastel-mint border-surface-pastel-mint-border rounded-xl border shadow-none">
+          <CardHeader className="p-3.5 pb-2">
+            <div className="flex items-start justify-between gap-3">
+              <div className="min-w-0">
+                <CardTitle className="truncate text-sm font-semibold">
+                  {matchApplication.roleTitle}
+                </CardTitle>
+                <CardDescription className="text-muted-foreground mt-0.5 truncate text-xs">
+                  {matchApplication.company}
+                </CardDescription>
+              </div>
+              <div className="flex shrink-0 flex-col items-end">
+                <Badge variant="secondary" className="text-[10px] font-medium">
+                  {matchApplication.uiStatus}
+                </Badge>
+              </div>
             </div>
-            <div className="flex shrink-0 flex-col items-end">
-              <CircularProgress
-                value={FALLBACK_JOB.matchScore}
-                size={42}
-                strokeWidth={2.5}
-                labelClassName="text-[11px] font-semibold tabular-nums"
-              />
-            </div>
-          </div>
-        </CardHeader>
-        <CardContent className="flex flex-wrap gap-1 px-3.5 pt-0 pb-3.5">
-          {FALLBACK_JOB.matchingSkills.map((skill) => (
-            <span
-              key={skill}
-              className="bg-background/80 dark:bg-card/80 text-foreground inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-[10px] font-medium"
-            >
-              <Icons.Check className="size-2.5 text-emerald-600 dark:text-emerald-400" />
-              {skill}
-            </span>
-          ))}
-        </CardContent>
-      </Card>
+          </CardHeader>
+          {matchApplication.uncertaintyReason ? (
+            <CardContent className="px-3.5 pt-0 pb-3.5">
+              <p className="text-muted-foreground text-xs leading-relaxed">
+                {matchApplication.uncertaintyReason}
+              </p>
+            </CardContent>
+          ) : null}
+        </Card>
+      ) : null}
 
       {/* Pause Switch + Human Gate */}
-      <div className="border-border/60 bg-card flex items-center justify-between rounded-xl border p-2.5">
-        <div className="min-w-0 space-y-0.5 pe-2">
+      <div className="border-border/60 bg-card flex items-center justify-between gap-2 rounded-xl border p-2.5">
+        <div className="flex min-w-0 flex-col gap-0.5 pe-2">
           <label
             htmlFor="pause-autofill-toggle"
             className="text-foreground block cursor-pointer text-xs font-medium"
@@ -274,9 +328,21 @@ export const SidepanelWorkspace = () => {
         <Switch
           id="pause-autofill-toggle"
           checked={isPaused}
-          onCheckedChange={setIsPaused}
+          disabled={isPausePending}
+          onCheckedChange={(checked) => {
+            void handleTogglePause(checked);
+          }}
         />
       </div>
+      {pauseError ? (
+        <p
+          role="status"
+          aria-live="polite"
+          className="text-destructive -mt-1 px-2.5 text-[11px]"
+        >
+          {pauseError}
+        </p>
+      ) : null}
 
       <Button
         onClick={handleAutofill}
@@ -288,18 +354,21 @@ export const SidepanelWorkspace = () => {
           "Autofill Paused"
         ) : autofilling ? (
           <>
-            <Icons.Loader2 className="me-1.5 size-3.5 animate-spin" />
-            Scanning & Autofilling...
+            <Spinner data-icon="inline-start" />
+            <span>Scanning & Autofilling...</span>
           </>
         ) : autofilled ? (
           <>
-            <Icons.CheckCircle2 className="me-1.5 size-3.5 text-emerald-500" />
-            Filled • Inspect Form Before Submitting
+            <Icons.CheckCircle2
+              data-icon="inline-start"
+              className="text-success"
+            />
+            <span>Filled • Inspect Form Before Submitting</span>
           </>
         ) : (
           <>
-            <Icons.Sparkles className="me-1.5 size-3.5" />
-            Autofill Verified Fields
+            <Icons.Sparkles data-icon="inline-start" />
+            <span>Autofill Verified Fields</span>
           </>
         )}
       </Button>
@@ -318,9 +387,9 @@ export const SidepanelWorkspace = () => {
           </TabsTrigger>
         </TabsList>
 
-        <TabsContent value="fields" className="mt-2.5 space-y-2">
+        <TabsContent value="fields" className="mt-2.5 flex flex-col gap-2">
           {bundle?.policyPreview && bundle.policyPreview.length > 0 ? (
-            <div className="space-y-1.5">
+            <div className="flex flex-col gap-1.5">
               {bundle.policyPreview.map((item) => (
                 <div
                   key={item.field.key}
@@ -337,7 +406,7 @@ export const SidepanelWorkspace = () => {
             </div>
           ) : (
             <Alert>
-              <Icons.Info className="size-4" />
+              <Icons.Info />
               <AlertDescription className="text-xs">
                 Sign in to NextJob web app to sync live verified profile fields
                 and ATS safety policies.
@@ -346,41 +415,47 @@ export const SidepanelWorkspace = () => {
           )}
         </TabsContent>
 
-        <TabsContent value="answers" className="mt-2.5 space-y-2.5">
-          <div className="space-y-1.5">
-            <div className="flex items-center justify-between">
-              <span className="text-muted-foreground text-xs font-medium">
-                Verified Pitch Summary
-              </span>
-              <button
-                type="button"
-                onClick={handleCopyPitch}
-                className="text-muted-foreground hover:text-foreground inline-flex cursor-pointer items-center gap-1 text-[11px]"
-              >
-                {tailoredPitchCopied ? (
-                  <>
-                    <Icons.Check className="size-3 text-emerald-500" />
-                    Copied
-                  </>
-                ) : (
-                  <>
-                    <Icons.Copy className="size-3" />
-                    Copy
-                  </>
-                )}
-              </button>
+        <TabsContent value="answers" className="mt-2.5 flex flex-col gap-2.5">
+          {pitchText ? (
+            <div className="flex flex-col gap-1.5">
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-muted-foreground text-xs font-medium">
+                  Verified Pitch Summary
+                </span>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="xs"
+                  onClick={handleCopyPitch}
+                >
+                  {tailoredPitchCopied ? (
+                    <>
+                      <Icons.Check
+                        data-icon="inline-start"
+                        className="text-emerald-500"
+                      />
+                      <span>Copied</span>
+                    </>
+                  ) : (
+                    <>
+                      <Icons.Copy data-icon="inline-start" />
+                      <span>Copy</span>
+                    </>
+                  )}
+                </Button>
+              </div>
+              <div className="border-border/60 bg-muted/30 rounded-lg border p-2.5 text-xs leading-relaxed">
+                {pitchText}
+              </div>
             </div>
-            <div className="border-border/60 bg-muted/30 rounded-lg border p-2.5 text-xs leading-relaxed">
-              {pitchText}
-            </div>
-          </div>
+          ) : null}
 
           {bundle?.reusableAnswers && bundle.reusableAnswers.length > 0 ? (
-            <div className="space-y-1.5">
+            <div className="flex flex-col gap-1.5">
               {bundle.reusableAnswers.slice(0, 4).map((ans) => (
                 <div
                   key={ans.id}
-                  className="bg-card space-y-0.5 rounded-lg border p-2.5 text-xs"
+                  className="bg-card flex flex-col gap-0.5 rounded-lg border p-2.5 text-xs"
                 >
                   <div className="text-muted-foreground text-[10px] font-semibold uppercase">
                     {ans.questionCategory}
@@ -395,35 +470,48 @@ export const SidepanelWorkspace = () => {
           ) : null}
         </TabsContent>
 
-        <TabsContent value="receipts" className="mt-2.5 space-y-2.5">
-          <div className="bg-card space-y-2 rounded-xl border p-3 text-xs">
-            <div className="flex items-center justify-between">
-              <span className="font-medium">Queue Mode</span>
-              <Badge variant="outline" className="text-[10px]">
-                {bundle?.automationMode === "auto_apply"
-                  ? "Assisted Queue (Approval Required)"
-                  : "Review First"}
-              </Badge>
-            </div>
-            <div className="flex items-center justify-between">
-              <span className="text-muted-foreground">Human Gate</span>
-              <span className="font-medium text-emerald-600 dark:text-emerald-400">
-                Always Enforced
-              </span>
-            </div>
-            <div className="text-muted-foreground bg-muted/40 truncate rounded p-1.5 font-mono text-[10px]">
-              {FALLBACK_JOB.receiptDigest}
-            </div>
-            <a
-              href={`${getApiBaseUrl()}/dashboard/applications`}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="text-primary inline-flex items-center gap-1 text-xs font-medium hover:underline"
-            >
-              Open Applications & Receipts
-              <Icons.ArrowUpRight className="size-3.5" />
-            </a>
-          </div>
+        <TabsContent value="receipts" className="mt-2.5 flex flex-col gap-2.5">
+          <Card className="rounded-xl shadow-none">
+            <CardContent className="flex flex-col gap-2.5 p-3 text-xs">
+              <div className="flex items-center justify-between gap-2">
+                <span className="font-medium">Queue Mode</span>
+                <Badge variant="outline" className="text-[10px]">
+                  {bundle?.automationMode === "auto_apply"
+                    ? "Assisted Queue (Approval Required)"
+                    : "Review First"}
+                </Badge>
+              </div>
+              <Separator />
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-muted-foreground">Human Gate</span>
+                <span className="text-success font-medium">
+                  Always Enforced
+                </span>
+              </div>
+              {matchApplication?.receipt?.receiptHash ? (
+                <div className="text-muted-foreground bg-muted/40 truncate rounded p-1.5 font-mono text-[10px]">
+                  {matchApplication.receipt.receiptHash}
+                </div>
+              ) : null}
+              <Button
+                size="sm"
+                variant="outline"
+                className="w-full"
+                nativeButton={false}
+                render={
+                  <a
+                    href={`${getApiBaseUrl()}/dashboard/applications`}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    aria-label="Open Applications & Receipts"
+                  />
+                }
+              >
+                <span>Open Applications & Receipts</span>
+                <Icons.ArrowUpRight data-icon="inline-end" />
+              </Button>
+            </CardContent>
+          </Card>
         </TabsContent>
       </Tabs>
     </div>

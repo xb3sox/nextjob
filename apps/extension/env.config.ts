@@ -5,13 +5,20 @@ import { preset as analytics } from "@workspace/analytics-extension/env";
 import { envConfig } from "@workspace/shared/constants";
 import { ThemeColor, ThemeMode } from "@workspace/ui";
 
+const isWxtPrepare =
+  typeof process !== "undefined" &&
+  process.argv.includes("prepare") &&
+  process.argv.some((arg) => /(?:^|[\\/])wxt(?:\.[cm]?js)?$/i.test(arg));
+
 export default defineEnv({
   ...envConfig,
   extends: [analytics],
   clientPrefix: "VITE_",
   client: {
-    VITE_PRODUCT_NAME: z.string(),
-    VITE_SITE_URL: z.url(),
+    // dev defaults so postinstall/wxt prepare works without env files; production builds
+    // enforce real values at runtime in src/config/app.ts (PROD throw)
+    VITE_PRODUCT_NAME: z.string().default("NextJob"),
+    VITE_SITE_URL: z.url().default("http://localhost:3000"),
     VITE_PUBLIC_API_URL: z.url().optional(),
     VITE_DEFAULT_LOCALE: z.string().optional().default("en"),
     VITE_THEME_MODE: z.enum(ThemeMode).optional().default(ThemeMode.SYSTEM),
@@ -36,7 +43,19 @@ export default defineEnv({
     VITE_SENTRY_ENVIRONMENT: import.meta.env.VITE_SENTRY_ENVIRONMENT,
   },
   skip:
-    (!!import.meta.env.SKIP_ENV_VALIDATION &&
-      ["1", "true"].includes(import.meta.env.SKIP_ENV_VALIDATION)) ||
-    ["postinstall", "lint"].includes(import.meta.env.npm_lifecycle_event),
+    isWxtPrepare ||
+    (!!(
+      import.meta.env.SKIP_ENV_VALIDATION || process.env.SKIP_ENV_VALIDATION
+    ) &&
+      ["1", "true"].includes(
+        import.meta.env.SKIP_ENV_VALIDATION ||
+          process.env.SKIP_ENV_VALIDATION ||
+          "",
+      )) ||
+    ["postinstall", "lint"].includes(
+      // jiti/vite's import.meta.env mock may be empty string; fall back with ||
+      import.meta.env.npm_lifecycle_event ||
+        process.env.npm_lifecycle_event ||
+        "",
+    ),
 });

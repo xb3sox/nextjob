@@ -16,6 +16,7 @@ import { SubscriptionsList } from "~/modules/billing/settings/subscriptions/list
 export const generateMetadata = getMetadata({
   title: "billing",
   description: "billing:settings.information.description",
+  path: pathsConfig.dashboard.user.settings.billing,
 });
 
 export default async function BillingPage() {

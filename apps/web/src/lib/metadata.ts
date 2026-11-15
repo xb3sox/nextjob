@@ -1,4 +1,4 @@
-import { isKey } from "@workspace/i18n";
+import { config, getPathname, isKey } from "@workspace/i18n";
 
 import { appConfig } from "~/config/app";
 import { getTranslation } from "~/lib/i18n";
@@ -26,6 +26,8 @@ interface SeoProps {
   readonly image?: string;
   readonly url?: string;
   readonly canonical?: string;
+  /** Unprefixed route path (e.g. "/pricing"); emits canonical + hreflang alternates for every locale. */
+  readonly path?: string;
   readonly type?: OpenGraphType;
   readonly images?: {
     url: string;
@@ -65,6 +67,7 @@ export const getMetadata =
       description = "marketing:product.description",
       url,
       canonical,
+      path,
       images = [DEFAULT_IMAGE],
       type = "website",
     } = {} as SeoProps,
@@ -77,6 +80,7 @@ export const getMetadata =
     const { t, i18n } = await getTranslation({
       locale: (await params)?.locale,
     });
+    const locale = (await params)?.locale ?? appConfig.locale;
 
     const common = {
       ...(title && {
@@ -86,6 +90,28 @@ export const getMetadata =
         ? (t(description) as string)
         : description,
     };
+
+    // hreflang alternates: default locale is served at "/", others at "/{locale}/..."
+    // (mirrors the sitemap entry mapping).
+    const alternates: Metadata["alternates"] = path
+      ? {
+          canonical:
+            canonical ??
+            `${appConfig.url}${getPathname({ path, locale, defaultLocale: appConfig.locale })}`,
+          languages: Object.fromEntries(
+            config.locales.map((alternateLocale) => [
+              alternateLocale,
+              `${appConfig.url}${getPathname({
+                path,
+                locale: alternateLocale,
+                defaultLocale: appConfig.locale,
+              })}`,
+            ]),
+          ),
+        }
+      : canonical
+        ? { canonical }
+        : undefined;
 
     return {
       metadataBase: resolveMetadataBase(appConfig.url),
@@ -97,11 +123,7 @@ export const getMetadata =
         type,
         images,
       },
-      ...(canonical && {
-        alternates: {
-          canonical,
-        },
-      }),
+      ...(alternates && { alternates }),
       twitter: {
         card: "summary_large_image" as const,
         images,

@@ -55,7 +55,9 @@
   "jobs": "Empleos",
   "myCareer": "Mi carrera",
   "applications": "Solicitudes",
-  "ai": "Copiloto de carrera",
+  "interviewPrep": "Preparación de entrevistas",
+  "networking": "Networking",
+  "ai": "Carrera",
   "settings": "Ajustes",
   "billing": "Facturación",
   "support": "Soporte",
@@ -222,7 +224,8 @@
       "stone": "Piedra",
       "green": "Verde",
       "blue": "Azul",
-      "violet": "Violeta"
+      "violet": "Violeta",
+      "ink": "Tinta"
     },
     "mode": {
       "label": "Modo",
@@ -267,5 +270,7 @@
       "type": "Solo se aceptan archivos {{types}}."
     }
   },
-  "goBackHome": "Volver al inicio"
+  "goBackHome": "Volver al inicio",
+  "interview": "Preparación de entrevistas",
+  "network": "Red de contactos"
 }
