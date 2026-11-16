@@ -61,7 +61,7 @@ export const Hero = async () => {
   return (
     <Section
       id="hero"
-      className="items-start! py-16! sm:max-w-6xl! sm:py-20! md:py-24!"
+      className="items-start! overflow-x-clip py-16! sm:max-w-6xl! sm:py-20! md:py-24!"
     >
       <div className="grid w-full grid-cols-1 items-center gap-14 md:grid-cols-[1.15fr_0.85fr] md:gap-12 lg:gap-16">
         {/* Editorial copy column */}
