@@ -299,6 +299,10 @@
           "submittedConfirmed": "Enviadas y confirmadas",
           "interviewOutcome": "Entrevista y resultado"
         }
+      },
+      "charts": {
+        "pipelineTitle": "Flujo",
+        "pipelineAria": "Distribución de postulaciones por grupo de etapa"
       }
     },
     "career": {
@@ -497,6 +501,13 @@
         "claims": "Historial",
         "import": "Importar",
         "preferences": "Preferencias"
+      },
+      "charts": {
+        "claimsTitle": "Mezcla del registro",
+        "claimsDescription": "Logros por estado de verificación.",
+        "claimsAria": "Logros por estado de verificación y completitud del perfil",
+        "claimsEmpty": "Aún no hay logros.",
+        "completeness": "Perfil {{value}}% completo"
       }
     },
     "onboarding": {
@@ -700,6 +711,14 @@
         "answersHeading": "Respuestas registradas",
         "noAnswers": "No se registraron respuestas en esta sesión.",
         "inProgress": "En curso"
+      },
+      "charts": {
+        "rubricTitle": "Promedio de rúbrica",
+        "rubricDescription": "Puntuaciones medias de tus simulacros.",
+        "rubricAria": "Puntuaciones medias de simulacros en un gráfico de radar",
+        "axisStar": "Completitud STAR",
+        "axisSpecificity": "Especificidad",
+        "axisStructure": "Estructura"
       }
     },
     "network": {

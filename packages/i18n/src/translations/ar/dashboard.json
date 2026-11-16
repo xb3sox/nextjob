@@ -299,6 +299,10 @@
           "submittedConfirmed": "المقدمة والمؤكدة",
           "interviewOutcome": "المقابلات والنتائج"
         }
+      },
+      "charts": {
+        "pipelineTitle": "المسار",
+        "pipelineAria": "توزيع التقديمات حسب مجموعة المرحلة"
       }
     },
     "career": {
@@ -497,6 +501,13 @@
         "claims": "السجل المهني",
         "import": "الاستيراد",
         "preferences": "التفضيلات"
+      },
+      "charts": {
+        "claimsTitle": "تركيب السجل",
+        "claimsDescription": "البيانات حسب حالة التحقق.",
+        "claimsAria": "البيانات حسب حالة التحقق واكتمال الملف",
+        "claimsEmpty": "لا توجد بيانات بعد.",
+        "completeness": "الملف مكتمل {{value}}%"
       }
     },
     "onboarding": {
@@ -706,6 +717,14 @@
         "answersHeading": "الإجابات المسجّلة",
         "noAnswers": "لم تُسجَّل أي إجابات في هذه الجلسة.",
         "inProgress": "قيد التقدم"
+      },
+      "charts": {
+        "rubricTitle": "متوسط المعايير",
+        "rubricDescription": "متوسط درجات جلسات التدريب.",
+        "rubricAria": "متوسط درجات المحاكاة في مخطط راداري",
+        "axisStar": "اكتمال STAR",
+        "axisSpecificity": "الخصوصية",
+        "axisStructure": "البنية"
       }
     },
     "network": {

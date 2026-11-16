@@ -67,6 +67,7 @@ import {
 } from "~/modules/common/layout/dashboard/header";
 import { TurboLink } from "~/modules/common/turbo-link";
 
+import { PipelineChart, type PipelineDatum } from "./charts/pipeline-chart";
 import { ReceiptEmpty } from "./receipt-empty";
 import { RemindersStrip } from "./reminders-strip";
 import { getSafeExternalUrl } from "./safe-url";
@@ -246,6 +247,24 @@ export const ApplicationsWorkspace = ({
   const [isExporting, setIsExporting] = useState(false);
   const [receiptVerification, setReceiptVerification] =
     useState<ReceiptVerificationResult | null>(null);
+
+  const pipelineData: PipelineDatum[] = useMemo(
+    () =>
+      PIPELINE_STATUS_GROUPS.flatMap((group) =>
+        group.id === "all"
+          ? []
+          : [
+              {
+                id: group.id,
+                label: t(`nextjob.applications.workspace.groups.${group.id}`),
+                count: applications.filter((a) =>
+                  group.statuses.includes(a.uiStatus),
+                ).length,
+              },
+            ],
+      ),
+    [applications, t],
+  );
 
   const refreshApplications = async () => {
     const res = await fetch("/api/nextjob/applications", { cache: "no-store" });
@@ -787,6 +806,8 @@ export const ApplicationsWorkspace = ({
           </AlertDescription>
         </Alert>
       )}
+
+      {applications.length > 0 ? <PipelineChart data={pipelineData} /> : null}
 
       {applications.length === 0 ? (
         <Empty className="py-16">

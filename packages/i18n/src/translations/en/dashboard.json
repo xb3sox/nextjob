@@ -299,6 +299,10 @@
           "submittedConfirmed": "Submitted & Confirmed",
           "interviewOutcome": "Interview & Outcome"
         }
+      },
+      "charts": {
+        "pipelineTitle": "Pipeline",
+        "pipelineAria": "Application pipeline distribution by stage group"
       }
     },
     "career": {
@@ -497,6 +501,13 @@
         "claims": "Claims",
         "import": "Import",
         "preferences": "Preferences"
+      },
+      "charts": {
+        "claimsTitle": "Ledger mix",
+        "claimsDescription": "Claims by verification status.",
+        "claimsAria": "Claims by verification status and profile completeness",
+        "claimsEmpty": "No claims yet.",
+        "completeness": "{{value}}% profile complete"
       }
     },
     "onboarding": {
@@ -700,6 +711,14 @@
         "answersHeading": "Recorded answers",
         "noAnswers": "No answers were recorded in this session.",
         "inProgress": "In progress"
+      },
+      "charts": {
+        "rubricTitle": "Rubric average",
+        "rubricDescription": "Mean rubric scores across your mock sessions.",
+        "rubricAria": "Average mock-interview rubric scores as a radar chart",
+        "axisStar": "STAR completeness",
+        "axisSpecificity": "Specificity",
+        "axisStructure": "Structure"
       }
     },
     "network": {

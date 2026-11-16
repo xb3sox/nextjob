@@ -20,6 +20,7 @@ import {
 import { CareerImportPanel } from "./career/career-import-panel";
 import { ClaimsLedger } from "./career/claims-ledger";
 import { WorkPreferencesForm } from "./career/work-preferences-form";
+import { ClaimsChart } from "./charts/claims-chart";
 
 import type {
   CareerClaimItem,
@@ -316,6 +317,30 @@ export function MyCareerWorkspace({ initialData }: MyCareerWorkspaceProps) {
               setErrorMessage(message);
             }}
             onRefresh={refreshWorkspace}
+          />
+
+          <ClaimsChart
+            counts={{
+              verified: data.claims.filter(
+                (c) => c.verificationStatus === "verified",
+              ).length,
+              pending_review: data.claims.filter(
+                (c) => c.verificationStatus === "pending_review",
+              ).length,
+              unverified: data.claims.filter(
+                (c) => c.verificationStatus === "unverified",
+              ).length,
+              disputed: data.claims.filter(
+                (c) => c.verificationStatus === "disputed",
+              ).length,
+              rejected: data.claims.filter(
+                (c) => c.verificationStatus === "rejected",
+              ).length,
+              archived: data.claims.filter(
+                (c) => c.verificationStatus === "archived",
+              ).length,
+            }}
+            completeness={data.profile.completenessScore}
           />
 
           <ClaimsLedger
