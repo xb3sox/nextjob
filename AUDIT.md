@@ -34,23 +34,23 @@
 
 ## 2. Prioritized Action Plan
 
-| Priority | Area                          | Action Items                                                                                                                                                                                                   | Status   |
-| :------- | :---------------------------- | :------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | :------- |
-| **P0**   | **Data Integrity**            | Persist career, tailoring, and application mutations to Postgres via `syncUserWorkspaceWithPostgres`.                                                                                                          | Resolved |
-| **P0**   | **Approval vs Submission**    | Split `Needs Approval` (**Approve & Open** -> `Ready`) from `Ready` (**Confirm Submitted** -> `Confirmed`) and block unapproved/unsubmitted transitions.                                                       | Resolved |
-| **P0**   | **Extension Gateway**         | Support dynamic API URL configuration in `apps/extension` for non-local environments.                                                                                                                          | Resolved |
-| **P1**   | **RTL & i18n Polish**         | Use logical spacing (`ps-*`, `pe-*`, `text-start`, `rtl:space-x-reverse`) and `en`/`ar`/`es` localization across core web workspaces and UI primitives.                                                        | Resolved |
-| **P1**   | **Dead Code Cleanup**         | Remove orphaned dashboard prototypes, unused career subcomponents, and unused UI primitives.                                                                                                                   | Resolved |
-| **P1**   | **Docs Alignment**            | Sync `README.md`, `PROGRESS.md`, `TASKS.md`, `DECISIONS.md`, `AUDIT.md`, and `TURBOSTARTER_INTEGRATION.md` with the 3-workspace flow and current routes.                                                       | Resolved |
-| **P2**   | **Optimistic UI & Splitting** | Add optimistic TanStack Query mutations and `next/dynamic` lazy-loading for heavy dialogs where needed.                                                                                                        | Open     |
-| **P0**   | **AI Rate Limiting**          | Per-user sliding-window rate limiter on `/career/import-ai`, `/tailoring/generate-ai`, `/career/conversational` (`packages/api/src/rate-limit.ts`).                                                            | Resolved |
-| **P0**   | **Job Capture**               | `POST /jobs/capture` + extension "Save to NextJob" button on ATS/LinkedIn/Indeed pages (fingerprint dedupe, posting-injection guard).                                                                          | Resolved |
-| **P0**   | **Bounded Autopilot**         | `POST /autopilot/tick` prepare engine (respects automation mode, daily cap, quota, exclusions; never submits) + extension background alarm every 4h.                                                           | Resolved |
-| **P0**   | **Webhook State Wiring**      | `processAtsWebhookEvent` now resolves applications (explicit ID or hint match), maps interview/rejection events, appends `ats_webhook` events; never Confirmed.                                                | Resolved |
-| **P0**   | **Connector Coverage**        | Ashby, LinkedIn, Indeed connectors over `base-connector.ts` factory; 6-platform popup dry-run harness; popup pause wired to API; sidepanel uses live data.                                                     | Resolved |
-| **P0**   | **Half-built UI Wiring**      | Receipt-verify button, preferences reset, privacy export/consent card (settings), keyword-gap card (Fit sheet), 3-metric document scores card (diff viewer), mobile mock fallbacks removed.                    | Resolved |
-| **P0**   | **Honest Scoring**            | `GET /tailoring/scores` returns keyword match %, best-practices score, parse check (JSON Resume round-trip); never labeled "ATS score".                                                                        | Resolved |
-| **P0**   | **Posting Integrity Guard**   | `posting-guard.ts` (ported from MIT ai-job-search `posting_guard.py`): hidden-HTML, invisible-Unicode, instruction-injection, mixed-script, hidden-URL flags on capture + sync; hardening lines in AI prompts. | Resolved |
+| Priority | Area                          | Action Items                                                                                                                                                                                                   | Status                                   |
+| :------- | :---------------------------- | :------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | :--------------------------------------- |
+| **P0**   | **Data Integrity**            | Persist career, tailoring, and application mutations to Postgres via `syncUserWorkspaceWithPostgres`.                                                                                                          | Resolved                                 |
+| **P0**   | **Approval vs Submission**    | Split `Needs Approval` (**Approve & Open** -> `Ready`) from `Ready` (**Confirm Submitted** -> `Confirmed`) and block unapproved/unsubmitted transitions.                                                       | Resolved                                 |
+| **P0**   | **Extension Gateway**         | Support dynamic API URL configuration in `apps/extension` for non-local environments.                                                                                                                          | Resolved                                 |
+| **P1**   | **RTL & i18n Polish**         | Use logical spacing (`ps-*`, `pe-*`, `text-start`, `rtl:space-x-reverse`) and `en`/`ar`/`es` localization across core web workspaces and UI primitives.                                                        | Resolved                                 |
+| **P1**   | **Dead Code Cleanup**         | Remove orphaned dashboard prototypes, unused career subcomponents, and unused UI primitives.                                                                                                                   | Resolved                                 |
+| **P1**   | **Docs Alignment**            | Sync `README.md`, `PROGRESS.md`, `TASKS.md`, `DECISIONS.md`, `AUDIT.md`, and `TURBOSTARTER_INTEGRATION.md` with the 3-workspace flow and current routes.                                                       | Resolved                                 |
+| **P2**   | **Optimistic UI & Splitting** | Add optimistic TanStack Query mutations and `next/dynamic` lazy-loading for heavy dialogs where needed.                                                                                                        | Resolved (Nov 2026 — see PROGRESS.md §9) |
+| **P0**   | **AI Rate Limiting**          | Per-user sliding-window rate limiter on `/career/import-ai`, `/tailoring/generate-ai`, `/career/conversational` (`packages/api/src/rate-limit.ts`).                                                            | Resolved                                 |
+| **P0**   | **Job Capture**               | `POST /jobs/capture` + extension "Save to NextJob" button on ATS/LinkedIn/Indeed pages (fingerprint dedupe, posting-injection guard).                                                                          | Resolved                                 |
+| **P0**   | **Bounded Autopilot**         | `POST /autopilot/tick` prepare engine (respects automation mode, daily cap, quota, exclusions; never submits) + extension background alarm every 4h.                                                           | Resolved                                 |
+| **P0**   | **Webhook State Wiring**      | `processAtsWebhookEvent` now resolves applications (explicit ID or hint match), maps interview/rejection events, appends `ats_webhook` events; never Confirmed.                                                | Resolved                                 |
+| **P0**   | **Connector Coverage**        | Ashby, LinkedIn, Indeed connectors over `base-connector.ts` factory; 6-platform popup dry-run harness; popup pause wired to API; sidepanel uses live data.                                                     | Resolved                                 |
+| **P0**   | **Half-built UI Wiring**      | Receipt-verify button, preferences reset, privacy export/consent card (settings), keyword-gap card (Fit sheet), 3-metric document scores card (diff viewer), mobile mock fallbacks removed.                    | Resolved                                 |
+| **P0**   | **Honest Scoring**            | `GET /tailoring/scores` returns keyword match %, best-practices score, parse check (JSON Resume round-trip); never labeled "ATS score".                                                                        | Resolved                                 |
+| **P0**   | **Posting Integrity Guard**   | `posting-guard.ts` (ported from MIT ai-job-search `posting_guard.py`): hidden-HTML, invisible-Unicode, instruction-injection, mixed-script, hidden-URL flags on capture + sync; hardening lines in AI prompts. | Resolved                                 |
 
 ---
 
@@ -71,10 +71,10 @@
 6. Cloud/headless apply engine (Tsenta-style, $19–99/mo tier) — deferred decision; anti-bot + ToS exposure.
 7. Salary comp analysis from saved postings + AI negotiation coach.
 8. Follow-up automation (stage reminders, 5–7-day heuristics, localized templates).
-9. Pipeline analytics (response time, ghost rate, stage conversion — kanban data already exists).
+9. ~~Pipeline analytics (response time, ghost rate, stage conversion — kanban data already exists)~~ → SHIPPED Nov 2026 (`GET /applications/analytics` + PipelineAnalyticsCard, deterministic store metrics).
 10. AI-use disclosure toggle on exports (extends VisualDiffViewer provenance).
 11. Visa-sponsorship employer filters (eligibility engine already scores sponsorship).
-12. Guest onboarding: paste job → tailored output pre-signup, ≤3 steps, value <1 min.
+12. ~~Guest onboarding: paste job → tailored output pre-signup, ≤3 steps, value <1 min~~ → SHIPPED Nov 2026 (`/preview` page + `POST /guest/preview`: deterministic, in-memory only, verbatim bullets, IP rate-limited).
 
 ### OSS adoption notes (evaluate before building)
 
