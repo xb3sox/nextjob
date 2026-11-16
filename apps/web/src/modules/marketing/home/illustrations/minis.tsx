@@ -8,7 +8,7 @@ import { Icons } from "@workspace/ui-web/icons";
  */
 
 const BRASS =
-  "text-secondary dark:text-primary border-secondary/30 dark:border-primary/30 bg-secondary/15 dark:bg-primary/15";
+  "text-brass dark:text-brass-bright border-brass/30 dark:border-brass-bright/30 bg-brass/15 dark:bg-brass-bright/15";
 
 interface LedgerMiniProps {
   head: string;
@@ -107,7 +107,7 @@ export const TailorMini = ({ segments, stamp }: TailorMiniProps) => (
             key={segment.text}
             className={cn(
               "mx-0.5 rounded-sm border-b px-1 py-px font-mono text-[11px]",
-              "border-secondary dark:border-primary text-secondary dark:text-primary bg-secondary/15 dark:bg-primary/15",
+              "border-brass dark:border-brass-bright text-brass dark:text-brass-bright bg-brass/15 dark:bg-brass-bright/15",
             )}
           >
             {segment.text}
@@ -137,50 +137,52 @@ export const FitMini = ({ score, chips }: FitMiniProps) => {
 
   return (
     <div aria-hidden className="mt-4 grid justify-items-center">
-      <svg viewBox="0 0 180 104" fill="none" className="w-[180px]">
-        <path
-          d="M 14 96 A 76 76 0 0 1 166 96"
-          stroke="var(--color-border)"
-          strokeWidth="8"
-          strokeLinecap="round"
-        />
-        <path
-          d={`M 14 96 A 76 76 0 0 1 ${needleX.toFixed(1)} ${needleY.toFixed(1)}`}
-          stroke="var(--color-secondary)"
-          className="dark:stroke-primary"
-          strokeWidth="8"
-          strokeLinecap="round"
-        />
-        <circle
-          cx={needleX.toFixed(1)}
-          cy={needleY.toFixed(1)}
-          r="6"
-          fill="var(--color-card)"
-          stroke="var(--color-secondary)"
-          className="dark:stroke-primary"
-          strokeWidth="1.5"
-        />
-        <text
-          x="90"
-          y="88"
-          textAnchor="middle"
-          fill="var(--color-foreground)"
-          fontFamily="var(--font-sans)"
-          fontSize="26"
-          fontWeight="600"
-        >
-          {score}
-        </text>
-        <text
-          x="14"
-          y="30"
-          fill="var(--color-muted-foreground)"
-          fontFamily="var(--font-mono)"
-          fontSize="8"
-        >
-          /100
-        </text>
-      </svg>
+      <div dir="ltr">
+        <svg viewBox="0 0 180 104" fill="none" className="w-[180px]">
+          <path
+            d="M 14 96 A 76 76 0 0 1 166 96"
+            stroke="var(--color-border)"
+            strokeWidth="8"
+            strokeLinecap="round"
+          />
+          <path
+            d={`M 14 96 A 76 76 0 0 1 ${needleX.toFixed(1)} ${needleY.toFixed(1)}`}
+            stroke="var(--color-brass)"
+            className="dark:stroke-brass-bright"
+            strokeWidth="8"
+            strokeLinecap="round"
+          />
+          <circle
+            cx={needleX.toFixed(1)}
+            cy={needleY.toFixed(1)}
+            r="6"
+            fill="var(--color-card)"
+            stroke="var(--color-brass)"
+            className="dark:stroke-brass-bright"
+            strokeWidth="1.5"
+          />
+          <text
+            x="90"
+            y="88"
+            textAnchor="middle"
+            fill="var(--color-foreground)"
+            fontFamily="var(--font-sans)"
+            fontSize="26"
+            fontWeight="600"
+          >
+            {score}
+          </text>
+          <text
+            x="14"
+            y="30"
+            fill="var(--color-muted-foreground)"
+            fontFamily="var(--font-mono)"
+            fontSize="8"
+          >
+            /100
+          </text>
+        </svg>
+      </div>
       <div className="mt-2.5 flex flex-wrap justify-center gap-2">
         {chips.map((chip) => (
           <span
@@ -189,7 +191,7 @@ export const FitMini = ({ score, chips }: FitMiniProps) => {
               "bg-background rounded-full border px-2.5 py-0.5 font-mono text-[10.5px]",
               chip.tone === "plus"
                 ? "border-success/40 text-success"
-                : "border-secondary/35 dark:border-primary/35 text-secondary dark:text-primary",
+                : "border-brass/35 dark:border-brass-bright/35 text-brass dark:text-brass-bright",
             )}
           >
             {chip.text}
@@ -248,7 +250,7 @@ export const LanguagesMini = ({ langs, note }: LanguagesMiniProps) => (
       strokeWidth="1.8"
       strokeLinecap="round"
       strokeLinejoin="round"
-      className="text-secondary dark:text-primary size-4"
+      className="text-brass dark:text-brass-bright size-4"
     >
       <path d="M8 3 4 7l4 4" />
       <path d="M4 7h16" />

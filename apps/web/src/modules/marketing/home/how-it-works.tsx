@@ -44,7 +44,7 @@ export const HowItWorks = async () => {
     <section id="how-it-works" className="bg-foreground text-background">
       <div className="mx-auto flex flex-col items-start gap-12 px-6 py-24 sm:container md:py-32">
         <BlurFade inView className="max-w-2xl">
-          <p className="text-secondary dark:text-primary flex items-center gap-2.5 font-mono text-xs tracking-[0.02em]">
+          <p className="text-brass dark:text-brass-bright flex items-center gap-2.5 font-mono text-xs tracking-[0.02em]">
             <span aria-hidden className="h-px w-7 bg-current opacity-70" />
             {t("howItWorks.kicker")}
           </p>
@@ -74,7 +74,7 @@ export const HowItWorks = async () => {
                 className={cn(
                   "relative z-10 grid size-[42px] place-items-center rounded-full border-[1.5px] text-[15px] font-bold",
                   index === lastIndex
-                    ? "border-secondary dark:border-primary bg-secondary/20 text-secondary dark:border-primary dark:text-primary"
+                    ? "border-brass dark:border-brass-bright bg-brass/20 text-brass dark:border-brass-bright dark:text-brass-bright"
                     : "border-background/30 text-background/80",
                 )}
               >

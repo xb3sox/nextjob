@@ -73,7 +73,7 @@ The palette is built on restrained, high-contrast neutrals tinted subtly toward 
 ## Typography
 
 - **Sans (`Geist`)**: Used for all UI controls, data tables, metrics, navigation, and body copy.
-- **Editorial Display (`Source Serif 4`)**: Used for document titles, CV headings, and editorial section intros.
+- **Editorial Display (`Source Serif 4`)**: Reserved for document titles and CV headings. Marketing and app chrome are all-sans (Geist) by decision (Nov 2026): the serif no longer appears on marketing surfaces.
 - **Monospace (`Geist Mono`)**: Used for SHA-256 hashes, submission receipt codes, dates, and tabular numbers.
 - **Arabic Typography**: Full native directionality (`dir="rtl"`) with natural line heights and aligned text flows.
 

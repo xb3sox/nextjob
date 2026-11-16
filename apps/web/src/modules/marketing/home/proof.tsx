@@ -67,7 +67,7 @@ export const Proof = async () => {
               key={key}
               className="grid grid-cols-1 items-baseline gap-2 border-b border-dashed py-6 md:grid-cols-[64px_240px_1fr_220px] md:gap-6"
             >
-              <span className="text-secondary dark:text-primary hidden font-mono text-xs md:block">
+              <span className="text-brass dark:text-brass-bright hidden font-mono text-xs md:block">
                 {String(index + 1).padStart(2, "0")}
               </span>
               <h3 className="text-[15px] font-semibold">
@@ -95,7 +95,7 @@ export const Proof = async () => {
                 {t(stat.label)}
               </span>
               <span className="flex flex-wrap items-baseline gap-x-2 gap-y-1">
-                <span className="text-2xl leading-none font-semibold tracking-tight whitespace-nowrap tabular-nums sm:text-[28px]">
+                <span className="font-mono text-2xl leading-none font-semibold tracking-tight whitespace-nowrap tabular-nums sm:text-[28px]">
                   {t(stat.value)}
                 </span>
                 <span className="text-muted-foreground font-sans text-xs font-normal">

@@ -270,7 +270,7 @@
     }
   },
   "faq": {
-    "label": "FAQ",
+    "label": "\"label\": \"Entry 06: Questions\"",
     "title": "Frequently asked questions",
     "description": "How NextJob protects your data, prevents fabrication, and keeps you in control.",
     "cta": "Contact us",
@@ -417,7 +417,7 @@
   "finalCta": {
     "title": "Ready when your record is.",
     "description": "Import your resume once. NextJob tailors it from your verified claims and only submits what you approve.",
-    "note": "Nothing goes out without your approval."
+    "note": "Every submission leaves a receipt you can re-verify."
   },
   "buyCta": {
     "title": "NextJob",

@@ -35,7 +35,7 @@ export const Header = ({
 }) => {
   const { t } = useTranslation("common");
   return (
-    <header className="bg-background/80 sticky inset-0 top-(--banner-height,0px) z-40 w-full py-3 backdrop-blur-sm">
+    <header className="bg-background border-border/60 sticky inset-0 top-(--banner-height,0px) z-40 w-full border-b py-3">
       <div className="flex items-center justify-between px-6 pe-4 sm:container">
         <TurboLink
           href={pathsConfig.index}

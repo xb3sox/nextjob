@@ -16,7 +16,7 @@ export const RadialGlow = ({ className, intensity = 18 }: RadialGlowProps) => (
     aria-hidden
     className={cn("pointer-events-none absolute inset-0", className)}
     style={{
-      background: `radial-gradient(closest-side, color-mix(in oklab, var(--color-secondary) ${intensity}%, transparent), transparent 72%)`,
+      background: `radial-gradient(closest-side, color-mix(in oklab, var(--color-brass) ${intensity}%, transparent), transparent 72%)`,
     }}
   />
 );

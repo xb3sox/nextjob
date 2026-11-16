@@ -270,7 +270,7 @@
     }
   },
   "faq": {
-    "label": "Preguntas frecuentes",
+    "label": "\"label\": \"Asiento 06: Preguntas\"",
     "title": "Preguntas frecuentes",
     "description": "Cómo NextJob protege tus datos, evita invenciones y te mantiene al mando.",
     "cta": "Contáctanos",
@@ -417,7 +417,7 @@
   "finalCta": {
     "title": "Listo cuando tu registro lo esté.",
     "description": "Importa tu CV una vez. NextJob lo adapta desde tus logros verificados y solo envía lo que apruebas.",
-    "note": "Nada se envía sin tu aprobación."
+    "note": "Cada envío deja un recibo que puedes volver a verificar."
   },
   "buyCta": {
     "title": "NextJob",

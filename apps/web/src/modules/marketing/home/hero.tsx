@@ -37,7 +37,7 @@ const ReceiptTraceRow = ({
         "grid size-4 shrink-0 place-items-center rounded-full border-[1.5px]",
         status === "done" &&
           "border-success bg-success text-success-foreground",
-        status === "current" && "border-secondary dark:border-primary",
+        status === "current" && "border-brass dark:border-brass-bright",
         status === "pending" && "border-border",
       )}
     >
@@ -67,7 +67,7 @@ export const Hero = async () => {
         {/* Editorial copy column */}
         <div className="flex flex-col items-start">
           <BlurFade delay={0.02}>
-            <p className="text-secondary dark:text-primary flex items-center gap-2.5 font-mono text-xs tracking-[0.02em]">
+            <p className="text-brass dark:text-brass-bright flex items-center gap-2.5 font-mono text-xs tracking-[0.02em]">
               <span aria-hidden className="h-px w-7 bg-current opacity-70" />
               {t("hero.kicker")}
             </p>
@@ -76,7 +76,7 @@ export const Hero = async () => {
           <BlurFade delay={0.08}>
             <h1 className="mt-5 text-[32px] leading-[1.12] font-semibold tracking-tighter text-pretty sm:text-5xl sm:leading-[1.08] md:text-[50px]">
               {t("hero.headline.lead")}{" "}
-              <span className="text-secondary dark:text-primary">
+              <span className="text-brass dark:text-brass-bright">
                 {t("hero.headline.accent")}
               </span>
             </h1>
@@ -124,7 +124,7 @@ export const Hero = async () => {
               {/* Wax-style seal, overlapping the top edge */}
               <div
                 aria-hidden
-                className="border-secondary dark:border-primary text-secondary dark:text-primary bg-card home-float absolute end-5 -top-4 z-10 grid size-11 rotate-[-8deg] place-items-center rounded-full border-[1.5px] text-[15px] font-bold"
+                className="border-brass dark:border-brass-bright text-brass dark:text-brass-bright bg-card home-float absolute end-5 -top-4 z-10 grid size-11 rotate-[-8deg] place-items-center rounded-full border-[1.5px] text-[15px] font-bold"
               >
                 N
               </div>

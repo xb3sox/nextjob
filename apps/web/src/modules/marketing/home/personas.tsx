@@ -50,10 +50,13 @@ export const Personas = async () => {
             delay={index * 0.06}
             className="md:border-s md:px-8 md:first:border-s-0 md:first:ps-0 md:last:pe-0"
           >
-            <p className="text-secondary dark:text-primary font-mono text-[10.5px] tracking-[0.12em] uppercase">
+            <p className="text-brass dark:text-brass-bright font-mono text-[10.5px] tracking-[0.12em] uppercase">
               {t(persona.tag)}
             </p>
-            <p className="mt-4 text-[19px] leading-snug font-semibold tracking-tight text-balance">
+            <p
+              className="mt-4 text-[19px] leading-snug font-semibold tracking-tight text-balance"
+              dir={persona.key === "arabic" ? "rtl" : undefined}
+            >
               {t(persona.statement)}
             </p>
             <div className="mt-4 flex flex-wrap gap-2">

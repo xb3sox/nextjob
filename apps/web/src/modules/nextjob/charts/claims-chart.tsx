@@ -1,6 +1,6 @@
 "use client";
 
-import { Cell, Pie, PieChart, RadialBar, RadialBarChart } from "recharts";
+import { Cell, Pie, PieChart } from "recharts";
 
 import { useTranslation } from "@workspace/i18n";
 import { cn } from "@workspace/ui";
@@ -39,18 +39,18 @@ const STATUS_ORDER: readonly ClaimVerificationStatus[] = [
   "archived",
 ];
 
+// Verification truth is semantic, never theme-palette: moss = verified,
+// destructive = conflict/rejected, secondary carries the pending amber under
+// the ink brand theme (a dedicated --warning token is the proper fix for
+// stock themes; tracked in DECISIONS.md).
 const STATUS_COLORS: Record<ClaimVerificationStatus, string> = {
-  verified: "var(--chart-1)",
-  pending_review: "var(--chart-2)",
-  unverified: "var(--chart-3)",
-  disputed: "var(--chart-4)",
-  rejected: "var(--chart-5)",
+  verified: "var(--color-success)",
+  pending_review: "var(--color-secondary)",
+  unverified: "var(--color-muted-foreground)",
+  disputed: "var(--color-destructive)",
+  rejected: "var(--color-destructive)",
   archived: "var(--color-muted-foreground)",
 };
-
-const completenessConfig = {
-  completeness: { color: "var(--chart-1)" },
-} satisfies ChartConfig;
 
 export const ClaimsChart = ({
   counts,
@@ -80,14 +80,6 @@ export const ClaimsChart = ({
     count: counts[status] ?? 0,
     fill: STATUS_COLORS[status],
   })).filter((entry) => entry.count > 0);
-
-  const radialData = [
-    {
-      name: "completeness",
-      value: completeness,
-      fill: "var(--color-completeness)",
-    },
-  ];
 
   return (
     <Card
@@ -154,31 +146,13 @@ export const ClaimsChart = ({
           </>
         )}
 
-        <div dir="ltr" className="col-span-2">
-          <ChartContainer
-            config={completenessConfig}
-            className="mx-auto aspect-auto h-[88px] w-full max-w-[260px]"
-          >
-            <RadialBarChart
-              data={radialData}
-              innerRadius={34}
-              outerRadius={58}
-              startAngle={180}
-              endAngle={0}
-            >
-              <RadialBar
-                dataKey="value"
-                cornerRadius={8}
-                background={{ fill: "var(--color-border)" }}
-              />
-            </RadialBarChart>
-          </ChartContainer>
-          <p className="text-muted-foreground mt-1 text-center text-xs">
-            {t("nextjob.career.charts.completeness", {
-              value: completeness,
-            })}
-          </p>
-        </div>
+        {/* Completeness as a ledger line: progress rings are a named
+            anti-reference in PRODUCT.md and mirrored badly in RTL. */}
+        <p className="text-muted-foreground col-span-2 border-t border-dashed pt-2.5 text-center font-mono text-xs">
+          {t("nextjob.career.charts.completeness", {
+            value: completeness,
+          })}
+        </p>
       </CardContent>
     </Card>
   );

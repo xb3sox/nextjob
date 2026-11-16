@@ -7,7 +7,7 @@ interface SealMarkProps {
 /**
  * The "Verified Ledger" brass seal: double ring, N ledger glyph, and four
  * corner dots. Purely decorative; color follows the current text color
- * (`text-secondary dark:text-primary` carries the brass accent).
+ * (`text-brass dark:text-brass-bright` carries the brass accent).
  */
 export const SealMark = ({ className }: SealMarkProps) => (
   <svg

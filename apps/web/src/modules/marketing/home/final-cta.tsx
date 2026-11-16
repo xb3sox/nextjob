@@ -30,13 +30,13 @@ export const FinalCta = async () => {
           {/* Concentric rings around the seal */}
           <span
             aria-hidden
-            className="border-secondary/30 dark:border-primary/30 absolute top-1/2 left-1/2 size-[150px] -translate-x-1/2 -translate-y-1/2 rounded-full border"
+            className="border-brass/30 dark:border-brass-bright/30 absolute top-1/2 left-1/2 size-[150px] -translate-x-1/2 -translate-y-1/2 rounded-full border"
           />
           <span
             aria-hidden
-            className="border-secondary/20 dark:border-primary/20 absolute top-1/2 left-1/2 size-[210px] -translate-x-1/2 -translate-y-1/2 rounded-full border"
+            className="border-brass/20 dark:border-brass-bright/20 absolute top-1/2 left-1/2 size-[210px] -translate-x-1/2 -translate-y-1/2 rounded-full border"
           />
-          <SealMark className="text-secondary dark:text-primary relative size-[76px] rotate-[-8deg] drop-shadow-[0_4px_16px_var(--color-secondary)]" />
+          <SealMark className="text-brass dark:text-brass-bright relative size-[76px] rotate-[-8deg] drop-shadow-[0_4px_16px_var(--color-brass)]" />
         </div>
 
         <h2 className="mt-10 text-4xl leading-none font-semibold tracking-tighter text-balance md:text-5xl">

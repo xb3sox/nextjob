@@ -4,6 +4,14 @@
 @custom-variant light (&:is(.light, .light *));
 @custom-variant dark (&:is(.dark, .dark *));
 
+/* Fixed brand accents (Verified Ledger ink/brass identity). NOT theme-scoped:
+   marketing pages must stay brass under any configured NEXT_PUBLIC_THEME_COLOR,
+   because stock themes define --secondary as a near-background gray. */
+:root {
+  --brass: oklch(0.66 0.1 78);
+  --brass-bright: oklch(0.72 0.1 80);
+}
+
 :root {
   --radius: 0.65rem;
   --surface-pastel-amber: oklch(0.972 0.028 85);
@@ -76,6 +84,8 @@
   --color-surface-pastel-rose-border: var(--surface-pastel-rose-border);
   --color-surface-pastel-sky: var(--surface-pastel-sky);
   --color-surface-pastel-sky-border: var(--surface-pastel-sky-border);
+  --color-brass: var(--brass);
+  --color-brass-bright: var(--brass-bright);
 
   --radius-sm: calc(var(--radius) - 4px);
   --radius-md: calc(var(--radius) - 2px);
