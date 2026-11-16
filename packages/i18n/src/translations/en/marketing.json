@@ -436,5 +436,32 @@
   "ai": {
     "placeholder": "Add a career update or ask a question…",
     "cta": "Send message"
+  },
+  "guestPreview": {
+    "label": "Instant preview",
+    "title": "See your fit before you sign up",
+    "description": "Paste a job post and your resume text. NextJob cross-references both instantly — in memory only, nothing is saved.",
+    "stepJob": "1. Paste the job post",
+    "stepJobAria": "Job description",
+    "jobPlaceholder": "Paste the full job description here…",
+    "stepResume": "2. Paste your resume text",
+    "stepResumeAria": "Resume text",
+    "resumePlaceholder": "Paste your resume bullets, skills, and summary…",
+    "analyze": "Show my fit",
+    "analyzing": "Cross-referencing…",
+    "error": "Preview failed. Check both fields (at least 50 characters each) and try again.",
+    "rateLimited": "Too many previews from this connection. Please wait a few minutes.",
+    "privacyNote": "Processed in memory. Nothing is stored or sent to an AI.",
+    "resultTitle": "Your honest fit report",
+    "matchLabel": "Posting keywords matched",
+    "matched": "Proven by your resume",
+    "missing": "Emphasized but missing",
+    "noMissing": "No emphasized gaps detected",
+    "bulletsTitle": "Your strongest lines, verbatim",
+    "bulletsNote": "Copied word-for-word from what you pasted — NextJob never invents achievements.",
+    "ctaTitle": "Keep this ledger. Verify every claim.",
+    "ctaDescription": "Create a free account to import this resume as verified claims, tailor applications on top of them, and send with receipts.",
+    "ctaButton": "Start free",
+    "another": "Try another job"
   }
 }

@@ -436,5 +436,32 @@
   "ai": {
     "placeholder": "Añade una novedad profesional o haz una pregunta…",
     "cta": "Enviar mensaje"
+  },
+  "guestPreview": {
+    "label": "Vista previa instantánea",
+    "title": "Mira tu encaje antes de registrarte",
+    "description": "Pega la oferta y el texto de tu CV. NextJob los cruza al instante — solo en memoria, nada se guarda.",
+    "stepJob": "1. Pega la oferta",
+    "stepJobAria": "Descripción del puesto",
+    "jobPlaceholder": "Pega aquí la descripción completa del puesto…",
+    "stepResume": "2. Pega el texto de tu CV",
+    "stepResumeAria": "Texto del CV",
+    "resumePlaceholder": "Pega tus logros, habilidades y resumen…",
+    "analyze": "Ver mi encaje",
+    "analyzing": "Cruzando datos…",
+    "error": "La vista previa falló. Revisa ambos campos (50 caracteres mínimo cada uno) e inténtalo de nuevo.",
+    "rateLimited": "Demasiadas vistas previas desde esta conexión. Espera unos minutos.",
+    "privacyNote": "Procesado en memoria. Nada se guarda ni se envía a una IA.",
+    "resultTitle": "Tu informe de encaje honesto",
+    "matchLabel": "Palabras clave coincidentes",
+    "matched": "Demostrado en tu CV",
+    "missing": "Destacado pero ausente",
+    "noMissing": "Sin carencias destacadas",
+    "bulletsTitle": "Tus líneas más fuertes, textuales",
+    "bulletsNote": "Copiadas palabra por palabra de lo que pegaste — NextJob nunca inventa logros.",
+    "ctaTitle": "Conserva este libro mayor. Verifica cada afirmación.",
+    "ctaDescription": "Crea una cuenta gratis para importar este CV como afirmaciones verificadas, adaptar solicitudes sobre ellas y enviar con recibos.",
+    "ctaButton": "Empieza gratis",
+    "another": "Prueba otra oferta"
   }
 }

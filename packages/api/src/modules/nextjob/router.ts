@@ -6,7 +6,12 @@ import { getCustomersWithPurchasesByReferenceId } from "@workspace/billing/serve
 import { HttpStatusCode } from "@workspace/shared/constants";
 import { HttpException } from "@workspace/shared/utils";
 
-import { enforceAuth, enforceUserRateLimit, validate } from "../../middleware";
+import {
+  enforceAuth,
+  enforceGuestIpRateLimit,
+  enforceUserRateLimit,
+  validate,
+} from "../../middleware";
 import {
   approveApplicationPayloadSchema,
   captureJobPayloadSchema,
@@ -65,6 +70,7 @@ import {
   syncUserWorkspaceWithPostgres,
 } from "./db-persistence";
 import { listFollowUpsAndInterviews } from "./digest-service";
+import { buildGuestPreview, guestPreviewPayloadSchema } from "./guest-service";
 import {
   completeMockSession,
   deleteInterviewStory,
@@ -195,6 +201,16 @@ const startMockSessionPayloadSchema = z.object({
 export const nextjobRouter = new Hono()
   .route("/webhooks", atsWebhookRouter)
   .route("/webhook", atsWebhookRouter)
+  // Guest preview runs pre-auth: IP rate-limited, deterministic, and it
+  // never touches a user store (nothing to persist).
+  .post(
+    "/guest/preview",
+    validate("json", guestPreviewPayloadSchema),
+    enforceGuestIpRateLimit(),
+    (c) => {
+      return c.json(buildGuestPreview(c.req.valid("json")));
+    },
+  )
   .use(enforceAuth)
   .get("/today", (c) => {
     c.header("Cache-Control", "private, no-cache, no-store, must-revalidate");
