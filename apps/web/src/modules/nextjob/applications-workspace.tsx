@@ -1,6 +1,7 @@
 "use client";
 
 import { useTable } from "@tanstack/react-table";
+import dynamic from "next/dynamic";
 import { useRouter } from "next/navigation";
 import { parseAsString, useQueryState } from "nuqs";
 import { useCallback, useMemo, useState } from "react";
@@ -71,7 +72,19 @@ import { PipelineChart, type PipelineDatum } from "./charts/pipeline-chart";
 import { ReceiptEmpty } from "./receipt-empty";
 import { RemindersStrip } from "./reminders-strip";
 import { getSafeExternalUrl } from "./safe-url";
-import { VisualDiffViewer } from "./visual-diff-viewer";
+
+// The diff viewer is a 600-line client tree; split it out of the route
+// chunk. It only renders once a document panel is open.
+const VisualDiffViewer = dynamic(
+  () => import("./visual-diff-viewer").then((m) => m.VisualDiffViewer),
+  {
+    loading: () => (
+      <div className="flex justify-center py-8">
+        <Spinner className="size-5" />
+      </div>
+    ),
+  },
+);
 
 import type { ColumnDef } from "@tanstack/react-table";
 import type {
@@ -514,7 +527,15 @@ export const ApplicationsWorkspace = ({
         }),
       });
       if (res.ok) {
-        await refreshApplications();
+        // Server returns the full updated document — patch it in place
+        // instead of blocking on a full applications refresh.
+        const updated = (await res.json()) as TailoredDocumentItem;
+        setDocuments((prev) =>
+          prev.map((doc) => (doc.id === updated.id ? updated : doc)),
+        );
+        // Statement edits recompute the payload hash and may invalidate an
+        // approval binding; reconcile the applications list in background.
+        void refreshApplications();
       } else {
         setErrorBanner(t("nextjob.applications.workspace.bulletSaveFailed"));
       }
