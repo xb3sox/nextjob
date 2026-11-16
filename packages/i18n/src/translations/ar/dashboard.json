@@ -320,7 +320,8 @@
         "ghostRate": "معدل التجاهل",
         "ghosted": "{{count}} بلا رد",
         "replies": "ردود أصحاب العمل",
-        "ofSubmitted": "من {{count}} مُرسَل"
+        "ofSubmitted": "من {{count}} مُرسَل",
+        "analyticsError": "التحليلات غير متاحة حالياً."
       }
     },
     "career": {

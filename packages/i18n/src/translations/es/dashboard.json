@@ -320,7 +320,8 @@
         "ghostRate": "Tasa de ignorados",
         "ghosted": "{{count}} en silencio",
         "replies": "Respuestas de empleadores",
-        "ofSubmitted": "de {{count}} enviadas"
+        "ofSubmitted": "de {{count}} enviadas",
+        "analyticsError": "Analíticas no disponibles ahora mismo."
       }
     },
     "career": {

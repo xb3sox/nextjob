@@ -118,7 +118,7 @@ export const PipelineAnalyticsCard = ({
           </div>
         ) : analyticsQuery.isError || !analytics ? (
           <p className="text-muted-foreground py-2 text-sm">
-            {t("nextjob.applications.workspace.transitionFailed")}
+            {t("nextjob.applications.analytics.analyticsError")}
           </p>
         ) : (
           <>

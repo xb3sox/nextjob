@@ -320,7 +320,8 @@
         "ghostRate": "Ghost rate",
         "ghosted": "{{count}} silent",
         "replies": "Employer replies",
-        "ofSubmitted": "of {{count}} submitted"
+        "ofSubmitted": "of {{count}} submitted",
+        "analyticsError": "Analytics unavailable right now."
       }
     },
     "career": {
