@@ -424,6 +424,20 @@ export const applicationItemSchema = z.object({
   updatedAt: z.string(),
 });
 
+export const applicationFunnelStageSchema = z.object({
+  id: z.enum(["captured", "prepared", "submitted", "interview", "offer"]),
+  count: z.number(),
+});
+
+export const applicationAnalyticsResponseSchema = z.object({
+  funnel: z.array(applicationFunnelStageSchema),
+  avgResponseDays: z.number().nullable(),
+  responseCount: z.number(),
+  ghostCount: z.number(),
+  ghostRatePct: z.number(),
+  totalSubmitted: z.number(),
+});
+
 export const createApplicationPayloadSchema = z.object({
   jobId: z.string().min(1),
   language: z.enum(["en", "ar", "es"]).default("en"),

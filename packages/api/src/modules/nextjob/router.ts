@@ -39,6 +39,7 @@ import {
 import {
   approveApplicationForSubmission,
   createOrPrepareApplication,
+  getApplicationAnalytics,
   getTodayDashboardForUser,
   listApplicationsForUser,
   recordApplicationSubmission,
@@ -421,6 +422,10 @@ export const nextjobRouter = new Hono()
       applications: listApplicationsForUser(c.var.user.id),
       documents: store.tailoredDocuments,
     });
+  })
+  .get("/applications/analytics", (c) => {
+    c.header("Cache-Control", "private, no-cache, no-store, must-revalidate");
+    return c.json(getApplicationAnalytics(c.var.user.id));
   })
   .post(
     "/applications/prepare",

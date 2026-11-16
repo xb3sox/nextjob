@@ -303,6 +303,24 @@
       "charts": {
         "pipelineTitle": "Pipeline",
         "pipelineAria": "Application pipeline distribution by stage group"
+      },
+      "analytics": {
+        "analyticsTitle": "Pipeline analytics",
+        "analyticsAria": "Application funnel, employer response time, and ghost rate",
+        "stages": {
+          "captured": "Captured",
+          "prepared": "Prepared",
+          "submitted": "Submitted",
+          "interview": "Interview",
+          "offer": "Offer"
+        },
+        "avgResponse": "Avg. employer response",
+        "days": "{{count}} days",
+        "noResponses": "No replies yet",
+        "ghostRate": "Ghost rate",
+        "ghosted": "{{count}} silent",
+        "replies": "Employer replies",
+        "ofSubmitted": "of {{count}} submitted"
       }
     },
     "career": {

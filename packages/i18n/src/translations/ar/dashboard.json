@@ -303,6 +303,24 @@
       "charts": {
         "pipelineTitle": "المسار",
         "pipelineAria": "توزيع التقديمات حسب مجموعة المرحلة"
+      },
+      "analytics": {
+        "analyticsTitle": "تحليلات المسار",
+        "analyticsAria": "قمع الطلبات وزمن استجابة أصحاب العمل ومعدل التجاهل",
+        "stages": {
+          "captured": "محفوظ",
+          "prepared": "مُجهَّز",
+          "submitted": "مُرسَل",
+          "interview": "مقابلة",
+          "offer": "عرض"
+        },
+        "avgResponse": "متوسط استجابة صاحب العمل",
+        "days": "{{count}} أيام",
+        "noResponses": "لا ردود بعد",
+        "ghostRate": "معدل التجاهل",
+        "ghosted": "{{count}} بلا رد",
+        "replies": "ردود أصحاب العمل",
+        "ofSubmitted": "من {{count}} مُرسَل"
       }
     },
     "career": {

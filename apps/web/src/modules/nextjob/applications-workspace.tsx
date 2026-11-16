@@ -69,6 +69,7 @@ import {
 import { TurboLink } from "~/modules/common/turbo-link";
 
 import { PipelineChart, type PipelineDatum } from "./charts/pipeline-chart";
+import { PipelineAnalyticsCard } from "./pipeline-analytics-card";
 import { ReceiptEmpty } from "./receipt-empty";
 import { RemindersStrip } from "./reminders-strip";
 import { getSafeExternalUrl } from "./safe-url";
@@ -829,7 +830,12 @@ export const ApplicationsWorkspace = ({
         </Alert>
       )}
 
-      {applications.length > 0 ? <PipelineChart data={pipelineData} /> : null}
+      {applications.length > 0 ? (
+        <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
+          <PipelineChart data={pipelineData} />
+          <PipelineAnalyticsCard />
+        </div>
+      ) : null}
 
       {applications.length === 0 ? (
         <Empty className="py-16">

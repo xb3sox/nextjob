@@ -539,3 +539,141 @@ export const getTodayDashboardForUser = (userId: string) => {
     recentActivity,
   };
 };
+
+const RESPONSE_EVENT_STATES: ReadonlySet<string> = new Set([
+  "INTERVIEW",
+  "OFFER",
+  "REJECTED",
+]);
+
+/** A silent submitted application older than this is counted as ghosted. */
+export const GHOST_WINDOW_DAYS = 14;
+
+const DAY_MS = 86_400_000;
+
+const getFirstSubmittedAt = (app: ApplicationItem): string | null => {
+  if (app.submittedAt) return app.submittedAt;
+  const submissionEvent = [...app.events]
+    .filter((event) =>
+      ["SUBMITTED_VERIFIED", "SUBMITTED_UNVERIFIED"].includes(event.toState),
+    )
+    .sort((a, b) => a.createdAt.localeCompare(b.createdAt))[0];
+  return submissionEvent?.createdAt ?? null;
+};
+
+const getFirstResponseAt = (app: ApplicationItem): string | null => {
+  const responseEvent = [...app.events]
+    .filter((event) => RESPONSE_EVENT_STATES.has(event.toState))
+    .sort((a, b) => a.createdAt.localeCompare(b.createdAt))[0];
+  return responseEvent?.createdAt ?? null;
+};
+
+const reachedInternalState = (app: ApplicationItem, state: string): boolean =>
+  app.internalState === state ||
+  app.events.some((event) => event.toState === state);
+
+/**
+ * §3 P2 pipeline analytics: funnel counts (cumulative "reached stage"
+ * semantics), average employer response time over answered submissions,
+ * and the ghost rate — submitted applications silent past the 14-day
+ * window. Deterministic store reads; no AI, no persistence.
+ */
+export const getApplicationAnalytics = (userId: string) => {
+  const store = getUserStore(userId);
+  const applications = store.applications;
+
+  const funnel = [
+    {
+      id: "captured" as const,
+      count: applications.length,
+    },
+    {
+      id: "prepared" as const,
+      count: applications.filter((app) =>
+        [
+          "READY_FOR_REVIEW",
+          "APPROVED_TO_SUBMIT",
+          "SUBMITTING",
+          "SUBMITTED_UNVERIFIED",
+          "SUBMITTED_VERIFIED",
+          "INTERVIEW",
+          "OFFER",
+          "REJECTED",
+          "WITHDRAWN",
+          "FAILED",
+        ].includes(app.internalState),
+      ).length,
+    },
+    {
+      id: "submitted" as const,
+      count: applications.filter((app) =>
+        [
+          "SUBMITTED_UNVERIFIED",
+          "SUBMITTED_VERIFIED",
+          "INTERVIEW",
+          "OFFER",
+          "REJECTED",
+          "WITHDRAWN",
+          "FAILED",
+        ].includes(app.internalState),
+      ).length,
+    },
+    {
+      id: "interview" as const,
+      count: applications.filter((app) =>
+        reachedInternalState(app, "INTERVIEW"),
+      ).length,
+    },
+    {
+      id: "offer" as const,
+      count: applications.filter((app) => reachedInternalState(app, "OFFER"))
+        .length,
+    },
+  ];
+
+  const submittedApps = applications
+    .map((app) => ({
+      app,
+      submittedAt: getFirstSubmittedAt(app),
+      respondedAt: getFirstResponseAt(app),
+    }))
+    .filter(
+      (
+        entry,
+      ): entry is {
+        app: ApplicationItem;
+        submittedAt: string;
+        respondedAt: string | null;
+      } => entry.submittedAt !== null,
+    );
+
+  const answered = submittedApps.filter((entry) => entry.respondedAt !== null);
+  const responseDays = answered.map(
+    (entry) =>
+      (new Date(entry.respondedAt!).getTime() -
+        new Date(entry.submittedAt).getTime()) /
+      DAY_MS,
+  );
+  const avgResponseDays =
+    responseDays.length > 0
+      ? responseDays.reduce((sum, days) => sum + days, 0) / responseDays.length
+      : null;
+
+  const ghostCutoffMs = Date.now() - GHOST_WINDOW_DAYS * DAY_MS;
+  const ghostCount = submittedApps.filter((entry) => {
+    if (entry.respondedAt) return false;
+    return new Date(entry.submittedAt).getTime() < ghostCutoffMs;
+  }).length;
+
+  const totalSubmitted = submittedApps.length;
+
+  return {
+    funnel,
+    avgResponseDays,
+    responseCount: answered.length,
+    ghostCount,
+    ghostRatePct:
+      totalSubmitted > 0 ? Math.round((ghostCount / totalSubmitted) * 100) : 0,
+    totalSubmitted,
+  };
+};

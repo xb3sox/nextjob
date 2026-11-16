@@ -303,6 +303,24 @@
       "charts": {
         "pipelineTitle": "Flujo",
         "pipelineAria": "Distribución de postulaciones por grupo de etapa"
+      },
+      "analytics": {
+        "analyticsTitle": "Analíticas del embudo",
+        "analyticsAria": "Embudo de solicitudes, tiempo de respuesta y tasa de ignorados",
+        "stages": {
+          "captured": "Capturadas",
+          "prepared": "Preparadas",
+          "submitted": "Enviadas",
+          "interview": "Entrevista",
+          "offer": "Oferta"
+        },
+        "avgResponse": "Respuesta media",
+        "days": "{{count}} días",
+        "noResponses": "Sin respuestas aún",
+        "ghostRate": "Tasa de ignorados",
+        "ghosted": "{{count}} en silencio",
+        "replies": "Respuestas de empleadores",
+        "ofSubmitted": "de {{count}} enviadas"
       }
     },
     "career": {
