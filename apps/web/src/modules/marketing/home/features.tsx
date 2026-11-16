@@ -61,7 +61,7 @@ export const Features = async () => {
           <BlurFade inView>
             <div>
               <FigLabel>{t("features.flagship.kicker")}</FigLabel>
-              <h2 className="mt-3.5 text-3xl font-semibold tracking-tight text-balance sm:text-4xl">
+              <h2 className="mt-3.5 text-4xl leading-none font-semibold tracking-tighter text-balance md:text-5xl">
                 {t("features.flagship.title")}
               </h2>
               <p className="text-muted-foreground mt-3.5 max-w-[52ch]">
@@ -89,25 +89,30 @@ export const Features = async () => {
           </BlurFade>
 
           <BlurFade inView delay={0.08}>
-            <LedgerMini
-              head={t("features.items.ledger.mini.head")}
-              count={t("features.items.ledger.mini.count")}
-              rows={[
-                {
-                  claim: t("features.items.ledger.mini.row1Claim"),
-                  source: t("features.items.ledger.mini.row1Source"),
-                  delta: t("features.items.ledger.mini.row1Delta"),
-                },
-                {
-                  claim: t("features.items.ledger.mini.row2Claim"),
-                  source: t("features.items.ledger.mini.row2Source"),
-                },
-                {
-                  claim: t("features.items.ledger.mini.row3Claim"),
-                  source: t("features.items.ledger.mini.row3Source"),
-                },
-              ]}
-            />
+            <div>
+              <FigLabel>{FIGS.flagship}</FigLabel>
+              <div className="mt-3">
+                <LedgerMini
+                  head={t("features.items.ledger.mini.head")}
+                  count={t("features.items.ledger.mini.count")}
+                  rows={[
+                    {
+                      claim: t("features.items.ledger.mini.row1Claim"),
+                      source: t("features.items.ledger.mini.row1Source"),
+                      delta: t("features.items.ledger.mini.row1Delta"),
+                    },
+                    {
+                      claim: t("features.items.ledger.mini.row2Claim"),
+                      source: t("features.items.ledger.mini.row2Source"),
+                    },
+                    {
+                      claim: t("features.items.ledger.mini.row3Claim"),
+                      source: t("features.items.ledger.mini.row3Source"),
+                    },
+                  ]}
+                />
+              </div>
+            </div>
           </BlurFade>
         </div>
       </Section>
@@ -231,7 +236,7 @@ export const Features = async () => {
               {t("features.items.languages.description")}
             </p>
             <LanguagesMini
-              langs={LANGS.map((lang) => ({ ...lang }))}
+              langs={LANGS}
               note={t("features.items.languages.mini.note")}
             />
           </BlurFade>

@@ -23,7 +23,7 @@ interface LedgerMiniProps {
 export const LedgerMini = ({ head, count, rows }: LedgerMiniProps) => (
   <div
     aria-hidden
-    className="bg-card overflow-hidden rounded-xl border shadow-sm"
+    className="bg-card overflow-hidden rounded-xl border shadow-xs"
   >
     <div className="text-muted-foreground flex items-center justify-between gap-4 border-b px-4.5 py-3 font-mono text-[11px]">
       <span>{head}</span>
@@ -64,13 +64,9 @@ interface ReceiptMiniProps {
 }
 
 export const ReceiptMini = ({ lines, verify }: ReceiptMiniProps) => (
-  <div
-    aria-hidden
-    className="bg-background relative rounded-lg border px-4.5 py-4"
-  >
-    {/* Perforation notches on the sides */}
-    <span className="bg-card absolute start-[-8px] top-1/2 size-3.5 -translate-y-1/2 rounded-full border" />
-    <span className="bg-card absolute end-[-8px] top-1/2 size-3.5 -translate-y-1/2 rounded-full border" />
+  // Deliberately unboxed: it sits inside a bento card, so adding its own
+  // border/background would read as a nested card (banned by DESIGN.md).
+  <div aria-hidden className="relative px-1 py-2">
     <div className="text-muted-foreground flex flex-col gap-0.5 font-mono text-[10.5px]">
       {lines.map((line) => (
         <p key={line.label} className="flex justify-between gap-4 py-0.5">
@@ -226,7 +222,7 @@ export const GatesMini = () => (
 );
 
 interface LanguagesMiniProps {
-  langs: Array<{ label: string; active?: boolean }>;
+  langs: ReadonlyArray<{ label: string; active?: boolean }>;
   note: string;
 }
 

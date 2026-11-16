@@ -28,7 +28,7 @@ const links = [
     ],
   },
   {
-    label: "resources",
+    label: "marketing:footer.resources",
     items: [
       {
         title: "billing:pricing.label",
@@ -74,18 +74,21 @@ export const FooterNavigation = () => {
             {t(link.label)}
           </span>
           <nav>
-            <ul className="flex flex-col gap-3">
+            <ul className="flex flex-col gap-1">
               {link.items.map((item) => (
                 <li
                   key={item.title}
-                  className="text-muted-foreground hover:text-foreground relative text-sm transition-colors"
+                  className="text-muted-foreground hover:text-foreground relative py-1 text-sm transition-colors"
                 >
                   {"component" in item ? (
-                    <item.component className="cursor-pointer">
+                    <item.component className="focus-visible:underline focus-visible:outline-none">
                       {t(item.title)}
                     </item.component>
                   ) : (
-                    <TurboLink href={item.href}>
+                    <TurboLink
+                      href={item.href}
+                      className="focus-visible:underline focus-visible:outline-none"
+                    >
                       {t(item.title)}
                       {isExternal(item.href) && (
                         <Icons.ArrowUpRight className="-mt-1 inline size-2.5" />

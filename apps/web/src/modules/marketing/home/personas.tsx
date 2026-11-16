@@ -53,9 +53,9 @@ export const Personas = async () => {
             <p className="text-secondary dark:text-primary font-mono text-[10.5px] tracking-[0.12em] uppercase">
               {t(persona.tag)}
             </p>
-            <blockquote className="mt-4 text-[19px] leading-snug font-semibold tracking-tight text-balance">
+            <p className="mt-4 text-[19px] leading-snug font-semibold tracking-tight text-balance">
               {t(persona.statement)}
-            </blockquote>
+            </p>
             <div className="mt-4 flex flex-wrap gap-2">
               {[persona.chipA, persona.chipB].map((chip) => (
                 <span

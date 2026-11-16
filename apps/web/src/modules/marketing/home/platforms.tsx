@@ -22,7 +22,7 @@ export const Platforms = async () => {
         {PLATFORMS.map((platform) => (
           <span
             key={platform}
-            className="text-muted-foreground border-s px-5 font-mono text-[13px] first:border-s-0 first:ps-0"
+            className="text-muted-foreground px-4 font-mono text-[13px] first:ps-0"
           >
             {platform}
           </span>

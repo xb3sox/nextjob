@@ -1,4 +1,3 @@
-/* oxlint-disable i18next/no-literal-string */
 import {
   Accordion,
   AccordionContent,

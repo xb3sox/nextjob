@@ -62,6 +62,9 @@
     "label": "Captura ofertas y rellena formularios en",
     "note": "Chrome, Firefox y Edge"
   },
+  "footer": {
+    "resources": "Recursos"
+  },
   "cta": {
     "button": "Empieza gratis",
     "pricing": "Ver precios",
@@ -196,7 +199,6 @@
     "colGuarantee": "Garantía",
     "colMechanism": "Mecanismo",
     "colWhere": "Dónde comprobarla",
-    "inApp": "En la aplicación:",
     "stats": {
       "pipeline": {
         "label": "Flujo",

@@ -48,7 +48,7 @@ export const HowItWorks = async () => {
             <span aria-hidden className="h-px w-7 bg-current opacity-70" />
             {t("howItWorks.kicker")}
           </p>
-          <h2 className="mt-3 text-3xl font-semibold tracking-tight text-balance sm:text-4xl">
+          <h2 className="mt-3 text-4xl leading-none font-semibold tracking-tighter text-balance md:text-5xl">
             {t("howItWorks.title")}
           </h2>
           <p className="text-background/70 mt-3.5 max-w-[52ch]">

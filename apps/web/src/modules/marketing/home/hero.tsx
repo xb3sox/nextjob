@@ -74,7 +74,7 @@ export const Hero = async () => {
           </BlurFade>
 
           <BlurFade delay={0.08}>
-            <h1 className="mt-5 text-[32px] leading-[1.12] font-semibold tracking-tight text-pretty sm:text-5xl sm:leading-[1.08] md:text-[50px]">
+            <h1 className="mt-5 text-[32px] leading-[1.12] font-semibold tracking-tighter text-pretty sm:text-5xl sm:leading-[1.08] md:text-[50px]">
               {t("hero.headline.lead")}{" "}
               <span className="text-secondary dark:text-primary">
                 {t("hero.headline.accent")}
@@ -120,7 +120,7 @@ export const Hero = async () => {
               intensity={30}
               className="-inset-x-[12%] -inset-y-[18%]"
             />
-            <Card className="shadow-foreground/10 relative w-full rounded-xl shadow-lg dark:shadow-black/40">
+            <Card className="shadow-foreground/10 relative w-full rounded-xl shadow-md dark:shadow-black/30">
               {/* Wax-style seal, overlapping the top edge */}
               <div
                 aria-hidden

@@ -89,12 +89,12 @@ export const Proof = async () => {
           {STATS.map((stat) => (
             <div
               key={stat.key}
-              className="flex flex-col gap-1 px-6 py-5 lg:px-7 lg:py-6"
+              className="flex min-w-0 flex-col gap-1 px-6 py-5 lg:px-7 lg:py-6"
             >
               <span className="text-muted-foreground font-mono text-[10.5px] tracking-[0.1em] uppercase">
                 {t(stat.label)}
               </span>
-              <span className="text-2xl leading-none font-semibold tracking-tight whitespace-nowrap sm:text-[28px]">
+              <span className="text-2xl leading-none font-semibold tracking-tight whitespace-nowrap tabular-nums sm:text-[28px]">
                 {t(stat.value)}
                 <span className="text-muted-foreground ms-2 font-sans text-xs font-normal">
                   {t(stat.note)}

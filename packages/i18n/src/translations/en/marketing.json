@@ -62,6 +62,9 @@
     "label": "Captures postings and autofills on",
     "note": "Chrome, Firefox, and Edge"
   },
+  "footer": {
+    "resources": "Resources"
+  },
   "cta": {
     "button": "Start free",
     "pricing": "See pricing",
@@ -196,7 +199,6 @@
     "colGuarantee": "Guarantee",
     "colMechanism": "Mechanism",
     "colWhere": "Where to check",
-    "inApp": "In the app:",
     "stats": {
       "pipeline": {
         "label": "Pipeline",

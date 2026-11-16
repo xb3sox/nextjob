@@ -22,7 +22,7 @@ export const FinalCta = async () => {
       {/* The second and last radial wash on the page */}
       <RadialGlow
         intensity={20}
-        className="start-1/2 top-[-40%] h-[560px] w-[760px] -translate-x-1/2"
+        className="top-[-40%] left-1/2 h-[560px] w-[760px] -translate-x-1/2"
       />
 
       <BlurFade className="relative flex flex-col items-center text-center">
@@ -30,16 +30,16 @@ export const FinalCta = async () => {
           {/* Concentric rings around the seal */}
           <span
             aria-hidden
-            className="border-secondary/30 dark:border-primary/30 absolute start-1/2 top-1/2 size-[150px] -translate-x-1/2 -translate-y-1/2 rounded-full border"
+            className="border-secondary/30 dark:border-primary/30 absolute top-1/2 left-1/2 size-[150px] -translate-x-1/2 -translate-y-1/2 rounded-full border"
           />
           <span
             aria-hidden
-            className="border-secondary/20 dark:border-primary/20 absolute start-1/2 top-1/2 size-[210px] -translate-x-1/2 -translate-y-1/2 rounded-full border"
+            className="border-secondary/20 dark:border-primary/20 absolute top-1/2 left-1/2 size-[210px] -translate-x-1/2 -translate-y-1/2 rounded-full border"
           />
           <SealMark className="text-secondary dark:text-primary relative size-[76px] rotate-[-8deg] drop-shadow-[0_4px_16px_var(--color-secondary)]" />
         </div>
 
-        <h2 className="mt-10 text-3xl font-semibold tracking-tight text-balance sm:text-5xl">
+        <h2 className="mt-10 text-4xl leading-none font-semibold tracking-tighter text-balance md:text-5xl">
           {t("finalCta.title")}
         </h2>
         <p className="text-muted-foreground mt-4 max-w-[52ch] text-balance sm:text-lg">

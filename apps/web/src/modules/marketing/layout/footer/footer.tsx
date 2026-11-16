@@ -36,7 +36,7 @@ export const Footer = async () => {
 
           <FooterNavigation />
         </div>
-        <div className="mt-8 pt-6">
+        <div className="border-border/60 mt-8 border-t pt-6">
           <div className="flex flex-col items-center justify-between gap-4 sm:flex-row">
             <div className="flex flex-col items-center gap-2 sm:items-start">
               <p className="text-muted-foreground text-sm">

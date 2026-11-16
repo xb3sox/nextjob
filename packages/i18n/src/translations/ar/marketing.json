@@ -62,6 +62,9 @@
     "label": "يحفظ الوظائف ويملأ الاستمارات تلقائياً على",
     "note": "Chrome و Firefox و Edge"
   },
+  "footer": {
+    "resources": "الموارد"
+  },
   "cta": {
     "button": "ابدأ مجاناً",
     "pricing": "الأسعار",
@@ -196,7 +199,6 @@
     "colGuarantee": "الضمان",
     "colMechanism": "الآلية",
     "colWhere": "مكان التحقق",
-    "inApp": "داخل التطبيق:",
     "stats": {
       "pipeline": {
         "label": "المسار",

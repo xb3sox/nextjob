@@ -18,6 +18,14 @@ const links = [
     label: "common:findJobs",
     href: pathsConfig.dashboard.user.jobs,
   },
+  {
+    label: "billing:pricing.label",
+    href: pathsConfig.marketing.pricing,
+  },
+  {
+    label: "marketing:contact.label",
+    href: pathsConfig.marketing.contact,
+  },
 ] as const;
 
 export const Header = ({
@@ -40,7 +48,7 @@ export const Header = ({
 
         <Navigation links={links} />
 
-        <div className="flex items-center justify-center lg:gap-2">
+        <div className="flex items-center justify-center gap-2">
           <ThemeControls />
           <CtaButton
             className="hidden lg:inline-flex"
