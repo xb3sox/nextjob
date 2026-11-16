@@ -38,10 +38,21 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@workspace/ui-web/dropdown-menu";
-import { Empty, EmptyDescription, EmptyTitle } from "@workspace/ui-web/empty";
+import {
+  Empty,
+  EmptyDescription,
+  EmptyHeader,
+  EmptyMedia,
+  EmptyTitle,
+} from "@workspace/ui-web/empty";
 import { Field, FieldGroup, FieldLabel } from "@workspace/ui-web/field";
 import { Icons } from "@workspace/ui-web/icons";
 import { Input } from "@workspace/ui-web/input";
+import {
+  InputGroup,
+  InputGroupAddon,
+  InputGroupInput,
+} from "@workspace/ui-web/input-group";
 import {
   Select,
   SelectContent,
@@ -468,12 +479,14 @@ export const NetworkWorkspace = ({
   return (
     <div className="flex flex-col gap-6">
       <DashboardHeader>
-        <DashboardHeaderTitle>
-          {t("nextjob.network.workspace.pageTitle")}
-        </DashboardHeaderTitle>
-        <DashboardHeaderDescription>
-          {t("nextjob.network.workspace.pageSubtitle")}
-        </DashboardHeaderDescription>
+        <div className="flex flex-col gap-1">
+          <DashboardHeaderTitle>
+            {t("nextjob.network.workspace.pageTitle")}
+          </DashboardHeaderTitle>
+          <DashboardHeaderDescription>
+            {t("nextjob.network.workspace.pageSubtitle")}
+          </DashboardHeaderDescription>
+        </div>
       </DashboardHeader>
       {errorBanner && (
         <Alert role="alert" variant="destructive">
@@ -481,7 +494,7 @@ export const NetworkWorkspace = ({
             <span>{errorBanner}</span>
             <Button
               aria-label={t("nextjob.network.workspace.dismiss")}
-              size="sm"
+              size="icon-xs"
               variant="ghost"
               onClick={() => setErrorBanner(null)}
             >
@@ -500,16 +513,17 @@ export const NetworkWorkspace = ({
         </CardHeader>
         <CardContent className="flex flex-col gap-4">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <div className="relative w-full max-w-64">
-              <Icons.Search className="text-muted-foreground pointer-events-none absolute inset-y-0 start-2 my-auto size-4" />
-              <Input
+            <InputGroup className="w-full max-w-64">
+              <InputGroupAddon align="inline-start">
+                <Icons.Search />
+              </InputGroupAddon>
+              <InputGroupInput
                 aria-label={t("nextjob.network.contacts.searchAria")}
-                className="ps-8"
                 placeholder={t("nextjob.network.contacts.searchPlaceholder")}
                 value={search}
                 onChange={(event) => setSearch(event.target.value)}
               />
-            </div>
+            </InputGroup>
             <Button onClick={openAddDialog}>
               <Icons.Plus data-icon="inline-start" />
               {t("nextjob.network.contacts.add")}
@@ -517,13 +531,18 @@ export const NetworkWorkspace = ({
           </div>
 
           {filteredContacts.length === 0 ? (
-            <Empty>
-              <EmptyTitle>
-                {t("nextjob.network.contacts.emptyTitle")}
-              </EmptyTitle>
-              <EmptyDescription>
-                {t("nextjob.network.contacts.emptyDesc")}
-              </EmptyDescription>
+            <Empty className="border py-12">
+              <EmptyHeader>
+                <EmptyMedia variant="icon">
+                  <Icons.UsersRound />
+                </EmptyMedia>
+                <EmptyTitle>
+                  {t("nextjob.network.contacts.emptyTitle")}
+                </EmptyTitle>
+                <EmptyDescription>
+                  {t("nextjob.network.contacts.emptyDesc")}
+                </EmptyDescription>
+              </EmptyHeader>
             </Empty>
           ) : (
             <ul className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-3">
@@ -614,13 +633,18 @@ export const NetworkWorkspace = ({
         </CardHeader>
         <CardContent className="flex flex-col gap-4">
           {referrals.length === 0 ? (
-            <Empty>
-              <EmptyTitle>
-                {t("nextjob.network.referrals.emptyTitle")}
-              </EmptyTitle>
-              <EmptyDescription>
-                {t("nextjob.network.referrals.emptyDesc")}
-              </EmptyDescription>
+            <Empty className="border py-12">
+              <EmptyHeader>
+                <EmptyMedia variant="icon">
+                  <Icons.Send />
+                </EmptyMedia>
+                <EmptyTitle>
+                  {t("nextjob.network.referrals.emptyTitle")}
+                </EmptyTitle>
+                <EmptyDescription>
+                  {t("nextjob.network.referrals.emptyDesc")}
+                </EmptyDescription>
+              </EmptyHeader>
             </Empty>
           ) : (
             referrals.map((referral) => {

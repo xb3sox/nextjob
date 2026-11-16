@@ -49,6 +49,7 @@ import {
 import { Icons } from "@workspace/ui-web/icons";
 import { Progress } from "@workspace/ui-web/progress";
 import { Separator } from "@workspace/ui-web/separator";
+import { Skeleton } from "@workspace/ui-web/skeleton";
 import { Spinner } from "@workspace/ui-web/spinner";
 import { Tabs, TabsList, TabsTrigger } from "@workspace/ui-web/tabs";
 import { ToggleGroup, ToggleGroupItem } from "@workspace/ui-web/toggle-group";
@@ -1472,6 +1473,25 @@ export const ApplicationsWorkspace = ({
           </DialogFooter>
         </DialogContent>
       </Dialog>
+    </div>
+  );
+};
+
+export const ApplicationsWorkspaceSkeleton = () => {
+  return (
+    <div className="flex w-full flex-col gap-6">
+      <div className="flex flex-wrap items-center justify-between gap-4 py-2">
+        <div className="flex flex-col gap-2">
+          <Skeleton className="h-9 w-56" />
+          <Skeleton className="h-3.5 w-72" />
+        </div>
+        <Skeleton className="h-8 w-32" />
+      </div>
+
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-5">
+        <Skeleton className="h-[420px] w-full rounded-xl lg:col-span-2" />
+        <Skeleton className="h-[420px] w-full rounded-xl lg:col-span-3" />
+      </div>
     </div>
   );
 };

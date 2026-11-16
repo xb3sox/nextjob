@@ -6,9 +6,15 @@ import { handle } from "@workspace/api/utils";
 import { pickBy } from "@workspace/shared/utils";
 
 import { api } from "~/lib/api/server";
+import { getTranslation } from "~/lib/i18n";
 import { getMetadata } from "~/lib/metadata";
 import { CustomersDataTable } from "~/modules/admin/customers/data-table/customers-data-table";
 import { getSortingStateParser } from "~/modules/common/hooks/use-data-table/common";
+import {
+  DashboardHeader,
+  DashboardHeaderDescription,
+  DashboardHeaderTitle,
+} from "~/modules/common/layout/dashboard/header";
 
 export const generateMetadata = getMetadata({
   title: "admin:customers.header.title",
@@ -46,5 +52,21 @@ export default async function CustomersPage(props: {
     },
   });
 
-  return <CustomersDataTable promise={promise} perPage={perPage} />;
+  const { t } = await getTranslation({ ns: "admin" });
+
+  return (
+    <div className="flex w-full flex-col gap-6">
+      <DashboardHeader>
+        <div className="flex flex-col gap-1">
+          <DashboardHeaderTitle>
+            {t("customers.header.title")}
+          </DashboardHeaderTitle>
+          <DashboardHeaderDescription>
+            {t("customers.header.description")}
+          </DashboardHeaderDescription>
+        </div>
+      </DashboardHeader>
+      <CustomersDataTable promise={promise} perPage={perPage} />
+    </div>
+  );
 }

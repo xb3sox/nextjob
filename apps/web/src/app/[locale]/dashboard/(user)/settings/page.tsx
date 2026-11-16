@@ -2,7 +2,13 @@ import { redirect } from "next/navigation";
 
 import { pathsConfig } from "~/config/paths";
 import { getSession } from "~/lib/auth/server";
+import { getTranslation } from "~/lib/i18n";
 import { getMetadata } from "~/lib/metadata";
+import {
+  DashboardHeader,
+  DashboardHeaderDescription,
+  DashboardHeaderTitle,
+} from "~/modules/common/layout/dashboard/header";
 import { NotificationsCard } from "~/modules/nextjob/notifications-card";
 import { PrivacyDataCard } from "~/modules/nextjob/privacy-data-card";
 import { DeleteAccount } from "~/modules/user/settings/general/delete-account";
@@ -24,9 +30,20 @@ export default async function SettingsPage() {
   }
 
   const { user } = session;
+  const { t } = await getTranslation({ ns: "auth" });
 
   return (
     <>
+      <DashboardHeader>
+        <div className="flex flex-col gap-1">
+          <DashboardHeaderTitle>
+            {t("account.settings.header.title")}
+          </DashboardHeaderTitle>
+          <DashboardHeaderDescription>
+            {t("account.settings.header.description")}
+          </DashboardHeaderDescription>
+        </div>
+      </DashboardHeader>
       <EditAvatar user={user} />
       <EditName user={user} />
       <LanguageSwitcher />

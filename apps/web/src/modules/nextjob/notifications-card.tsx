@@ -5,14 +5,6 @@ import { useEffect, useState } from "react";
 import { useTranslation } from "@workspace/i18n";
 import { Button } from "@workspace/ui-web/button";
 import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardFooter,
-  CardHeader,
-  CardTitle,
-} from "@workspace/ui-web/card";
-import {
   Field,
   FieldDescription,
   FieldGroup,
@@ -29,6 +21,15 @@ import {
 import { Spinner } from "@workspace/ui-web/spinner";
 import { Switch } from "@workspace/ui-web/switch";
 import { toast } from "@workspace/ui-web/toast";
+
+import {
+  SettingsCard,
+  SettingsCardContent,
+  SettingsCardDescription,
+  SettingsCardFooter,
+  SettingsCardHeader,
+  SettingsCardTitle,
+} from "~/modules/common/layout/dashboard/settings-card";
 
 interface NotificationPrefs {
   digestEnabled: boolean;
@@ -101,22 +102,26 @@ export const NotificationsCard = () => {
   };
 
   return (
-    <Card id="notifications">
-      <CardHeader>
-        <CardTitle>{t("nextjob.notifications.cardTitle")}</CardTitle>
-        <CardDescription>{t("nextjob.notifications.cardDesc")}</CardDescription>
-      </CardHeader>
+    <SettingsCard id="notifications">
+      <SettingsCardHeader>
+        <SettingsCardTitle>
+          {t("nextjob.notifications.cardTitle")}
+        </SettingsCardTitle>
+        <SettingsCardDescription>
+          {t("nextjob.notifications.cardDesc")}
+        </SettingsCardDescription>
+      </SettingsCardHeader>
       {isLoading ? (
-        <CardContent
+        <SettingsCardContent
           className="flex items-center gap-2 text-sm"
           aria-busy="true"
         >
           <Spinner className="size-4" />
           <span className="text-muted-foreground">…</span>
-        </CardContent>
+        </SettingsCardContent>
       ) : prefs ? (
         <>
-          <CardContent>
+          <SettingsCardContent>
             <FieldGroup>
               <Field orientation="horizontal">
                 <div className="flex flex-col gap-0.5">
@@ -220,24 +225,24 @@ export const NotificationsCard = () => {
                 </FieldDescription>
               </Field>
             </FieldGroup>
-          </CardContent>
-          <CardFooter>
+          </SettingsCardContent>
+          <SettingsCardFooter>
             <Button disabled={isSaving} onClick={() => void save()}>
               {isSaving && <Spinner data-icon="inline-start" />}
               {isSaving
                 ? t("nextjob.notifications.saving")
                 : t("nextjob.notifications.save")}
             </Button>
-          </CardFooter>
+          </SettingsCardFooter>
         </>
       ) : (
-        <CardContent className="flex items-center gap-2 text-sm">
+        <SettingsCardContent className="flex items-center gap-2 text-sm">
           <Icons.AlertCircle className="text-muted-foreground size-4" />
           <span className="text-muted-foreground">
             {t("nextjob.notifications.loadFailed")}
           </span>
-        </CardContent>
+        </SettingsCardContent>
       )}
-    </Card>
+    </SettingsCard>
   );
 };
