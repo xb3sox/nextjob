@@ -157,6 +157,14 @@ Four independent reviewers over `main..HEAD` (security/authz, data-integrity, fr
 - **Triaged, not fixed (documented)**: concurrent per-user sync serialization (single-process model, Redis-class future work — see D-04); steps 8-13 DB round-trip tests need with-env scratch pattern; quiet-hours UTC-only (per-user timezone = product decision); digest/push default-on (privacy default review); ARAI plural grammar beyond added variants.
 - **Final gate**: 208/208 api tests (+3 coverage), 402/402 monorepo, lint 0/0, tsc ×4 clean, build 5/5. Commits: 1f882b0a, 5812f369.
 
+## 8. Premium Homepage Wave (Nov 2026 — feat/premium-homepage — `VERIFIED`)
+
+Ledger-narrative homepage rebuild (approved design system: entry chapters, Fig minis, 2-glow budget, dark act) plus workspace data charts and dashboard consistency pass.
+
+- **Commits**: d68df2e4 (premium homepage + verified-ledger illustration system), 4243f0d4 (homepage typography → app sans system), c752cead (stock emerald theme values restored), e531f953 (header/footer polish + homepage audit fixes), 8130847d (dashboard consistency — headers, skeletons, tokens), 1ba43471 (real data charts in workspaces, shadcn chart stack), a63dec2b (code-review fixes on charts/marketing), 56a2732c (hero glow horizontal clip → scrollWidth fix).
+- **Brass accent hardening** (closes the open light-mode P1): homepage accents previously used `text-secondary dark:text-primary`, which is invisible in light mode under any stock `NEXT_PUBLIC_THEME_COLOR` (e.g. emerald defines `--secondary` as a near-background gray; only the ink theme makes `--secondary` brass). Introduced fixed brand tokens `--brass: oklch(0.66 0.1 78)` / `--brass-bright: oklch(0.72 0.1 80)` in `packages/ui/shared/src/styles/globals.css` (NOT theme-scoped — marketing identity must not follow the app theme config) and swapped all 20 accent sites across 9 homepage files (kickers, headline accent, seal, receipt trace, step badge, Fig minis incl. SVG strokes, RadialGlow wash, final-CTA rings/drop-shadow). `Badge variant="secondary"` chips intentionally unchanged (neutral shadcn chip). Pixel-identical under the ink config; brass preserved under every other config.
+- **Verification**: lint 0 errors (5 known D-02 warnings) · `pnpm typecheck` exit 0 ×4 · web build green · live dev server: `text-brass`/`--color-brass` utilities confirmed in served HTML + compiled CSS (`--brass: #b48a46`), light- and dark-mode screenshots of hero + full page reviewed (brass visible on paper and on ink; dark act intact; blank full-page bands are inView animations, not regressions).
+
 ## 4. Engineering Constitution Session (Nov 2026 — `VERIFIED`)
 
 Implemented the project-specific AI Engineering Constitution (`CONSTITUTION.md`) with automated enforcement. Zero new dependencies; no app behavior changed; existing uncommitted user files (`.zcode/`) untouched.
