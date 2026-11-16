@@ -74,7 +74,7 @@ export const Hero = async () => {
           </BlurFade>
 
           <BlurFade delay={0.08}>
-            <h1 className="font-display mt-5 text-[32px] leading-[1.12] font-semibold tracking-[-0.015em] text-pretty sm:text-5xl sm:leading-[1.08] md:text-[50px]">
+            <h1 className="mt-5 text-[32px] leading-[1.12] font-semibold tracking-tight text-pretty sm:text-5xl sm:leading-[1.08] md:text-[50px]">
               {t("hero.headline.lead")}{" "}
               <span className="text-secondary dark:text-primary">
                 {t("hero.headline.accent")}
@@ -124,14 +124,14 @@ export const Hero = async () => {
               {/* Wax-style seal, overlapping the top edge */}
               <div
                 aria-hidden
-                className="border-secondary dark:border-primary text-secondary dark:text-primary bg-card font-display home-float absolute end-5 -top-4 z-10 grid size-11 rotate-[-8deg] place-items-center rounded-full border-[1.5px] text-[15px] font-semibold"
+                className="border-secondary dark:border-primary text-secondary dark:text-primary bg-card home-float absolute end-5 -top-4 z-10 grid size-11 rotate-[-8deg] place-items-center rounded-full border-[1.5px] text-[15px] font-bold"
               >
                 N
               </div>
 
               <CardHeader className="border-border relative border-b border-dashed pb-3.5">
                 <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
-                  <CardTitle className="font-display text-[17px] leading-snug">
+                  <CardTitle className="text-[17px] leading-snug">
                     {t("hero.receipt.title")}
                   </CardTitle>
                   <Badge variant="secondary">{t("hero.receipt.tag")}</Badge>
@@ -139,11 +139,11 @@ export const Hero = async () => {
                 {/* Punched perforation circles along the dashed divider */}
                 <span
                   aria-hidden
-                  className="border-border bg-background absolute top-full left-[-9px] size-[18px] -translate-y-1/2 rounded-full border"
+                  className="border-border bg-background absolute start-[-9px] top-full size-[18px] -translate-y-1/2 rounded-full border"
                 />
                 <span
                   aria-hidden
-                  className="border-border bg-background absolute top-full right-[-9px] size-[18px] -translate-y-1/2 rounded-full border"
+                  className="border-border bg-background absolute end-[-9px] top-full size-[18px] -translate-y-1/2 rounded-full border"
                 />
               </CardHeader>
 

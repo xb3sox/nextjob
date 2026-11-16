@@ -48,7 +48,7 @@ export const HowItWorks = async () => {
             <span aria-hidden className="h-px w-7 bg-current opacity-70" />
             {t("howItWorks.kicker")}
           </p>
-          <h2 className="font-display mt-3 text-3xl font-semibold tracking-tight text-balance sm:text-4xl">
+          <h2 className="mt-3 text-3xl font-semibold tracking-tight text-balance sm:text-4xl">
             {t("howItWorks.title")}
           </h2>
           <p className="text-background/70 mt-3.5 max-w-[52ch]">
@@ -72,7 +72,7 @@ export const HowItWorks = async () => {
               ) : null}
               <span
                 className={cn(
-                  "font-display relative z-10 grid size-[42px] place-items-center rounded-full border-[1.5px] text-[15px] font-semibold",
+                  "relative z-10 grid size-[42px] place-items-center rounded-full border-[1.5px] text-[15px] font-bold",
                   index === lastIndex
                     ? "border-secondary dark:border-primary bg-secondary/20 text-secondary dark:border-primary dark:text-primary"
                     : "border-background/30 text-background/80",

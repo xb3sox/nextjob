@@ -61,7 +61,7 @@ export const Features = async () => {
           <BlurFade inView>
             <div>
               <FigLabel>{t("features.flagship.kicker")}</FigLabel>
-              <h2 className="font-display mt-3.5 text-3xl font-semibold tracking-tight text-balance sm:text-4xl">
+              <h2 className="mt-3.5 text-3xl font-semibold tracking-tight text-balance sm:text-4xl">
                 {t("features.flagship.title")}
               </h2>
               <p className="text-muted-foreground mt-3.5 max-w-[52ch]">
@@ -130,7 +130,7 @@ export const Features = async () => {
           >
             <div>
               <FigLabel>{FIGS.receipts}</FigLabel>
-              <h3 className="font-display mt-3 text-lg font-semibold">
+              <h3 className="mt-3 text-lg font-semibold tracking-tight">
                 {t("features.items.receipts.title")}
               </h3>
               <p className="text-muted-foreground mt-2 max-w-[46ch] text-[13.5px] leading-relaxed">
@@ -168,7 +168,7 @@ export const Features = async () => {
           {/* Tailoring: sentence with verified terms + stamp */}
           <BlurFade inView delay={0.06} className="bg-card p-7 lg:p-8">
             <FigLabel>{FIGS.tailoring}</FigLabel>
-            <h3 className="font-display mt-3 text-lg font-semibold">
+            <h3 className="mt-3 text-lg font-semibold tracking-tight">
               {t("features.items.tailoring.title")}
             </h3>
             <p className="text-muted-foreground mt-2 text-[13.5px] leading-relaxed">
@@ -189,7 +189,7 @@ export const Features = async () => {
           {/* Fit: dial + reason codes */}
           <BlurFade inView delay={0.12} className="bg-card p-7 lg:p-8">
             <FigLabel>{FIGS.fit}</FigLabel>
-            <h3 className="font-display mt-3 text-lg font-semibold">
+            <h3 className="mt-3 text-lg font-semibold tracking-tight">
               {t("features.items.fit.title")}
             </h3>
             <p className="text-muted-foreground mt-2 text-[13.5px] leading-relaxed">
@@ -208,7 +208,7 @@ export const Features = async () => {
           {/* Gates: glyph flow only */}
           <BlurFade inView delay={0.18} className="bg-card p-7 lg:p-8">
             <FigLabel>{FIGS.gates}</FigLabel>
-            <h3 className="font-display mt-3 text-lg font-semibold">
+            <h3 className="mt-3 text-lg font-semibold tracking-tight">
               {t("features.items.gates.title")}
             </h3>
             <p className="text-muted-foreground mt-2 text-[13.5px] leading-relaxed">
@@ -224,7 +224,7 @@ export const Features = async () => {
             className="bg-card p-7 lg:col-span-2 lg:p-8"
           >
             <FigLabel>{FIGS.languages}</FigLabel>
-            <h3 className="font-display mt-3 text-lg font-semibold">
+            <h3 className="mt-3 text-lg font-semibold tracking-tight">
               {t("features.items.languages.title")}
             </h3>
             <p className="text-muted-foreground mt-2 max-w-[52ch] text-[13.5px] leading-relaxed">

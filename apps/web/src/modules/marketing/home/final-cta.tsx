@@ -39,7 +39,7 @@ export const FinalCta = async () => {
           <SealMark className="text-secondary dark:text-primary relative size-[76px] rotate-[-8deg] drop-shadow-[0_4px_16px_var(--color-secondary)]" />
         </div>
 
-        <h2 className="font-display mt-10 text-3xl font-semibold tracking-tight text-balance sm:text-5xl">
+        <h2 className="mt-10 text-3xl font-semibold tracking-tight text-balance sm:text-5xl">
           {t("finalCta.title")}
         </h2>
         <p className="text-muted-foreground mt-4 max-w-[52ch] text-balance sm:text-lg">

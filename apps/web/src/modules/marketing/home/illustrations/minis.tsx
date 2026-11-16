@@ -169,7 +169,7 @@ export const FitMini = ({ score, chips }: FitMiniProps) => {
           y="88"
           textAnchor="middle"
           fill="var(--color-foreground)"
-          fontFamily="var(--font-serif)"
+          fontFamily="var(--font-sans)"
           fontSize="26"
           fontWeight="600"
         >

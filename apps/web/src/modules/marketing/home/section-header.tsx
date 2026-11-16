@@ -25,7 +25,7 @@ export const SectionHeader = ({
       <span aria-hidden className="h-px w-7 bg-current opacity-70" />
       {kicker}
     </p>
-    <h2 className="font-display mt-1 text-3xl font-semibold tracking-tight text-balance sm:text-4xl">
+    <h2 className="mt-1 text-3xl font-semibold tracking-tight text-balance sm:text-4xl">
       {title}
     </h2>
     {description ? (
