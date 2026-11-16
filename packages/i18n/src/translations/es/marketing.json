@@ -39,6 +39,11 @@
       "accent": "que puedes verificar."
     },
     "note": "Nada se envía sin tu aprobación.",
+    "trust": {
+      "receipts": "Recibos SHA-256",
+      "gates": "Puertas de aprobación humana",
+      "languages": "Inglés, árabe y español"
+    },
     "receipt": {
       "title": "Recibo de envío",
       "tag": "Ejemplo",
@@ -52,6 +57,10 @@
       "payload": "Huella del documento",
       "digest": "a3f9c2d1…7be10492"
     }
+  },
+  "platforms": {
+    "label": "Captura ofertas y rellena formularios en",
+    "note": "Chrome, Firefox y Edge"
   },
   "cta": {
     "button": "Empieza gratis",
@@ -68,17 +77,54 @@
     "description": "Actualmente {{feature}} no está disponible. Estamos trabajando en ello y estará disponible pronto."
   },
   "features": {
-    "label": "Capacidades",
+    "label": "Asiento 02: Capacidades",
     "title": "Postula más rápido sin perder el control",
     "description": "NextJob combina adaptación con IA y controles verificables, para que siempre sepas qué se envió y por qué.",
+    "flagship": {
+      "kicker": "Asiento 01: Registro profesional",
+      "title": "Un registro verificado para toda tu carrera",
+      "checklist": {
+        "trace": {
+          "title": "Cada logro se rastrea a su fuente.",
+          "detail": "Empresas, fechas y habilidades enlazan con la evidencia que confirmaste."
+        },
+        "confidence": {
+          "title": "Confianza antes de usar.",
+          "detail": "Solo los logros con confianza de 0.8 o más alimentan tus documentos."
+        },
+        "conversation": {
+          "title": "Se actualiza conversando.",
+          "detail": "Un ascenso que mencionas se convierte en una propuesta pendiente que apruebas."
+        }
+      }
+    },
     "items": {
       "ledger": {
         "title": "Registro profesional verificado",
-        "description": "Un perfil construido con logros que tú verificas, para que cada afirmación se pueda rastrear hasta su fuente."
+        "description": "Un perfil construido con logros que tú verificas, para que cada afirmación se pueda rastrear hasta su fuente.",
+        "mini": {
+          "head": "REGISTRO PROFESIONAL",
+          "count": "18 verificados, 2 pendientes",
+          "row1Claim": "Reduje las reversiones de despliegue 38% en Northwind",
+          "row1Source": "REVISIÓN DE NÓMINA 2024, CONF 0.95",
+          "row1Delta": "+38%",
+          "row2Claim": "Lideré un equipo de plataforma de 6 personas",
+          "row2Source": "CORREO DEL MANAGER, CONF 0.92",
+          "row3Claim": "Certificación AWS Solutions Architect",
+          "row3Source": "ID DE CERTIFICADO, CONF 1.00"
+        }
       },
       "tailoring": {
         "title": "Adaptación sin invenciones",
-        "description": "Los currículums se adaptan solo con tus logros verificados; se bloquean empresas, fechas o habilidades inventadas antes de la revisión."
+        "description": "Los currículums se adaptan solo con tus logros verificados; se bloquean empresas, fechas o habilidades inventadas antes de la revisión.",
+        "mini": {
+          "seg1": "Reduje las reversiones de despliegue ",
+          "term1": "38%",
+          "seg2": " al mover las migraciones de staging a ",
+          "term2": "AWS",
+          "seg3": ".",
+          "stamp": "0 términos inventados"
+        }
       },
       "gates": {
         "title": "Envíos con aprobación humana",
@@ -86,23 +132,93 @@
       },
       "receipts": {
         "title": "Recibos y registro de auditoría",
-        "description": "Cada envío deja un recibo SHA-256 con un endpoint de verificación, para que puedas comprobarlo cuando quieras."
+        "description": "Cada envío deja un recibo SHA-256 con un endpoint de verificación, para que puedas comprobarlo cuando quieras.",
+        "mini": {
+          "applicationLabel": "POSTULACIÓN",
+          "applicationValue": "Northwind, Platform Senior",
+          "sentLabel": "ENVIADA",
+          "sentValue": "2026-11-14 09:32",
+          "payloadLabel": "PAYLOAD SHA-256",
+          "statusLabel": "ESTADO",
+          "statusValue": "APROBADA",
+          "verify": "REVERIFICADO 2026-11-15"
+        }
       },
       "fit": {
         "title": "Ajuste laboral explicable",
-        "description": "Los resultados de coincidencia incluyen códigos de motivo que explican por qué un puesto encaja contigo, o por qué no."
+        "description": "Los resultados de coincidencia incluyen códigos de motivo que explican por qué un puesto encaja contigo, o por qué no.",
+        "mini": {
+          "chip1": "+ 6 años de backend",
+          "chip2": "+ Certificación AWS",
+          "chip3": "− Zona horaria CET"
+        }
       },
       "languages": {
         "title": "Trilingüe, incluido árabe RTL",
-        "description": "La interfaz funciona en inglés, árabe y español, y los documentos exportados admiten árabe de derecha a izquierda."
+        "description": "La interfaz funciona en inglés, árabe y español, y los documentos exportados admiten árabe de derecha a izquierda.",
+        "mini": {
+          "note": "Exportación RTL para DOCX y PDF"
+        }
+      }
+    }
+  },
+  "howItWorks": {
+    "kicker": "Asiento 03: El flujo",
+    "title": "De un currículum en bruto a un envío verificado",
+    "description": "Cinco pasos, dos son tuyos. La máquina redacta; tú decides.",
+    "steps": {
+      "import": {
+        "title": "Importar",
+        "description": "Trae tu currículum en PDF, DOCX o JSON Resume. Los logros se extraen a tu registro."
+      },
+      "verify": {
+        "title": "Verificar",
+        "description": "Confirma cada logro contra su fuente hasta alcanzar una confianza de 0.8."
+      },
+      "tailor": {
+        "title": "Adaptar",
+        "description": "La IA redacta tu postulación usando solo logros verificados, con cada línea cotejada."
+      },
+      "approve": {
+        "title": "Aprobar",
+        "description": "Revisa el diff exacto. Nada sale de la aplicación hasta que apruebas el contenido."
+      },
+      "submit": {
+        "title": "Enviar",
+        "description": "Envíalo y guarda un recibo SHA-256 que puedes volver a verificar."
       }
     }
   },
   "proof": {
-    "label": "Verificable por diseño",
+    "kicker": "Asiento 04: Las garantías",
     "title": "Las garantías, y dónde comprobarlas",
     "description": "Cada garantía corresponde a un mecanismo que ya existe en el producto, no a una promesa en una diapositiva.",
+    "colGuarantee": "Garantía",
+    "colMechanism": "Mecanismo",
+    "colWhere": "Dónde comprobarla",
     "inApp": "En la aplicación:",
+    "stats": {
+      "pipeline": {
+        "label": "Flujo",
+        "value": "12",
+        "note": "estados, con aprobación humana"
+      },
+      "receipt": {
+        "label": "Recibo por envío",
+        "value": "SHA-256",
+        "note": "reverificable"
+      },
+      "languages": {
+        "label": "Idiomas",
+        "value": "3",
+        "note": "incluido árabe RTL"
+      },
+      "platforms": {
+        "label": "Plataformas ATS",
+        "value": "4",
+        "note": "autocompletado nativo"
+      }
+    },
     "items": {
       "fabrication": {
         "title": "Adaptación sin invenciones",
@@ -123,6 +239,31 @@
         "title": "Tus datos, tus derechos",
         "mechanism": "Exportación y borrado de tu espacio de trabajo en un clic, integrados como endpoints de GDPR y no como solicitud de soporte.",
         "where": "Configuración · Privacidad y datos"
+      }
+    }
+  },
+  "personas": {
+    "kicker": "Asiento 05: Para quién",
+    "title": "Tres formas de usarlo",
+    "description": "Distintos puntos de partida, la misma promesa: nada sale sin verificar.",
+    "items": {
+      "engineer": {
+        "tag": "Ingeniería sénior",
+        "statement": "Postular hacia arriba sin empezar de cero cada vez.",
+        "chipA": "Diffs adaptados",
+        "chipB": "Motivos de ajuste"
+      },
+      "switcher": {
+        "tag": "Cambio de carrera",
+        "statement": "Un registro que demuestra el giro, no solo lo afirma.",
+        "chipA": "Logros verificados",
+        "chipB": "Ajuste explicable"
+      },
+      "arabic": {
+        "tag": "Candidato arabófono",
+        "statement": "Árabe dentro, árabe fuera, de derecha a izquierda.",
+        "chipA": "Exportación RTL",
+        "chipB": "Interfaz trilingüe"
       }
     }
   },
@@ -270,6 +411,11 @@
       "title": "Instalando actualización...",
       "description": "La actualización está siendo instalada. Por favor, espera un momento."
     }
+  },
+  "finalCta": {
+    "title": "Listo cuando tu registro lo esté.",
+    "description": "Importa tu CV una vez. NextJob lo adapta desde tus logros verificados y solo envía lo que apruebas.",
+    "note": "Nada se envía sin tu aprobación."
   },
   "buyCta": {
     "title": "NextJob",
