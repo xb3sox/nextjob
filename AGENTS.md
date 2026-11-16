@@ -12,6 +12,10 @@ This block is written for Next.js 16.4. Verify patterns against bundled docs whe
 
 Guide for AI agents working on the Turbostarter monorepo.
 
+## Engineering constitution
+
+Full rules, enforcement, and known debt live in `CONSTITUTION.md` (validated by `pnpm verify:governance`). Precedence: platform/security → user instructions → project invariants → constitution → scoped rules → general defaults. Hard gates: `pnpm lint`, `pnpm typecheck`, `pnpm test`, `pnpm verify:secrets`, Conventional Commits (hook-enforced). T3 changes (security/auth/migrations/deps/architecture) need explicit user approval before implementation.
+
 ## Agent rules
 
 **DO:**

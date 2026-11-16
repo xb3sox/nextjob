@@ -156,3 +156,49 @@ Four independent reviewers over `main..HEAD` (security/authz, data-integrity, fr
 - **Coverage added**: session FK-guard 404 + cap eviction; push-token cross-user 409; digest newMatches contract.
 - **Triaged, not fixed (documented)**: concurrent per-user sync serialization (single-process model, Redis-class future work — see D-04); steps 8-13 DB round-trip tests need with-env scratch pattern; quiet-hours UTC-only (per-user timezone = product decision); digest/push default-on (privacy default review); ARAI plural grammar beyond added variants.
 - **Final gate**: 208/208 api tests (+3 coverage), 402/402 monorepo, lint 0/0, tsc ×4 clean, build 5/5. Commits: 1f882b0a, 5812f369.
+
+## 4. Engineering Constitution Session (Nov 2026 — `VERIFIED`)
+
+Implemented the project-specific AI Engineering Constitution (`CONSTITUTION.md`) with automated enforcement. Zero new dependencies; no app behavior changed; existing uncommitted user files (`.zcode/`) untouched.
+
+### Baseline (recorded before any change)
+
+| Gate                              | Result                                                                                 |
+| --------------------------------- | -------------------------------------------------------------------------------------- |
+| `pnpm format`                     | ❌ 17 committed files unformatted (pre-existing → debt D-01, not touched)              |
+| `pnpm lint`                       | ✅ 0 warnings, 0 errors                                                                |
+| `pnpm test`                       | ✅ 349/349 (api 152, auth 30, shared 63, billing 104)                                  |
+| tsc ×4 (api/web/mobile/extension) | ✅ clean (web: 5 stale `.next/types` artifacts only — healed via `next typegen`, D-07) |
+| `SKIP_ENV_VALIDATION=1 db:check`  | ✅ pass (no live DB needed)                                                            |
+
+### Controls implemented
+
+- **Secrets scanner** (`tooling/scripts/src/secrets.mjs` + path-scoped allowlist): staged-files mode for lefthook, `--all` for CI; patterns for AWS/GitHub/Slack tokens, provider keys (incl. legacy `sk-`), Google keys, credentialed DB URLs (incl. password-only), private keys, generic long-secret assignments (underscore names, unquoted values, env-read exclusion). Allowlist: 5 dated entries — 3 localhost placeholder URLs (`.env.example`, README, turbo generator template), Firebase client key in `google-services.json` (public by design), `BETTER_AUTH_SECRET` example placeholder in `apps/web/.env.example` (verified to differ from the live secret).
+- **Conventional Commits hook** (`tooling/scripts/src/commit-msg.mjs`): wired as lefthook `commit-msg`; Merge/Revert/fixup/squash exempt.
+- **Governance drift detector** (`tooling/scripts/src/governance.mjs` → `pnpm verify:governance`): required files, constitution path references, enforcement wiring (hooks/scripts/CI steps). First run caught 2 real drifts (brace-glob path in constitution text; stale CI-step regex) — both fixed; now 22/22.
+- **CI hardening** (`.github/workflows/tests.yml`): `permissions: contents: read`; new steps Typecheck / DB migration check / Secrets scan / Governance.
+- **Lint enforcement**: `typescript/no-explicit-any` = warn (5 pre-existing sites → D-02; error on debt-zero per baseline-gated decision).
+- **Typecheck gate**: root `pnpm typecheck` (api, web, mobile, extension — all baseline-clean).
+- **Docs**: `CONSTITUTION.md` (12 sections incl. debt registry D-01..D-07), AGENTS.md pointer block, `.github/PULL_REQUEST_TEMPLATE.md` risk-tier checklist, TASKS.md §Engineering Constitution Matrix (CT-01..08).
+
+### Verification (actually executed)
+
+- Hooks without commits: commit-msg valid `feat(nextjob): …` exit 0 / invalid exit 1 / `Merge` exit 0 / UTF-8-BOM-prefixed valid subject exit 0. Scanner: planted fixtures detected (`sk-proj-…`, unquoted `JWT_SECRET=…` → exit 1); clean file exit 0; full-repo 1663 tracked files clean; oversized files now reported (not silently skipped).
+- Post-change gates vs baseline: lint 0 errors (+5 expected warnings from the new rule, sites pre-existing) · typecheck 0 errors (after `next typegen`) · **tests re-run post-change: 349/349** (api 152, billing 104, shared 63, auth 30) · governance 24/24 · `db:check` pass · format back to the 15 pre-existing files (session files self-formatted).
+- Workflow YAML parsed successfully with `node_modules/yaml` (9 steps, secrets/governance ordered first so they run even while D-01 format debt fails the Format step).
+- Independent `code-reviewer` agent pass on the full diff — verdict "Request changes" (0 critical / 2 high / 6 medium / 9 low). All fixed:
+  - 🔴 D-01 vs CI contradiction: format debt (verified real content drift against the git index, not CRLF) would have made the new CI gates unreachable → secrets/governance steps reordered before Format.
+  - 🔴 Secret patterns missed underscore names (`JWT_SECRET=`) and unquoted values → name-suffix matching + optional quotes.
+  - 🟡 `git ls-files -z` (non-ASCII path safety), >1MB skip warnings, allowlist `until` review dates + governance validation of allowlist entries, root-doc path references (`TURBOSTARTER_INTEGRATION.md`) covered, legacy `sk-`/`gho_…`/`AIza` patterns added, env-var-read false positives excluded, overclaimed enforcement cells relabeled as convention-enforced, exact package.json script keys, commit-msg script asserted in lefthook wiring, `.pem/.key/.p12` hook glob, no-args usage exit 2, BOM handling.
+  - Two new allowlist entries justified and dated: `apps/mobile/google-services.json` (Firebase client key, public by design) and `apps/web/.env.example` (placeholder secret, verified to differ from the live local value).
+  - Not fixed (accepted): pre-existing lefthook `parallel: true` staging race (upstream default); tooling config packages not covered by typecheck.
+
+### Second review pass (pass-2 — verdict: Approve)
+
+All 17 pass-1 fixes verified present. New findings resolved: CI `Format` step set `continue-on-error: true` (debt-linked, removal instruction in D-01) so Lint/Typecheck/DB/Test stay live; password-only DB URLs (empty username before the password) now match; `secret|token|key|password` line prefilter guards the generic pattern against quadratic worst case; governance rejects expired allowlist `until` dates; documented `?? `-fallback false negative; lefthook dotfile note (CI backstop); allowlist count corrected in controls summary.
+
+### Remaining gaps / approvals needed
+
+- D-01: RESOLVED 2026-11-16 — the P1 wave (#315) included a workspace-wide oxfmt pass; format green on 1282 files; CI continue-on-error bridge removed.
+- D-02: 5 `any` warnings (machine count from `pnpm lint`) to `unknown`-migrate before flipping rule to error.
+- D-03..D-07: documented, require user decisions (CSP design pass, shared rate-limit store, release automation, oxlint upgrade for enum/class bans, stale-typegen gotcha is self-healing).

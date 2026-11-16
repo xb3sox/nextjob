@@ -21,6 +21,9 @@
     "test:e2e": "turbo run test:e2e",
     "test:projects": "vitest run",
     "test:projects:watch": "vitest --watch",
+    "typecheck": "tsc --noEmit -p packages/api && tsc --noEmit -p apps/web && tsc --noEmit -p apps/mobile && tsc --noEmit -p apps/extension",
+    "verify:secrets": "node tooling/scripts/src/secrets.mjs --all",
+    "verify:governance": "node tooling/scripts/src/governance.mjs",
     "gen": "turbo gen",
     "with-env": "dotenv -c --"
   },

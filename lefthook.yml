@@ -11,3 +11,14 @@ pre-commit:
       stage_fixed: true
       glob:
         - "*.{js,ts,tsx,jsx,mjs,cjs}"
+    secrets:
+      run: node tooling/scripts/src/secrets.mjs {staged_files}
+      # Note: dotfile globbing may miss a force-added `.env` itself; CI
+      # `verify:secrets --all` (git ls-files) is the backstop at PR time.
+      glob:
+        - "*.{js,ts,tsx,jsx,mjs,cjs,json,jsonc,md,mdx,yml,yaml,sql,sh,env,txt,toml,pem,key,p12}"
+
+commit-msg:
+  commands:
+    conventional:
+      run: node tooling/scripts/src/commit-msg.mjs {1}

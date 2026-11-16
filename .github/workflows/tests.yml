@@ -13,6 +13,9 @@ concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
+permissions:
+  contents: read
+
 env:
   FORCE_COLOR: "1"
   TURBO_TEAM: ${{ secrets.TURBO_TEAM }}
@@ -30,11 +33,23 @@ jobs:
       - name: 🔨 Setup
         uses: ./tooling/github/setup
 
+      - name: 🕵️ Secrets scan
+        run: node --run verify:secrets
+
+      - name: 📜 Governance
+        run: node --run verify:governance
+
       - name: 🖌️ Format
         run: node --run format
 
       - name: 🛻 Lint
         run: node --run lint -- --format=github
+
+      - name: 🔎 Typecheck
+        run: node --run typecheck
+
+      - name: 🗃️ DB migration check
+        run: SKIP_ENV_VALIDATION=1 pnpm --filter @workspace/db db:check
 
       - name: 🧪 Test
         run: node --run test
