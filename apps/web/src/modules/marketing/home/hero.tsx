@@ -1,5 +1,5 @@
-import { cn } from "@workspace/ui";
 /* oxlint-disable i18next/no-literal-string */
+import { cn } from "@workspace/ui";
 import { Badge } from "@workspace/ui-web/badge";
 import { BlurFade } from "@workspace/ui-web/blur-fade";
 import { Button } from "@workspace/ui-web/button";
@@ -120,7 +120,7 @@ export const Hero = async () => {
               intensity={30}
               className="-inset-x-[12%] -inset-y-[18%]"
             />
-            <Card className="shadow-foreground/10 relative w-full rounded-xl shadow-md dark:shadow-black/30">
+            <Card className="shadow-foreground/10 relative w-full rounded-xl shadow-xs">
               {/* Wax-style seal, overlapping the top edge */}
               <div
                 aria-hidden

@@ -260,6 +260,7 @@ export const ApplicationsWorkspace = ({
                 count: applications.filter((a) =>
                   group.statuses.includes(a.uiStatus),
                 ).length,
+                fill: `var(--color-${group.id})`,
               },
             ],
       ),

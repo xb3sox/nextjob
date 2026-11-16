@@ -25,6 +25,8 @@ export interface PipelineDatum {
   readonly id: "review" | "active" | "closed";
   readonly label: string;
   readonly count: number;
+  /** Per-row color; recharts 3 reads the Bar tooltip color from it. */
+  readonly fill: string;
 }
 
 const config = {
@@ -44,6 +46,7 @@ export const PipelineChart = ({
 
   return (
     <Card
+      role="group"
       className={cn("bg-background h-fit", className)}
       aria-label={t("nextjob.applications.charts.pipelineAria")}
     >

@@ -63,6 +63,18 @@ export const ClaimsChart = ({
 }) => {
   const { t } = useTranslation("dashboard");
 
+  // Tooltip labels resolve through config keys; without them the raw enum
+  // (pending_review…) surfaces to the user on hover.
+  const donutConfig = Object.fromEntries(
+    STATUS_ORDER.map(
+      (status) =>
+        [
+          status,
+          { label: t(`nextjob.career.claims.statuses.${status}`) },
+        ] as const,
+    ),
+  ) satisfies ChartConfig;
+
   const donutData = STATUS_ORDER.map((status) => ({
     status,
     count: counts[status] ?? 0,
@@ -79,6 +91,7 @@ export const ClaimsChart = ({
 
   return (
     <Card
+      role="group"
       className={cn("bg-background h-fit", className)}
       aria-label={t("nextjob.career.charts.claimsAria")}
     >
@@ -99,7 +112,7 @@ export const ClaimsChart = ({
           <>
             <div dir="ltr">
               <ChartContainer
-                config={{}}
+                config={donutConfig}
                 className="mx-auto aspect-square max-w-[160px]"
               >
                 <PieChart>

@@ -29,9 +29,9 @@ export const LedgerMini = ({ head, count, rows }: LedgerMiniProps) => (
       <span>{head}</span>
       <span className="opacity-80">{count}</span>
     </div>
-    {rows.map((row) => (
+    {rows.map((row, rowIndex) => (
       <div
-        key={row.claim}
+        key={`${rowIndex}-${row.claim}`}
         className="flex items-center gap-3 border-b border-dashed px-4.5 py-3 text-[13px] last:border-b-0"
       >
         <span className="border-success/35 bg-success/15 text-success grid size-[18px] shrink-0 place-items-center rounded-full border">

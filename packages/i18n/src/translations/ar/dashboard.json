@@ -381,7 +381,7 @@
         "statuses": {
           "verified": "معتمد",
           "pending_review": "بانتظار المراجعة",
-          "unverified": "بانتظار المراجعة",
+          "unverified": "غير موثقة",
           "disputed": "تعارض",
           "rejected": "مرفوض",
           "archived": "مؤرشف"
@@ -721,7 +721,7 @@
       "charts": {
         "rubricTitle": "متوسط المعايير",
         "rubricDescription": "متوسط درجات جلسات التدريب.",
-        "rubricAria": "متوسط درجات المحاكاة في مخطط راداري",
+        "rubricAria": "متوسط درجات المحاكاة في مخطط أعمدة",
         "axisStar": "اكتمال STAR",
         "axisSpecificity": "الخصوصية",
         "axisStructure": "البنية"

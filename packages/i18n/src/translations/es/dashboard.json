@@ -381,7 +381,7 @@
         "statuses": {
           "verified": "Verificado",
           "pending_review": "Por revisar",
-          "unverified": "Por revisar",
+          "unverified": "Sin verificar",
           "disputed": "Conflicto",
           "rejected": "Rechazado",
           "archived": "Archivado"
@@ -715,7 +715,7 @@
       "charts": {
         "rubricTitle": "Promedio de rúbrica",
         "rubricDescription": "Puntuaciones medias de tus simulacros.",
-        "rubricAria": "Puntuaciones medias de simulacros en un gráfico de radar",
+        "rubricAria": "Puntuaciones medias de simulacros en un gráfico de barras",
         "axisStar": "Completitud STAR",
         "axisSpecificity": "Especificidad",
         "axisStructure": "Estructura"

@@ -381,7 +381,7 @@
         "statuses": {
           "verified": "Verified",
           "pending_review": "Needs Review",
-          "unverified": "Needs Review",
+          "unverified": "Unverified",
           "disputed": "Conflict",
           "rejected": "Rejected",
           "archived": "Archived"
@@ -715,7 +715,7 @@
       "charts": {
         "rubricTitle": "Rubric average",
         "rubricDescription": "Mean rubric scores across your mock sessions.",
-        "rubricAria": "Average mock-interview rubric scores as a radar chart",
+        "rubricAria": "Average mock-interview rubric scores as a bar chart",
         "axisStar": "STAR completeness",
         "axisSpecificity": "Specificity",
         "axisStructure": "Structure"

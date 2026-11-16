@@ -379,8 +379,11 @@ export const InterviewPrepWorkspace = ({
   const [sessions, setSessions] = useState<InterviewSession[]>(initialSessions);
 
   const rubricMeans = useMemo(() => {
-    if (sessions.length === 0) return null;
-    const totals = sessions.reduce(
+    const completed = sessions.filter(
+      (session) => session.completedAt !== null,
+    );
+    if (completed.length === 0) return null;
+    const totals = completed.reduce(
       (acc, session) => ({
         starCompleteness:
           acc.starCompleteness + session.rubricScores.starCompleteness,
@@ -390,9 +393,9 @@ export const InterviewPrepWorkspace = ({
       { starCompleteness: 0, specificity: 0, structure: 0 },
     );
     return {
-      starCompleteness: Math.round(totals.starCompleteness / sessions.length),
-      specificity: Math.round(totals.specificity / sessions.length),
-      structure: Math.round(totals.structure / sessions.length),
+      starCompleteness: Math.round(totals.starCompleteness / completed.length),
+      specificity: Math.round(totals.specificity / completed.length),
+      structure: Math.round(totals.structure / completed.length),
     };
   }, [sessions]);
   const [errorBanner, setErrorBanner] = useState<string | null>(null);

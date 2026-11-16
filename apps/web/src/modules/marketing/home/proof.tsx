@@ -94,9 +94,11 @@ export const Proof = async () => {
               <span className="text-muted-foreground font-mono text-[10.5px] tracking-[0.1em] uppercase">
                 {t(stat.label)}
               </span>
-              <span className="text-2xl leading-none font-semibold tracking-tight whitespace-nowrap tabular-nums sm:text-[28px]">
-                {t(stat.value)}
-                <span className="text-muted-foreground ms-2 font-sans text-xs font-normal">
+              <span className="flex flex-wrap items-baseline gap-x-2 gap-y-1">
+                <span className="text-2xl leading-none font-semibold tracking-tight whitespace-nowrap tabular-nums sm:text-[28px]">
+                  {t(stat.value)}
+                </span>
+                <span className="text-muted-foreground font-sans text-xs font-normal">
                   {t(stat.note)}
                 </span>
               </span>

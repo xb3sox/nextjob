@@ -12,8 +12,8 @@
   "settings": {
     "title": "Settings",
     "header": {
-      "title": "Organization settings",
-      "description": "Manage your organization settings and preferences."
+      "title": "إعدادات المؤسسة",
+      "description": "إدارة إعدادات المؤسسة وتفضيلاتها."
     }
   },
   "invitations": {

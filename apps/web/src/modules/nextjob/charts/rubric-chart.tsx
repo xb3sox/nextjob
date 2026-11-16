@@ -63,6 +63,7 @@ export const RubricChart = ({
 
   return (
     <Card
+      role="group"
       className={cn("bg-background h-fit", className)}
       aria-label={t("nextjob.interview.charts.rubricAria")}
     >
