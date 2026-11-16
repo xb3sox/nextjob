@@ -1,8 +1,9 @@
 "use client";
 
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useRouter } from "next/navigation";
 import { parseAsBoolean, parseAsString, useQueryStates } from "nuqs";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 
 import { track } from "@workspace/analytics-web";
 import { useTranslation } from "@workspace/i18n";
@@ -202,15 +203,14 @@ export const FindJobsWorkspace = ({
     clearOnDefault: true,
   });
 
-  const [jobs, setJobs] = useState<JobWithFit[]>(initialJobs);
   const [searchInput, setSearchInput] = useState(filters.search);
   const [prevFilterSearch, setPrevFilterSearch] = useState(filters.search);
   const [inspectJob, setInspectJob] = useState<JobWithFit | null>(null);
-  const [isLoading, setIsLoading] = useState(false);
-  const [isSyncing, setIsSyncing] = useState(false);
   const [preparingJobId, setPreparingJobId] = useState<string | null>(null);
   const [bannerMessage, setBannerMessage] = useState<string | null>(null);
-  const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [mutationErrorMessage, setMutationErrorMessage] = useState<
+    string | null
+  >(null);
   const [showUpgradeCta, setShowUpgradeCta] = useState(false);
 
   const resolvedLocale = resolveLocale(locale);
@@ -226,8 +226,7 @@ export const FindJobsWorkspace = ({
     other: t("nextjob.findJobs.workspace.employmentTypes.other"),
   };
   const filterError = t("nextjob.findJobs.workspace.filterError");
-  const hasMountedRef = useRef(false);
-  const activeFetchControllerRef = useRef<AbortController | null>(null);
+  const queryClient = useQueryClient();
   const queryParams = buildJobsQueryParams(filters);
   const safeInspectSourceUrl = inspectJob
     ? getSafeExternalUrl(inspectJob.sourceUrl)
@@ -243,142 +242,125 @@ export const FindJobsWorkspace = ({
     setSearchInput(filters.search);
   }
 
-  const fetchFilteredJobs = async () => {
-    if (activeFetchControllerRef.current) {
-      activeFetchControllerRef.current.abort();
-    }
-    const controller = new AbortController();
-    activeFetchControllerRef.current = controller;
-    setIsLoading(true);
-    try {
-      const nextJobs = await requestFilteredJobs(
-        queryParams,
-        controller.signal,
-      );
-      if (controller.signal.aborted) return;
-      if (nextJobs) {
-        setJobs(nextJobs);
-        setErrorMessage(null);
-      } else {
-        setErrorMessage(t("nextjob.findJobs.workspace.refreshError"));
-      }
-    } catch (err: unknown) {
-      if (err instanceof DOMException && err.name === "AbortError") {
-        return;
-      }
-      if (!controller.signal.aborted) {
-        setErrorMessage(t("nextjob.findJobs.workspace.connectionError"));
-      }
-    } finally {
-      if (activeFetchControllerRef.current === controller) {
-        activeFetchControllerRef.current = null;
-        setIsLoading(false);
-      }
-    }
-  };
-
+  // Filter changes are debounced so typing fires one request, not one per key.
+  const [debouncedQueryParams, setDebouncedQueryParams] = useState(queryParams);
   useEffect(() => {
-    if (!hasMountedRef.current) {
-      hasMountedRef.current = true;
-      return;
-    }
-    if (activeFetchControllerRef.current) {
-      activeFetchControllerRef.current.abort();
-    }
-    const controller = new AbortController();
-    activeFetchControllerRef.current = controller;
-    const timer = setTimeout(() => {
-      setIsLoading(true);
-      void requestFilteredJobs(queryParams, controller.signal)
-        .then((nextJobs) => {
-          if (controller.signal.aborted) return null;
-          if (nextJobs) {
-            setJobs(nextJobs);
-            setErrorMessage(null);
-          } else {
-            setErrorMessage(filterError);
-          }
-          return null;
-        })
-        .catch((err: unknown) => {
-          if (err instanceof DOMException && err.name === "AbortError") {
-            return;
-          }
-          if (!controller.signal.aborted) {
-            setErrorMessage(filterError);
-          }
-        })
-        .finally(() => {
-          if (activeFetchControllerRef.current === controller) {
-            activeFetchControllerRef.current = null;
-            setIsLoading(false);
-          }
-        });
-    }, 180);
-    return () => {
-      clearTimeout(timer);
-      controller.abort();
-      if (activeFetchControllerRef.current === controller) {
-        activeFetchControllerRef.current = null;
-      }
-    };
-  }, [queryParams, filterError, activeFetchControllerRef]);
+    const timer = setTimeout(() => setDebouncedQueryParams(queryParams), 180);
+    return () => clearTimeout(timer);
+  }, [queryParams]);
 
-  const handleSyncSources = async () => {
-    setIsSyncing(true);
-    setBannerMessage(null);
-    setErrorMessage(null);
-    try {
+  const jobsQueryKey = [
+    "nextjob",
+    "jobs",
+    "list",
+    debouncedQueryParams,
+  ] as const;
+  const jobsQuery = useQuery({
+    queryKey: jobsQueryKey,
+    queryFn: async ({ signal }) => {
+      const nextJobs = await requestFilteredJobs(debouncedQueryParams, signal);
+      if (!nextJobs) throw new Error("jobs-list-fetch-failed");
+      return nextJobs;
+    },
+    initialData: initialJobs,
+    refetchOnMount: "always",
+    placeholderData: (previous) => previous,
+    retry: false,
+  });
+
+  // Query failures derive at render (no effect-setState); mutation failures
+  // are event-driven state. Mutations win so their specific copy isn't
+  // clobbered by a background refetch.
+  const queryErrorMessage = jobsQuery.isError
+    ? jobsQuery.error instanceof TypeError
+      ? t("nextjob.findJobs.workspace.connectionError")
+      : filterError
+    : null;
+  const errorMessage = mutationErrorMessage ?? queryErrorMessage;
+
+  const syncMutation = useMutation({
+    mutationFn: async () => {
       const res = await fetch("/api/nextjob/jobs/sync", { method: "POST" });
-      if (res.ok) {
-        const syncResult = (await res.json()) as {
-          syncedSource: string;
-          totalCatalogCount: number;
-        };
-        setBannerMessage(
-          t("nextjob.findJobs.workspace.syncSuccess", {
-            source: syncResult.syncedSource,
-            count: syncResult.totalCatalogCount,
-          }),
-        );
-        await fetchFilteredJobs();
-      } else {
-        setErrorMessage(t("nextjob.findJobs.workspace.syncError"));
-      }
-    } catch {
-      setErrorMessage(t("nextjob.findJobs.workspace.syncNetworkError"));
-    } finally {
-      setIsSyncing(false);
-    }
-  };
+      if (!res.ok) throw new Error("jobs-sync-failed");
+      return (await res.json()) as {
+        syncedSource: string;
+        totalCatalogCount: number;
+      };
+    },
+    onSuccess: (result) => {
+      setBannerMessage(
+        t("nextjob.findJobs.workspace.syncSuccess", {
+          source: result.syncedSource,
+          count: result.totalCatalogCount,
+        }),
+      );
+      void queryClient.invalidateQueries({ queryKey: ["nextjob", "jobs"] });
+    },
+    onError: (error) => {
+      setMutationErrorMessage(
+        error.message === "jobs-sync-failed"
+          ? t("nextjob.findJobs.workspace.syncError")
+          : t("nextjob.findJobs.workspace.syncNetworkError"),
+      );
+    },
+  });
 
-  const handleToggleSave = async (jobId: string) => {
-    setErrorMessage(null);
-    try {
+  // Optimistic save toggle: flip the row instantly, reconcile with the
+  // server's { isSaved } truth, roll back on failure.
+  const toggleSaveMutation = useMutation({
+    mutationFn: async (jobId: string) => {
       const res = await fetch("/api/nextjob/jobs/save", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ jobId }),
       });
-      if (res.ok) {
-        track("job_saved", { jobId });
-        await fetchFilteredJobs();
-        setInspectJob((prev) =>
-          prev?.id === jobId ? { ...prev, isSaved: !prev.isSaved } : prev,
-        );
-      } else {
-        setErrorMessage(t("nextjob.findJobs.workspace.saveError"));
+      if (!res.ok) throw new Error("jobs-save-failed");
+      return (await res.json()) as { jobId: string; isSaved: boolean };
+    },
+    onMutate: async (jobId) => {
+      await queryClient.cancelQueries({ queryKey: ["nextjob", "jobs"] });
+      const previousJobs = queryClient.getQueryData<JobWithFit[]>(jobsQueryKey);
+      queryClient.setQueryData<JobWithFit[]>(jobsQueryKey, (old) =>
+        old?.map((job) =>
+          job.id === jobId ? { ...job, isSaved: !job.isSaved } : job,
+        ),
+      );
+      return { previousJobs };
+    },
+    onError: (error, _jobId, context) => {
+      if (context?.previousJobs) {
+        queryClient.setQueryData(jobsQueryKey, context.previousJobs);
       }
-    } catch {
-      setErrorMessage(t("nextjob.findJobs.workspace.saveNetworkError"));
-    }
-  };
+      setMutationErrorMessage(
+        error.message === "jobs-save-failed"
+          ? t("nextjob.findJobs.workspace.saveError")
+          : t("nextjob.findJobs.workspace.saveNetworkError"),
+      );
+    },
+    onSuccess: (result) => {
+      track("job_saved", { jobId: result.jobId });
+      setInspectJob((prev) =>
+        prev?.id === result.jobId ? { ...prev, isSaved: result.isSaved } : prev,
+      );
+      queryClient.setQueryData<JobWithFit[]>(jobsQueryKey, (old) =>
+        old?.map((job) =>
+          job.id === result.jobId ? { ...job, isSaved: result.isSaved } : job,
+        ),
+      );
+      // Purge un-saved rows from a savedOnly view and refresh counts.
+      void queryClient.invalidateQueries({ queryKey: ["nextjob", "jobs"] });
+    },
+  });
+
+  const jobs = jobsQuery.data ?? initialJobs;
+  const isLoading = jobsQuery.isFetching;
+  const isSyncing = syncMutation.isPending;
 
   const handlePrepareApplication = async (jobId: string) => {
     if (preparingJobId !== null) return;
     setPreparingJobId(jobId);
     setBannerMessage(null);
-    setErrorMessage(null);
+    setMutationErrorMessage(null);
     setShowUpgradeCta(false);
     try {
       const res = await fetch("/api/nextjob/applications/prepare", {
@@ -403,12 +385,16 @@ export const FindJobsWorkspace = ({
         );
       } else if (res.status === 402) {
         setShowUpgradeCta(true);
-        setErrorMessage(t("nextjob.findJobs.workspace.prepareQuotaError"));
+        setMutationErrorMessage(
+          t("nextjob.findJobs.workspace.prepareQuotaError"),
+        );
       } else {
-        setErrorMessage(t("nextjob.findJobs.workspace.prepareError"));
+        setMutationErrorMessage(t("nextjob.findJobs.workspace.prepareError"));
       }
     } catch {
-      setErrorMessage(t("nextjob.findJobs.workspace.prepareNetworkError"));
+      setMutationErrorMessage(
+        t("nextjob.findJobs.workspace.prepareNetworkError"),
+      );
     } finally {
       setPreparingJobId(null);
     }
@@ -475,7 +461,7 @@ export const FindJobsWorkspace = ({
           variant="outline"
           size="sm"
           disabled={isSyncing || preparingJobId !== null}
-          onClick={handleSyncSources}
+          onClick={() => syncMutation.mutate()}
         >
           {isSyncing ? (
             <Spinner data-icon="inline-start" />
@@ -513,7 +499,7 @@ export const FindJobsWorkspace = ({
                 size="icon-xs"
                 variant="ghost"
                 onClick={() => {
-                  setErrorMessage(null);
+                  setMutationErrorMessage(null);
                   setShowUpgradeCta(false);
                 }}
                 aria-label={t("nextjob.findJobs.workspace.dismissError")}
@@ -774,7 +760,9 @@ export const FindJobsWorkspace = ({
                         size="sm"
                         variant="outline"
                         pressed={job.isSaved}
-                        onPressedChange={() => void handleToggleSave(job.id)}
+                        onPressedChange={() =>
+                          toggleSaveMutation.mutate(job.id)
+                        }
                         aria-label={
                           job.isSaved
                             ? t("nextjob.findJobs.workspace.unsaveAria")
@@ -1114,7 +1102,7 @@ export const FindJobsWorkspace = ({
                 </Button>
                 <Button
                   variant="outline"
-                  onClick={() => void handleToggleSave(inspectJob.id)}
+                  onClick={() => toggleSaveMutation.mutate(inspectJob.id)}
                 >
                   {inspectJob.isSaved && (
                     <Icons.Check data-icon="inline-start" />
