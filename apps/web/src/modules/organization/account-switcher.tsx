@@ -104,7 +104,7 @@ export const AccountSwitcher = memo<AccountSwitcherProps>(({ user }) => {
                     <Skeleton className="mt-1 h-3 w-20" />
                   ) : (
                     <span className="text-muted-foreground truncate text-xs capitalize">
-                      {t(`plan.${activePlan}.name` as any)}
+                      {t(`plan.${activePlan}.name`)}
                     </span>
                   )}
                 </div>

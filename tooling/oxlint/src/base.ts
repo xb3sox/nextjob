@@ -57,9 +57,9 @@ export default defineConfig({
 
     "unused-imports/no-unused-imports": "error",
 
-    // Constitution (CONSTITUTION.md): no `any`. Warn (not error) until the
-    // debt count reaches zero; flip to "error" as part of debt paydown.
-    "typescript/no-explicit-any": "warn",
+    // Constitution (CONSTITUTION.md): no `any`. Flipped to error 2026-11-17
+    // after the last 5 D-02 sites were migrated (PROGRESS.md §10).
+    "typescript/no-explicit-any": "error",
   },
   overrides: [
     {
