@@ -516,6 +516,7 @@ export const ApplicationsWorkspace = ({
     editedText?: string,
   ) => {
     if (action === "edit" && !editedText?.trim()) return;
+    if (isLoading) return;
     setIsLoading(true);
     setErrorBanner(null);
     try {

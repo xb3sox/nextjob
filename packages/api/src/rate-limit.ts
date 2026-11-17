@@ -61,20 +61,51 @@ export interface GuestRateLimitOptions {
   windowMs: number;
 }
 
+/** Platform-injected client-IP headers take precedence over raw XFF. */
+const CLIENT_IP_HEADERS = [
+  "x-real-ip",
+  "cf-connecting-ip",
+  "fly-client-ip",
+] as const;
+
 /**
  * Unauthenticated counterpart to `enforceUserRateLimit`, keyed on the
- * client IP (first X-Forwarded-For hop). Guards the guest preview route
- * from automated quota exhaustion; the map is bounded so unknown-spoofed
- * IPs cannot grow it indefinitely.
+ * client IP. Platform IP headers are preferred; the leftmost
+ * X-Forwarded-For hop is the fallback (proxy-overwritten on managed
+ * platforms) with the oldest hop as last resort, never a shared bucket.
+ * Guards the guest preview route from automated quota exhaustion.
+ *
+ * Eviction: expired entries are pruned on every call and, if the map is
+ * still saturated, the oldest insertion is evicted — a flood of spoofed
+ * XFF values can churn entries but can never permanently disable the
+ * limiter for fresh clients.
  */
 export const enforceGuestIpRateLimit = ({
   limit = 10,
   windowMs = 10 * 60 * 1000,
 }: Partial<GuestRateLimitOptions> = {}) =>
   createMiddleware(async (c, next) => {
+    const platformIp = CLIENT_IP_HEADERS.map((header) =>
+      c.req.header(header),
+    ).find((value) => value && value.trim().length > 0);
     const forwarded = c.req.header("x-forwarded-for") ?? "";
-    const ip = forwarded.split(",")[0]?.trim() || "unknown";
+    const hops = forwarded
+      .split(",")
+      .map((hop) => hop.trim())
+      .filter((hop) => hop.length > 0);
+    const ip =
+      platformIp?.trim() ?? hops[hops.length - 1] ?? hops[0] ?? "unknown";
     const now = Date.now();
+
+    // Prune expired entries first so stale IPs free capacity for new ones.
+    for (const [entryIp, timestamps] of guestIpRateLimitWindows) {
+      const live = timestamps.filter((timestamp) => now - timestamp < windowMs);
+      if (live.length === 0) {
+        guestIpRateLimitWindows.delete(entryIp);
+      } else if (live.length !== timestamps.length) {
+        guestIpRateLimitWindows.set(entryIp, live);
+      }
+    }
 
     const window = (guestIpRateLimitWindows.get(ip) ?? []).filter(
       (timestamp) => now - timestamp < windowMs,
@@ -89,11 +120,14 @@ export const enforceGuestIpRateLimit = ({
     }
 
     window.push(now);
-    if (
-      guestIpRateLimitWindows.size < MAX_GUEST_IP_WINDOWS ||
-      guestIpRateLimitWindows.has(ip)
-    ) {
-      guestIpRateLimitWindows.set(ip, window);
+    guestIpRateLimitWindows.set(ip, window);
+
+    // Still saturated (all entries live within the window): evict the
+    // oldest insertion so the limiter keeps enforcing for everyone.
+    while (guestIpRateLimitWindows.size > MAX_GUEST_IP_WINDOWS) {
+      const oldest = guestIpRateLimitWindows.keys().next();
+      if (oldest.done) break;
+      guestIpRateLimitWindows.delete(oldest.value);
     }
 
     await next();

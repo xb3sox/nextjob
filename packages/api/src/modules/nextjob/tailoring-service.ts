@@ -21,7 +21,7 @@ import type * as z from "zod";
 
 type TailoredStatement = z.infer<typeof tailoredStatementSchema>;
 
-const computeDocumentPayloadHash = (
+export const computeDocumentPayloadHash = (
   summary: string,
   statements: TailoredStatement[],
   coverLetter: string | null,
@@ -519,9 +519,9 @@ const escapeXml = (str: string) =>
  * or JSON Resume format (Section 9 P0-07 & Section 21).
  */
 const AI_DISCLOSURE_TEXT: Record<"en" | "ar" | "es", string> = {
-  en: "AI-use disclosure: This document was drafted with AI assistance based on the candidate's own verified claims. Every statement was reviewed and explicitly approved by the candidate before submission.",
-  ar: "إفصاح عن استخدام الذكاء الاصطناعي: صِيغ هذا المستند بمساعدة الذكاء الاصطناعي استناداً إلى سجلات موثَّقة من مقدِّم الطلب نفسه، وقد راجع كل بند وافق عليه صراحةً قبل الإرسال.",
-  es: "Declaración de uso de IA: Este documento se redactó con asistencia de IA a partir de las afirmaciones verificadas del propio candidato. Cada afirmación fue revisada y aprobada explícitamente por el candidato antes del envío.",
+  en: "AI-use disclosure: This document was drafted with AI assistance based on the candidate's own verified claims. Statements remain subject to the candidate's review and explicit approval before any submission.",
+  ar: "إفصاح عن استخدام الذكاء الاصطناعي: صِيغ هذا المستند بمساعدة الذكاء الاصطناعي استناداً إلى سجلات موثَّقة من مقدِّم الطلب نفسه، وتبقى البنود رهينة مراجعة مقدِّم الطلب وموافقته الصريحة قبل أي إرسال.",
+  es: "Declaración de uso de IA: Este documento se redactó con asistencia de IA a partir de las afirmaciones verificadas del propio candidato. Las afirmaciones quedan sujetas a la revisión y aprobación explícita del candidato antes de cualquier envío.",
 };
 
 export const exportTailoredDocument = (

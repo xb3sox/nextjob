@@ -336,7 +336,7 @@
         "ghostRate": "معدل التجاهل",
         "ghosted": "{{count}} بلا رد",
         "replies": "ردود أصحاب العمل",
-        "ofSubmitted": "من {{count}} مُرسَل",
+        "ofSubmitted": "تم إرسال {{count}}",
         "analyticsError": "التحليلات غير متاحة حالياً."
       }
     },
@@ -907,16 +907,10 @@
       "title": "التذكيرات",
       "followUpsTitle": "متابعات مستحقة",
       "interviewsTitle": "المقابلات القادمة",
-      "daysWaiting": "منتظر منذ {{count}} يومًا",
       "dueLabel": "يستحق في {{date}}",
       "scheduledLabel": "مجدولة في {{date}}",
       "openApplicationAria": "فتح طلب الوظيفة لدور {{role}} في {{company}}",
       "emptyHint": "ستظهر المتابعات والمقابلات هنا.",
-      "daysWaiting_one": "منتظر منذ يومًا واحدًا",
-      "daysWaiting_two": "منتظر منذ يومين",
-      "daysWaiting_few": "منتظر منذ {{count}} أيام",
-      "daysWaiting_many": "منتظر منذ {{count}} يومًا",
-      "daysWaiting_other": "منتظر منذ {{count}} يومًا",
       "stages": {
         "confirmed": "استفسار عن الحالة",
         "interview": "رسالة شكر",

@@ -1,4 +1,5 @@
 import { Hono } from "hono";
+import { bodyLimit } from "hono/body-limit";
 import * as z from "zod";
 
 import { getActivePlan, checkPlanLimit } from "@workspace/billing";
@@ -72,7 +73,11 @@ import {
   syncUserWorkspaceWithPostgres,
 } from "./db-persistence";
 import { listFollowUpsAndInterviews } from "./digest-service";
-import { buildGuestPreview, guestPreviewPayloadSchema } from "./guest-service";
+import {
+  buildGuestPreview,
+  guestPreviewPayloadSchema,
+  guestPreviewResponseSchema,
+} from "./guest-service";
 import {
   completeMockSession,
   deleteInterviewStory,
@@ -203,14 +208,20 @@ const startMockSessionPayloadSchema = z.object({
 export const nextjobRouter = new Hono()
   .route("/webhooks", atsWebhookRouter)
   .route("/webhook", atsWebhookRouter)
-  // Guest preview runs pre-auth: IP rate-limited, deterministic, and it
-  // never touches a user store (nothing to persist).
+  // Guest preview runs pre-auth: IP-limited first (so invalid-body spam
+  // consumes the budget), then validated. Deterministic, in-memory only.
   .post(
     "/guest/preview",
-    validate("json", guestPreviewPayloadSchema),
+    bodyLimit({
+      // 2×20k chars of text plus JSON overhead; anything larger is abuse.
+      maxSize: 128 * 1024,
+      onError: (c) => c.text("Payload too large.", 413),
+    }),
     enforceGuestIpRateLimit(),
+    validate("json", guestPreviewPayloadSchema),
     (c) => {
-      return c.json(buildGuestPreview(c.req.valid("json")));
+      const result = buildGuestPreview(c.req.valid("json"));
+      return c.json(guestPreviewResponseSchema.parse(result));
     },
   )
   .use(enforceAuth)
@@ -467,6 +478,7 @@ export const nextjobRouter = new Hono()
       }),
     ),
     (c) => {
+      c.header("Cache-Control", "private, no-cache, no-store, must-revalidate");
       const { applicationId, locale } = c.req.valid("query");
       return c.json(buildFollowUpDraft(c.var.user.id, applicationId, locale));
     },

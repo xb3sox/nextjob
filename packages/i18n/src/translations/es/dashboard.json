@@ -336,7 +336,7 @@
         "ghostRate": "Tasa de ignorados",
         "ghosted": "{{count}} en silencio",
         "replies": "Respuestas de empleadores",
-        "ofSubmitted": "de {{count}} enviadas",
+        "ofSubmitted": "{{count}} enviadas",
         "analyticsError": "Analíticas no disponibles ahora mismo."
       }
     },
@@ -898,13 +898,10 @@
       "title": "Recordatorios",
       "followUpsTitle": "Seguimientos pendientes",
       "interviewsTitle": "Próximas entrevistas",
-      "daysWaiting": "{{count}} días de espera",
       "dueLabel": "Vence el {{date}}",
       "scheduledLabel": "Programada el {{date}}",
       "openApplicationAria": "Abrir solicitud para {{role}} en {{company}}",
       "emptyHint": "Los seguimientos y las entrevistas aparecerán aquí.",
-      "daysWaiting_one": "Esperando {{count}} día",
-      "daysWaiting_other": "Esperando {{count}} días",
       "stages": {
         "confirmed": "Consultar estado",
         "interview": "Nota de agradecimiento",

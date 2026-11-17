@@ -5,8 +5,11 @@ import * as z from "zod";
 import { importCareerDocument } from "./career-service";
 import { inspectJobPostingForInjection } from "./posting-guard";
 import { getCandidateConsent } from "./privacy-service";
-import { getGlobalJobCatalog, getUserStore } from "./store";
-import { generateTailoredDocumentForJob } from "./tailoring-service";
+import { createId, getGlobalJobCatalog, getUserStore } from "./store";
+import {
+  computeDocumentPayloadHash,
+  generateTailoredDocumentForJob,
+} from "./tailoring-service";
 
 import type { importCareerPayloadSchema } from "../../schema/nextjob";
 import type { CareerClaimItem, TailoredDocumentItem } from "./store";
@@ -345,7 +348,7 @@ ${JSON.stringify(
             stmt.proposedText = candidate.proposedText;
           }
         }
-        persistAiRefinedFlag(userId, baseDoc.id, true);
+        persistAiRefinedFlag(baseDoc);
         return {
           ...baseDoc,
           aiRefined: true,
@@ -365,16 +368,40 @@ ${JSON.stringify(
 /**
  * Persists the AI-refinement provenance onto the stored document so the
  * export-time disclosure (§3 P2-10) reflects what actually happened.
+ * Refinement mutates statement text AFTER the payload hash was computed in
+ * `generateTailoredDocumentForJob`, so the hash is recomputed here and any
+ * approval bound to the stale hash is invalidated — the same contract
+ * `updateTailoredStatement` upholds.
  */
-const persistAiRefinedFlag = (
-  userId: string,
-  documentId: string,
-  refined: boolean,
-): void => {
-  const store = getUserStore(userId);
-  const storedDoc = store.tailoredDocuments.find((d) => d.id === documentId);
-  if (storedDoc) {
-    storedDoc.aiRefined = refined;
+const persistAiRefinedFlag = (doc: TailoredDocumentItem): void => {
+  doc.aiRefined = true;
+  doc.payloadHash = computeDocumentPayloadHash(
+    doc.summary,
+    doc.statements,
+    doc.coverLetter,
+  );
+  const store = getUserStore(doc.userId);
+  const staleApproval = store.applications.find(
+    (app) => app.tailoredDocumentId === doc.id && app.approvedPayloadHash,
+  );
+  if (staleApproval) {
+    const previousState = staleApproval.internalState;
+    const staleHash = staleApproval.approvedPayloadHash;
+    staleApproval.approvedPayloadHash = null;
+    staleApproval.approvedAt = null;
+    staleApproval.approvedByUserId = null;
+    staleApproval.uiStatus = "Needs Approval";
+    staleApproval.internalState = "READY_FOR_REVIEW";
+    staleApproval.updatedAt = new Date().toISOString();
+    staleApproval.events.unshift({
+      id: createId("evt"),
+      applicationId: staleApproval.id,
+      fromState: previousState,
+      toState: "READY_FOR_REVIEW",
+      actor: doc.userId,
+      reason: `AI refinement changed document content; approval bound to payload hash ${staleHash?.slice(0, 16) ?? "(stale)"} invalidated.`,
+      createdAt: new Date().toISOString(),
+    });
   }
 };
 

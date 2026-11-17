@@ -428,16 +428,16 @@ export const applicationItemSchema = z.object({
 
 export const applicationFunnelStageSchema = z.object({
   id: z.enum(["captured", "prepared", "submitted", "interview", "offer"]),
-  count: z.number(),
+  count: z.number().int().nonnegative(),
 });
 
 export const applicationAnalyticsResponseSchema = z.object({
   funnel: z.array(applicationFunnelStageSchema),
   avgResponseDays: z.number().nullable(),
-  responseCount: z.number(),
-  ghostCount: z.number(),
-  ghostRatePct: z.number(),
-  totalSubmitted: z.number(),
+  responseCount: z.number().int().nonnegative(),
+  ghostCount: z.number().int().nonnegative(),
+  ghostRatePct: z.number().int().nonnegative(),
+  totalSubmitted: z.number().int().nonnegative(),
 });
 
 export const createApplicationPayloadSchema = z.object({

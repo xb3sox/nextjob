@@ -15,8 +15,15 @@ import {
 } from "@workspace/ui-web/input-group";
 import { Spinner } from "@workspace/ui-web/spinner";
 
-const CareerImportDialog = dynamic(() =>
-  import("./career-import-dialog").then((m) => m.CareerImportDialog),
+const CareerImportDialog = dynamic(
+  () => import("./career-import-dialog").then((m) => m.CareerImportDialog),
+  {
+    loading: () => (
+      <div className="flex justify-center py-8">
+        <Spinner className="size-5" />
+      </div>
+    ),
+  },
 );
 
 const IMPORT_PREFIX = "nextjob.career.import";

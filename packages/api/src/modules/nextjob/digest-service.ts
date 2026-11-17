@@ -127,7 +127,7 @@ export const buildDigestForUser = (userId: string): UserDigest => {
               (24 * 60 * 60 * 1000),
           )
         : null,
-      stage: followUpStageOf(application.uiStatus) ?? "confirmed",
+      stage: followUpStageOf(application.uiStatus)!,
     }));
 
   const upcomingInterviews = store.applications
@@ -191,7 +191,7 @@ export const listFollowUpsAndInterviews = (
               (24 * 60 * 60 * 1000),
           )
         : null,
-      stage: followUpStageOf(application.uiStatus) ?? "confirmed",
+      stage: followUpStageOf(application.uiStatus)!,
     }));
 
   const upcomingInterviews = store.applications

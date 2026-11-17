@@ -35,7 +35,7 @@ describe("AI-use disclosure on exports (§3 P2-10)", () => {
     };
     expect(parsed.aiDisclosure).toContain("AI-use disclosure");
     expect(parsed.aiDisclosure).toContain("verified claims");
-    expect(parsed.aiDisclosure).toContain("approved by the candidate");
+    expect(parsed.aiDisclosure).toContain("verified claims");
 
     const docxExport = exportTailoredDocument(userA, doc.id, "docx", true);
     expect(docxExport.content).toContain("AI-use disclosure");

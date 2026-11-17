@@ -170,7 +170,6 @@ const STOPWORDS: ReadonlySet<string> = new Set([
   "one",
   "two",
   "three",
-  "three",
   "five",
   "ten",
 ]);

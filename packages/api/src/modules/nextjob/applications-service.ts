@@ -701,17 +701,23 @@ export const buildFollowUpDraft = (
   }
 
   const template = FOLLOW_UP_TEMPLATES[stage][locale];
+  const dateText = app.submittedAt
+    ? formatDateForTemplate(app.submittedAt, locale)
+    : formatDateForTemplate(app.updatedAt, locale);
+  // Single pass: sequential replaceAll would let a role/company containing
+  // "{date}"-style literals get re-interpolated by a later pass.
   const interpolate = (text: string): string =>
-    text
-      .replaceAll("{role}", app.roleTitle)
-      .replaceAll("{company}", app.company)
-      .replaceAll(
-        "{date}",
-        app.submittedAt
-          ? formatDateForTemplate(app.submittedAt, locale)
-          : formatDateForTemplate(app.updatedAt, locale),
-      )
-      .replaceAll("{signature}", "[Your name]");
+    text.replace(
+      /\{(role|company|date|signature)\}/g,
+      (_match, token: string) =>
+        token === "role"
+          ? app.roleTitle
+          : token === "company"
+            ? app.company
+            : token === "date"
+              ? dateText
+              : "[Your name]",
+    );
 
   return {
     stage,
@@ -827,7 +833,14 @@ export const getApplicationAnalytics = (userId: string) => {
       } => entry.submittedAt !== null,
     );
 
-  const answered = submittedApps.filter((entry) => entry.respondedAt !== null);
+  // Responses recorded on never-submitted applications (webhook replays,
+  // early transitions) would produce negative durations — ignore the skew.
+  const answered = submittedApps.filter(
+    (entry) =>
+      entry.respondedAt !== null &&
+      new Date(entry.respondedAt).getTime() >=
+        new Date(entry.submittedAt).getTime(),
+  );
   const responseDays = answered.map(
     (entry) =>
       (new Date(entry.respondedAt!).getTime() -
@@ -842,6 +855,11 @@ export const getApplicationAnalytics = (userId: string) => {
   const ghostCutoffMs = Date.now() - GHOST_WINDOW_DAYS * DAY_MS;
   const ghostCount = submittedApps.filter((entry) => {
     if (entry.respondedAt) return false;
+    // The candidate's own withdrawal or a client-side failure is not the
+    // employer ghosting them; only silent submitted states count.
+    if (entry.app.uiStatus === "Withdrawn" || entry.app.uiStatus === "Failed") {
+      return false;
+    }
     return new Date(entry.submittedAt).getTime() < ghostCutoffMs;
   }).length;
 

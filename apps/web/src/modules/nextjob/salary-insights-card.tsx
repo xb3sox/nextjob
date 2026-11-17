@@ -32,7 +32,10 @@ const formatBand = (
       notation: "compact",
     }).format(value);
   } catch {
-    return `${currency ?? "USD"} ${Math.round(value / 1000)}k`;
+    const thousands = Math.round(value / 1000);
+    return thousands >= 1
+      ? `${currency ?? "USD"} ${thousands}k`
+      : `${currency ?? "USD"} ${value}`;
   }
 };
 
@@ -55,11 +58,14 @@ export const SalaryInsightsCard = ({ className }: { className?: string }) => {
 
   const analysis = analysisQuery.data;
 
-  // Two postings is the honest minimum for a "range": one posting is just
-  // that posting's own numbers.
+  // Supplementary insight: stay hidden on failure (no error shell) and on
+  // thin data — two postings is the honest minimum for a "range"; one
+  // posting is just that posting's own numbers.
+  if (analysisQuery.isError) {
+    return null;
+  }
   if (
     !analysisQuery.isPending &&
-    !analysisQuery.isError &&
     (!analysis || analysis.postingsAnalyzed < 2)
   ) {
     return null;

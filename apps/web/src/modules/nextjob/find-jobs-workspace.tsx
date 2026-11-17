@@ -325,17 +325,28 @@ export const FindJobsWorkspace = ({
     },
     onMutate: async (jobId) => {
       await queryClient.cancelQueries({ queryKey: ["nextjob", "jobs"] });
-      const previousJobs = queryClient.getQueryData<JobWithFit[]>(jobsQueryKey);
-      queryClient.setQueryData<JobWithFit[]>(jobsQueryKey, (old) =>
-        old?.map((job) =>
-          job.id === jobId ? { ...job, isSaved: !job.isSaved } : job,
-        ),
-      );
-      return { previousJobs };
+      // Snapshot + write every cached filter-variant of the list, not the
+      // render-closed key: the 180ms debounce may have changed
+      // debouncedQueryParams since render.
+      const snapshots = queryClient.getQueriesData<JobWithFit[]>({
+        queryKey: ["nextjob", "jobs", "list"],
+      });
+      for (const [key, data] of snapshots) {
+        if (!data) continue;
+        queryClient.setQueryData<JobWithFit[]>(
+          key,
+          data.map((job) =>
+            job.id === jobId ? { ...job, isSaved: !job.isSaved } : job,
+          ),
+        );
+      }
+      return { snapshots };
     },
     onError: (error, _jobId, context) => {
-      if (context?.previousJobs) {
-        queryClient.setQueryData(jobsQueryKey, context.previousJobs);
+      if (context?.snapshots) {
+        for (const [key, data] of context.snapshots) {
+          queryClient.setQueryData(key, data);
+        }
       }
       setMutationErrorMessage(
         error.message === "jobs-save-failed"
@@ -348,18 +359,27 @@ export const FindJobsWorkspace = ({
       setInspectJob((prev) =>
         prev?.id === result.jobId ? { ...prev, isSaved: result.isSaved } : prev,
       );
-      queryClient.setQueryData<JobWithFit[]>(jobsQueryKey, (old) =>
-        old?.map((job) =>
-          job.id === result.jobId ? { ...job, isSaved: result.isSaved } : job,
-        ),
-      );
+      for (const [key, data] of queryClient.getQueriesData<JobWithFit[]>({
+        queryKey: ["nextjob", "jobs", "list"],
+      })) {
+        if (!data) continue;
+        queryClient.setQueryData<JobWithFit[]>(
+          key,
+          data.map((job) =>
+            job.id === result.jobId ? { ...job, isSaved: result.isSaved } : job,
+          ),
+        );
+      }
       // Purge un-saved rows from a savedOnly view and refresh counts.
       void queryClient.invalidateQueries({ queryKey: ["nextjob", "jobs"] });
     },
   });
 
   const jobs = jobsQuery.data ?? initialJobs;
-  const isLoading = jobsQuery.isFetching;
+  // Loading chrome only on the genuine cold start (initialData shown, no
+  // server data yet) — never on mount/filter background refetches, which
+  // kept the old list dimmed and the Tailor CTAs disabled.
+  const isLoading = jobsQuery.isFetching && jobsQuery.dataUpdatedAt === 0;
   const isSyncing = syncMutation.isPending;
 
   const handlePrepareApplication = async (jobId: string) => {
@@ -504,18 +524,22 @@ export const FindJobsWorkspace = ({
                   {t("nextjob.findJobs.workspace.upgradeCta")}
                 </Button>
               )}
-              <Button
-                type="button"
-                size="icon-xs"
-                variant="ghost"
-                onClick={() => {
-                  setMutationErrorMessage(null);
-                  setShowUpgradeCta(false);
-                }}
-                aria-label={t("nextjob.findJobs.workspace.dismissError")}
-              >
-                <Icons.X />
-              </Button>
+              {/* Derived query errors self-clear on the next successful
+                  fetch; only mutation errors are dismissible. */}
+              {mutationErrorMessage && (
+                <Button
+                  type="button"
+                  size="icon-xs"
+                  variant="ghost"
+                  onClick={() => {
+                    setMutationErrorMessage(null);
+                    setShowUpgradeCta(false);
+                  }}
+                  aria-label={t("nextjob.findJobs.workspace.dismissError")}
+                >
+                  <Icons.X />
+                </Button>
+              )}
             </div>
           </AlertDescription>
         </Alert>

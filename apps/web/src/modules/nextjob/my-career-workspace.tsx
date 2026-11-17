@@ -41,7 +41,7 @@ export function MyCareerWorkspace({ initialData }: MyCareerWorkspaceProps) {
   const { t } = useTranslation("dashboard");
   const queryClient = useQueryClient();
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
-  const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [errorMessageState, setErrorMessage] = useState<string | null>(null);
   const [isImportOpen, setIsImportOpen] = useState(false);
   const [isAddClaimOpen, setIsAddClaimOpen] = useState(false);
   const [isExporting, setIsExporting] = useState(false);
@@ -63,6 +63,12 @@ export function MyCareerWorkspace({ initialData }: MyCareerWorkspaceProps) {
   });
 
   const data = careerQuery.data ?? initialData;
+  // Background-refetch failure keeps stale data but must not stay silent —
+  // parity with the find-jobs workspace's derived error banner.
+  const queryErrorMessage = careerQuery.isError
+    ? t("nextjob.career.workspace.refreshFailed")
+    : null;
+  const errorMessage = errorMessageState ?? queryErrorMessage;
 
   async function refreshWorkspace() {
     await queryClient.invalidateQueries({ queryKey: ["nextjob", "career"] });
