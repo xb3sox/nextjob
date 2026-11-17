@@ -399,6 +399,8 @@ export const applicationEventItemSchema = z.object({
   actor: z.string(),
   reason: z.string(),
   createdAt: z.string(),
+  /** Identity of the external delivery (ATS webhook) that added the event. */
+  idempotencyKey: z.string().optional(),
 });
 
 export const applicationItemSchema = z.object({

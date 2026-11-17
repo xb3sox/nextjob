@@ -779,6 +779,7 @@ export const syncUserWorkspaceWithPostgres = async (
           actor: event.actor,
           reason: event.reason,
           sequence: application.events.length - 1 - index,
+          idempotencyKey: event.idempotencyKey ?? null,
           createdAt: new Date(event.createdAt),
         })),
       );
@@ -786,7 +787,9 @@ export const syncUserWorkspaceWithPostgres = async (
         await tx
           .insert(applicationEvent)
           .values(eventRows)
-          .onConflictDoNothing({ target: applicationEvent.id });
+          // No target: a replayed delivery (same idempotency key under a new
+          // event id) is skipped as well as a re-sent event.
+          .onConflictDoNothing();
       }
 
       // 15. Upsert notification state (single row per user)
@@ -1241,6 +1244,9 @@ export const hydrateWorkspaceFromPostgres = async (
         actor: row.actor,
         reason: row.reason ?? "",
         createdAt: row.createdAt.toISOString(),
+        ...(row.idempotencyKey !== null && {
+          idempotencyKey: row.idempotencyKey,
+        }),
       });
       eventsByApplication.set(row.applicationId, events);
     }

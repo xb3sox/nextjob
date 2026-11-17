@@ -509,6 +509,14 @@ const resolveApplicationForWebhookEvent = (
   return matches.length === 1 ? matches[0]! : null;
 };
 
+/** Marks the event a delivery just added with that delivery's identity. */
+const tagNewestEvent = (application: ApplicationItem, key: string): void => {
+  const newest = application.events[0];
+  if (newest) {
+    newest.idempotencyKey = key;
+  }
+};
+
 const appendWebhookOnlyEvent = (
   application: ApplicationItem,
   toState: string,
@@ -636,6 +644,23 @@ export const processAtsWebhookEvent = (
     };
   }
 
+  // Durable idempotency: the event this delivery produced is persisted with
+  // its key and hydrated back with the workspace on every instance, so a
+  // provider retry after a lost write race (or any replay) is a no-op.
+  if (
+    resolved.application.events.some(
+      (event) => event.idempotencyKey === dedupKey,
+    )
+  ) {
+    return {
+      success: true,
+      provider,
+      eventType,
+      handled: false,
+      details: { resolution: "duplicate_suppressed" },
+    };
+  }
+
   const normalizedEventType = eventType.toLowerCase();
   const reason = `ATS webhook event (${provider}): ${eventType}`;
   const previousState = resolved.application.internalState;
@@ -646,6 +671,7 @@ export const processAtsWebhookEvent = (
       targetUiStatus: "Interview",
       reason,
     });
+    tagNewestEvent(resolved.application, dedupKey);
     return {
       success: true,
       provider,
@@ -667,6 +693,7 @@ export const processAtsWebhookEvent = (
       targetUiStatus: "Rejected",
       reason,
     });
+    tagNewestEvent(resolved.application, dedupKey);
     return {
       success: true,
       provider,
@@ -684,6 +711,7 @@ export const processAtsWebhookEvent = (
 
   if (normalizedEventType.includes("assessment")) {
     appendWebhookOnlyEvent(resolved.application, "ASSESSMENT", reason);
+    tagNewestEvent(resolved.application, dedupKey);
     return {
       success: true,
       provider,
@@ -701,6 +729,7 @@ export const processAtsWebhookEvent = (
   }
 
   appendWebhookOnlyEvent(resolved.application, previousState, reason);
+  tagNewestEvent(resolved.application, dedupKey);
   return {
     success: true,
     provider,
