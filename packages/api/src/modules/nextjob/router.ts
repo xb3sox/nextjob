@@ -92,6 +92,7 @@ import {
 import {
   captureJobFromPage,
   listJobsWithFitForUser,
+  setSavedJob,
   syncPermittedPublicJobSources,
   toggleSavedJob,
 } from "./jobs-service";
@@ -362,11 +363,29 @@ export const nextjobRouter = new Hono()
   )
   .post(
     "/jobs/save",
-    validate("json", z.object({ jobId: z.string().min(1) })),
+    validate(
+      "json",
+      z.object({
+        jobId: z.string().min(1),
+        // Desired state. Clients should send it: it is idempotent and safe
+        // to retry. Without it the route toggles (older clients), and a
+        // toggle is never re-applied after a conflict.
+        saved: z.boolean().optional(),
+      }),
+    ),
     async (c) => {
-      const result = await commitWorkspaceChange(c.var.user.id, () =>
-        toggleSavedJob(c.var.user.id, c.req.valid("json").jobId),
-      );
+      const userId = c.var.user.id;
+      const { jobId, saved } = c.req.valid("json");
+      const result =
+        saved === undefined
+          ? await commitWorkspaceChange(
+              userId,
+              () => toggleSavedJob(userId, jobId),
+              { retryOnConflict: false },
+            )
+          : await commitWorkspaceChange(userId, () =>
+              setSavedJob(userId, jobId, saved),
+            );
       return c.json(result);
     },
   )

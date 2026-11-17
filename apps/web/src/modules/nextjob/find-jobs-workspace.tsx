@@ -311,19 +311,20 @@ export const FindJobsWorkspace = ({
     },
   });
 
-  // Optimistic save toggle: flip the row instantly, reconcile with the
-  // server's { isSaved } truth, roll back on failure.
+  // Optimistic save: show the desired state instantly, reconcile with the
+  // server's { isSaved } truth, roll back on failure. The desired state is
+  // sent (not a toggle) so a retried request can never undo itself.
   const toggleSaveMutation = useMutation({
-    mutationFn: async (jobId: string) => {
+    mutationFn: async ({ jobId, saved }: { jobId: string; saved: boolean }) => {
       const res = await fetch("/api/nextjob/jobs/save", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ jobId }),
+        body: JSON.stringify({ jobId, saved }),
       });
       if (!res.ok) throw new Error("jobs-save-failed");
       return (await res.json()) as { jobId: string; isSaved: boolean };
     },
-    onMutate: async (jobId) => {
+    onMutate: async ({ jobId, saved }) => {
       await queryClient.cancelQueries({ queryKey: ["nextjob", "jobs"] });
       // Snapshot + write every cached filter-variant of the list, not the
       // render-closed key: the 180ms debounce may have changed
@@ -336,13 +337,13 @@ export const FindJobsWorkspace = ({
         queryClient.setQueryData<JobWithFit[]>(
           key,
           data.map((job) =>
-            job.id === jobId ? { ...job, isSaved: !job.isSaved } : job,
+            job.id === jobId ? { ...job, isSaved: saved } : job,
           ),
         );
       }
       return { snapshots };
     },
-    onError: (error, _jobId, context) => {
+    onError: (error, _variables, context) => {
       if (context?.snapshots) {
         for (const [key, data] of context.snapshots) {
           queryClient.setQueryData(key, data);
@@ -812,7 +813,10 @@ export const FindJobsWorkspace = ({
                         variant="outline"
                         pressed={job.isSaved}
                         onPressedChange={() =>
-                          toggleSaveMutation.mutate(job.id)
+                          toggleSaveMutation.mutate({
+                            jobId: job.id,
+                            saved: !job.isSaved,
+                          })
                         }
                         aria-label={
                           job.isSaved
@@ -1153,7 +1157,12 @@ export const FindJobsWorkspace = ({
                 </Button>
                 <Button
                   variant="outline"
-                  onClick={() => toggleSaveMutation.mutate(inspectJob.id)}
+                  onClick={() =>
+                    toggleSaveMutation.mutate({
+                      jobId: inspectJob.id,
+                      saved: !inspectJob.isSaved,
+                    })
+                  }
                 >
                   {inspectJob.isSaved && (
                     <Icons.Check data-icon="inline-start" />

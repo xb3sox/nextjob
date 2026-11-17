@@ -925,9 +925,15 @@ export const listJobsWithFitForUser = (
   return results.sort((a, b) => b.overallScore - a.overallScore);
 };
 
-export const toggleSavedJob = (
+/**
+ * Sets a job's saved state explicitly. Idempotent, so it is safe to re-apply
+ * on a fresh workspace after a write conflict (a toggle is not: re-applying
+ * it would undo the winning writer's identical change).
+ */
+export const setSavedJob = (
   userId: string,
   jobId: string,
+  saved: boolean,
 ): { jobId: string; isSaved: boolean } => {
   const store = getUserStore(userId);
   const job = getGlobalJobCatalog().find((j) => j.id === jobId);
@@ -938,13 +944,19 @@ export const toggleSavedJob = (
     });
   }
 
-  if (store.savedJobIds.has(jobId)) {
+  if (saved) {
+    store.savedJobIds.add(jobId);
+  } else {
     store.savedJobIds.delete(jobId);
-    return { jobId, isSaved: false };
   }
-  store.savedJobIds.add(jobId);
-  return { jobId, isSaved: true };
+  return { jobId, isSaved: saved };
 };
+
+export const toggleSavedJob = (
+  userId: string,
+  jobId: string,
+): { jobId: string; isSaved: boolean } =>
+  setSavedJob(userId, jobId, !getUserStore(userId).savedJobIds.has(jobId));
 
 const asStr = (val: unknown, fallback: string): string =>
   typeof val === "string" || typeof val === "number" ? String(val) : fallback;

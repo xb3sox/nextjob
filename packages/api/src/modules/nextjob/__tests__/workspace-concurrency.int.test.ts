@@ -3,7 +3,11 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 
 import { WORKSPACE_CONFLICT_CODE, requireDurableSync } from "../db-persistence";
 import { claimDigestSend, releaseDigestClaim } from "../digest-service";
-import { listJobsWithFitForUser, toggleSavedJob } from "../jobs-service";
+import {
+  listJobsWithFitForUser,
+  setSavedJob,
+  toggleSavedJob,
+} from "../jobs-service";
 import { resetStoreForTesting, runInWorkspaceScope } from "../store";
 import {
   commitWorkspaceChange,
@@ -134,6 +138,25 @@ describe.skipIf(!TEST_DATABASE_URL)(
       );
     });
 
+    it("keeps a job saved when two stale requests both save it", async () => {
+      const userId = await createTestUser();
+      const [job] = await prepareWorkspace(userId);
+
+      const storeA = await loadWorkspaceStore(userId);
+      const storeB = await loadWorkspaceStore(userId);
+
+      await inScopeOf(userId, storeB, () =>
+        commitWorkspaceChange(userId, () => setSavedJob(userId, job, true)),
+      );
+      // A conflicts, re-hydrates (job already saved) and re-applies the
+      // same desired state; a toggle here would have unsaved it.
+      await inScopeOf(userId, storeA, () =>
+        commitWorkspaceChange(userId, () => setSavedJob(userId, job, true)),
+      );
+
+      expect(await savedJobIds(userId)).toContain(job);
+    });
+
     it("lets exactly one of two first-time writers win", async () => {
       const userId = await createTestUser();
       // No career_profile row yet: both writers expect version 0.
@@ -195,6 +218,35 @@ describe.skipIf(!TEST_DATABASE_URL)(
         .from(notificationState)
         .where(eq(notificationState.userId, userId));
       expect(released!.sentAt!.toISOString()).toBe(previous.toISOString());
+    });
+
+    it("refuses the digest claim after the user opted out mid-run", async () => {
+      const userId = await createTestUser();
+      const { db } = await import("@workspace/db/server");
+      const { notificationState } = await import("@workspace/db/schema");
+      const { eq } = await import("@workspace/db");
+      const previous = new Date(Date.now() - 26 * 60 * 60 * 1000);
+      await db.insert(notificationState).values({
+        userId,
+        digestEnabled: true,
+        pushEnabled: true,
+        lastDigestSentAt: previous,
+      });
+
+      // The cron already read this candidate as opted in; the user now
+      // turns digests off before the claim.
+      await db
+        .update(notificationState)
+        .set({ digestEnabled: false })
+        .where(eq(notificationState.userId, userId));
+
+      expect(
+        await claimDigestSend(
+          userId,
+          previous.toISOString(),
+          new Date().toISOString(),
+        ),
+      ).toBe(false);
     });
   },
 );

@@ -463,8 +463,10 @@ const listDigestCandidatesFromDatabase = async (): Promise<
  * sent: a compare-and-set of `last_digest_sent_at` from the value this run
  * hydrated (and windowed the digest on) to `claimedAt`. Exactly one of two
  * concurrent workers matches; the other finds the value already moved and
- * skips the candidate. Millisecond truncation matches the JavaScript Date
- * round trip of the hydrated value.
+ * skips the candidate. The claim also requires the digest and push opt-ins
+ * as they are now, so an opt-out made after the candidate list was read
+ * wins. Millisecond truncation matches the JavaScript Date round trip of the
+ * hydrated value.
  */
 /** @internal Exported for the concurrency integration test. */
 export const claimDigestSend = async (
@@ -484,6 +486,8 @@ export const claimDigestSend = async (
     .where(
       and(
         eq(notificationState.userId, userId),
+        eq(notificationState.digestEnabled, true),
+        eq(notificationState.pushEnabled, true),
         previous === null
           ? isNull(notificationState.lastDigestSentAt)
           : sql`date_trunc('milliseconds', ${notificationState.lastDigestSentAt}) = ${previous}::timestamp`,
@@ -491,6 +495,27 @@ export const claimDigestSend = async (
     )
     .returning({ userId: notificationState.userId });
   return rows.length > 0;
+};
+
+/**
+ * The candidate's push tokens as they are now. Read after the claim, so a
+ * device the user removed meanwhile is not sent to.
+ */
+const loadCurrentDeviceTokens = async (
+  userId: string,
+  fallback: string[],
+): Promise<string[]> => {
+  if (!process.env.DATABASE_URL) {
+    return fallback;
+  }
+  const { db } = await import("@workspace/db/server");
+  const { pushDevice } = await import("@workspace/db/schema");
+  const { eq } = await import("@workspace/db");
+  const rows = await db
+    .select({ token: pushDevice.expoToken })
+    .from(pushDevice)
+    .where(eq(pushDevice.userId, userId));
+  return rows.map((row) => row.token);
 };
 
 /**
@@ -575,8 +600,18 @@ const sendDurableCandidateDigest = async (
     return;
   }
 
+  const devices = await loadCurrentDeviceTokens(
+    candidate.userId,
+    candidate.devices,
+  );
+  if (devices.length === 0) {
+    await releaseDigestClaim(candidate.userId, previous, claimedAt);
+    result.skipped += 1;
+    return;
+  }
+
   const body = `${digest.newMatches.length} new strong matches, ${digest.followUpsDue.length} follow-ups due`;
-  const push = await sendExpoPush(candidate.devices, DIGEST_PUSH_TITLE, body, {
+  const push = await sendExpoPush(devices, DIGEST_PUSH_TITLE, body, {
     channelId: "default",
   });
 
