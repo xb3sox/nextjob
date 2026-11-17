@@ -2,6 +2,7 @@ import { AsyncLocalStorage } from "node:async_hooks";
 import { createHash, randomUUID } from "node:crypto";
 
 import { HttpStatusCode } from "@workspace/shared/constants";
+import { onUserDeleted } from "@workspace/shared/events";
 import { HttpException } from "@workspace/shared/utils";
 
 import type {
@@ -1069,6 +1070,34 @@ export const resetStoreForTesting = (): void => {
 export const deleteUserStore = (userId: string): boolean => {
   return getGlobalStoreState().userStores.delete(userId);
 };
+
+/**
+ * Drops everything this process holds for a deleted account: its store,
+ * cached consent and capture budget, and the listings it captured (private
+ * to it, so no one else may see them). Its database rows went with the user
+ * row's cascade. Idempotent.
+ */
+export const purgeDeletedUserFromProcess = (userId: string): void => {
+  const state = getGlobalStoreState();
+  state.userStores.delete(userId);
+  state.userConsents.delete(userId);
+  state.captureBudgets.delete(userId);
+  const captured = state.globalJobCatalog.filter(
+    (job) => job.capturedByUserId === userId,
+  );
+  if (captured.length > 0) {
+    state.globalJobCatalog = state.globalJobCatalog.filter(
+      (job) => job.capturedByUserId !== userId,
+    );
+    for (const job of captured) {
+      state.persistedJobIds.delete(job.id);
+    }
+  }
+};
+
+// Auth emits this after Better Auth deletes the user row (confirmed
+// deletion, or an anonymous account).
+onUserDeleted(purgeDeletedUserFromProcess);
 
 /**
  * Enumerates every materialized user store. Used by server-to-server flows

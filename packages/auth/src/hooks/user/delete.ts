@@ -3,6 +3,7 @@ import { getCustomersWithPurchasesByReferenceId } from "@workspace/billing/serve
 import { eq } from "@workspace/db";
 import { member } from "@workspace/db/schema";
 import { db } from "@workspace/db/server";
+import { emitUserDeleted } from "@workspace/shared/events";
 
 import {
   getOrganizationsBlockingAccountDeletion,
@@ -47,6 +48,10 @@ export const deleteUser = {
   after: async (user) => {
     const organizationIds = organizationIdsByDeletedUser.get(user);
     organizationIdsByDeletedUser.delete(user);
+
+    // The row is gone and its data cascaded; let feature packages drop what
+    // they keep in this process's memory.
+    await emitUserDeleted(user.id);
 
     await Promise.all(
       organizationIds?.map((organizationId) =>
