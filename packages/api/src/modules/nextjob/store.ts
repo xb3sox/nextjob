@@ -158,6 +158,39 @@ export const normalizeToken = (value: string): string => {
     .replace(/[^\p{L}\p{N}+#.\s-]/gu, "");
 };
 
+/**
+ * Words used to match a webhook's company or title hint to an application:
+ * `normalizeToken`, split on ASCII whitespace, `.` and `-`, deduplicated.
+ * The separators are literal characters so the same split can run in SQL
+ * independent of the database locale (migration 0021).
+ */
+export const toMatchTokens = (value: string): string[] => [
+  ...new Set(
+    normalizeToken(value)
+      .split(/[ \t\n\v\f\r.-]+/u)
+      .filter((token) => token.length > 0),
+  ),
+];
+
+/**
+ * The webhook match rule on word sets: one contains the other. Two empty
+ * sets never match. Indexable in PostgreSQL as `@>` / `<@` on `text[]`.
+ */
+export const matchTokenSetsOverlapFully = (
+  field: readonly string[],
+  hint: readonly string[],
+): boolean => {
+  if (field.length === 0 || hint.length === 0) {
+    return false;
+  }
+  const fieldSet = new Set(field);
+  const hintSet = new Set(hint);
+  return (
+    hint.every((token) => fieldSet.has(token)) ||
+    field.every((token) => hintSet.has(token))
+  );
+};
+
 export const computeJobFingerprint = (
   company: string,
   title: string,

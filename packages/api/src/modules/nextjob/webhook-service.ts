@@ -13,7 +13,8 @@ import {
   createId,
   getUserStore,
   listAllUserStores,
-  normalizeToken,
+  matchTokenSetsOverlapFully,
+  toMatchTokens,
 } from "./store";
 import { runWithWorkspace } from "./workspace-context";
 
@@ -456,18 +457,14 @@ const collectWebhookHintValues = (
   return { companies, titles };
 };
 
-const hintMatchesApplicationField = (field: string, hint: string): boolean => {
-  const normalizedField = normalizeToken(field);
-  const normalizedHint = normalizeToken(hint);
-  if (normalizedField.length === 0 || normalizedHint.length === 0) {
-    return false;
-  }
-  return (
-    normalizedField === normalizedHint ||
-    normalizedField.includes(normalizedHint) ||
-    normalizedHint.includes(normalizedField)
-  );
-};
+/**
+ * Whole words, not substrings: "Acme" matches "Acme Cloud Systems" and
+ * "Full Stack Engineer" matches "Senior Full-Stack Engineer", but "Eng" no
+ * longer matches "Engineer". The PostgreSQL lookup applies the same rule
+ * through an index (`findWebhookCandidateOwnersInPostgres`).
+ */
+const hintMatchesApplicationField = (field: string, hint: string): boolean =>
+  matchTokenSetsOverlapFully(toMatchTokens(field), toMatchTokens(hint));
 
 interface ResolvedWebhookApplication {
   userId: string;
