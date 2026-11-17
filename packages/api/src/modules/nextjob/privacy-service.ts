@@ -16,6 +16,8 @@ import {
   notificationState,
   privacyConsent,
   rateLimitCounter,
+  captureClaim,
+  jobListing,
   pushDevice,
   referralRequest,
   reusableAnswer,
@@ -242,6 +244,11 @@ export const eraseCandidateData = async (
         await tx
           .delete(rateLimitCounter)
           .where(eq(rateLimitCounter.userId, userId));
+        await tx.delete(captureClaim).where(eq(captureClaim.userId, userId));
+        // Pages the user captured are their data too (private listings).
+        await tx
+          .delete(jobListing)
+          .where(eq(jobListing.capturedByUserId, userId));
       });
       dbRecordsRemoved = true;
     } catch (error) {

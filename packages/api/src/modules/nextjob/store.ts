@@ -6,11 +6,6 @@ import { onUserDeleted } from "@workspace/shared/events";
 import { logger } from "@workspace/shared/logger";
 import { HttpException } from "@workspace/shared/utils";
 
-import {
-  decrementSharedCounter,
-  incrementSharedCounter,
-} from "../../lib/shared-counter";
-
 import type {
   applicationItemSchema,
   careerClaimItemSchema,
@@ -428,33 +423,81 @@ const captureBudgetExhausted = () =>
     message: `Captured job limit reached. You can capture up to ${MAX_CAPTURED_JOBS_PER_USER} jobs; please clean up your saved jobs or try again later.`,
   });
 
-/** The shared lifetime counter behind a user's capture budget. */
-const captureBudgetCounter = (userId: string) => ({
-  key: `capture:${userId}`,
-  windowMs: null,
-  userId,
-});
+/** How long a capture's budget reservation stays live without a listing. */
+export const CAPTURE_CLAIM_TTL_MINUTES = 10;
 
-export const consumeCaptureBudget = async (userId: string): Promise<void> => {
+const captureInProgress = () =>
+  new HttpException(HttpStatusCode.CONFLICT, {
+    code: "error.captureInProgress",
+    message: "This page is already being captured. Try again in a moment.",
+  });
+
+/**
+ * Reserves one unit of the capture budget for capturing `jobId` (the
+ * capture's stable listing id). Shared by every instance and decided under
+ * a per-user transaction lock, so concurrent captures cannot overspend; a
+ * concurrent capture of the same page gets 409. Used = the user's stored
+ * captured listings + live claims without a listing yet. Fails closed: a
+ * capture spends model tokens.
+ */
+const claimCaptureBudgetInPostgres = async (
+  userId: string,
+  jobId: string,
+): Promise<void> => {
+  const { db } = await import("@workspace/db/server");
+  const { sql } = await import("@workspace/db");
+  try {
+    await db.transaction(async (tx) => {
+      await tx.execute(
+        sql`select pg_advisory_xact_lock(hashtextextended(${`capture-budget:${userId}`}, 0))`,
+      );
+      // A stale claim for the same page (an earlier attempt that never
+      // finished) is taken over; a live one means a capture is running.
+      const claimed = await tx.execute<{ job_id: string }>(
+        sql`insert into "capture_claim" ("job_id", "user_id", "created_at")
+            values (${jobId}, ${userId}, now())
+            on conflict ("job_id") do update set "created_at" = now()
+            where "capture_claim"."created_at" < now() - make_interval(mins => ${CAPTURE_CLAIM_TTL_MINUTES})
+            returning "job_id"`,
+      );
+      if (claimed.length === 0) {
+        throw captureInProgress();
+      }
+      const [row] = await tx.execute<{ used: number }>(
+        sql`select (
+              (select count(*) from "job_listing" where "captured_by_user_id" = ${userId})
+              + (select count(*) from "capture_claim" c
+                 where c."user_id" = ${userId}
+                   and c."created_at" > now() - make_interval(mins => ${CAPTURE_CLAIM_TTL_MINUTES})
+                   and not exists (select 1 from "job_listing" l where l."id" = c."job_id"))
+            )::int as used`,
+      );
+      if (
+        (row?.used ?? Number.POSITIVE_INFINITY) > MAX_CAPTURED_JOBS_PER_USER
+      ) {
+        // Throwing rolls the claim back.
+        throw captureBudgetExhausted();
+      }
+    });
+  } catch (error) {
+    if (error instanceof HttpException) {
+      throw error;
+    }
+    logger.error("Capture budget store unavailable", { userId, error });
+    throw new HttpException(HttpStatusCode.SERVICE_UNAVAILABLE, {
+      code: "error.serviceUnavailable",
+      message:
+        "Job capture is temporarily unavailable. Please try again shortly.",
+    });
+  }
+};
+
+export const consumeCaptureBudget = async (
+  userId: string,
+  jobId: string,
+): Promise<void> => {
   if (process.env.DATABASE_URL) {
-    // One budget across every instance, taken atomically, so concurrent
-    // captures cannot all pass a check and then all pay. Fails closed: a
-    // capture spends model tokens.
-    let used: number;
-    try {
-      used = await incrementSharedCounter(captureBudgetCounter(userId));
-    } catch (error) {
-      logger.error("Capture budget store unavailable", { userId, error });
-      throw new HttpException(HttpStatusCode.SERVICE_UNAVAILABLE, {
-        code: "error.serviceUnavailable",
-        message:
-          "Job capture is temporarily unavailable. Please try again shortly.",
-      });
-    }
-    if (used > MAX_CAPTURED_JOBS_PER_USER) {
-      await refundCaptureBudget(userId);
-      throw captureBudgetExhausted();
-    }
+    await claimCaptureBudgetInPostgres(userId, jobId);
     return;
   }
 
@@ -467,12 +510,19 @@ export const consumeCaptureBudget = async (userId: string): Promise<void> => {
 };
 
 /** Returns the unit a capture consumed when that capture did not complete. */
-export const refundCaptureBudget = async (userId: string): Promise<void> => {
+export const refundCaptureBudget = async (
+  userId: string,
+  jobId: string,
+): Promise<void> => {
   if (process.env.DATABASE_URL) {
     try {
-      await decrementSharedCounter(captureBudgetCounter(userId));
+      const { db } = await import("@workspace/db/server");
+      const { sql } = await import("@workspace/db");
+      await db.execute(
+        sql`delete from "capture_claim" where "job_id" = ${jobId} and "user_id" = ${userId}`,
+      );
     } catch (error) {
-      // The unit stays spent: safe, only the user's own budget is short.
+      // The claim expires on its own after CAPTURE_CLAIM_TTL_MINUTES.
       logger.error("Capture budget refund failed", { userId, error });
     }
     return;

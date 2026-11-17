@@ -1,4 +1,5 @@
 import { createMiddleware } from "hono/factory";
+import { isIP } from "node:net";
 
 import { HttpStatusCode } from "@workspace/shared/constants";
 import { logger } from "@workspace/shared/logger";
@@ -185,6 +186,9 @@ export interface GuestRateLimitOptions {
 const trustedClientIpHeader = (): string =>
   (process.env.TRUSTED_CLIENT_IP_HEADER ?? "x-real-ip").trim().toLowerCase();
 
+/** The one shared guest bucket for requests with no edge-set client IP. */
+const UNATTRIBUTED_GUEST = "unattributed";
+
 /**
  * Unauthenticated counterpart to `enforceUserRateLimit`, keyed on the
  * client IP. Platform IP headers are preferred; the rightmost
@@ -204,16 +208,11 @@ export const enforceGuestIpRateLimit = ({
   windowMs = 10 * 60 * 1000,
 }: Partial<GuestRateLimitOptions> = {}) =>
   createMiddleware(async (c, next) => {
-    const platformIp = c.req.header(trustedClientIpHeader())?.trim();
-    const forwarded = c.req.header("x-forwarded-for") ?? "";
-    const hops = forwarded
-      .split(",")
-      .map((hop) => hop.trim())
-      .filter((hop) => hop.length > 0);
-    const ip =
-      (platformIp && platformIp.length > 0 ? platformIp : undefined) ??
-      hops[hops.length - 1] ??
-      "unknown";
+    // Only the edge-set header counts, and only as a well-formed address.
+    // Anything else (no header, X-Forwarded-For, garbage) shares a single
+    // bucket, so a client cannot mint fresh keys to escape the limit.
+    const edgeIp = c.req.header(trustedClientIpHeader())?.trim() ?? "";
+    const ip = isIP(edgeIp) === 0 ? UNATTRIBUTED_GUEST : edgeIp.toLowerCase();
 
     if (process.env.DATABASE_URL) {
       // Guest routes are the open abuse surface: refuse when uncounted.

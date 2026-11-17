@@ -90,7 +90,8 @@ describe("shared rate limits with a database configured", () => {
       expect.objectContaining({ key: "guest:203.0.113.7", userId: null }),
     );
 
-    // A forged platform header is ignored unless the deployment trusts it.
+    // Without the edge header, forged headers (another platform's, or
+    // X-Forwarded-For) do not mint fresh keys: one shared bucket.
     await app.request("/", {
       headers: {
         "cf-connecting-ip": "6.6.6.6",
@@ -98,7 +99,13 @@ describe("shared rate limits with a database configured", () => {
       },
     });
     expect(counter).toHaveBeenLastCalledWith(
-      expect.objectContaining({ key: "guest:198.51.100.9" }),
+      expect.objectContaining({ key: "guest:unattributed" }),
+    );
+
+    // Not an address: the same shared bucket.
+    await app.request("/", { headers: { "x-real-ip": "not-an-ip" } });
+    expect(counter).toHaveBeenLastCalledWith(
+      expect.objectContaining({ key: "guest:unattributed" }),
     );
 
     process.env.TRUSTED_CLIENT_IP_HEADER = "cf-connecting-ip";

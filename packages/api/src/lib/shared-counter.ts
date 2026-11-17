@@ -75,5 +75,12 @@ export const purgeExpiredSharedCounters = async (): Promise<number> => {
           and "window_start" < (now() at time zone 'UTC') - interval '2 days'
         returning "key"`,
   );
-  return rows.length;
+  // Capture claims: a stored listing counts by itself, and an unfinished
+  // claim stopped counting long ago.
+  const claims = await db.execute<{ job_id: string }>(
+    sql`delete from "capture_claim"
+        where "created_at" < now() - interval '1 day'
+        returning "job_id"`,
+  );
+  return rows.length + claims.length;
 };

@@ -7,7 +7,11 @@ import { getStatusCode } from "@workspace/shared/utils";
 
 import { purgeExpiredSharedCounters } from "../../../lib/shared-counter";
 import { enforceUserRateLimit } from "../../../rate-limit";
-import { consumeCaptureBudget, MAX_CAPTURED_JOBS_PER_USER } from "../store";
+import {
+  CAPTURE_CLAIM_TTL_MINUTES,
+  consumeCaptureBudget,
+  MAX_CAPTURED_JOBS_PER_USER,
+} from "../store";
 
 /**
  * Shared counters against a real PostgreSQL (M2a): limits hold across API
@@ -88,21 +92,65 @@ describe.skipIf(!TEST_DATABASE_URL)(
       const attempts = MAX_CAPTURED_JOBS_PER_USER + 7;
 
       const outcomes = await Promise.allSettled(
-        Array.from({ length: attempts }, () => consumeCaptureBudget(userId)),
+        Array.from({ length: attempts }, (_, i) =>
+          consumeCaptureBudget(userId, `job-cap-it-${userId}-${i}`),
+        ),
       );
 
       expect(outcomes.filter((o) => o.status === "fulfilled")).toHaveLength(
         MAX_CAPTURED_JOBS_PER_USER,
       );
       const { db } = await import("@workspace/db/server");
-      const { rateLimitCounter } = await import("@workspace/db/schema");
+      const { captureClaim } = await import("@workspace/db/schema");
       const { eq } = await import("@workspace/db");
-      const [row] = await db
-        .select({ count: rateLimitCounter.count })
-        .from(rateLimitCounter)
-        .where(eq(rateLimitCounter.key, `capture:${userId}`));
-      // Refused attempts gave their unit back.
-      expect(row?.count).toBe(MAX_CAPTURED_JOBS_PER_USER);
+      // Refused attempts left no claim behind.
+      const claims = await db
+        .select({ jobId: captureClaim.jobId })
+        .from(captureClaim)
+        .where(eq(captureClaim.userId, userId));
+      expect(claims).toHaveLength(MAX_CAPTURED_JOBS_PER_USER);
+    });
+
+    it("charges two concurrent captures of one page once", async () => {
+      const userId = await createTestUser();
+      const page = `job-cap-it-${userId}-same`;
+
+      const outcomes = await Promise.allSettled([
+        consumeCaptureBudget(userId, page),
+        consumeCaptureBudget(userId, page),
+      ]);
+
+      expect(outcomes.filter((o) => o.status === "fulfilled")).toHaveLength(1);
+      const refused = outcomes.find((o) => o.status === "rejected");
+      expect(refused?.status === "rejected" && refused.reason).toMatchObject({
+        code: "error.captureInProgress",
+      });
+    });
+
+    it("stops counting a claim its capture never finished", async () => {
+      const userId = await createTestUser();
+      const { db } = await import("@workspace/db/server");
+      const { captureClaim } = await import("@workspace/db/schema");
+      // A full budget of claims left by captures that died (no listing, no
+      // refund), all older than the claim lifetime.
+      const old = new Date(
+        Date.now() - (CAPTURE_CLAIM_TTL_MINUTES + 1) * 60_000,
+      );
+      await db.insert(captureClaim).values(
+        Array.from({ length: MAX_CAPTURED_JOBS_PER_USER }, (_, i) => ({
+          jobId: `job-cap-it-${userId}-stale-${i}`,
+          userId,
+          createdAt: old,
+        })),
+      );
+
+      await expect(
+        consumeCaptureBudget(userId, `job-cap-it-${userId}-fresh`),
+      ).resolves.toBeUndefined();
+      // Retrying a page whose earlier claim went stale takes it over.
+      await expect(
+        consumeCaptureBudget(userId, `job-cap-it-${userId}-stale-0`),
+      ).resolves.toBeUndefined();
     });
 
     it("purges ended windows and keeps lifetime budgets", async () => {
@@ -124,9 +172,17 @@ describe.skipIf(!TEST_DATABASE_URL)(
           userId,
         },
       ]);
-      await consumeCaptureBudget(userId);
+      const { captureClaim } = await import("@workspace/db/schema");
+      await db.insert(captureClaim).values([
+        {
+          jobId: `job-cap-it-${userId}-old`,
+          userId,
+          createdAt: new Date(Date.now() - 2 * 24 * 60 * 60 * 1000),
+        },
+        { jobId: `job-cap-it-${userId}-new`, userId },
+      ]);
 
-      expect(await purgeExpiredSharedCounters()).toBeGreaterThanOrEqual(1);
+      expect(await purgeExpiredSharedCounters()).toBeGreaterThanOrEqual(2);
 
       const keys = (
         await db
@@ -135,9 +191,14 @@ describe.skipIf(!TEST_DATABASE_URL)(
           .where(eq(rateLimitCounter.userId, userId))
       ).map((row) => row.key);
       expect(keys).not.toContain(`user:old:${userId}`);
-      expect(keys).toEqual(
-        expect.arrayContaining([`user:recent:${userId}`, `capture:${userId}`]),
-      );
+      expect(keys).toContain(`user:recent:${userId}`);
+      const claimIds = (
+        await db
+          .select({ jobId: captureClaim.jobId })
+          .from(captureClaim)
+          .where(eq(captureClaim.userId, userId))
+      ).map((row) => row.jobId);
+      expect(claimIds).toEqual([`job-cap-it-${userId}-new`]);
     });
   },
 );
