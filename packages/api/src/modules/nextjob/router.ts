@@ -217,6 +217,9 @@ const SYNC_RATE_LIMIT = {
   bucket: "workspace-sync",
   limit: 10,
   windowMs: 10 * 60 * 1000,
+  // A sync costs database time, not money: keep it working if the
+  // counter store is briefly unreachable.
+  onStoreError: "allow",
 } as const;
 
 const startMockSessionPayloadSchema = z.object({

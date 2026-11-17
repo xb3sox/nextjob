@@ -15,6 +15,7 @@ import {
   networkContact,
   notificationState,
   privacyConsent,
+  rateLimitCounter,
   pushDevice,
   referralRequest,
   reusableAnswer,
@@ -236,6 +237,11 @@ export const eraseCandidateData = async (
         await tx
           .delete(notificationState)
           .where(eq(notificationState.userId, userId));
+        // The user's rate-limit and capture counters (no userId-keyed
+        // residue, as for the in-memory budget above).
+        await tx
+          .delete(rateLimitCounter)
+          .where(eq(rateLimitCounter.userId, userId));
       });
       dbRecordsRemoved = true;
     } catch (error) {

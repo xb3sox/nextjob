@@ -2,6 +2,7 @@ import { createHash, timingSafeEqual } from "node:crypto";
 
 import {
   backfillLegacyWebhookMatchKeys,
+  purgeExpiredSharedCounters,
   runDailyDigest,
 } from "@workspace/api/nextjob";
 import { HttpStatusCode } from "@workspace/shared/constants";
@@ -56,5 +57,18 @@ export async function GET(request: Request) {
     logger.error("Webhook match key backfill failed", { error });
   }
 
-  return Response.json({ ok: true, ...result, webhookKeyBackfill });
+  // Rate-limit windows that ended more than two days ago.
+  let purgedCounterWindows: number | null = null;
+  try {
+    purgedCounterWindows = await purgeExpiredSharedCounters();
+  } catch (error) {
+    logger.error("Rate limit counter purge failed", { error });
+  }
+
+  return Response.json({
+    ok: true,
+    ...result,
+    webhookKeyBackfill,
+    purgedCounterWindows,
+  });
 }

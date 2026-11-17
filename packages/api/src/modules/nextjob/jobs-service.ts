@@ -1628,7 +1628,7 @@ export const captureJobFromPage = async (
   // exhausted budget never pays for an LLM extraction, and concurrent
   // captures cannot all pass a check and then all pay. Refunded if the
   // capture does not complete.
-  consumeCaptureBudget(userId);
+  await consumeCaptureBudget(userId);
   try {
     const refined = await refineCapturedJobWithAi(userId, listing, input);
     const inspected: RawJobListing = {
@@ -1648,7 +1648,7 @@ export const captureJobFromPage = async (
       isDuplicate: false,
     };
   } catch (error) {
-    refundCaptureBudget(userId);
+    await refundCaptureBudget(userId);
     throw error;
   }
 };

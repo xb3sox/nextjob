@@ -1,9 +1,64 @@
 import { createMiddleware } from "hono/factory";
 
 import { HttpStatusCode } from "@workspace/shared/constants";
+import { logger } from "@workspace/shared/logger";
 import { HttpException } from "@workspace/shared/utils";
 
+import { incrementSharedCounter } from "./lib/shared-counter";
+
 import type { User } from "@workspace/auth";
+
+/**
+ * What a limiter does when the shared counter store cannot be reached:
+ * `"deny"` refuses the request (503), for routes that cost money or invite
+ * abuse; `"allow"` lets it through, for cheap routes that must keep working.
+ */
+export type RateLimitStoreErrorMode = "deny" | "allow";
+
+const rateLimited = () =>
+  new HttpException(HttpStatusCode.TOO_MANY_REQUESTS, {
+    code: "error.rateLimited",
+    message:
+      "Too many requests. Please wait a few minutes before trying again.",
+  });
+
+/**
+ * One request against a counter every API instance shares (PostgreSQL,
+ * fixed windows on the database clock). Returns whether it is within
+ * `limit`. A fixed window can admit up to twice the limit across one
+ * window boundary; every limit here is a cost guard, not a quota.
+ */
+const isWithinSharedLimit = async ({
+  key,
+  userId,
+  limit,
+  windowMs,
+  onStoreError,
+}: {
+  key: string;
+  userId: string | null;
+  limit: number;
+  windowMs: number;
+  onStoreError: RateLimitStoreErrorMode;
+}): Promise<boolean> => {
+  try {
+    return (await incrementSharedCounter({ key, windowMs, userId })) <= limit;
+  } catch (error) {
+    logger.error("Shared rate limit store unavailable", {
+      key,
+      onStoreError,
+      error,
+    });
+    if (onStoreError === "allow") {
+      return true;
+    }
+    throw new HttpException(HttpStatusCode.SERVICE_UNAVAILABLE, {
+      code: "error.serviceUnavailable",
+      message:
+        "This feature is temporarily unavailable. Please try again shortly.",
+    });
+  }
+};
 
 export interface UserRateLimitOptions {
   /** Maximum requests allowed per user within the sliding window. */
@@ -19,6 +74,8 @@ export interface UserRateLimitOptions {
    * must never spend that budget name their own bucket.
    */
   bucket: string;
+  /** See `RateLimitStoreErrorMode`. Defaults to `"deny"`. */
+  onStoreError: RateLimitStoreErrorMode;
 }
 
 export const DEFAULT_USER_RATE_LIMIT_BUCKET = "ai";
@@ -41,18 +98,39 @@ const getBucketWindows = (bucket: string): Map<string, number[]> => {
 };
 
 /**
- * In-memory per-user sliding-window rate limiter for expensive routes
- * (AI imports, AI tailoring, conversational updates) and, in their own
- * buckets, for heavy non-AI routes such as full Postgres syncs. Must be
- * mounted after `enforceAuth` since it keys on the authenticated user ID.
+ * Per-user rate limiter for expensive routes (AI imports, AI tailoring,
+ * conversational updates) and, in their own buckets, for heavy non-AI
+ * routes such as full Postgres syncs. Must be mounted after `enforceAuth`
+ * since it keys on the authenticated user ID.
+ *
+ * With a database configured, every API instance counts against one shared
+ * fixed window. Without one (tests, single-process dev), it keeps the
+ * in-memory sliding window.
  */
 export const enforceUserRateLimit = ({
   limit = 20,
   windowMs = 10 * 60 * 1000,
   bucket = DEFAULT_USER_RATE_LIMIT_BUCKET,
+  onStoreError = "deny",
 }: Partial<UserRateLimitOptions> = {}) =>
   createMiddleware<{ Variables: { user: User } }>(async (c, next) => {
     const userId = c.var.user.id;
+
+    if (process.env.DATABASE_URL) {
+      const allowed = await isWithinSharedLimit({
+        key: `user:${bucket}:${userId}`,
+        userId,
+        limit,
+        windowMs,
+        onStoreError,
+      });
+      if (!allowed) {
+        throw rateLimited();
+      }
+      await next();
+      return;
+    }
+
     const now = Date.now();
     const userRateLimitWindows = getBucketWindows(bucket);
 
@@ -97,12 +175,15 @@ export interface GuestRateLimitOptions {
   windowMs: number;
 }
 
-/** Platform-injected client-IP headers take precedence over raw XFF. */
-const CLIENT_IP_HEADERS = [
-  "x-real-ip",
-  "cf-connecting-ip",
-  "fly-client-ip",
-] as const;
+/**
+ * The one header the deployment's edge sets to the client IP, overwriting
+ * whatever the client sent. Any other IP header can be forged by the client,
+ * so only this one is read. `x-real-ip` is right on Vercel; set
+ * `TRUSTED_CLIENT_IP_HEADER` for other platforms (`cf-connecting-ip` behind
+ * Cloudflare, `fly-client-ip` on Fly).
+ */
+const trustedClientIpHeader = (): string =>
+  (process.env.TRUSTED_CLIENT_IP_HEADER ?? "x-real-ip").trim().toLowerCase();
 
 /**
  * Unauthenticated counterpart to `enforceUserRateLimit`, keyed on the
@@ -123,15 +204,33 @@ export const enforceGuestIpRateLimit = ({
   windowMs = 10 * 60 * 1000,
 }: Partial<GuestRateLimitOptions> = {}) =>
   createMiddleware(async (c, next) => {
-    const platformIp = CLIENT_IP_HEADERS.map((header) =>
-      c.req.header(header),
-    ).find((value) => value && value.trim().length > 0);
+    const platformIp = c.req.header(trustedClientIpHeader())?.trim();
     const forwarded = c.req.header("x-forwarded-for") ?? "";
     const hops = forwarded
       .split(",")
       .map((hop) => hop.trim())
       .filter((hop) => hop.length > 0);
-    const ip = platformIp?.trim() ?? hops[hops.length - 1] ?? "unknown";
+    const ip =
+      (platformIp && platformIp.length > 0 ? platformIp : undefined) ??
+      hops[hops.length - 1] ??
+      "unknown";
+
+    if (process.env.DATABASE_URL) {
+      // Guest routes are the open abuse surface: refuse when uncounted.
+      const allowed = await isWithinSharedLimit({
+        key: `guest:${ip}`,
+        userId: null,
+        limit,
+        windowMs,
+        onStoreError: "deny",
+      });
+      if (!allowed) {
+        throw rateLimited();
+      }
+      await next();
+      return;
+    }
+
     const now = Date.now();
 
     // Prune expired entries first so stale IPs free capacity for new ones.

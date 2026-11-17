@@ -3,7 +3,13 @@ import { createHash, randomUUID } from "node:crypto";
 
 import { HttpStatusCode } from "@workspace/shared/constants";
 import { onUserDeleted } from "@workspace/shared/events";
+import { logger } from "@workspace/shared/logger";
 import { HttpException } from "@workspace/shared/utils";
+
+import {
+  decrementSharedCounter,
+  incrementSharedCounter,
+} from "../../lib/shared-counter";
 
 import type {
   applicationItemSchema,
@@ -416,20 +422,62 @@ export const getUserConsentStore = (): Map<string, ConsentRecord> => {
  * Callers consume before any paid work (the AI refinement) and refund with
  * `refundCaptureBudget` if the capture does not complete.
  */
-export const consumeCaptureBudget = (userId: string): void => {
+const captureBudgetExhausted = () =>
+  new HttpException(HttpStatusCode.TOO_MANY_REQUESTS, {
+    code: "error.rateLimited",
+    message: `Captured job limit reached. You can capture up to ${MAX_CAPTURED_JOBS_PER_USER} jobs; please clean up your saved jobs or try again later.`,
+  });
+
+/** The shared lifetime counter behind a user's capture budget. */
+const captureBudgetCounter = (userId: string) => ({
+  key: `capture:${userId}`,
+  windowMs: null,
+  userId,
+});
+
+export const consumeCaptureBudget = async (userId: string): Promise<void> => {
+  if (process.env.DATABASE_URL) {
+    // One budget across every instance, taken atomically, so concurrent
+    // captures cannot all pass a check and then all pay. Fails closed: a
+    // capture spends model tokens.
+    let used: number;
+    try {
+      used = await incrementSharedCounter(captureBudgetCounter(userId));
+    } catch (error) {
+      logger.error("Capture budget store unavailable", { userId, error });
+      throw new HttpException(HttpStatusCode.SERVICE_UNAVAILABLE, {
+        code: "error.serviceUnavailable",
+        message:
+          "Job capture is temporarily unavailable. Please try again shortly.",
+      });
+    }
+    if (used > MAX_CAPTURED_JOBS_PER_USER) {
+      await refundCaptureBudget(userId);
+      throw captureBudgetExhausted();
+    }
+    return;
+  }
+
   const { captureBudgets } = getGlobalStoreState();
   const used = captureBudgets.get(userId) ?? 0;
   if (used >= MAX_CAPTURED_JOBS_PER_USER) {
-    throw new HttpException(HttpStatusCode.TOO_MANY_REQUESTS, {
-      code: "error.rateLimited",
-      message: `Captured job limit reached. You can capture up to ${MAX_CAPTURED_JOBS_PER_USER} jobs; please clean up your saved jobs or try again later.`,
-    });
+    throw captureBudgetExhausted();
   }
   captureBudgets.set(userId, used + 1);
 };
 
 /** Returns the unit a capture consumed when that capture did not complete. */
-export const refundCaptureBudget = (userId: string): void => {
+export const refundCaptureBudget = async (userId: string): Promise<void> => {
+  if (process.env.DATABASE_URL) {
+    try {
+      await decrementSharedCounter(captureBudgetCounter(userId));
+    } catch (error) {
+      // The unit stays spent: safe, only the user's own budget is short.
+      logger.error("Capture budget refund failed", { userId, error });
+    }
+    return;
+  }
+
   const { captureBudgets } = getGlobalStoreState();
   const used = captureBudgets.get(userId) ?? 0;
   if (used <= 1) {
