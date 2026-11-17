@@ -67,6 +67,7 @@ import { TrustBadge, TrustScoreCard } from "~/modules/nextjob/trust-badge";
 import { OnboardingChecklist } from "./onboarding-checklist";
 import { ReceiptEmpty } from "./receipt-empty";
 import { getSafeExternalUrl } from "./safe-url";
+import { SalaryInsightsCard } from "./salary-insights-card";
 
 import type { jobWithFitSchema } from "@workspace/api/schema";
 import type { TFunction } from "i18next";
@@ -480,6 +481,8 @@ export const FindJobsWorkspace = ({
       </DashboardHeader>
 
       <OnboardingChecklist />
+
+      <SalaryInsightsCard />
 
       {errorMessage && (
         <Alert variant="destructive" role="alert">

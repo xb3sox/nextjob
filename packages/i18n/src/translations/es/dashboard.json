@@ -192,6 +192,19 @@
         },
         "sponsorshipFilter": "Patrocinio",
         "sponsorshipBadge": "Patrocinio de visa"
+      },
+      "salaryInsights": {
+        "title": "Perspectivas salariales",
+        "basis": "De {{count}} ofertas guardadas o solicitadas · {{skipped}} omitidas (sin salario u otra moneda)",
+        "min": "Mínimo del mercado",
+        "median": "Mediana",
+        "max": "Máximo del mercado",
+        "preference": {
+          "within": "Tu petición encaja con el mercado",
+          "below": "Tu petición está por debajo del mercado",
+          "above": "Tu petición está por encima del mercado"
+        },
+        "leverageTitle": "Tu palanca verificada"
       }
     },
     "applications": {

@@ -192,6 +192,19 @@
         },
         "sponsorshipFilter": "Sponsorship",
         "sponsorshipBadge": "Visa sponsorship"
+      },
+      "salaryInsights": {
+        "title": "Salary insights",
+        "basis": "From {{count}} saved or applied postings · {{skipped}} skipped (no salary or other currency)",
+        "min": "Market min",
+        "median": "Median",
+        "max": "Market max",
+        "preference": {
+          "within": "Your ask fits the market",
+          "below": "Your ask is below market",
+          "above": "Your ask is above market"
+        },
+        "leverageTitle": "Your verified leverage"
       }
     },
     "applications": {

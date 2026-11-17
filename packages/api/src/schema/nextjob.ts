@@ -732,3 +732,29 @@ export const upcomingInterviewItemSchema = z.object({
   roleTitle: z.string(),
   scheduledAt: z.string().nullable(),
 });
+
+export const salaryCompAnalysisSchema = z.object({
+  postingsAnalyzed: z.number(),
+  postingsSkippedNoSalary: z.number(),
+  currency: z.string().nullable(),
+  overall: z
+    .object({
+      min: z.number(),
+      median: z.number(),
+      max: z.number(),
+    })
+    .nullable(),
+  byRole: z.array(
+    z.object({
+      roleTitle: z.string(),
+      count: z.number(),
+      min: z.number(),
+      median: z.number(),
+      max: z.number(),
+    }),
+  ),
+  leveragePoints: z.array(z.string()).max(5),
+  preferenceVsMarket: z.enum(["below", "within", "above", "unknown"]),
+});
+
+export type SalaryCompAnalysis = z.infer<typeof salaryCompAnalysisSchema>;

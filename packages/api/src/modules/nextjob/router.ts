@@ -64,6 +64,7 @@ import {
   upsertReusableAnswer,
   verifyOrUpdateCareerClaim,
 } from "./career-service";
+import { getSalaryCompAnalysis } from "./comp-analysis-service";
 import {
   findPushTokenOwnerInPostgres,
   hydrateWorkspaceFromPostgres,
@@ -451,6 +452,10 @@ export const nextjobRouter = new Hono()
   .get("/applications/analytics", (c) => {
     c.header("Cache-Control", "private, no-cache, no-store, must-revalidate");
     return c.json(getApplicationAnalytics(c.var.user.id));
+  })
+  .get("/jobs/comp-analysis", (c) => {
+    c.header("Cache-Control", "private, no-cache, no-store, must-revalidate");
+    return c.json(getSalaryCompAnalysis(c.var.user.id));
   })
   .get(
     "/applications/follow-up-template",
