@@ -10,7 +10,11 @@ import { getStatusCode, HttpException } from "@workspace/shared/utils";
 import { AI_CALL_MAX_RETRIES } from "../../../lib/ai-call";
 import { updateCandidateConsent } from "../../nextjob/privacy-service";
 import { resetStoreForTesting } from "../../nextjob/store";
-import { aiRouter, CHAT_SYSTEM_PROMPT } from "../router";
+import {
+  aiRouter,
+  CHAT_SYSTEM_PROMPT,
+  MAX_CHAT_TOTAL_TEXT_LENGTH,
+} from "../router";
 
 vi.mock("../../../middleware", () => ({
   enforceAuth: createMiddleware(async (c, next) => {
@@ -120,6 +124,59 @@ describe("AI chat route abuse limits", () => {
       ]),
     );
     expect(invalidRole.status).toBe(400);
+  });
+
+  it("rejects non-text parts, whose payloads would reach the model unbounded", async () => {
+    const app = createTestApp();
+
+    const toolPart = await app.request(
+      "/chat",
+      chatRequest([
+        {
+          id: "m1",
+          role: "assistant",
+          parts: [
+            {
+              type: "tool-lookup",
+              toolCallId: "t1",
+              state: "output-available",
+              input: {},
+              output: "x".repeat(50_000),
+            },
+          ],
+        },
+      ]),
+    );
+    expect(toolPart.status).toBe(400);
+
+    const dataPart = await app.request(
+      "/chat",
+      chatRequest([
+        {
+          id: "m1",
+          role: "user",
+          parts: [{ type: "data-notes", data: "x".repeat(50_000) }],
+        },
+      ]),
+    );
+    expect(dataPart.status).toBe(400);
+  });
+
+  it("caps the text of the whole conversation, not just each part", async () => {
+    const app = createTestApp();
+    const perMessage = MAX_CHAT_TOTAL_TEXT_LENGTH / 4;
+
+    const atBudget = Array.from({ length: 4 }, (_, i) =>
+      textMessage(`m${i}`, "a".repeat(perMessage)),
+    );
+    expect((await app.request("/chat", chatRequest(atBudget))).status).toBe(
+      200,
+    );
+
+    const overBudget = [...atBudget, textMessage("m-extra", "a")];
+    expect((await app.request("/chat", chatRequest(overBudget))).status).toBe(
+      400,
+    );
   });
 });
 
