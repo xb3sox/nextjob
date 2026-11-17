@@ -1453,7 +1453,15 @@ export const findWebhookCandidateOwnersInPostgres = async (
     if (page.length < legacyPageSize) {
       break;
     }
+    afterId = page.at(-1)?.id;
     if (scanned >= maxLegacyRows) {
+      // A full last page does not prove more rows exist: check one more
+      // before deferring, so a scan that ended exactly on the budget is
+      // still treated as complete.
+      const remaining = await readLegacyApplicationPage(afterId, 1);
+      if (remaining.length === 0) {
+        break;
+      }
       // An incomplete search must not be acknowledged as "no match": the
       // provider retries on 503, by when the backfill has made progress.
       logger.warn("Webhook lookup deferred: legacy scan budget exhausted", {
@@ -1465,7 +1473,6 @@ export const findWebhookCandidateOwnersInPostgres = async (
           "The application lookup is still indexing older applications. Retry later.",
       });
     }
-    afterId = page.at(-1)?.id;
   }
 
   return [...owners].slice(0, MAX_WEBHOOK_CANDIDATE_OWNERS + 1);

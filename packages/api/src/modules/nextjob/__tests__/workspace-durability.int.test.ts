@@ -164,6 +164,26 @@ describe.skipIf(!TEST_DATABASE_URL)(
       ).rejects.toMatchObject({ code: "error.webhookLookupDeferred" });
     });
 
+    it("treats a scan that ends exactly on the budget as complete", async () => {
+      const { userId, company, title } = await createLegacyApplications();
+      const { db } = await import("@workspace/db/server");
+      const { jobApplication } = await import("@workspace/db/schema");
+      const { sql } = await import("@workspace/db");
+      const [count] = await db
+        .select({ legacyRows: sql<number>`count(*)::int` })
+        .from(jobApplication)
+        .where(sql`${jobApplication.sourceSnapshot}->>'companyKey' is null`);
+
+      // One row per page and a budget of exactly every legacy row: the last
+      // page is full, yet nothing remains, so this must not defer.
+      expect(
+        await findWebhookCandidateOwnersInPostgres(
+          { companies: [company], titles: [title] },
+          { legacyPageSize: 1, maxLegacyRows: count!.legacyRows },
+        ),
+      ).toEqual([userId]);
+    });
+
     it("backfills keys in the background, never over a rewritten snapshot", async () => {
       const { userId, company, title, snapshots } =
         await createLegacyApplications();
