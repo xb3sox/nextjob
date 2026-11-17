@@ -803,6 +803,9 @@ export interface SeedMarkers {
   summary: string;
   targetRoles: readonly string[];
   excludedCompanies: readonly string[];
+  /** The full seeded profile and preferences, to compare field by field. */
+  profile: UserCareerStore["profile"];
+  preferences: CareerPreferences;
 }
 
 /**
@@ -825,6 +828,8 @@ export const seedMarkersFor = (userId: string): SeedMarkers => {
     summary: seeded.profile.summary,
     targetRoles: seeded.preferences.targetRoles,
     excludedCompanies: seeded.preferences.excludedCompanies,
+    profile: seeded.profile,
+    preferences: seeded.preferences,
   };
 };
 
