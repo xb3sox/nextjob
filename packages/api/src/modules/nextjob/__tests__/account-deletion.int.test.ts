@@ -4,7 +4,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { createOrPrepareApplication } from "../applications-service";
 import { captureJobFromPage } from "../jobs-service";
 import { updateCandidateConsent } from "../privacy-service";
-import { resetStoreForTesting } from "../store";
+import { listAllUserStores, resetStoreForTesting } from "../store";
 import { commitWorkspaceChange, runWithWorkspace } from "../workspace-context";
 
 /**
@@ -98,6 +98,13 @@ Required skills: TypeScript, PostgreSQL, Kubernetes`,
         aiAnalysisConsent: true,
         autoApplyConsent: false,
       });
+
+      // Durable mode keeps no workspace between requests: nothing in this
+      // process can serve the account once its rows are gone, even without
+      // the in-process deletion signal (another instance deleting it).
+      expect(listAllUserStores().some((store) => store.userId === userId)).toBe(
+        false,
+      );
 
       const before = await remainingRows(userId);
       // Enough tables populated for the check to mean something.
