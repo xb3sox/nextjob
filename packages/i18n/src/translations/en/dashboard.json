@@ -316,7 +316,9 @@
         },
         "aiDisclosureToggle": "Include AI-use disclosure",
         "receiptLegacy": "Legacy receipt: checked without a signing key, so it proves the record was not altered by accident, not that no one altered it.",
-        "receiptUnknownKey": "Signed with a key this deployment no longer has, so it cannot be checked."
+        "receiptUnknownKey": "Signed with a key this deployment no longer has, so it cannot be checked.",
+        "receiptUnproven": "Unproven",
+        "receiptLegacyUnproven": "Legacy receipt from before receipts were signed. It cannot be proven authentic."
       },
       "charts": {
         "pipelineTitle": "Pipeline",

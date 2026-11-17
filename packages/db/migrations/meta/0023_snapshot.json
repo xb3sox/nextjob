@@ -1,5 +1,5 @@
 {
-  "id": "a8b40fa9-ac17-4d64-8971-69dceca599e8",
+  "id": "7336f649-7082-4a27-b853-dd658c93fb91",
   "prevId": "5f17af47-c2ee-4dd4-9bbe-6d3c9dcb7d81",
   "version": "7",
   "dialect": "postgresql",
@@ -3991,6 +3991,18 @@
           "primaryKey": false,
           "notNull": false
         },
+        "confirmation_text": {
+          "name": "confirmation_text",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "submitted_url": {
+          "name": "submitted_url",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
         "submitted_at": {
           "name": "submitted_at",
           "type": "timestamp",
@@ -4060,7 +4072,12 @@
         }
       },
       "policies": {},
-      "checkConstraints": {},
+      "checkConstraints": {
+        "submission_receipt_hash_algorithm_check": {
+          "name": "submission_receipt_hash_algorithm_check",
+          "value": "\"submission_receipt\".\"hash_algorithm\" in ('sha256', 'hmac-sha256')"
+        }
+      },
       "isRLSEnabled": false
     },
     "public.tailored_document": {

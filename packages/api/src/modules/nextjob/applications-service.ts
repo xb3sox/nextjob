@@ -53,13 +53,38 @@ interface ReceiptFields {
   tailoredDocumentId: string | null;
   verificationStatus: "SUBMITTED_VERIFIED" | "SUBMITTED_UNVERIFIED";
   confirmationCode: string | null;
+  confirmationText: string | null;
+  submittedUrl: string | null;
   payloadHash: string;
   submittedAt: string;
 }
 
-/** The exact text a receipt hash or signature covers. */
-const receiptContent = (fields: ReceiptFields): string =>
+/**
+ * What a legacy (unkeyed) receipt hash covers. Kept only to check receipts
+ * issued before signing: fields are joined with "|", which is ambiguous
+ * when a field contains one, so it is never used for new receipts.
+ */
+const legacyReceiptContent = (fields: ReceiptFields): string =>
   `${fields.applicationId}|${fields.userId}|${fields.jobId}|${fields.tailoredDocumentId ?? ""}|${fields.verificationStatus}|${fields.confirmationCode ?? ""}|${fields.payloadHash}|${fields.submittedAt}`;
+
+/**
+ * What a signed receipt covers: every field it presents as evidence, as a
+ * JSON array in fixed order, so no field can bleed into its neighbour.
+ */
+const signedReceiptContent = (fields: ReceiptFields): string =>
+  JSON.stringify([
+    "nextjob-receipt-v1",
+    fields.applicationId,
+    fields.userId,
+    fields.jobId,
+    fields.tailoredDocumentId,
+    fields.verificationStatus,
+    fields.confirmationCode,
+    fields.confirmationText,
+    fields.submittedUrl,
+    fields.payloadHash,
+    fields.submittedAt,
+  ]);
 
 /** Short public id of a signing secret, stored with each receipt. */
 const receiptKeyId = (secret: string): string =>
@@ -121,10 +146,9 @@ const signReceipt = (
   fields: ReceiptFields,
 ): Pick<SubmissionReceiptItem, "receiptHash" | "hashAlgorithm" | "keyId"> => {
   const { active } = readReceiptSigningKeys();
-  const content = receiptContent(fields);
   if (active) {
     return {
-      receiptHash: hmacSha256(active.secret, content),
+      receiptHash: hmacSha256(active.secret, signedReceiptContent(fields)),
       hashAlgorithm: "hmac-sha256",
       keyId: active.id,
     };
@@ -136,7 +160,7 @@ const signReceipt = (
     );
   }
   return {
-    receiptHash: computeSha256(content),
+    receiptHash: computeSha256(legacyReceiptContent(fields)),
     hashAlgorithm: "sha256",
     keyId: null,
   };
@@ -144,9 +168,10 @@ const signReceipt = (
 
 /**
  * - `keyed`: a valid signature by a known key.
- * - `legacy_unkeyed`: a valid unkeyed hash. It shows the receipt was not
- *   altered by accident, but anyone able to write the database could have
- *   made it.
+ * - `legacy_unkeyed`: an unkeyed receipt. Anyone able to write the
+ *   database can make one, so once a signing key is configured it no longer
+ *   counts as verified (a keyed receipt rewritten as legacy must not pass);
+ *   without any key it is checked as an integrity hash only.
  * - `tampered`: the content does not match.
  * - `unknown_key`: signed by a key this deployment no longer has.
  */
@@ -159,21 +184,31 @@ export type ReceiptIntegrity =
 export const verifySubmissionReceipt = (
   receipt: SubmissionReceiptItem,
 ): { verified: boolean; integrity: ReceiptIntegrity } => {
-  const content = receiptContent(receipt);
+  const keys = readReceiptSigningKeys();
   if (receipt.hashAlgorithm === "hmac-sha256") {
     const secret = receipt.keyId
-      ? readReceiptSigningKeys().verifying.get(receipt.keyId)
+      ? keys.verifying.get(receipt.keyId)
       : undefined;
     if (!secret) {
       return { verified: false, integrity: "unknown_key" };
     }
-    return sameHex(hmacSha256(secret, content), receipt.receiptHash)
+    return sameHex(
+      hmacSha256(secret, signedReceiptContent(receipt)),
+      receipt.receiptHash,
+    )
       ? { verified: true, integrity: "keyed" }
       : { verified: false, integrity: "tampered" };
   }
-  return sameHex(computeSha256(content), receipt.receiptHash)
-    ? { verified: true, integrity: "legacy_unkeyed" }
-    : { verified: false, integrity: "tampered" };
+  if (receipt.hashAlgorithm !== "sha256") {
+    // Fail closed on anything this code does not know.
+    return { verified: false, integrity: "tampered" };
+  }
+  if (
+    !sameHex(computeSha256(legacyReceiptContent(receipt)), receipt.receiptHash)
+  ) {
+    return { verified: false, integrity: "tampered" };
+  }
+  return { verified: keys.verifying.size === 0, integrity: "legacy_unkeyed" };
 };
 
 export const verifySubmissionReceiptIntegrity = (
@@ -420,6 +455,8 @@ export const recordApplicationSubmission = (
     tailoredDocumentId: app.tailoredDocumentId,
     verificationStatus,
     confirmationCode: payload.confirmationCode ?? null,
+    confirmationText: payload.confirmationText ?? null,
+    submittedUrl: payload.submittedUrl ?? app.sourceUrl,
     payloadHash: app.approvedPayloadHash,
     submittedAt: now,
   });

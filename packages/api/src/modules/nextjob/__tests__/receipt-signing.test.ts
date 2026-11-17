@@ -6,7 +6,7 @@ import {
   recordApplicationSubmission,
   verifySubmissionReceipt,
 } from "../applications-service";
-import { resetStoreForTesting } from "../store";
+import { computeSha256, resetStoreForTesting } from "../store";
 
 import type { SubmissionReceiptItem } from "../store";
 
@@ -15,7 +15,7 @@ const KEY_B = "b".repeat(40);
 const USER = "receipt-signing-user";
 
 /** Submits a fresh application and returns its receipt. */
-const submitOne = (): SubmissionReceiptItem => {
+const submitOne = (confirmationCode = "CONF-789"): SubmissionReceiptItem => {
   resetStoreForTesting();
   const { application } = createOrPrepareApplication(USER, {
     jobId: "job-remotive-101",
@@ -25,7 +25,8 @@ const submitOne = (): SubmissionReceiptItem => {
   recordApplicationSubmission(USER, {
     applicationId: application.id,
     hasConfirmationSignal: true,
-    confirmationCode: "CONF-789",
+    confirmationCode,
+    confirmationText: "Thank you for applying!",
   });
   if (!application.receipt) {
     throw new Error("No receipt issued");
@@ -106,6 +107,73 @@ describe("submission receipt signing", () => {
       keyId: null,
     };
     expect(verifySubmissionReceipt(downgraded).verified).toBe(false);
+  });
+
+  it("stops counting a legacy receipt as verified once signing is on", () => {
+    vi.stubEnv("RECEIPT_HMAC_SECRET", "");
+    const receipt = submitOne();
+
+    vi.stubEnv("RECEIPT_HMAC_SECRET", KEY_A);
+    expect(verifySubmissionReceipt(receipt)).toEqual({
+      verified: false,
+      integrity: "legacy_unkeyed",
+    });
+  });
+
+  it("rejects a keyed receipt rewritten as legacy with a recomputed hash", () => {
+    vi.stubEnv("RECEIPT_HMAC_SECRET", KEY_A);
+    const receipt = submitOne();
+
+    // A database writer replaces the algorithm and recomputes the old,
+    // unkeyed hash over altered content.
+    const forgedCode = "FORGED-2";
+    const forged = {
+      ...receipt,
+      confirmationCode: forgedCode,
+      hashAlgorithm: "sha256" as const,
+      keyId: null,
+      receiptHash: computeSha256(
+        [
+          receipt.applicationId,
+          receipt.userId,
+          receipt.jobId,
+          receipt.tailoredDocumentId ?? "",
+          receipt.verificationStatus,
+          forgedCode,
+          receipt.payloadHash,
+          receipt.submittedAt,
+        ].join("|"),
+      ),
+    };
+    expect(verifySubmissionReceipt(forged).verified).toBe(false);
+  });
+
+  it("signs field boundaries, so moving a delimiter breaks the signature", () => {
+    vi.stubEnv("RECEIPT_HMAC_SECRET", KEY_A);
+    const receipt = submitOne("CODE|PART");
+
+    const shifted = {
+      ...receipt,
+      confirmationCode: "CODE",
+      payloadHash: `PART|${receipt.payloadHash}`,
+    };
+    expect(verifySubmissionReceipt(shifted).integrity).toBe("tampered");
+  });
+
+  it("signs the confirmation text and submitted URL too", () => {
+    vi.stubEnv("RECEIPT_HMAC_SECRET", KEY_A);
+    const receipt = submitOne();
+
+    expect(
+      verifySubmissionReceipt({ ...receipt, confirmationText: "Edited" })
+        .integrity,
+    ).toBe("tampered");
+    expect(
+      verifySubmissionReceipt({
+        ...receipt,
+        submittedUrl: "https://elsewhere.example/apply",
+      }).integrity,
+    ).toBe("tampered");
   });
 
   it("detects a changed legacy receipt", () => {

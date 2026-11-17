@@ -229,11 +229,20 @@ describe.skipIf(!TEST_DATABASE_URL)(
             applicationId: application.id,
             hasConfirmationSignal: true,
             confirmationCode: "CONF-RT-1",
+            confirmationText: "Application received",
+            submittedUrl: "https://jobs.example.test/apply/rt-1",
           }),
         );
         return application.id;
       });
 
+      const issued = await runWithWorkspace(
+        userId,
+        async () =>
+          getUserStore(userId).applications.find(
+            (app) => app.id === applicationId,
+          )?.receipt,
+      );
       const receipt = await readCold(
         userId,
         () =>
@@ -241,6 +250,8 @@ describe.skipIf(!TEST_DATABASE_URL)(
             (app) => app.id === applicationId,
           )?.receipt,
       );
+      // Every field survives verbatim, evidence included.
+      expect(receipt).toEqual(issued);
       expect(receipt?.hashAlgorithm).toBe("hmac-sha256");
       expect(receipt?.keyId).toMatch(/^[0-9a-f]{16}$/);
       expect(receipt && verifySubmissionReceipt(receipt)).toEqual({

@@ -1279,7 +1279,30 @@ export const ApplicationsWorkspace = ({
                         )}
 
                         {!activeReceiptVerification.verified &&
-                          !activeReceiptVerification.hasError && (
+                          !activeReceiptVerification.hasError &&
+                          activeReceiptVerification.integrity ===
+                            "legacy_unkeyed" && (
+                            <>
+                              <Badge variant="outline" className="text-xs">
+                                <Icons.AlertCircle data-icon="inline-start" />
+                                <span>
+                                  {t(
+                                    "nextjob.applications.workspace.receiptUnproven",
+                                  )}
+                                </span>
+                              </Badge>
+                              <span className="text-muted-foreground text-[11px]">
+                                {t(
+                                  "nextjob.applications.workspace.receiptLegacyUnproven",
+                                )}
+                              </span>
+                            </>
+                          )}
+
+                        {!activeReceiptVerification.verified &&
+                          !activeReceiptVerification.hasError &&
+                          activeReceiptVerification.integrity !==
+                            "legacy_unkeyed" && (
                             <>
                               <Badge variant="destructive" className="text-xs">
                                 <Icons.AlertCircle data-icon="inline-start" />
