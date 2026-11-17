@@ -157,6 +157,12 @@ Four independent reviewers over `main..HEAD` (security/authz, data-integrity, fr
 - **Triaged, not fixed (documented)**: concurrent per-user sync serialization (single-process model, Redis-class future work — see D-04); steps 8-13 DB round-trip tests need with-env scratch pattern; quiet-hours UTC-only (per-user timezone = product decision); digest/push default-on (privacy default review); ARAI plural grammar beyond added variants.
 - **Final gate**: 208/208 api tests (+3 coverage), 402/402 monorepo, lint 0/0, tsc ×4 clean, build 5/5. Commits: 1f882b0a, 5812f369.
 
+## 12. §3 P2-7 + §3 P2-11 Wave (Nov 2026 — feat/premium-homepage — `VERIFIED`)
+
+- **§3 P2-11 visa-sponsorship filters**: `sponsorshipOnly` existed server-side but the web filter bar never exposed it — Toggle added (parsers, params builder, reset, hasActiveFilters) + "Visa sponsorship" card badge. API-verified: all=15 → filtered=13, every result `sponsorshipAvailable=true`.
+- **§3 P2-7 salary comp analysis**: `GET /jobs/comp-analysis` (deterministic, store-only): dominant-currency bands from saved+applied postings (min/median/max over band midpoints; other currencies and salary-less postings counted as skipped, never converted or guessed), top-5 per-role ranges, honest below/within/above classification of the candidate's stated salary preference, leverage points from verified metric-bearing claims. `SalaryInsightsCard` in Find Jobs (react-query, ≥2 postings threshold, en/ar/es). 4 service tests. The AI negotiation coach stays deferred: the deterministic sheet already delivers the leverage evidence; wiring an LLM refinement would replicate the NW-01 consent-gated pattern (zero-fabrication prompt + null-on-failure) — noted as optional follow-up. Browser-verified: market min/median/max tiles, per-role bands, verified leverage list rendering.
+- **Final gate**: lint 0/0 (no-explicit-any at error) · tsc ×4 clean · api 228/228 (4/4 suites) · web build green.
+
 ## 11. §3 P2-8 Follow-up Automation (Nov 2026 — feat/premium-homepage — `VERIFIED`)
 
 - **Stage-aware heuristics**: `scheduleFollowUpForStage` replaces the fixed +7d — Confirmed → +7d status inquiry; Interview → interview date +2d when scheduled, else +5d; Submission Uncertain → +2d verify; terminal stages (Offer/Rejected/Withdrawn/Failed) clear the reminder. Wired into `recordApplicationSubmission` (after the status flip — the naive placement ran while the status was still pre-submission) and `transitionApplicationStatus`, so webhook-driven stage changes schedule identically.
