@@ -79,6 +79,7 @@ const jobQueryParsers = {
   workMode: parseAsString.withDefault("all"),
   eligibility: parseAsString.withDefault("all"),
   savedOnly: parseAsBoolean.withDefault(false),
+  sponsorshipOnly: parseAsBoolean.withDefault(false),
 };
 
 interface JobQueryFilters {
@@ -86,6 +87,7 @@ interface JobQueryFilters {
   readonly workMode: string;
   readonly eligibility: string;
   readonly savedOnly: boolean;
+  readonly sponsorshipOnly: boolean;
 }
 
 function buildJobsQueryParams(filters: JobQueryFilters): string {
@@ -97,6 +99,9 @@ function buildJobsQueryParams(filters: JobQueryFilters): string {
   }
   if (filters.savedOnly) {
     params.set("savedOnly", "true");
+  }
+  if (filters.sponsorshipOnly) {
+    params.set("sponsorshipOnly", "true");
   }
   return params.toString();
 }
@@ -407,6 +412,7 @@ export const FindJobsWorkspace = ({
       workMode: "all",
       eligibility: "all",
       savedOnly: false,
+      sponsorshipOnly: false,
     });
   };
 
@@ -414,7 +420,8 @@ export const FindJobsWorkspace = ({
     Boolean(filters.search.trim()) ||
     filters.workMode !== "all" ||
     filters.eligibility !== "all" ||
-    filters.savedOnly;
+    filters.savedOnly ||
+    filters.sponsorshipOnly;
 
   return (
     <div className="flex w-full flex-col gap-6">
@@ -606,6 +613,18 @@ export const FindJobsWorkspace = ({
           <span>{t("nextjob.findJobs.workspace.savedFilter")}</span>
         </Toggle>
 
+        <Toggle
+          variant="outline"
+          size="sm"
+          pressed={filters.sponsorshipOnly}
+          onPressedChange={(pressed) =>
+            void setFilters({ sponsorshipOnly: pressed })
+          }
+        >
+          <Icons.Globe2 data-icon="inline-start" />
+          <span>{t("nextjob.findJobs.workspace.sponsorshipFilter")}</span>
+        </Toggle>
+
         {hasActiveFilters && (
           <Button
             type="button"
@@ -675,6 +694,11 @@ export const FindJobsWorkspace = ({
                     </div>
 
                     <div className="flex shrink-0 flex-wrap items-center gap-2.5">
+                      {job.sponsorshipAvailable === true && (
+                        <Badge variant="secondary">
+                          {t("nextjob.findJobs.workspace.sponsorshipBadge")}
+                        </Badge>
+                      )}
                       <Badge
                         variant={getEligibilityBadgeVariant(
                           job.eligibilityStatus,

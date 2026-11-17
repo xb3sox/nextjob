@@ -189,7 +189,9 @@
           "freelance": "Autónomo",
           "permanent": "Indefinido",
           "other": "Otro"
-        }
+        },
+        "sponsorshipFilter": "Patrocinio",
+        "sponsorshipBadge": "Patrocinio de visa"
       }
     },
     "applications": {

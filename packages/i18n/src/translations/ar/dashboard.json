@@ -189,7 +189,9 @@
           "freelance": "عمل حر",
           "permanent": "دائم",
           "other": "أخرى"
-        }
+        },
+        "sponsorshipFilter": "كفالة/رعاية تأشيرة",
+        "sponsorshipBadge": "رعاية تأشيرة متاحة"
       }
     },
     "applications": {

@@ -189,7 +189,9 @@
           "freelance": "Freelance",
           "permanent": "Permanent",
           "other": "Other"
-        }
+        },
+        "sponsorshipFilter": "Sponsorship",
+        "sponsorshipBadge": "Visa sponsorship"
       }
     },
     "applications": {
