@@ -501,6 +501,26 @@ export const claimDigestSend = async (
 };
 
 /**
+ * Runs `step` after a successful digest claim. If it throws, the claim is
+ * given back before the error propagates, so the next run's window still
+ * starts at the last digest actually sent.
+ */
+/** @internal Exported for the concurrency integration test. */
+export const releasingClaimOnFailure = async <T>(
+  userId: string,
+  previous: string | null,
+  claimedAt: string,
+  step: () => Promise<T>,
+): Promise<T> => {
+  try {
+    return await step();
+  } catch (error) {
+    await releaseDigestClaim(userId, previous, claimedAt);
+    throw error;
+  }
+};
+
+/**
  * Whether the candidate still wants this digest right now: both opt-ins on
  * and data-processing consent granted, read straight from PostgreSQL
  * (bypassing the request cache).
@@ -630,14 +650,24 @@ const sendDurableCandidateDigest = async (
     return;
   }
 
-  const devices = await loadCurrentDeviceTokens(
+  // Last check before an irreversible send: device tokens, opt-ins and
+  // consent as they are now, not as the run read them. A change after this
+  // point races the push provider itself and cannot be recalled.
+  const devices = await releasingClaimOnFailure(
     candidate.userId,
-    candidate.devices,
+    previous,
+    claimedAt,
+    async () => {
+      const current = await loadCurrentDeviceTokens(
+        candidate.userId,
+        candidate.devices,
+      );
+      return current.length > 0 && (await isDigestStillWanted(candidate.userId))
+        ? current
+        : [];
+    },
   );
-  // Last check before an irreversible send: opt-ins and consent as they are
-  // now, not as the run read them. A change after this point races the push
-  // provider itself and cannot be recalled.
-  if (devices.length === 0 || !(await isDigestStillWanted(candidate.userId))) {
+  if (devices.length === 0) {
     await releaseDigestClaim(candidate.userId, previous, claimedAt);
     result.skipped += 1;
     return;

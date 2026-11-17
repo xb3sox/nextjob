@@ -6,6 +6,7 @@ import {
   claimDigestSend,
   isDigestStillWanted,
   releaseDigestClaim,
+  releasingClaimOnFailure,
 } from "../digest-service";
 import {
   listJobsWithFitForUser,
@@ -288,6 +289,36 @@ describe.skipIf(!TEST_DATABASE_URL)(
         autoApplyConsent: false,
       });
       expect(await isDigestStillWanted(userId)).toBe(false);
+    });
+
+    it("gives the digest claim back when a pre-send read fails", async () => {
+      const userId = await createTestUser();
+      const { db } = await import("@workspace/db/server");
+      const { notificationState } = await import("@workspace/db/schema");
+      const { eq } = await import("@workspace/db");
+      const previous = new Date(Date.now() - 26 * 60 * 60 * 1000);
+      await db.insert(notificationState).values({
+        userId,
+        digestEnabled: true,
+        pushEnabled: true,
+        lastDigestSentAt: previous,
+      });
+      const claimedAt = new Date().toISOString();
+      expect(
+        await claimDigestSend(userId, previous.toISOString(), claimedAt),
+      ).toBe(true);
+
+      await expect(
+        releasingClaimOnFailure(userId, previous.toISOString(), claimedAt, () =>
+          Promise.reject(new Error("database unavailable")),
+        ),
+      ).rejects.toThrow("database unavailable");
+
+      const [row] = await db
+        .select({ sentAt: notificationState.lastDigestSentAt })
+        .from(notificationState)
+        .where(eq(notificationState.userId, userId));
+      expect(row!.sentAt!.toISOString()).toBe(previous.toISOString());
     });
   },
 );
