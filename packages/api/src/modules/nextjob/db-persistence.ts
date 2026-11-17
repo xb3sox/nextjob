@@ -968,7 +968,12 @@ export const hydrateWorkspaceFromPostgres = async (
         .select()
         .from(applicationEvent)
         .where(eq(applicationEvent.userId, userId))
-        .orderBy(asc(applicationEvent.sequence)),
+        // created_at and id break ties deterministically.
+        .orderBy(
+          asc(applicationEvent.sequence),
+          asc(applicationEvent.createdAt),
+          asc(applicationEvent.id),
+        ),
       // Full public catalog at most once per refresh window per process.
       isJobCatalogFresh() ? null : db.select().from(jobListing),
     ]);

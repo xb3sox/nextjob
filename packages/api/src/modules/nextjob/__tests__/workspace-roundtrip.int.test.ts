@@ -196,5 +196,50 @@ describe.skipIf(!TEST_DATABASE_URL)(
       // Same events, same newest-first order.
       expect(coldEvents).toEqual(events);
     });
+
+    it("orders legacy events that share a sequence by time", async () => {
+      const userId = await createTestUser();
+      const applicationId = await runWithWorkspace(userId, () =>
+        commitWorkspaceChange(
+          userId,
+          () =>
+            createOrPrepareApplication(userId, {
+              jobId: "job-remotive-101",
+              language: "en",
+            }).application.id,
+        ),
+      );
+
+      // Rows as written before sequences existed: all at sequence 0.
+      const { db } = await import("@workspace/db/server");
+      const { applicationEvent } = await import("@workspace/db/schema");
+      const { eq } = await import("@workspace/db");
+      await db
+        .delete(applicationEvent)
+        .where(eq(applicationEvent.applicationId, applicationId));
+      const base = Date.now() - 60_000;
+      await db.insert(applicationEvent).values(
+        ["third", "first", "second"].map((label) => ({
+          id: `evt-legacy-${label}-${randomUUID()}`,
+          applicationId,
+          userId,
+          fromStatus: "",
+          toStatus: label.toUpperCase(),
+          reason: label,
+          sequence: 0,
+          createdAt: new Date(
+            base + { first: 0, second: 1000, third: 2000 }[label]!,
+          ),
+        })),
+      );
+
+      const reasons = await readCold(userId, () =>
+        getUserStore(userId)
+          .applications.find((app) => app.id === applicationId)
+          ?.events.map((event) => event.reason),
+      );
+      // Newest first, as the in-memory timeline keeps them.
+      expect(reasons).toEqual(["third", "second", "first"]);
+    });
   },
 );

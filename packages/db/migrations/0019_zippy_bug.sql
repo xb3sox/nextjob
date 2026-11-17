@@ -1,4 +1,8 @@
 ALTER TABLE "application_event" ADD COLUMN "sequence" integer DEFAULT 0 NOT NULL;--> statement-breakpoint
+-- Hand-added: number any existing events per application, oldest first
+-- (created_at, then id as a stable tie-breaker), so legacy timelines keep
+-- their order once hydration sorts by sequence.
+UPDATE "application_event" AS ae SET "sequence" = ranked.seq FROM (SELECT "id", (row_number() OVER (PARTITION BY "application_id" ORDER BY "created_at", "id") - 1)::integer AS seq FROM "application_event") AS ranked WHERE ae."id" = ranked."id";--> statement-breakpoint
 ALTER TABLE "application_event" ADD COLUMN "idempotency_key" text;--> statement-breakpoint
 ALTER TABLE "career_preference" ADD COLUMN "work_modes" jsonb DEFAULT '[]'::jsonb NOT NULL;--> statement-breakpoint
 ALTER TABLE "career_preference" ADD COLUMN "require_approval_before_submit" boolean DEFAULT true NOT NULL;--> statement-breakpoint

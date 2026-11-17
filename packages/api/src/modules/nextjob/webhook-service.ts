@@ -200,23 +200,57 @@ const deriveWebhookEventType = (
   return typeof raw === "string" ? raw : "unknown";
 };
 
+/** Delivery metadata that can differ between retries of the same event. */
+const VOLATILE_WEBHOOK_KEYS = new Set(["signature"]);
+
 /**
- * Stable event identity (provider + type + application + payload), kept for
- * a TTL matching the signature replay window.
+ * JSON with object keys sorted at every level and volatile keys dropped, so
+ * two deliveries of the same event serialize identically however the
+ * provider orders the fields.
+ */
+const canonicalJson = (value: unknown): string => {
+  if (Array.isArray(value)) {
+    return `[${value.map(canonicalJson).join(",")}]`;
+  }
+  if (typeof value === "object" && value !== null) {
+    const entries = Object.entries(value as Record<string, unknown>)
+      .filter(([key]) => !VOLATILE_WEBHOOK_KEYS.has(key))
+      .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))
+      .map(
+        ([key, nested]) => `${JSON.stringify(key)}:${canonicalJson(nested)}`,
+      );
+    return `{${entries.join(",")}}`;
+  }
+  return JSON.stringify(value) ?? "null";
+};
+
+/**
+ * Stable event identity. The provider's own event id when the payload
+ * carries one (Lever sends `id`); otherwise the canonical form of the event
+ * (provider + type + application + payload). Kept in memory for a TTL
+ * matching the signature replay window, and persisted with the event it
+ * produced (`application_event.idempotency_key`).
  */
 const computeWebhookDedupKey = (
   provider: AtsProvider,
   payload: Record<string, unknown>,
   explicitApplicationId: string | undefined,
-): string =>
-  computeSha256(
-    JSON.stringify({
-      provider,
-      eventType: deriveWebhookEventType(provider, payload),
-      applicationId: explicitApplicationId,
-      payload,
-    }),
+): string => {
+  const providerEventId =
+    typeof payload.id === "string" && payload.id.trim().length > 0
+      ? payload.id.trim()
+      : undefined;
+  return computeSha256(
+    providerEventId
+      ? canonicalJson({ provider, providerEventId })
+      : canonicalJson({
+          provider,
+          eventType: deriveWebhookEventType(provider, payload),
+          applicationId: explicitApplicationId,
+          payload,
+        }),
   );
+};
 
 /**
  * Clears the webhook idempotency window (test isolation only).
