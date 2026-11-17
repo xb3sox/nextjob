@@ -1,4 +1,4 @@
-import { getGlobalJobCatalog, getUserStore } from "./store";
+import { getUserStore, getVisibleJobCatalog } from "./store";
 
 import type { SalaryCompAnalysis } from "../../schema/nextjob";
 
@@ -49,7 +49,7 @@ export const getSalaryCompAnalysis = (userId: string): SalaryCompAnalysis => {
   }> = [];
   let skipped = 0;
 
-  for (const job of getGlobalJobCatalog()) {
+  for (const job of getVisibleJobCatalog(userId)) {
     if (!relevantIds.has(job.id)) continue;
     if (job.salaryMin === null && job.salaryMax === null) {
       skipped += 1;

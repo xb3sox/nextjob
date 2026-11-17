@@ -13,7 +13,10 @@ import {
   computeJobFingerprint,
   consumeCaptureBudget,
   createId,
+  capturedJobId,
+  findVisibleJob,
   getGlobalJobCatalog,
+  getVisibleJobCatalog,
   getUserStore,
   normalizeToken,
   refundCaptureBudget,
@@ -774,7 +777,7 @@ export const evaluateCatalogJobForUser = (
   rawJob: RawJobListing,
 ): JobWithFitItem => {
   const store = getUserStore(userId);
-  const catalog = getGlobalJobCatalog();
+  const catalog = getVisibleJobCatalog(userId);
   const { fingerprintGroups, jobFingerprints } =
     buildFingerprintContext(catalog);
 
@@ -809,7 +812,7 @@ export const listJobsWithFitForUser = (
   filter: ListJobsFilter = {},
 ): JobWithFitItem[] => {
   const store = getUserStore(userId);
-  const catalog = getGlobalJobCatalog();
+  const catalog = getVisibleJobCatalog(userId);
   const verifiedClaims = store.claims.filter(
     (c) => c.verificationStatus === "verified",
   );
@@ -936,7 +939,7 @@ export const setSavedJob = (
   saved: boolean,
 ): { jobId: string; isSaved: boolean } => {
   const store = getUserStore(userId);
-  const job = getGlobalJobCatalog().find((j) => j.id === jobId);
+  const job = findVisibleJob(userId, jobId);
   if (!job) {
     throw new HttpException(HttpStatusCode.NOT_FOUND, {
       code: "error.notFound",
@@ -1572,7 +1575,12 @@ export const captureJobFromPage = async (
   input: z.infer<typeof captureJobPayloadSchema>,
 ): Promise<CapturedJobResult> => {
   const store = getUserStore(userId);
-  const listing = buildCapturedJobListingFromPage(input);
+  // Private to the capturing user, with an id stable per user and page.
+  const listing: RawJobListing = {
+    ...buildCapturedJobListingFromPage(input),
+    id: capturedJobId(userId, input.url),
+    capturedByUserId: userId,
+  };
 
   // Posting guard runs on the RAW page input before any AI refinement: the
   // captured page is untrusted data. Flags inform the human reviewer only.
@@ -1584,7 +1592,9 @@ export const captureJobFromPage = async (
 
   // Fingerprint dedupe: reuse the existing listing identity for the same URL
   // or the same company/title/location posting instead of duplicating entries.
-  const catalog = getGlobalJobCatalog();
+  // Only listings this user can see count: another user's private capture of
+  // the same page stays theirs, and this capture becomes this user's own.
+  const catalog = getVisibleJobCatalog(userId);
   const fingerprint = computeJobFingerprint(
     listing.company,
     listing.title,
@@ -1618,7 +1628,14 @@ export const captureJobFromPage = async (
   consumeCaptureBudget(userId);
   try {
     const refined = await refineCapturedJobWithAi(userId, listing, input);
-    const inspected: RawJobListing = { ...refined, postingFlags };
+    const inspected: RawJobListing = {
+      ...refined,
+      // Identity and ownership never come from the model output.
+      id: listing.id,
+      externalId: listing.externalId,
+      capturedByUserId: userId,
+      postingFlags,
+    };
     upsertGlobalJobListings([inspected]);
     store.savedJobIds.add(inspected.id);
 

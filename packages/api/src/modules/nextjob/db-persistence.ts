@@ -1,4 +1,13 @@
-import { and, asc, eq, gt, inArray, notInArray, sql } from "@workspace/db";
+import {
+  and,
+  asc,
+  eq,
+  gt,
+  inArray,
+  isNull,
+  notInArray,
+  sql,
+} from "@workspace/db";
 import {
   applicationEvent,
   careerClaim,
@@ -33,6 +42,7 @@ import {
   getGlobalJobCatalog,
   getUserStore,
   isJobCatalogFresh,
+  isJobVisibleTo,
   listUnpersistedJobListings,
   markJobCatalogRefreshed,
   markJobListingsPersisted,
@@ -173,7 +183,11 @@ export const syncUserWorkspaceWithPostgres = async (
     // Catalog rows this process has not written or read back yet. Every
     // other listing is already in PostgreSQL, so a write no longer re-inserts
     // the whole catalog one statement per job.
-    const unpersistedJobs = listUnpersistedJobListings();
+    // Another user's capture held by this process is written by that
+    // user's own sync, never under this user's version claim.
+    const unpersistedJobs = listUnpersistedJobListings().filter((job) =>
+      isJobVisibleTo(job, userId),
+    );
     let claimedVersion = 0;
 
     // Atomic durability: every step commits together or rolls back
@@ -362,6 +376,7 @@ export const syncUserWorkspaceWithPostgres = async (
               visaSponsorship: job.sponsorshipAvailable ?? false,
               sourceUrl: job.sourceUrl,
               status: job.status,
+              capturedByUserId: job.capturedByUserId ?? null,
             })),
           )
           .onConflictDoNothing();
@@ -896,6 +911,7 @@ const toRawJobListing = (j: JobListingRow): RawJobListing => ({
   allowedCountries: ["Global"],
   status: j.status === "expired" ? "expired" : "active",
   postedAt: j.postedAt.toISOString(),
+  capturedByUserId: j.capturedByUserId,
 });
 
 /**
@@ -931,6 +947,7 @@ export const hydrateWorkspaceFromPostgres = async (
       dbReusableAnswers,
       dbApplicationEvents,
       dbCatalogJobs,
+      dbOwnCapturedJobs,
     ] = await Promise.all([
       db.select().from(careerProfile).where(eq(careerProfile.userId, userId)),
       db
@@ -975,7 +992,18 @@ export const hydrateWorkspaceFromPostgres = async (
           asc(applicationEvent.id),
         ),
       // Full public catalog at most once per refresh window per process.
-      isJobCatalogFresh() ? null : db.select().from(jobListing),
+      // Other users' captures are private and never loaded.
+      isJobCatalogFresh()
+        ? null
+        : db
+            .select()
+            .from(jobListing)
+            .where(isNull(jobListing.capturedByUserId)),
+      // This user's own captures, saved or not, on every hydration.
+      db
+        .select()
+        .from(jobListing)
+        .where(eq(jobListing.capturedByUserId, userId)),
     ]);
 
     const dbProfile = dbProfiles[0];
@@ -1090,7 +1118,7 @@ export const hydrateWorkspaceFromPostgres = async (
     // Listings this user references (saved, applied to, tailored for) are
     // always loaded, even between full catalog refreshes, so the user's own
     // jobs never go missing from a fresh instance.
-    const catalogRows = dbCatalogJobs ?? [];
+    const catalogRows = [...(dbCatalogJobs ?? []), ...dbOwnCapturedJobs];
     const knownJobIds = new Set([
       ...getGlobalJobCatalog().map((job) => job.id),
       ...catalogRows.map((row) => row.id),

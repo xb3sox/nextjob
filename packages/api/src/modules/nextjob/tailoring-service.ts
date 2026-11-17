@@ -7,7 +7,7 @@ import {
   assertResourceOwnership,
   computeSha256,
   createId,
-  getGlobalJobCatalog,
+  findVisibleJob,
   getUserStore,
 } from "./store";
 
@@ -81,7 +81,7 @@ export const generateTailoredDocumentForJob = (
   payload: z.infer<typeof generateTailoredDocumentPayloadSchema>,
 ): TailoredDocumentItem => {
   const store = getUserStore(userId);
-  const job = getGlobalJobCatalog().find((j) => j.id === payload.jobId);
+  const job = findVisibleJob(userId, payload.jobId);
 
   if (!job) {
     throw new HttpException(HttpStatusCode.NOT_FOUND, {
@@ -871,7 +871,7 @@ export const computeDocumentScores = (
 
   assertResourceOwnership(userId, doc.userId, "tailored document");
 
-  const job = getGlobalJobCatalog().find((j) => j.id === doc.jobId) ?? null;
+  const job = findVisibleJob(userId, doc.jobId) ?? null;
   const verifiedClaims = store.claims.filter(
     (c) => c.verificationStatus === "verified",
   );

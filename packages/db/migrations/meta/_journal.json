@@ -141,6 +141,13 @@
       "when": 1794925511744,
       "tag": "0019_zippy_bug",
       "breakpoints": true
+    },
+    {
+      "idx": 20,
+      "version": "7",
+      "when": 1794941220525,
+      "tag": "0020_wandering_blazing_skull",
+      "breakpoints": true
     }
   ]
 }

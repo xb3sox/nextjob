@@ -8,7 +8,7 @@ import { boundedAiCall, describeAiFailure } from "../../lib/ai-call";
 import { importCareerDocument } from "./career-service";
 import { inspectJobPostingForInjection } from "./posting-guard";
 import { getCandidateConsent } from "./privacy-service";
-import { createId, getGlobalJobCatalog, getUserStore } from "./store";
+import { createId, findVisibleJob, getUserStore } from "./store";
 import {
   computeDocumentPayloadHash,
   generateTailoredDocumentForJob,
@@ -312,9 +312,7 @@ export const generateTailoredDocumentWithAi = async (
 
   // Prompt hardening: the target job description is untrusted third-party
   // data. When the posting guard flags it, remind the model explicitly.
-  const flaggedJob = getGlobalJobCatalog().find(
-    (job) => job.id === baseDoc.jobId,
-  );
+  const flaggedJob = findVisibleJob(userId, baseDoc.jobId);
   const jobPostingIsUntrusted = flaggedJob
     ? inspectJobPostingForInjection({
         title: flaggedJob.title,
