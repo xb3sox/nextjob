@@ -17,7 +17,9 @@ import {
   resetStoreForTesting,
   SEED_JOB_IDS,
   seedCareerRecordIdsFor,
+  seedMarkersFor,
 } from "../store";
+import { generateTailoredDocumentForJob } from "../tailoring-service";
 import { commitWorkspaceChange, runWithWorkspace } from "../workspace-context";
 
 /**
@@ -102,11 +104,18 @@ describe.skipIf(!TEST_DATABASE_URL)(
       expect(saved).toContain(SEED_JOB);
     });
 
-    it("never serves stored sample claims as the user's facts in production", async () => {
-      // A pre-fix build stored this user's sample claims.
+    it("never serves a stored seeded workspace as the user's own in production", async () => {
+      // A pre-fix build stored this user's seeded workspace, including a
+      // resume tailored from the sample claims.
       const userId = await createTestUser();
       await runWithWorkspace(userId, () =>
-        commitWorkspaceChange(userId, () => getUserStore(userId).claims.length),
+        commitWorkspaceChange(userId, () =>
+          generateTailoredDocumentForJob(userId, {
+            jobId: SEED_JOB,
+            language: "en",
+            includeCoverLetter: false,
+          }),
+        ),
       );
       const { db } = await import("@workspace/db/server");
       const { careerClaim } = await import("@workspace/db/schema");
@@ -117,6 +126,12 @@ describe.skipIf(!TEST_DATABASE_URL)(
         .where(eq(careerClaim.userId, userId));
       const seedIds = seedCareerRecordIdsFor(userId);
       expect(stored.some((row) => seedIds.has(row.id))).toBe(true);
+      const { tailoredDocument } = await import("@workspace/db/schema");
+      const storedDocuments = await db
+        .select({ id: tailoredDocument.id })
+        .from(tailoredDocument)
+        .where(eq(tailoredDocument.userId, userId));
+      expect(storedDocuments.length).toBeGreaterThan(0);
       // And one real claim of their own.
       await db.insert(careerClaim).values({
         id: `claim-real-${randomUUID()}`,
@@ -128,11 +143,23 @@ describe.skipIf(!TEST_DATABASE_URL)(
 
       vi.stubEnv("NODE_ENV", "production");
       simulateColdInstance();
-      const claims = await runWithWorkspace(userId, async () =>
-        getUserStore(userId).claims.map((claim) => claim.id),
+      const workspace = await runWithWorkspace(userId, async () => {
+        const store = getUserStore(userId);
+        return {
+          claims: store.claims.map((claim) => claim.id),
+          documents: store.tailoredDocuments.length,
+          headline: store.profile.headline,
+          targetRoles: store.preferences.targetRoles,
+        };
+      });
+      const markers = seedMarkersFor(userId);
+      expect(workspace.claims.filter((id) => seedIds.has(id))).toEqual([]);
+      expect(workspace.claims.some((id) => id.startsWith("claim-real-"))).toBe(
+        true,
       );
-      expect(claims.filter((id) => seedIds.has(id))).toEqual([]);
-      expect(claims.some((id) => id.startsWith("claim-real-"))).toBe(true);
+      expect(workspace.documents).toBe(0);
+      expect(workspace.headline).not.toBe(markers.headline);
+      expect(workspace.targetRoles).not.toEqual(markers.targetRoles);
     });
   },
 );

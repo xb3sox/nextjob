@@ -762,19 +762,42 @@ export const isSeedDataEnabled = (): boolean => {
   return SEED_DATA_ENVIRONMENTS.has(process.env.NODE_ENV ?? "");
 };
 
+/** How to recognize what a seeded store wrote for one user. */
+export interface SeedMarkers {
+  /** Ids of the sample claims, evidence and reusable answers. */
+  recordIds: ReadonlySet<string>;
+  headline: string;
+  summary: string;
+  targetRoles: readonly string[];
+  excludedCompanies: readonly string[];
+}
+
 /**
- * Ids of the sample claims and evidence a seeded store creates for
- * `userId`. Hydration skips them outside dev and test, so sample claims an
- * earlier build stored are never served as the user's verified facts. The
- * rows stay in PostgreSQL (claims are never mirror-deleted).
+ * What a seeded store creates for `userId`: fixed per-user ids, and profile
+ * and preference text no real user would type verbatim. Builds before the
+ * production seed gate (#315) persisted seeded workspaces; hydration uses
+ * these markers outside dev and test so none of it is served as the user's
+ * own facts. The rows stay in PostgreSQL; removing them is an owner
+ * decision (#341).
  */
-export const seedCareerRecordIdsFor = (userId: string): ReadonlySet<string> => {
+export const seedMarkersFor = (userId: string): SeedMarkers => {
   const seeded = createSeedStoreForUser(userId);
-  return new Set([
-    ...seeded.claims.map((claim) => claim.id),
-    ...seeded.evidence.map((evidence) => evidence.id),
-  ]);
+  return {
+    recordIds: new Set([
+      ...seeded.claims.map((claim) => claim.id),
+      ...seeded.evidence.map((evidence) => evidence.id),
+      ...seeded.reusableAnswers.map((answer) => answer.id),
+    ]),
+    headline: seeded.profile.headline,
+    summary: seeded.profile.summary,
+    targetRoles: seeded.preferences.targetRoles,
+    excludedCompanies: seeded.preferences.excludedCompanies,
+  };
 };
+
+/** Ids of the sample claims, evidence and reusable answers for `userId`. */
+export const seedCareerRecordIdsFor = (userId: string): ReadonlySet<string> =>
+  seedMarkersFor(userId).recordIds;
 
 /**
  * The workspace a request reads and writes. In durable mode the store is

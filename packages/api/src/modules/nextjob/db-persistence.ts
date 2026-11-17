@@ -50,7 +50,7 @@ import {
   mergePersistedJobListings,
   normalizeToken,
   SEED_JOB_IDS,
-  seedCareerRecordIdsFor,
+  seedMarkersFor,
 } from "./store";
 
 import type {
@@ -884,6 +884,13 @@ export const syncUserWorkspaceWithPostgres = async (
   }
 };
 
+/** Same members, ignoring order and duplicates. */
+const sameStrings = (a: readonly string[], b: readonly string[]): boolean => {
+  const left = new Set(a);
+  const right = new Set(b);
+  return left.size === right.size && [...left].every((item) => right.has(item));
+};
+
 type JobListingRow = typeof jobListing.$inferSelect;
 
 const toRawJobListing = (j: JobListingRow): RawJobListing => ({
@@ -1016,9 +1023,20 @@ export const hydrateWorkspaceFromPostgres = async (
         .where(eq(jobListing.capturedByUserId, userId)),
     ]);
 
+    // Outside dev and test, what an earlier build seeded for this user is
+    // not their data: recognized by fixed ids and verbatim sample text.
+    const seedMarkers = isSeedDataEnabled() ? null : seedMarkersFor(userId);
+    const seedRecordIds = seedMarkers?.recordIds ?? new Set<string>();
+    const citesSeedRecord = (ids: readonly string[]) =>
+      ids.some((id) => seedRecordIds.has(id));
+
     const dbProfile = dbProfiles[0];
     store.workspaceVersion = dbProfile?.version ?? 0;
-    if (dbProfile) {
+    const isSeededProfile =
+      seedMarkers !== null &&
+      dbProfile?.headline === seedMarkers.headline &&
+      dbProfile.summary === seedMarkers.summary;
+    if (dbProfile && !isSeededProfile) {
       store.profile.headline = dbProfile.headline ?? store.profile.headline;
       store.profile.summary = dbProfile.summary ?? store.profile.summary;
       store.profile.location =
@@ -1029,7 +1047,12 @@ export const hydrateWorkspaceFromPostgres = async (
     }
 
     const dbPref = dbPrefs[0];
-    if (dbPref) {
+    const isSeededPreference =
+      seedMarkers !== null &&
+      dbPref !== undefined &&
+      sameStrings(dbPref.targetRoles, seedMarkers.targetRoles) &&
+      sameStrings(dbPref.excludedCompanies, seedMarkers.excludedCompanies);
+    if (dbPref && !isSeededPreference) {
       store.preferences.targetRoles = dbPref.targetRoles;
       store.preferences.locations = dbPref.locations;
       // Every stored mode; rows written before `work_modes` existed fall
@@ -1070,12 +1093,6 @@ export const hydrateWorkspaceFromPostgres = async (
 
     const existingClaimIds = new Set(store.claims.map((c) => c.id));
     let hydratedClaims = 0;
-    // Sample claims an earlier build stored, or any claim citing the sample
-    // evidence, are not this user's facts: never served outside dev/test.
-    const seedRecordIds = isSeedDataEnabled()
-      ? new Set<string>()
-      : seedCareerRecordIdsFor(userId);
-
     for (const row of dbClaims) {
       if (
         seedRecordIds.has(row.id) ||
@@ -1175,6 +1192,15 @@ export const hydrateWorkspaceFromPostgres = async (
         .map((sectionItem) => tailoredStatementSchema.safeParse(sectionItem))
         .filter((res) => res.success)
         .map((res) => res.data);
+      // A document written from sample claims repeats their invented facts.
+      if (
+        citesSeedRecord(readStringArray(traceMeta.sourceClaimIds)) ||
+        parsedStatements.some((statement) =>
+          citesSeedRecord(statement.sourceClaimIds),
+        )
+      ) {
+        continue;
+      }
       const job = row.jobId ? jobMap.get(row.jobId) : undefined;
       const documentType: TailoredDocumentItem["documentType"] =
         row.kind === "cover_letter" ? "cover_letter" : "resume";
@@ -1312,8 +1338,11 @@ export const hydrateWorkspaceFromPostgres = async (
     }
 
     // Reusable answers: the database copy replaces any seeded answers.
-    if (dbReusableAnswers.length > 0) {
-      store.reusableAnswers = dbReusableAnswers.map((row) => ({
+    const ownReusableAnswers = dbReusableAnswers.filter(
+      (row) => !seedRecordIds.has(row.id),
+    );
+    if (ownReusableAnswers.length > 0) {
+      store.reusableAnswers = ownReusableAnswers.map((row) => ({
         id: row.id,
         userId,
         questionCategory: row.category,
@@ -1332,6 +1361,7 @@ export const hydrateWorkspaceFromPostgres = async (
     const existingStoryIds = new Set(store.interviewStories.map((s) => s.id));
     for (const row of dbStories) {
       if (existingStoryIds.has(row.id)) continue;
+      if (citesSeedRecord(readStringArray(row.sourceClaimIds))) continue;
       store.interviewStories.push({
         id: row.id,
         userId,
