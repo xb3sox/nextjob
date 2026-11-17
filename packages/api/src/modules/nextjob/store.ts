@@ -351,7 +351,7 @@ const getGlobalStoreState = (): NextJobGlobalStore => {
   if (!globalForNextJob.__nextjobGlobalStore) {
     globalForNextJob.__nextjobGlobalStore = {
       userStores: new Map<string, UserCareerStore>(),
-      globalJobCatalog: createInitialPublicJobListings(),
+      globalJobCatalog: createInitialJobCatalog(),
       userConsents: new Map<string, ConsentRecord>(),
       captureBudgets: new Map<string, number>(),
       persistedJobIds: new Set<string>(),
@@ -744,7 +744,7 @@ const createDefaultNotificationState = (userId: string): NotificationState => ({
   lastDigestSentAt: null,
 });
 
-const isSeedDataEnabled = (): boolean => {
+export const isSeedDataEnabled = (): boolean => {
   // P0 security fix: the seed store contains fabricated "verified" career
   // claims (fictional employers, education, certifications). Tailoring uses
   // verified claims directly and db persistence syncs them to Postgres, so
@@ -773,6 +773,18 @@ export const getActiveWorkspaceScope = (): WorkspaceScope | undefined =>
 /** Low-level scope entry. Application code uses `runWithWorkspace`. */
 export const runInWorkspaceScope = <T>(scope: WorkspaceScope, fn: () => T): T =>
   workspaceScopeStorage.run(scope, fn);
+
+/**
+ * Ids of the fictional sample listings. Production never starts with them,
+ * and the catalog refresh skips any that an earlier build wrote to
+ * PostgreSQL (rows a user saved or applied to still load for that user).
+ */
+export const SEED_JOB_IDS: readonly string[] =
+  createInitialPublicJobListings().map((job) => job.id);
+
+/** The catalog a process starts with: sample listings outside production. */
+const createInitialJobCatalog = (): RawJobListing[] =>
+  isSeedDataEnabled() ? createInitialPublicJobListings() : [];
 
 /** A new store for `userId`: seeded in dev and tests, empty in production. */
 export const createFreshUserStore = (userId: string): UserCareerStore =>
@@ -964,7 +976,7 @@ export const discardActiveWorkspace = (userId: string): void => {
 export const resetStoreForTesting = (): void => {
   const state = getGlobalStoreState();
   state.userStores.clear();
-  state.globalJobCatalog = createInitialPublicJobListings();
+  state.globalJobCatalog = createInitialJobCatalog();
   state.userConsents.clear();
   state.captureBudgets.clear();
   state.persistedJobIds.clear();

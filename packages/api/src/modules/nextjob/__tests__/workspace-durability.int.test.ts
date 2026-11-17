@@ -336,6 +336,27 @@ describe.skipIf(!TEST_DATABASE_URL)(
       expect(saved).toContain(jobId);
     });
 
+    it("counts applications made on another instance toward the plan quota", async () => {
+      const userId = await createTestUser();
+      await runWithWorkspace(userId, async () => {
+        const jobs = listJobsWithFitForUser(userId, {}).slice(0, 2);
+        expect(jobs).toHaveLength(2);
+        for (const job of jobs) {
+          createOrPrepareApplication(userId, { jobId: job.id, language: "en" });
+        }
+        await requireDurableSync(userId);
+      });
+
+      // The quota check (`assertApplicationQuota`) reads this count; a cold
+      // instance must see both, not start again from zero.
+      simulateColdInstance();
+      const count = await runWithWorkspace(
+        userId,
+        async () => listApplicationsForUser(userId).length,
+      );
+      expect(count).toBe(2);
+    });
+
     it("sees a consent revocation made by another instance", async () => {
       const userId = await createTestUser();
 

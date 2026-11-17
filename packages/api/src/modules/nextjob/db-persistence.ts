@@ -43,11 +43,13 @@ import {
   getUserStore,
   isJobCatalogFresh,
   isJobVisibleTo,
+  isSeedDataEnabled,
   listUnpersistedJobListings,
   markJobCatalogRefreshed,
   markJobListingsPersisted,
   mergePersistedJobListings,
   normalizeToken,
+  SEED_JOB_IDS,
 } from "./store";
 
 import type {
@@ -998,7 +1000,14 @@ export const hydrateWorkspaceFromPostgres = async (
         : db
             .select()
             .from(jobListing)
-            .where(isNull(jobListing.capturedByUserId)),
+            .where(
+              and(
+                isNull(jobListing.capturedByUserId),
+                isSeedDataEnabled()
+                  ? undefined
+                  : notInArray(jobListing.id, [...SEED_JOB_IDS]),
+              ),
+            ),
       // This user's own captures, saved or not, on every hydration.
       db
         .select()
