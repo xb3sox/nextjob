@@ -42,6 +42,8 @@ export interface VisualDiffViewerProps {
   readonly onEditStatement?: (id: string, newText: string) => void;
   readonly onRejectStatement?: (id: string) => void;
   readonly onAcceptStatement?: (id: string) => void;
+  /** While a statement mutation is in flight; disables actions instead of silently dropping them. */
+  readonly isSavingStatement?: boolean;
   readonly isReadOnly?: boolean;
   readonly documentId?: string;
   readonly documentType?: "resume" | "cover_letter";
@@ -85,6 +87,7 @@ export const VisualDiffViewer = ({
   onEditStatement,
   onRejectStatement,
   onAcceptStatement,
+  isSavingStatement = false,
   isReadOnly = false,
   documentId,
   documentType = "resume",
@@ -238,9 +241,9 @@ export const VisualDiffViewer = ({
                     <span className="text-muted-foreground text-[11px]">
                       {t(`${DIFF_PREFIX}.matchedSkillsLabel`)}:
                     </span>
-                    {activeScores.keywordGap.matched.map((skill) => (
+                    {activeScores.keywordGap.matched.map((skill, sIdx) => (
                       <Badge
-                        key={skill}
+                        key={`${skill}-${sIdx}`}
                         variant="success"
                         className="text-[11px]"
                       >
@@ -254,9 +257,9 @@ export const VisualDiffViewer = ({
                     <span className="text-muted-foreground text-[11px]">
                       {t(`${DIFF_PREFIX}.missingSkillsLabel`)}:
                     </span>
-                    {activeScores.keywordGap.missing.map((skill) => (
+                    {activeScores.keywordGap.missing.map((skill, sIdx) => (
                       <Badge
-                        key={skill}
+                        key={`${skill}-${sIdx}`}
                         variant="destructive"
                         className="text-[11px]"
                       >
@@ -392,6 +395,7 @@ export const VisualDiffViewer = ({
                             onChange={setDraftText}
                             onCancel={handleCancelEdit}
                             onSave={handleSaveEdit}
+                            isSaving={isSavingStatement}
                             textareaClassName="bg-background text-xs leading-relaxed"
                             ariaLabelPrefix={t(
                               `${DIFF_PREFIX}.editBulletPrefix`,
@@ -448,6 +452,7 @@ export const VisualDiffViewer = ({
                       onChange={setDraftText}
                       onCancel={handleCancelEdit}
                       onSave={handleSaveEdit}
+                      isSaving={isSavingStatement}
                       textareaClassName="text-sm leading-relaxed"
                       ariaLabelPrefix={t(`${DIFF_PREFIX}.editBulletPrefix`)}
                       cancelLabel={t(`${DIFF_PREFIX}.cancel`)}
@@ -465,6 +470,7 @@ export const VisualDiffViewer = ({
                         <StatementActions
                           onEdit={onEditStatement ? handleStartEdit : undefined}
                           isRejected={stmt.status === "rejected"}
+                          isSaving={isSavingStatement}
                           onReject={
                             onRejectStatement
                               ? () => onRejectStatement(stmt.id)
@@ -501,6 +507,7 @@ export const VisualDiffViewer = ({
                       className="justify-end"
                       onEdit={onEditStatement ? handleStartEdit : undefined}
                       isRejected={stmt.status === "rejected"}
+                      isSaving={isSavingStatement}
                       onReject={
                         onRejectStatement
                           ? () => onRejectStatement(stmt.id)
@@ -532,6 +539,7 @@ interface StatementEditorProps {
   readonly onChange: (value: string) => void;
   readonly onCancel: () => void;
   readonly onSave: () => void;
+  readonly isSaving?: boolean;
   readonly textareaClassName?: string;
   readonly ariaLabelPrefix: string;
   readonly cancelLabel: string;
@@ -544,6 +552,7 @@ const StatementEditor = ({
   onChange,
   onCancel,
   onSave,
+  isSaving = false,
   textareaClassName,
   ariaLabelPrefix,
   cancelLabel,
@@ -561,7 +570,12 @@ const StatementEditor = ({
       <Button type="button" size="xs" variant="outline" onClick={onCancel}>
         {cancelLabel}
       </Button>
-      <Button type="button" size="xs" disabled={!value.trim()} onClick={onSave}>
+      <Button
+        type="button"
+        size="xs"
+        disabled={isSaving || !value.trim()}
+        onClick={onSave}
+      >
         {saveLabel}
       </Button>
     </div>
@@ -571,6 +585,7 @@ const StatementEditor = ({
 interface StatementActionsProps {
   readonly className?: string;
   readonly isRejected?: boolean;
+  readonly isSaving?: boolean;
   readonly onEdit?: () => void;
   readonly onReject?: () => void;
   readonly onRestore?: () => void;
@@ -582,6 +597,7 @@ interface StatementActionsProps {
 const StatementActions = ({
   className,
   isRejected = false,
+  isSaving = false,
   onEdit,
   onReject,
   onRestore,
@@ -591,20 +607,38 @@ const StatementActions = ({
 }: StatementActionsProps) => (
   <div className={`flex shrink-0 items-center gap-1 ${className ?? ""}`}>
     {onEdit && (
-      <Button type="button" size="xs" variant="ghost" onClick={onEdit}>
+      <Button
+        type="button"
+        size="xs"
+        variant="ghost"
+        disabled={isSaving}
+        onClick={onEdit}
+      >
         <Icons.Edit data-icon="inline-start" />
         {editLabel}
       </Button>
     )}
     {isRejected
       ? onRestore && (
-          <Button type="button" size="xs" variant="ghost" onClick={onRestore}>
+          <Button
+            type="button"
+            size="xs"
+            variant="ghost"
+            disabled={isSaving}
+            onClick={onRestore}
+          >
             <Icons.Undo2 data-icon="inline-start" />
             {restoreLabel}
           </Button>
         )
       : onReject && (
-          <Button type="button" size="xs" variant="ghost" onClick={onReject}>
+          <Button
+            type="button"
+            size="xs"
+            variant="ghost"
+            disabled={isSaving}
+            onClick={onReject}
+          >
             <Icons.X data-icon="inline-start" />
             {rejectLabel}
           </Button>

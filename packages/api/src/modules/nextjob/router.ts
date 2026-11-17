@@ -380,7 +380,7 @@ export const nextjobRouter = new Hono()
       return c.json(result);
     },
   )
-  .post("/autopilot/tick", async (c) => {
+  .post("/autopilot/tick", enforceUserRateLimit(), async (c) => {
     await ensureDataProcessingConsent(c.var.user.id);
     const result = await runAutopilotTick(c.var.user.id);
     const tickPayload: Record<string, string | number | boolean> = {
@@ -891,6 +891,7 @@ export const nextjobRouter = new Hono()
   // -------------------------------------------------------------------------
   .post(
     "/notifications/register",
+    enforceUserRateLimit(),
     validate("json", registerPushDevicePayloadSchema),
     async (c) => {
       const userId = c.var.user.id;

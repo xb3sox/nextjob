@@ -284,17 +284,23 @@ export const ApplicationsWorkspace = ({
   );
 
   const refreshApplications = async () => {
-    const res = await fetch("/api/nextjob/applications", { cache: "no-store" });
-    if (res.ok) {
-      const payload = (await res.json()) as {
-        applications: ApplicationItem[];
-        documents: TailoredDocumentItem[];
-      };
-      setApplications(payload.applications);
-      setDocuments(payload.documents);
-      if (!selectedAppId && payload.applications[0]) {
-        void setSelectedAppId(payload.applications[0].id);
+    try {
+      const res = await fetch("/api/nextjob/applications", {
+        cache: "no-store",
+      });
+      if (res.ok) {
+        const payload = (await res.json()) as {
+          applications: ApplicationItem[];
+          documents: TailoredDocumentItem[];
+        };
+        setApplications(payload.applications);
+        setDocuments(payload.documents);
+        if (!selectedAppId && payload.applications[0]) {
+          void setSelectedAppId(payload.applications[0].id);
+        }
       }
+    } catch {
+      // Refresh is best-effort; the caller's error banner covers the action.
     }
     router.refresh();
   };
@@ -596,8 +602,10 @@ export const ApplicationsWorkspace = ({
       ? coverLetterDoc
       : resumeDoc;
 
-  const matchedKeywords = selectedDoc?.matchedKeywords ?? [];
-  const missingKeywords = selectedDoc?.missingKeywords ?? [];
+  // Deduped: AI-extracted lists can repeat values, which would produce
+  // duplicate React keys on the keyword badges below.
+  const matchedKeywords = [...new Set(selectedDoc?.matchedKeywords ?? [])];
+  const missingKeywords = [...new Set(selectedDoc?.missingKeywords ?? [])];
   const totalKeywords = matchedKeywords.length + missingKeywords.length;
   const keywordCoveragePercent =
     totalKeywords > 0
@@ -1459,6 +1467,7 @@ export const ApplicationsWorkspace = ({
                         );
                       }}
                       isReadOnly={isSelectedReadOnly}
+                      isSavingStatement={isLoading}
                     />
                   </>
                 )}

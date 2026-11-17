@@ -30,6 +30,16 @@ export const enforceUserRateLimit = ({
     const userId = c.var.user.id;
     const now = Date.now();
 
+    // Prune fully-expired entries so the map does not grow forever per user.
+    for (const [entryUser, timestamps] of userRateLimitWindows) {
+      const live = timestamps.filter((timestamp) => now - timestamp < windowMs);
+      if (live.length === 0) {
+        userRateLimitWindows.delete(entryUser);
+      } else if (live.length !== timestamps.length) {
+        userRateLimitWindows.set(entryUser, live);
+      }
+    }
+
     const window = (userRateLimitWindows.get(userId) ?? []).filter(
       (timestamp) => now - timestamp < windowMs,
     );
@@ -70,10 +80,12 @@ const CLIENT_IP_HEADERS = [
 
 /**
  * Unauthenticated counterpart to `enforceUserRateLimit`, keyed on the
- * client IP. Platform IP headers are preferred; the leftmost
- * X-Forwarded-For hop is the fallback (proxy-overwritten on managed
- * platforms) with the oldest hop as last resort, never a shared bucket.
- * Guards the guest preview route from automated quota exhaustion.
+ * client IP. Platform IP headers are preferred; the rightmost
+ * X-Forwarded-For hop (closest proxy, least spoofable) is the fallback.
+ * Clients with no attributable IP share a single conservative bucket —
+ * production platforms always inject an IP header, so this only contains
+ * header-stripping clients in practice. Guards the guest preview route
+ * from automated quota exhaustion.
  *
  * Eviction: expired entries are pruned on every call and, if the map is
  * still saturated, the oldest insertion is evicted — a flood of spoofed
@@ -93,8 +105,7 @@ export const enforceGuestIpRateLimit = ({
       .split(",")
       .map((hop) => hop.trim())
       .filter((hop) => hop.length > 0);
-    const ip =
-      platformIp?.trim() ?? hops[hops.length - 1] ?? hops[0] ?? "unknown";
+    const ip = platformIp?.trim() ?? hops[hops.length - 1] ?? "unknown";
     const now = Date.now();
 
     // Prune expired entries first so stale IPs free capacity for new ones.

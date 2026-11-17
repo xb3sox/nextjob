@@ -1057,9 +1057,9 @@ export const FindJobsWorkspace = ({
                             {t("nextjob.findJobs.workspace.matchedSkillsLabel")}
                             :
                           </span>
-                          {inspectKeywordGap.matched.map((skill) => (
+                          {inspectKeywordGap.matched.map((skill, sIdx) => (
                             <Badge
-                              key={skill}
+                              key={`${skill}-${sIdx}`}
                               variant="success"
                               className="text-[11px]"
                             >
@@ -1074,9 +1074,9 @@ export const FindJobsWorkspace = ({
                             {t("nextjob.findJobs.workspace.missingSkillsLabel")}
                             :
                           </span>
-                          {inspectKeywordGap.missing.map((skill) => (
+                          {inspectKeywordGap.missing.map((skill, sIdx) => (
                             <Badge
-                              key={skill}
+                              key={`${skill}-${sIdx}`}
                               variant="destructive"
                               className="text-[11px]"
                             >

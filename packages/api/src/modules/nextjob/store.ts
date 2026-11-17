@@ -804,5 +804,7 @@ export const listAllUserStores = (): UserCareerStore[] => {
 };
 
 export const createId = (prefix: string): string => {
-  return `${prefix}-${randomUUID().slice(0, 8)}`;
+  // Full UUID: these ids double as Postgres PKs, so a truncated suffix risks
+  // cross-account row collisions once row counts grow.
+  return `${prefix}-${randomUUID()}`;
 };

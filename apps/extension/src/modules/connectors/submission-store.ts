@@ -76,12 +76,17 @@ export const getSubmissionRecords = async (
   }
 };
 
+/** Keep the most recent records only; history is a dedupe aid, not an archive. */
+const MAX_SUBMISSION_RECORDS = 100;
+
 export const saveSubmissionRecords = async (
   storageKey: string,
   records: SubmissionRecord[],
 ): Promise<void> => {
   try {
-    await getItem(storageKey).setValue(records);
+    await getItem(storageKey).setValue(
+      records.slice(Math.max(0, records.length - MAX_SUBMISSION_RECORDS)),
+    );
   } catch {
     // Storage unavailable — history stays session-only for this run
   }

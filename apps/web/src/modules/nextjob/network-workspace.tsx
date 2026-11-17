@@ -211,6 +211,12 @@ export const NetworkWorkspace = ({
   }, []);
   const requestSignal = () => abortRef.current?.signal ?? undefined;
 
+  // Staleness guards: in-flight responses are only applied while their
+  // contact/referral is still the active one (the shared unmount-only
+  // signal cannot cancel per-open requests).
+  const detailContactIdRef = useRef<string | null>(null);
+  const draftReferralIdRef = useRef<string | null>(null);
+
   // Cold-start hydration: RSC props come from the in-memory store which may
   // be pre-hydration on a fresh server; refetch through the API once mounted.
   useEffect(() => {
@@ -343,6 +349,7 @@ export const NetworkWorkspace = ({
         previous.filter((item) => item.contactId !== deletingContact.id),
       );
       setDetailContact(null);
+      detailContactIdRef.current = null;
       setDeletingContact(null);
     } catch {
       showBanner("nextjob.network.workspace.deleteFailed");
@@ -352,13 +359,16 @@ export const NetworkWorkspace = ({
   };
 
   const openDetail = (contact: Contact) => {
+    detailContactIdRef.current = contact.id;
     setDetailContact(contact);
     setVouchMatches([]);
     setReferralJobTitle("");
     setReferralCompany(contact.company ?? "");
     setActiveReferralId(null);
+    draftReferralIdRef.current = null;
     setDraftText("");
     setIsLoadingVouch(true);
+    const contactId = contact.id;
     fetch(
       `/api/nextjob/network/contacts/${encodeURIComponent(contact.id)}/vouch`,
       { cache: "no-store", signal: requestSignal() },
@@ -366,14 +376,20 @@ export const NetworkWorkspace = ({
       .then(async (res) => {
         if (!res.ok) throw new Error("vouch failed");
         const payload = (await res.json()) as { matches: typeof vouchMatches };
-        setVouchMatches(payload.matches);
+        if (detailContactIdRef.current === contactId) {
+          setVouchMatches(payload.matches);
+        }
         return null;
       })
       .catch(() => {
-        showBanner("nextjob.network.detail.loadVouchFailed");
+        if (detailContactIdRef.current === contactId) {
+          showBanner("nextjob.network.detail.loadVouchFailed");
+        }
       })
       .finally(() => {
-        setIsLoadingVouch(false);
+        if (detailContactIdRef.current === contactId) {
+          setIsLoadingVouch(false);
+        }
       });
   };
 
@@ -424,8 +440,10 @@ export const NetworkWorkspace = ({
     referral: Referral,
     requestedTone: "warm" | "direct" | "formal",
   ) => {
+    draftReferralIdRef.current = referral.id;
     setActiveReferralId(referral.id);
     setIsDrafting(true);
+    const referralId = referral.id;
     try {
       const res = await fetch("/api/nextjob/network/referrals/draft", {
         method: "POST",
@@ -439,11 +457,17 @@ export const NetworkWorkspace = ({
       });
       if (!res.ok) throw new Error("draft failed");
       const payload = (await res.json()) as { draft: string };
-      setDraftText(payload.draft);
+      if (draftReferralIdRef.current === referralId) {
+        setDraftText(payload.draft);
+      }
     } catch {
-      showBanner("nextjob.network.detail.draftFailed");
+      if (draftReferralIdRef.current === referralId) {
+        showBanner("nextjob.network.detail.draftFailed");
+      }
     } finally {
-      setIsDrafting(false);
+      if (draftReferralIdRef.current === referralId) {
+        setIsDrafting(false);
+      }
     }
   };
 
@@ -741,6 +765,7 @@ export const NetworkWorkspace = ({
                               openDetail(targetContact);
                             }
                             setActiveReferralId(referral.id);
+                            draftReferralIdRef.current = referral.id;
                             setDraftText(referral.outreachDraft ?? "");
                             if (!referral.outreachDraft) {
                               void draftOutreach(referral, draftTone);
@@ -972,7 +997,10 @@ export const NetworkWorkspace = ({
       <Sheet
         open={detailContact !== null}
         onOpenChange={(open) => {
-          if (!open) setDetailContact(null);
+          if (!open) {
+            setDetailContact(null);
+            detailContactIdRef.current = null;
+          }
         }}
       >
         <SheetContent

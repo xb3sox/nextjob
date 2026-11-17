@@ -76,7 +76,26 @@ const isKeywordExcluded = (haystack: string, keyword: string): boolean => {
  * Everything it prepares lands in `Needs Approval` (`READY_FOR_REVIEW`) and
  * waits for the explicit human approval gate.
  */
-export const runAutopilotTick = async (
+// Single-instance per-user overlap guard: concurrent ticks would interleave
+// at the billing awaits and double-spend the daily cap. A second call while
+// one is in flight awaits the same result instead of racing it.
+const inFlightTicks = new Map<string, Promise<AutopilotTickResult>>();
+
+export const runAutopilotTick = (
+  userId: string,
+): Promise<AutopilotTickResult> => {
+  const inFlight = inFlightTicks.get(userId);
+  if (inFlight) {
+    return inFlight;
+  }
+  const tick = runAutopilotTickInner(userId).finally(() => {
+    inFlightTicks.delete(userId);
+  });
+  inFlightTicks.set(userId, tick);
+  return tick;
+};
+
+const runAutopilotTickInner = async (
   userId: string,
 ): Promise<AutopilotTickResult> => {
   const store = getUserStore(userId);

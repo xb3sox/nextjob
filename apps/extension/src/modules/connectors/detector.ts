@@ -96,7 +96,11 @@ const resolveFieldKey = (
 
   let labelText = "";
   if (el.id && el.ownerDocument) {
-    const label = el.ownerDocument.querySelector(`label[for="${el.id}"]`);
+    // CSS.escape: a page-controlled id containing quotes would throw and
+    // crash the whole field-detection pass.
+    const label = el.ownerDocument.querySelector(
+      `label[for="${CSS.escape(el.id)}"]`,
+    );
     if (label) {
       labelText = (label.textContent || "").toLowerCase();
     }

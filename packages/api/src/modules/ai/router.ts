@@ -42,7 +42,8 @@ const chatRequestSchema = z.object({
     .array(
       z.object({
         id: z.string().min(1).max(256),
-        role: z.enum(["system", "user", "assistant"]),
+        // No client-supplied system messages: the server owns the prompt.
+        role: z.enum(["user", "assistant"]),
         parts: z.array(chatPartSchema).min(1).max(MAX_CHAT_PARTS_PER_MESSAGE),
       }),
     )

@@ -43,7 +43,10 @@ const DEFAULT_STORAGE_KEY = "nextjob.submissions.greenhouse";
 
 const getLabelText = (el: HTMLElement): string => {
   if (el.id && el.ownerDocument) {
-    const label = el.ownerDocument.querySelector(`label[for="${el.id}"]`);
+    // CSS.escape: a page-controlled id containing quotes would throw.
+    const label = el.ownerDocument.querySelector(
+      `label[for="${CSS.escape(el.id)}"]`,
+    );
     if (label?.textContent) {
       return label.textContent.trim();
     }
