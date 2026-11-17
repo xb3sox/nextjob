@@ -127,6 +127,62 @@ describe("Per-User Sliding-Window Rate Limiter", () => {
     const blocked = await app.request("/expensive", { method: "POST" });
     expect(blocked.status).toBe(HttpStatusCode.TOO_MANY_REQUESTS);
   });
+
+  it("keeps separate buckets apart so cheap routes never spend the AI budget", async () => {
+    const userId = "rate-limit-user-buckets";
+    const app = new Hono<{ Variables: { user: User } }>()
+      .onError((err, c) => c.json({}, getStatusCode(err) as 429))
+      .use(async (c, next) => {
+        c.set("user", createUser(userId));
+        await next();
+      })
+      .post("/ai", enforceUserRateLimit({ limit: 2, windowMs: 60_000 }), (c) =>
+        c.json({ ok: true }),
+      )
+      .post(
+        "/sync",
+        enforceUserRateLimit({ bucket: "sync", limit: 1, windowMs: 60_000 }),
+        (c) => c.json({ ok: true }),
+      );
+
+    expect((await app.request("/sync", { method: "POST" })).status).toBe(200);
+    expect((await app.request("/sync", { method: "POST" })).status).toBe(
+      HttpStatusCode.TOO_MANY_REQUESTS,
+    );
+
+    // The exhausted sync bucket leaves the AI budget untouched, and vice versa.
+    expect((await app.request("/ai", { method: "POST" })).status).toBe(200);
+    expect((await app.request("/ai", { method: "POST" })).status).toBe(200);
+    expect((await app.request("/ai", { method: "POST" })).status).toBe(
+      HttpStatusCode.TOO_MANY_REQUESTS,
+    );
+  });
+
+  it("shares one AI budget across every mount of the default bucket", async () => {
+    const userId = "rate-limit-user-shared-ai";
+    const app = new Hono<{ Variables: { user: User } }>()
+      .onError((err, c) => c.json({}, getStatusCode(err) as 429))
+      .use(async (c, next) => {
+        c.set("user", createUser(userId));
+        await next();
+      })
+      .post(
+        "/import",
+        enforceUserRateLimit({ limit: 2, windowMs: 60_000 }),
+        (c) => c.json({ ok: true }),
+      )
+      .post(
+        "/tailor",
+        enforceUserRateLimit({ limit: 2, windowMs: 60_000 }),
+        (c) => c.json({ ok: true }),
+      );
+
+    expect((await app.request("/import", { method: "POST" })).status).toBe(200);
+    expect((await app.request("/tailor", { method: "POST" })).status).toBe(200);
+    expect((await app.request("/import", { method: "POST" })).status).toBe(
+      HttpStatusCode.TOO_MANY_REQUESTS,
+    );
+  });
 });
 
 const createGuestApp = (options?: { limit: number; windowMs: number }) =>

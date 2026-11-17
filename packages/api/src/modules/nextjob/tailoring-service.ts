@@ -507,12 +507,18 @@ export const updateTailoredStatement = (
   return doc;
 };
 
+/**
+ * Escapes text for both WordprocessingML and HTML exports, in element content
+ * and in quoted attributes of either quote style. `&#39;` is used for the
+ * apostrophe because it is valid in XML and in HTML.
+ */
 const escapeXml = (str: string) =>
   str
     .replace(/&/g, "&amp;")
     .replace(/</g, "&lt;")
     .replace(/>/g, "&gt;")
-    .replace(/"/g, "&quot;");
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
 
 /**
  * Exports a tailored document into DOCX (WordprocessingML XML), Print-ready PDF/HTML (with RTL support),
@@ -701,7 +707,7 @@ export const exportTailoredDocument = (
         : "";
 
   const htmlContent = `<!DOCTYPE html>
-<html lang="${doc.language}" dir="${direction}">
+<html lang="${escapeXml(doc.language)}" dir="${direction}">
 <head>
   <meta charset="UTF-8" />
   <title>${escapeXml(doc.title)}</title>
@@ -721,7 +727,7 @@ export const exportTailoredDocument = (
 </head>
 <body>
   <h1 style="font-size: 20pt; margin-bottom: 4px;">${escapeXml(doc.targetRole)} — ${escapeXml(doc.targetCompany)}</h1>
-  <div class="meta">Evidence-Verified ${doc.documentType === "cover_letter" ? "Cover Letter" : "Resume"} • Payload SHA-256: ${doc.payloadHash.slice(0, 16)}…</div>
+  <div class="meta">Evidence-Verified ${doc.documentType === "cover_letter" ? "Cover Letter" : "Resume"} • Payload SHA-256: ${escapeXml(doc.payloadHash.slice(0, 16))}…</div>
   ${
     doc.documentType === "cover_letter"
       ? coverLetterSection

@@ -10,28 +10,51 @@ export interface UserRateLimitOptions {
   limit: number;
   /** Sliding window duration in milliseconds. */
   windowMs: number;
+  /**
+   * Budget the request counts against. Every mount that names the same
+   * bucket shares one window per user. Mounts that name no bucket share the
+   * default `"ai"` bucket: the AI routes, plus a few deterministic routes
+   * that have always shared it (conversational update, autopilot tick,
+   * interview story and session writes, push registration). Routes that
+   * must never spend that budget name their own bucket.
+   */
+  bucket: string;
 }
 
-// In-memory sliding-window bookkeeping: userId -> request timestamps.
-// Sufficient for a single API instance; swap for a shared store when
-// horizontally scaling.
-// shortcut: shared across every enforceUserRateLimit config — pruning uses the
-// mounting middleware's windowMs, so mount a second map if a custom windowMs
-// is ever introduced.
-const userRateLimitWindows = new Map<string, number[]>();
+export const DEFAULT_USER_RATE_LIMIT_BUCKET = "ai";
+
+// In-memory sliding-window bookkeeping: bucket -> userId -> request
+// timestamps. Sufficient for a single API instance; swap for a shared store
+// when horizontally scaling (debt D-05).
+// shortcut: pruning uses the mounting middleware's windowMs, so every mount
+// that shares a bucket must use the same windowMs.
+const userRateLimitBuckets = new Map<string, Map<string, number[]>>();
+
+const getBucketWindows = (bucket: string): Map<string, number[]> => {
+  const existing = userRateLimitBuckets.get(bucket);
+  if (existing) {
+    return existing;
+  }
+  const created = new Map<string, number[]>();
+  userRateLimitBuckets.set(bucket, created);
+  return created;
+};
 
 /**
  * In-memory per-user sliding-window rate limiter for expensive routes
- * (AI imports, AI tailoring, conversational updates). Must be mounted after
- * `enforceAuth` since it keys on the authenticated user ID.
+ * (AI imports, AI tailoring, conversational updates) and, in their own
+ * buckets, for heavy non-AI routes such as full Postgres syncs. Must be
+ * mounted after `enforceAuth` since it keys on the authenticated user ID.
  */
 export const enforceUserRateLimit = ({
   limit = 20,
   windowMs = 10 * 60 * 1000,
+  bucket = DEFAULT_USER_RATE_LIMIT_BUCKET,
 }: Partial<UserRateLimitOptions> = {}) =>
   createMiddleware<{ Variables: { user: User } }>(async (c, next) => {
     const userId = c.var.user.id;
     const now = Date.now();
+    const userRateLimitWindows = getBucketWindows(bucket);
 
     // Prune fully-expired entries so the map does not grow forever per user.
     for (const [entryUser, timestamps] of userRateLimitWindows) {

@@ -1,5 +1,4 @@
 import { Hono } from "hono";
-import { bodyLimit } from "hono/body-limit";
 import * as z from "zod";
 
 import { getActivePlan, checkPlanLimit } from "@workspace/billing";
@@ -7,6 +6,7 @@ import { getCustomersWithPurchasesByReferenceId } from "@workspace/billing/serve
 import { HttpStatusCode } from "@workspace/shared/constants";
 import { HttpException } from "@workspace/shared/utils";
 
+import { enforceApiBodyLimit } from "../../body-limit";
 import {
   enforceAuth,
   enforceGuestIpRateLimit,
@@ -199,6 +199,16 @@ const ensureStoreHydrated = async (userId: string): Promise<void> => {
   }
 };
 
+/**
+ * Throttle for routes that run a full Postgres sync or hydrate. Its own
+ * bucket, so these clicks never spend the per-user AI budget.
+ */
+const SYNC_RATE_LIMIT = {
+  bucket: "workspace-sync",
+  limit: 10,
+  windowMs: 10 * 60 * 1000,
+} as const;
+
 const startMockSessionPayloadSchema = z.object({
   applicationId: z.string().optional().nullable(),
   jobTitle: z.string().max(200).optional().nullable(),
@@ -212,11 +222,9 @@ export const nextjobRouter = new Hono()
   // consumes the budget), then validated. Deterministic, in-memory only.
   .post(
     "/guest/preview",
-    bodyLimit({
-      // 2×20k chars of text plus JSON overhead; anything larger is abuse.
-      maxSize: 128 * 1024,
-      onError: (c) => c.text("Payload too large.", 413),
-    }),
+    // 2×20k chars of text plus JSON overhead; anything larger is abuse.
+    // Same 413 JSON shape as the global API limit.
+    enforceApiBodyLimit(128 * 1024),
     enforceGuestIpRateLimit(),
     validate("json", guestPreviewPayloadSchema),
     (c) => {
@@ -358,7 +366,7 @@ export const nextjobRouter = new Hono()
       return c.json(result);
     },
   )
-  .post("/jobs/sync", async (c) => {
+  .post("/jobs/sync", enforceUserRateLimit(SYNC_RATE_LIMIT), async (c) => {
     const result = await syncPermittedPublicJobSources(c.var.user.id);
     await requireDurableSync(c.var.user.id);
     return c.json(result);
@@ -400,8 +408,12 @@ export const nextjobRouter = new Hono()
   })
   .post(
     "/tailoring/generate",
+    // Same guards as /tailoring/generate-ai: this path reaches the LLM too
+    // whenever the candidate granted AI analysis consent.
+    enforceUserRateLimit(),
     validate("json", generateTailoredDocumentPayloadSchema),
     async (c) => {
+      await ensureDataProcessingConsent(c.var.user.id);
       const result = await handleGenerateTailoredDocument(
         c.var.user.id,
         c.req.valid("json"),
@@ -567,14 +579,18 @@ export const nextjobRouter = new Hono()
       });
     },
   )
-  .post("/career/sync-db", async (c) => {
+  .post("/career/sync-db", enforceUserRateLimit(SYNC_RATE_LIMIT), async (c) => {
     const summary = await syncUserWorkspaceWithPostgres(c.var.user.id);
     // Strip the internal error string (driver/SQL text) from the response.
     return c.json({ ...summary, error: undefined });
   })
-  .post("/career/hydrate-db", async (c) => {
-    return c.json(await hydrateWorkspaceFromPostgres(c.var.user.id));
-  })
+  .post(
+    "/career/hydrate-db",
+    enforceUserRateLimit(SYNC_RATE_LIMIT),
+    async (c) => {
+      return c.json(await hydrateWorkspaceFromPostgres(c.var.user.id));
+    },
+  )
   .post(
     "/career/import-ai",
     enforceUserRateLimit(),

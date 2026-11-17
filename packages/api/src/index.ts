@@ -9,6 +9,7 @@ import { Platform } from "@workspace/shared/constants";
 import { logger } from "@workspace/shared/logger";
 import { matchesPattern } from "@workspace/shared/utils";
 
+import { enforceApiBodyLimit } from "./body-limit";
 import { localize, delay } from "./middleware";
 import { adminRouter } from "./modules/admin/router";
 import { aiRouter } from "./modules/ai/router";
@@ -50,6 +51,7 @@ const appRouter = new Hono()
       credentials: true,
     }),
   )
+  .use(enforceApiBodyLimit())
   .get("/health", (c) =>
     c.json({
       status: "ok",
