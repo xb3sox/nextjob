@@ -157,6 +157,13 @@ Four independent reviewers over `main..HEAD` (security/authz, data-integrity, fr
 - **Triaged, not fixed (documented)**: concurrent per-user sync serialization (single-process model, Redis-class future work — see D-04); steps 8-13 DB round-trip tests need with-env scratch pattern; quiet-hours UTC-only (per-user timezone = product decision); digest/push default-on (privacy default review); ARAI plural grammar beyond added variants.
 - **Final gate**: 208/208 api tests (+3 coverage), 402/402 monorepo, lint 0/0, tsc ×4 clean, build 5/5. Commits: 1f882b0a, 5812f369.
 
+## 11. §3 P2-8 Follow-up Automation (Nov 2026 — feat/premium-homepage — `VERIFIED`)
+
+- **Stage-aware heuristics**: `scheduleFollowUpForStage` replaces the fixed +7d — Confirmed → +7d status inquiry; Interview → interview date +2d when scheduled, else +5d; Submission Uncertain → +2d verify; terminal stages (Offer/Rejected/Withdrawn/Failed) clear the reminder. Wired into `recordApplicationSubmission` (after the status flip — the naive placement ran while the status was still pre-submission) and `transitionApplicationStatus`, so webhook-driven stage changes schedule identically.
+- **Localized drafts**: `GET /applications/follow-up-template?applicationId&locale` returns a deterministic interpolated draft (role/company/locale-formatted submission date, `[Your name]` signature) in en/ar/es per stage (status inquiry / thank-you note / receipt verification). RemindersStrip shows a localized stage badge and a copy action putting subject+body on the clipboard — the candidate sends it themselves; the system never sends.
+- **Tests**: 5 service tests (stage boundaries incl. scheduled-interview math, stage mapping in reminder payload, template interpolation + en/ar/es, cross-user 404, re-arm constant).
+- **Final gate**: lint 0/0 · tsc ×4 clean · api 224/224 (4/4 suites) · web build green · browser-verified E2E: guest app confirmed → `follow-up-template` returns `confirmed || "Following up on my Senior Full-Stack Engineer application"` (data survived dev-server restart via Postgres durability — QT-04 in action).
+
 ## 10. D-02 Closure + AI-Use Disclosure Toggle (Nov 2026 — feat/premium-homepage — `VERIFIED`)
 
 - **D-02 debt closed**: the last 5 `no-explicit-any` warnings migrated — 3 unnecessary `as any` casts on typed i18n keys dropped (`plan.${BillingPlan}.name` decomposes into existing billing:plan.* keys; casts were no-ops) and the AI security-test mock fully typed (`vi.fn<(args: { prompt?: string }) => Promise<…>>` per `require-mock-type-parameters`). Rule flipped to **error** in `tooling/oxlint/src/base.ts`; CONSTITUTION.md debt registry updated. lint 0 warnings / 0 errors.
