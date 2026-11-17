@@ -7,6 +7,8 @@ import {
 } from "../applications-service";
 import { getCareerWorkspace, createManualCareerClaim } from "../career-service";
 import {
+  applyWebhookMatchKeyBackfill,
+  backfillLegacyWebhookMatchKeys,
   findWebhookCandidateOwnersInPostgres,
   requireDurableSync,
 } from "../db-persistence";
@@ -96,24 +98,26 @@ describe.skipIf(!TEST_DATABASE_URL)(
       delete process.env.DATABASE_URL;
     });
 
-    it("scans every legacy row page by page and backfills their keys", async () => {
+    /**
+     * Three applications for one user, rewound to the pre-key shape that
+     * deployed data has. The Arabic one is the webhook target.
+     */
+    const createLegacyApplications = async () => {
       const userId = await createTestUser();
-      const company = "مؤسسة النجم الرقمية";
+      // Unique per call, so tests never match each other's applications.
+      const company = `مؤسسة النجم الرقمية ${randomUUID().slice(0, 8)}`;
       const title = "محلل بيانات";
       const jobIdsForUser = [
         await createTestJob("Northwind Analytics", "Platform Engineer"),
         await createTestJob(company, title),
         await createTestJob("Contoso Labs", "Data Engineer"),
       ];
-
       await runWithWorkspace(userId, async () => {
         for (const jobId of jobIdsForUser) {
           createOrPrepareApplication(userId, { jobId, language: "ar" });
         }
         await requireDurableSync(userId);
       });
-
-      // Rewind the rows to the pre-key shape, as deployed data has it.
       const { db } = await import("@workspace/db/server");
       const { jobApplication } = await import("@workspace/db/schema");
       const { eq, sql } = await import("@workspace/db");
@@ -123,32 +127,75 @@ describe.skipIf(!TEST_DATABASE_URL)(
           sourceSnapshot: sql`${jobApplication.sourceSnapshot} - 'companyKey' - 'roleTitleKey'`,
         })
         .where(eq(jobApplication.userId, userId));
+      const snapshots = async () =>
+        (
+          await db
+            .select({ snapshot: jobApplication.sourceSnapshot })
+            .from(jobApplication)
+            .where(eq(jobApplication.userId, userId))
+        ).map((row) => row.snapshot);
+      return { userId, company, title, snapshots };
+    };
 
-      // One row per page: the match is found wherever it sits, with no cap.
+    it("matches legacy rows page by page without writing to them", async () => {
+      const { userId, company, title, snapshots } =
+        await createLegacyApplications();
+
       expect(
         await findWebhookCandidateOwnersInPostgres(
           { companies: [company], titles: [title] },
           { legacyPageSize: 1 },
         ),
       ).toEqual([userId]);
+      // The request path is read-only: keys are the backfill's job.
+      for (const snapshot of await snapshots()) {
+        expect(snapshot.companyKey).toBeUndefined();
+      }
+    });
 
-      // Every scanned row now carries its keys for the exact keyed path.
-      const rows = await db
-        .select({ snapshot: jobApplication.sourceSnapshot })
+    it("defers with a retryable 503 instead of acknowledging an incomplete search", async () => {
+      const { company, title } = await createLegacyApplications();
+
+      await expect(
+        findWebhookCandidateOwnersInPostgres(
+          { companies: [company], titles: [title] },
+          { legacyPageSize: 1, maxLegacyRows: 1 },
+        ),
+      ).rejects.toMatchObject({ code: "error.webhookLookupDeferred" });
+    });
+
+    it("backfills keys in the background, never over a rewritten snapshot", async () => {
+      const { userId, company, title, snapshots } =
+        await createLegacyApplications();
+      const { db } = await import("@workspace/db/server");
+      const { jobApplication } = await import("@workspace/db/schema");
+      const { eq } = await import("@workspace/db");
+      const [someRow] = await db
+        .select({ id: jobApplication.id })
         .from(jobApplication)
-        .where(eq(jobApplication.userId, userId));
-      expect(rows).toHaveLength(jobIdsForUser.length);
-      for (const row of rows) {
-        expect(typeof row.snapshot.companyKey).toBe("string");
-        expect(typeof row.snapshot.roleTitleKey).toBe("string");
+        .where(eq(jobApplication.userId, userId))
+        .limit(1);
+
+      // Values read before a concurrent sync rewrote the row: skipped.
+      expect(
+        await applyWebhookMatchKeyBackfill([
+          { id: someRow!.id, company: "Stale Name", title: "Stale Title" },
+        ]),
+      ).toBe(0);
+
+      const run = await backfillLegacyWebhookMatchKeys();
+      expect(run.updated).toBeGreaterThanOrEqual(3);
+      for (const snapshot of await snapshots()) {
+        expect(typeof snapshot.companyKey).toBe("string");
+        expect(typeof snapshot.roleTitleKey).toBe("string");
       }
 
-      // And the keyed path alone now resolves the owner.
+      // The keyed path alone now resolves the owner, with no legacy budget.
       expect(
-        await findWebhookCandidateOwnersInPostgres({
-          companies: [company],
-          titles: [title],
-        }),
+        await findWebhookCandidateOwnersInPostgres(
+          { companies: [company], titles: [title] },
+          { maxLegacyRows: 0 },
+        ),
       ).toEqual([userId]);
     });
 

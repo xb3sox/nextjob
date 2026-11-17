@@ -1240,27 +1240,116 @@ export const MAX_WEBHOOK_CANDIDATE_OWNERS = 5;
 export const LEGACY_WEBHOOK_SCAN_PAGE_SIZE = 500;
 
 /**
- * Writes JavaScript-normalized match keys onto legacy application rows. The
- * merge adds two derived fields and leaves the rest of the snapshot as is,
- * so it is safe beside a concurrent sync (which writes the same keys).
+ * Most legacy rows one webhook lookup reads. Past this budget the lookup is
+ * deferred with a retryable 503 instead of acknowledging an incomplete
+ * search; the daily backfill shrinks the legacy set between retries.
  */
-const backfillWebhookMatchKeys = async (
-  rows: { id: string; companyKey: string; roleTitleKey: string }[],
-): Promise<void> => {
+export const MAX_LEGACY_WEBHOOK_SCAN_ROWS = 5000;
+
+/** Legacy rows the daily backfill keys per run. */
+export const LEGACY_BACKFILL_ROWS_PER_RUN = 5000;
+
+/** Company and title as the in-memory application carries them. */
+const legacyCompanySql = sql<string>`coalesce(${jobApplication.sourceSnapshot}->>'company', ${jobListing.companyName})`;
+const legacyTitleSql = sql<string>`coalesce(${jobApplication.sourceSnapshot}->>'roleTitle', ${jobListing.title})`;
+const isLegacyRowSql = sql`${jobApplication.sourceSnapshot}->>'companyKey' is null`;
+
+interface LegacyApplicationRow {
+  id: string;
+  userId: string;
+  company: string;
+  title: string;
+}
+
+const readLegacyApplicationPage = async (
+  afterId: string | undefined,
+  pageSize: number,
+): Promise<LegacyApplicationRow[]> => {
+  const { db } = await import("@workspace/db/server");
+  return db
+    .select({
+      id: jobApplication.id,
+      userId: jobApplication.userId,
+      company: legacyCompanySql,
+      title: legacyTitleSql,
+    })
+    .from(jobApplication)
+    .innerJoin(jobListing, eq(jobListing.id, jobApplication.jobId))
+    .where(
+      and(
+        isLegacyRowSql,
+        afterId === undefined ? undefined : gt(jobApplication.id, afterId),
+      ),
+    )
+    .orderBy(asc(jobApplication.id))
+    .limit(pageSize);
+};
+
+/**
+ * Writes JavaScript-normalized match keys onto legacy rows. Conditional per
+ * row: only a row that is still unkeyed and whose company and title still
+ * equal what was read is updated, so a concurrent sync that rewrote the
+ * snapshot (with its own, fresher keys) is never overwritten. Returns the
+ * number of rows updated.
+ */
+export const applyWebhookMatchKeyBackfill = async (
+  rows: Pick<LegacyApplicationRow, "id" | "company" | "title">[],
+): Promise<number> => {
   if (rows.length === 0) {
-    return;
+    return 0;
   }
   const { db } = await import("@workspace/db/server");
   const values = sql.join(
-    rows.map((row) => sql`(${row.id}, ${row.companyKey}, ${row.roleTitleKey})`),
+    rows.map(
+      (row) =>
+        sql`(${row.id}, ${row.company}, ${row.title}, ${normalizeToken(row.company)}, ${normalizeToken(row.title)})`,
+    ),
     sql`, `,
   );
-  await db.execute(
+  const updated = await db.execute<{ id: string }>(
     sql`update ${jobApplication} as ja
         set source_snapshot = ja.source_snapshot || jsonb_build_object('companyKey', v.company_key, 'roleTitleKey', v.role_title_key)
-        from (values ${values}) as v(id, company_key, role_title_key)
-        where ja.id = v.id`,
+        from (values ${values}) as v(id, company, title, company_key, role_title_key), ${jobListing} as jl
+        where ja.id = v.id
+          and jl.id = ja.job_id
+          and ja.source_snapshot->>'companyKey' is null
+          and coalesce(ja.source_snapshot->>'company', jl.company_name) = v.company
+          and coalesce(ja.source_snapshot->>'roleTitle', jl.title) = v.title
+        returning ja.id`,
   );
+  return updated.length;
+};
+
+/**
+ * Background job (daily cron): keys up to `maxRows` legacy application rows
+ * so webhook lookups can use the exact keyed path. Bounded per run.
+ */
+export const backfillLegacyWebhookMatchKeys = async ({
+  maxRows = LEGACY_BACKFILL_ROWS_PER_RUN,
+  pageSize = LEGACY_WEBHOOK_SCAN_PAGE_SIZE,
+}: { maxRows?: number; pageSize?: number } = {}): Promise<{
+  scanned: number;
+  updated: number;
+}> => {
+  if (!process.env.DATABASE_URL) {
+    return { scanned: 0, updated: 0 };
+  }
+  let scanned = 0;
+  let updated = 0;
+  let afterId: string | undefined;
+  while (scanned < maxRows) {
+    const page = await readLegacyApplicationPage(
+      afterId,
+      Math.min(pageSize, maxRows - scanned),
+    );
+    if (page.length === 0) {
+      break;
+    }
+    scanned += page.length;
+    updated += await applyWebhookMatchKeyBackfill(page);
+    afterId = page.at(-1)?.id;
+  }
+  return { scanned, updated };
 };
 
 /**
@@ -1302,7 +1391,8 @@ export const findWebhookCandidateOwnersInPostgres = async (
   },
   {
     legacyPageSize = LEGACY_WEBHOOK_SCAN_PAGE_SIZE,
-  }: { legacyPageSize?: number } = {},
+    maxLegacyRows = MAX_LEGACY_WEBHOOK_SCAN_ROWS,
+  }: { legacyPageSize?: number; maxLegacyRows?: number } = {},
 ): Promise<string[]> => {
   const { db } = await import("@workspace/db/server");
 
@@ -1343,31 +1433,15 @@ export const findWebhookCandidateOwnersInPostgres = async (
 
   const owners = new Set(keyed.map((row) => row.userId));
 
-  // Rows written before the keys existed: every one is compared in
-  // JavaScript (SQL lower-casing and character classes depend on the
-  // database locale), page by page with no cap, and gets its keys written
-  // back so the next lookup finds it on the keyed path. The legacy scan
-  // therefore shrinks to nothing as webhooks arrive and workspaces sync.
+  // Rows written before the keys existed are compared in JavaScript (SQL
+  // lower-casing and character classes depend on the database locale).
+  // Read-only and bounded: the daily backfill keys these rows, and the scan
+  // stops as soon as the answer is known to be "too many owners".
   let afterId: string | undefined;
-  for (;;) {
-    const page = await db
-      .select({
-        id: jobApplication.id,
-        userId: jobApplication.userId,
-        company: sql<string>`coalesce(${jobApplication.sourceSnapshot}->>'company', ${jobListing.companyName})`,
-        title: sql<string>`coalesce(${jobApplication.sourceSnapshot}->>'roleTitle', ${jobListing.title})`,
-      })
-      .from(jobApplication)
-      .innerJoin(jobListing, eq(jobListing.id, jobApplication.jobId))
-      .where(
-        and(
-          sql`${jobApplication.sourceSnapshot}->>'companyKey' is null`,
-          afterId === undefined ? undefined : gt(jobApplication.id, afterId),
-        ),
-      )
-      .orderBy(asc(jobApplication.id))
-      .limit(legacyPageSize);
-
+  let scanned = 0;
+  while (owners.size <= MAX_WEBHOOK_CANDIDATE_OWNERS) {
+    const page = await readLegacyApplicationPage(afterId, legacyPageSize);
+    scanned += page.length;
     for (const row of page) {
       if (
         matchesAnyHint(row.company, companies) &&
@@ -1376,16 +1450,20 @@ export const findWebhookCandidateOwnersInPostgres = async (
         owners.add(row.userId);
       }
     }
-    await backfillWebhookMatchKeys(
-      page.map((row) => ({
-        id: row.id,
-        companyKey: normalizeToken(row.company),
-        roleTitleKey: normalizeToken(row.title),
-      })),
-    );
-
     if (page.length < legacyPageSize) {
       break;
+    }
+    if (scanned >= maxLegacyRows) {
+      // An incomplete search must not be acknowledged as "no match": the
+      // provider retries on 503, by when the backfill has made progress.
+      logger.warn("Webhook lookup deferred: legacy scan budget exhausted", {
+        scanned,
+      });
+      throw new HttpException(HttpStatusCode.SERVICE_UNAVAILABLE, {
+        code: "error.webhookLookupDeferred",
+        message:
+          "The application lookup is still indexing older applications. Retry later.",
+      });
     }
     afterId = page.at(-1)?.id;
   }
