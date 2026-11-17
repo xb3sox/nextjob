@@ -3,14 +3,21 @@ import { createHmac, timingSafeEqual } from "node:crypto";
 import { atsWebhookPayloadSchema } from "../../schema/nextjob";
 import { transitionApplicationStatus } from "./applications-service";
 import {
+  findWebhookCandidateOwnersInPostgres,
+  MAX_WEBHOOK_CANDIDATE_OWNERS,
+  requireDurableSync,
+} from "./db-persistence";
+import {
   assertResourceOwnership,
   computeSha256,
   createId,
+  getUserStore,
   listAllUserStores,
   normalizeToken,
 } from "./store";
+import { runWithWorkspace } from "./workspace-context";
 
-import type { ApplicationItem } from "./store";
+import type { ApplicationItem, UserCareerStore } from "./store";
 
 export type AtsProvider = "greenhouse" | "lever";
 
@@ -184,6 +191,32 @@ const isDuplicateWebhookEvent = (dedupKey: string): boolean => {
 const markWebhookEventSeen = (dedupKey: string): void => {
   webhookDedupWindow.set(dedupKey, Date.now());
 };
+
+const deriveWebhookEventType = (
+  provider: AtsProvider,
+  payload: Record<string, unknown>,
+): string => {
+  const raw = provider === "greenhouse" ? payload.action : payload.event;
+  return typeof raw === "string" ? raw : "unknown";
+};
+
+/**
+ * Stable event identity (provider + type + application + payload), kept for
+ * a TTL matching the signature replay window.
+ */
+const computeWebhookDedupKey = (
+  provider: AtsProvider,
+  payload: Record<string, unknown>,
+  explicitApplicationId: string | undefined,
+): string =>
+  computeSha256(
+    JSON.stringify({
+      provider,
+      eventType: deriveWebhookEventType(provider, payload),
+      applicationId: explicitApplicationId,
+      payload,
+    }),
+  );
 
 /**
  * Clears the webhook idempotency window (test isolation only).
@@ -408,18 +441,17 @@ interface ResolvedWebhookApplication {
 }
 
 /**
- * Resolves the application targeted by an inbound webhook without an
- * authenticated session: an explicit `applicationId` is matched directly,
- * otherwise a conservative company AND title hint match is used. Ambiguous,
- * hint-incomplete, or unmatched payloads resolve to `null` and are
- * acknowledged without mutation.
+ * Every application an inbound webhook could target, across `stores`: an
+ * explicit `applicationId` matches directly, otherwise both a company and a
+ * title hint must match. Hint-incomplete payloads match nothing.
  */
-const resolveApplicationForWebhookEvent = (
+const findWebhookApplicationMatches = (
   payload: Record<string, unknown>,
-  explicitApplicationId?: string,
-): ResolvedWebhookApplication | null => {
+  explicitApplicationId: string | undefined,
+  stores: UserCareerStore[],
+): ResolvedWebhookApplication[] => {
   if (explicitApplicationId) {
-    for (const store of listAllUserStores()) {
+    for (const store of stores) {
       const application = store.applications.find(
         (candidate) => candidate.id === explicitApplicationId,
       );
@@ -429,21 +461,21 @@ const resolveApplicationForWebhookEvent = (
           store.userId,
           "application",
         );
-        return { userId: store.userId, application };
+        return [{ userId: store.userId, application }];
       }
     }
-    return null;
+    return [];
   }
 
   const hints = collectWebhookHintValues(payload);
   // Hint matching requires BOTH a company and a title hint: a title-only or
   // company-only payload is too weak to attribute an application conservatively.
   if (hints.companies.length === 0 || hints.titles.length === 0) {
-    return null;
+    return [];
   }
 
   const matches: ResolvedWebhookApplication[] = [];
-  for (const store of listAllUserStores()) {
+  for (const store of stores) {
     for (const application of store.applications) {
       const companyMatches = hints.companies.some((hint) =>
         hintMatchesApplicationField(application.company, hint),
@@ -456,8 +488,24 @@ const resolveApplicationForWebhookEvent = (
       }
     }
   }
+  return matches;
+};
 
-  // Conservative: only act when exactly one application matches the hints.
+/**
+ * Resolves the application targeted by an inbound webhook without an
+ * authenticated session. Conservative: ambiguous, hint-incomplete, or
+ * unmatched payloads resolve to `null` and are acknowledged without mutation.
+ */
+const resolveApplicationForWebhookEvent = (
+  payload: Record<string, unknown>,
+  explicitApplicationId: string | undefined,
+  stores: UserCareerStore[],
+): ResolvedWebhookApplication | null => {
+  const matches = findWebhookApplicationMatches(
+    payload,
+    explicitApplicationId,
+    stores,
+  );
   return matches.length === 1 ? matches[0]! : null;
 };
 
@@ -491,10 +539,16 @@ const appendWebhookOnlyEvent = (
  * Inbound webhooks NEVER mark an application as Confirmed; submission
  * verification stays exclusively with `recordApplicationSubmission`.
  */
+/**
+ * Applies a verified ATS webhook to the matching application in `stores`
+ * (default: every store this process can see, which inside a workspace scope
+ * is that scope's store only).
+ */
 export const processAtsWebhookEvent = (
   provider: AtsProvider,
   payload: Record<string, unknown> | null,
   applicationId?: string,
+  stores?: UserCareerStore[],
 ): AtsWebhookProcessResult => {
   if (!payload) {
     return {
@@ -519,26 +573,14 @@ export const processAtsWebhookEvent = (
     applicationId ??
     (parsedPayload.success ? parsedPayload.data.applicationId : undefined);
 
-  const eventType =
-    provider === "greenhouse"
-      ? typeof payload.action === "string"
-        ? payload.action
-        : "unknown"
-      : typeof payload.event === "string"
-        ? payload.event
-        : "unknown";
+  const eventType = deriveWebhookEventType(provider, payload);
 
   // Idempotency: providers retry deliveries, and an in-window replay of a
   // correctly signed event must not re-fire transitions or duplicate events.
-  // Keyed on the stable event identity (provider + type + application +
-  // payload) with a bounded TTL matching the signature replay window.
-  const dedupKey = computeSha256(
-    JSON.stringify({
-      provider,
-      eventType,
-      applicationId: explicitApplicationId,
-      payload,
-    }),
+  const dedupKey = computeWebhookDedupKey(
+    provider,
+    payload,
+    explicitApplicationId,
   );
   if (isDuplicateWebhookEvent(dedupKey)) {
     return {
@@ -575,6 +617,7 @@ export const processAtsWebhookEvent = (
   const resolved = resolveApplicationForWebhookEvent(
     payload,
     explicitApplicationId,
+    stores ?? listAllUserStores(),
   );
 
   if (!resolved) {
@@ -672,4 +715,74 @@ export const processAtsWebhookEvent = (
       eventOnly: true,
     },
   };
+};
+
+/**
+ * Processes a verified ATS webhook against persisted data. Without a
+ * database (tests, offline dev) this is `processAtsWebhookEvent` over the
+ * process stores. With one, the candidate owners come from PostgreSQL, each
+ * owner's workspace is loaded and searched, and the event is applied and
+ * persisted only when exactly one application matches across all of them.
+ * Anything else is acknowledged without touching any workspace.
+ */
+export const processAtsWebhookEventDurably = async (
+  provider: AtsProvider,
+  payload: Record<string, unknown> | null,
+): Promise<AtsWebhookProcessResult> => {
+  if (!process.env.DATABASE_URL || !payload) {
+    return processAtsWebhookEvent(provider, payload);
+  }
+
+  const parsedPayload = atsWebhookPayloadSchema.safeParse(payload);
+  const explicitApplicationId = parsedPayload.success
+    ? parsedPayload.data.applicationId
+    : undefined;
+  const owners = await findWebhookCandidateOwnersInPostgres({
+    applicationId: explicitApplicationId,
+    ...collectWebhookHintValues(payload),
+  });
+
+  // Count matching applications per owner; attribution needs exactly one in
+  // total, never "one owner with a match" (that owner's match may be one of
+  // several across owners).
+  const matchingOwners: string[] = [];
+  let totalMatches = 0;
+  if (owners.length <= MAX_WEBHOOK_CANDIDATE_OWNERS) {
+    for (const ownerId of owners) {
+      const matches = await runWithWorkspace(ownerId, async () =>
+        findWebhookApplicationMatches(payload, explicitApplicationId, [
+          getUserStore(ownerId),
+        ]),
+      );
+      if (matches.length > 0) {
+        matchingOwners.push(ownerId);
+        totalMatches += matches.length;
+      }
+    }
+  }
+
+  const ownerId = matchingOwners[0];
+  if (totalMatches !== 1 || !ownerId) {
+    // Ambiguous or unmatched: acknowledge, search nothing, mutate nothing.
+    return processAtsWebhookEvent(provider, payload, undefined, []);
+  }
+
+  return runWithWorkspace(ownerId, async () => {
+    const result = processAtsWebhookEvent(provider, payload);
+    if (!result.handled) {
+      return result;
+    }
+    try {
+      await requireDurableSync(ownerId);
+    } catch (error) {
+      // Not persisted: forget the event so the provider's retry applies it,
+      // instead of being suppressed as a duplicate of a write that never
+      // landed.
+      webhookDedupWindow.delete(
+        computeWebhookDedupKey(provider, payload, explicitApplicationId),
+      );
+      throw error;
+    }
+    return result;
+  });
 };

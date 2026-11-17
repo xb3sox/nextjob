@@ -27,7 +27,8 @@
       "dependsOn": ["@workspace/db#db:setup"]
     },
     "test": {
-      "outputs": ["coverage.json"]
+      "outputs": ["coverage.json"],
+      "env": ["NEXTJOB_TEST_DATABASE_URL"]
     },
     "test:e2e": {
       "cache": false

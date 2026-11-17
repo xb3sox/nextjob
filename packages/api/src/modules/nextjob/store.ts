@@ -1,3 +1,4 @@
+import { AsyncLocalStorage } from "node:async_hooks";
 import { createHash, randomUUID } from "node:crypto";
 
 import { HttpStatusCode } from "@workspace/shared/constants";
@@ -325,6 +326,10 @@ interface NextJobGlobalStore {
   userConsents: Map<string, ConsentRecord>;
   /** Per-user capture budget counters for the extension capture flow. */
   captureBudgets: Map<string, number>;
+  /** Catalog listings known to exist in PostgreSQL (written or read back). */
+  persistedJobIds: Set<string>;
+  /** Epoch ms of the last full catalog read from PostgreSQL (0 = never). */
+  catalogRefreshedAt: number;
 }
 
 const globalForNextJob = globalThis as typeof globalThis & {
@@ -338,6 +343,8 @@ const getGlobalStoreState = (): NextJobGlobalStore => {
       globalJobCatalog: createInitialPublicJobListings(),
       userConsents: new Map<string, ConsentRecord>(),
       captureBudgets: new Map<string, number>(),
+      persistedJobIds: new Set<string>(),
+      catalogRefreshedAt: 0,
     };
   }
   return globalForNextJob.__nextjobGlobalStore;
@@ -736,6 +743,55 @@ const isSeedDataEnabled = (): boolean => {
   return process.env.NODE_ENV !== "production";
 };
 
+/**
+ * The workspace a request reads and writes. In durable mode the store is
+ * hydrated from PostgreSQL for this request only (see `runWithWorkspace`).
+ */
+export interface WorkspaceScope {
+  userId: string;
+  store: UserCareerStore;
+  /** Consent read for this request. Durable mode only; never cached longer. */
+  consent?: ConsentRecord;
+}
+
+const workspaceScopeStorage = new AsyncLocalStorage<WorkspaceScope>();
+
+export const getActiveWorkspaceScope = (): WorkspaceScope | undefined =>
+  workspaceScopeStorage.getStore();
+
+/** Low-level scope entry. Application code uses `runWithWorkspace`. */
+export const runInWorkspaceScope = <T>(scope: WorkspaceScope, fn: () => T): T =>
+  workspaceScopeStorage.run(scope, fn);
+
+/** A new store for `userId`: seeded in dev and tests, empty in production. */
+export const createFreshUserStore = (userId: string): UserCareerStore =>
+  isSeedDataEnabled()
+    ? createSeedStoreForUser(userId)
+    : createEmptyStoreForUser(userId);
+
+/**
+ * The per-process store. It is the source of truth only in in-memory mode
+ * (no `DATABASE_URL`), where there is a single process by definition.
+ */
+export const getProcessUserStore = (userId: string): UserCareerStore => {
+  const { userStores } = getGlobalStoreState();
+  let store = userStores.get(userId);
+  if (!store) {
+    store = createFreshUserStore(userId);
+    userStores.set(userId, store);
+  }
+  return store;
+};
+
+/**
+ * Reads outside a workspace scope are only allowed where the process store
+ * is the real data: tests and in-memory mode. With a database configured, an
+ * unscoped read would serve whatever this process cached, which on a
+ * multi-instance deploy is stale or empty.
+ */
+const isUnscopedAccessAllowed = (): boolean =>
+  !process.env.DATABASE_URL || process.env.NODE_ENV === "test";
+
 export const getUserStore = (userId: string): UserCareerStore => {
   if (!userId || userId.trim().length === 0) {
     throw new HttpException(HttpStatusCode.UNAUTHORIZED, {
@@ -744,15 +800,23 @@ export const getUserStore = (userId: string): UserCareerStore => {
     });
   }
 
-  const { userStores } = getGlobalStoreState();
-  let store = userStores.get(userId);
-  if (!store) {
-    store = isSeedDataEnabled()
-      ? createSeedStoreForUser(userId)
-      : createEmptyStoreForUser(userId);
-    userStores.set(userId, store);
+  const scope = workspaceScopeStorage.getStore();
+  if (scope) {
+    if (scope.userId !== userId) {
+      throw new HttpException(HttpStatusCode.FORBIDDEN, {
+        code: "error.forbidden",
+        message: "Access denied: cannot access another user's workspace.",
+      });
+    }
+    return scope.store;
   }
-  return store;
+
+  if (!isUnscopedAccessAllowed()) {
+    throw new Error(
+      "NextJob workspace accessed outside runWithWorkspace; wrap the entry point.",
+    );
+  }
+  return getProcessUserStore(userId);
 };
 
 /**
@@ -794,12 +858,67 @@ export const upsertGlobalJobListings = (listings: RawJobListing[]): number => {
   return addedCount;
 };
 
+/**
+ * How long a full catalog read from PostgreSQL stays fresh in a process.
+ * Listings a user references are loaded on every hydration regardless (see
+ * `hydrateWorkspaceFromPostgres`), so this only delays other users' new
+ * listings, never a user's own.
+ */
+export const JOB_CATALOG_REFRESH_MS = 60_000;
+
+export const isJobCatalogFresh = (now: number = Date.now()): boolean => {
+  const { catalogRefreshedAt } = getGlobalStoreState();
+  return (
+    catalogRefreshedAt > 0 && now - catalogRefreshedAt < JOB_CATALOG_REFRESH_MS
+  );
+};
+
+export const markJobCatalogRefreshed = (now: number = Date.now()): void => {
+  getGlobalStoreState().catalogRefreshedAt = now;
+};
+
+export const markJobListingsPersisted = (jobIds: Iterable<string>): void => {
+  const { persistedJobIds } = getGlobalStoreState();
+  for (const jobId of jobIds) {
+    persistedJobIds.add(jobId);
+  }
+};
+
+/** Catalog listings this process has neither written nor read back. */
+export const listUnpersistedJobListings = (): RawJobListing[] => {
+  const { globalJobCatalog, persistedJobIds } = getGlobalStoreState();
+  return globalJobCatalog.filter((job) => !persistedJobIds.has(job.id));
+};
+
+/** Merges listings read from PostgreSQL; they need no write back. */
+export const mergePersistedJobListings = (
+  listings: RawJobListing[],
+): number => {
+  const added = upsertGlobalJobListings(listings);
+  markJobListingsPersisted(listings.map((listing) => listing.id));
+  return added;
+};
+
+/**
+ * Erasure inside a request: the scope's hydrated copy and cached consent are
+ * dropped so nothing later in the request can persist erased data again.
+ */
+export const discardActiveWorkspace = (userId: string): void => {
+  const scope = workspaceScopeStorage.getStore();
+  if (scope?.userId === userId) {
+    scope.store = createEmptyStoreForUser(userId);
+    scope.consent = undefined;
+  }
+};
+
 export const resetStoreForTesting = (): void => {
   const state = getGlobalStoreState();
   state.userStores.clear();
   state.globalJobCatalog = createInitialPublicJobListings();
   state.userConsents.clear();
   state.captureBudgets.clear();
+  state.persistedJobIds.clear();
+  state.catalogRefreshedAt = 0;
 };
 
 export const deleteUserStore = (userId: string): boolean => {
@@ -812,6 +931,10 @@ export const deleteUserStore = (userId: string): boolean => {
  * resolve an application record conservatively before mutating it.
  */
 export const listAllUserStores = (): UserCareerStore[] => {
+  const scope = workspaceScopeStorage.getStore();
+  if (scope) {
+    return [scope.store];
+  }
   return Array.from(getGlobalStoreState().userStores.values());
 };
 

@@ -8,6 +8,7 @@ import { SidebarInset, SidebarProvider } from "@workspace/ui-web/sidebar";
 
 import { pathsConfig } from "~/config/paths";
 import { getSession } from "~/lib/auth/server";
+import { withRequestWorkspace } from "~/lib/nextjob/workspace";
 import { DashboardActionBar } from "~/modules/common/layout/dashboard/action-bar";
 import { DashboardInset } from "~/modules/common/layout/dashboard/inset";
 import { DashboardSidebar } from "~/modules/common/layout/dashboard/sidebar/index";
@@ -104,9 +105,13 @@ export default function DashboardLayout({
   );
 }
 
-const getSidebarCountsSafe = (userId: string): SidebarCounts | undefined => {
+const getSidebarCountsSafe = async (
+  userId: string,
+): Promise<SidebarCounts | undefined> => {
   try {
-    const dashboard = getTodayDashboardForUser(userId);
+    const dashboard = await withRequestWorkspace(userId, () =>
+      getTodayDashboardForUser(userId),
+    );
     return {
       suitableJobsCount: dashboard.metrics.suitableJobsCount,
       applicationsReadyForApprovalCount:
@@ -131,7 +136,7 @@ async function AuthenticatedSidebar() {
   }
 
   const { user } = session;
-  const counts = getSidebarCountsSafe(user.id);
+  const counts = await getSidebarCountsSafe(user.id);
 
   return <DashboardSidebar user={user} menu={menu} counts={counts} />;
 }
