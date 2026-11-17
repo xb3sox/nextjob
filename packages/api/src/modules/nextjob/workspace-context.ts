@@ -56,13 +56,14 @@ export const loadWorkspaceStore = async (
 export const runWithWorkspace = async <T>(
   userId: string,
   fn: () => Promise<T>,
+  { isAnonymous = false }: { isAnonymous?: boolean } = {},
 ): Promise<T> => {
   const active = getActiveWorkspaceScope();
   if (active?.userId === userId) {
     return fn();
   }
   const store = await loadWorkspaceStore(userId);
-  return runInWorkspaceScope({ userId, store }, fn);
+  return runInWorkspaceScope({ userId, store, isAnonymous }, fn);
 };
 
 export interface CommitWorkspaceChangeOptions {

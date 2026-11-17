@@ -7,7 +7,7 @@ import { logger } from "@workspace/shared/logger";
 import { boundedAiCall, describeAiFailure } from "../../lib/ai-call";
 import { importCareerDocument } from "./career-service";
 import { inspectJobPostingForInjection } from "./posting-guard";
-import { getCandidateConsent } from "./privacy-service";
+import { canUseAiAnalysis } from "./privacy-service";
 import { createId, findVisibleJob, getUserStore } from "./store";
 import {
   computeDocumentPayloadHash,
@@ -64,7 +64,7 @@ export const importCareerDocumentWithAi = async (
 > => {
   // Consent gate: without explicit AI analysis consent the CV is never sent
   // to an LLM; the deterministic parser handles the import instead.
-  if (!(await getCandidateConsent(userId)).aiAnalysisConsent) {
+  if (!(await canUseAiAnalysis(userId))) {
     return {
       ...importCareerDocument(userId, input),
       aiAssisted: false,
@@ -303,7 +303,7 @@ export const generateTailoredDocumentWithAi = async (
 
   // Consent gate: statement refinement via LLM requires explicit AI analysis
   // consent; without it the deterministic document is returned untouched.
-  if (!(await getCandidateConsent(userId)).aiAnalysisConsent) {
+  if (!(await canUseAiAnalysis(userId))) {
     return {
       ...baseDoc,
       aiRefined: false,

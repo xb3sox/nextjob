@@ -8,7 +8,7 @@ import { HttpException } from "@workspace/shared/utils";
 
 import { boundedAiCall, describeAiFailure } from "../../lib/ai-call";
 import { inspectJobPostingForInjection } from "./posting-guard";
-import { getCandidateConsent } from "./privacy-service";
+import { canUseAiAnalysis } from "./privacy-service";
 import {
   computeJobFingerprint,
   consumeCaptureBudget,
@@ -1446,7 +1446,7 @@ const refineCapturedJobWithAi = async (
 
   // Consent gate: what a candidate captures is their own activity, so it is
   // sent to an LLM only with explicit AI analysis consent.
-  if (!(await getCandidateConsent(userId)).aiAnalysisConsent) {
+  if (!(await canUseAiAnalysis(userId))) {
     return listing;
   }
 

@@ -18,7 +18,10 @@ import {
 
 vi.mock("../../../middleware", () => ({
   enforceAuth: createMiddleware(async (c, next) => {
-    c.set("user", { id: "user-chat-test" });
+    c.set("user", {
+      id: "user-chat-test",
+      isAnonymous: c.req.header("x-test-anonymous") === "true",
+    });
     await next();
   }),
   enforceUserRateLimit: () =>
@@ -78,6 +81,24 @@ describe("AI chat route abuse limits", () => {
 
   afterEach(() => {
     delete process.env.OPENAI_API_KEY;
+  });
+
+  it("refuses an anonymous guest before reaching the model", async () => {
+    const { streamText } = await import("ai");
+    vi.mocked(streamText).mockClear();
+    const app = createStatusApp();
+
+    const res = await app.request("/chat", {
+      ...chatRequest([textMessage("m1")]),
+      headers: {
+        "Content-Type": "application/json",
+        "x-test-anonymous": "true",
+      },
+    });
+
+    expect(res.status).toBe(403);
+    expect(await res.json()).toMatchObject({ code: "error.signUpRequired" });
+    expect(streamText).not.toHaveBeenCalled();
   });
 
   it("accepts a bounded chat request", async () => {

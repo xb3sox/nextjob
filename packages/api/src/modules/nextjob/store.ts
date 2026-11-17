@@ -854,6 +854,11 @@ export interface WorkspaceScope {
   store: UserCareerStore;
   /** Consent read for this request. Durable mode only; never cached longer. */
   consent?: ConsentRecord;
+  /**
+   * Signed in as an anonymous guest. Anonymous accounts are free to create,
+   * so AI features stay off for them (see `canUseAiAnalysis`).
+   */
+  isAnonymous?: boolean;
 }
 
 const workspaceScopeStorage = new AsyncLocalStorage<WorkspaceScope>();

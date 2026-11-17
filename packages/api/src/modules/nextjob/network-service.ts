@@ -1,7 +1,7 @@
 import { HttpStatusCode } from "@workspace/shared/constants";
 import { HttpException } from "@workspace/shared/utils";
 
-import { getCandidateConsent } from "./privacy-service";
+import { canUseAiAnalysis } from "./privacy-service";
 import { listAllUserStores } from "./store";
 import {
   assertResourceOwnership,
@@ -405,7 +405,7 @@ export const generateOutreachDraft = async (
   });
   let aiRefined = false;
 
-  if ((await getCandidateConsent(userId)).aiAnalysisConsent) {
+  if (await canUseAiAnalysis(userId)) {
     try {
       const provider = (await import("./ai-provider")) as OutreachDraftProvider;
       if (provider.generateOutreachDraftText) {
