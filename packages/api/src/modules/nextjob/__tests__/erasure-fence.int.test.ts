@@ -115,5 +115,60 @@ Required skills: Linux, Kubernetes, Terraform`,
       ).rejects.toMatchObject({ code: WORKSPACE_CONFLICT_CODE });
       expect(await countRows(userId)).toEqual({ saved: 0, captured: 0 });
     });
+
+    it("waits out a first-time writer mid-transaction, then erases its rows", async () => {
+      const userId = await createTestUser();
+      const { db } = await import("@workspace/db/server");
+      const { careerProfile, jobListing, savedJob } =
+        await import("@workspace/db/schema");
+      const { eq } = await import("@workspace/db");
+      const jobId = `job-it-erasure-${randomUUID()}`;
+      await db.insert(jobListing).values({
+        id: jobId,
+        sourceName: "Erasure Fence Test",
+        fingerprint: jobId,
+        title: "Platform Engineer",
+        companyName: "Erasure Fence Labs",
+        description: "Fixture listing for the erasure fence test.",
+        sourceUrl: `https://example.test/${jobId}`,
+      });
+
+      // A first-time writer has inserted its profile and a row, and is still
+      // inside its transaction when the erasure starts.
+      let release!: () => void;
+      const gate = new Promise<void>((resolve) => {
+        release = resolve;
+      });
+      let inserted!: () => void;
+      const hasInserted = new Promise<void>((resolve) => {
+        inserted = resolve;
+      });
+      const writer = db.transaction(async (tx) => {
+        await tx.insert(careerProfile).values({ userId });
+        await tx.insert(savedJob).values({ userId, jobId });
+        inserted();
+        await gate;
+      });
+      await hasInserted;
+
+      const erasure = eraseCandidateData(userId);
+      // Give the erasure time to reach the profile row and wait on it.
+      await new Promise((resolve) => setTimeout(resolve, 300));
+      release();
+      await writer;
+
+      expect((await erasure).erased).toBe(true);
+      expect((await countRows(userId)).saved).toBe(0);
+      const profiles = await db
+        .select({
+          version: careerProfile.version,
+          headline: careerProfile.headline,
+        })
+        .from(careerProfile)
+        .where(eq(careerProfile.userId, userId));
+      expect(profiles).toHaveLength(1);
+      expect(profiles[0]!.headline).toBeNull();
+      await db.delete(jobListing).where(eq(jobListing.id, jobId));
+    });
   },
 );
