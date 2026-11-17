@@ -1,3 +1,12 @@
+-- Online rollout (hand-edited). drizzle runs migrations inside a
+-- transaction, where CREATE INDEX CONCURRENTLY is not allowed, so a plain
+-- build below locks writes on each table while it runs. On a large
+-- production table, first build the same indexes by hand with
+-- CREATE INDEX CONCURRENTLY IF NOT EXISTS <same name> ON ... (and
+-- CREATE UNIQUE INDEX CONCURRENTLY IF NOT EXISTS "match_evaluation_user_job_unique"
+-- ON "match_evaluation" ("user_id","job_id")); every build here is
+-- IF NOT EXISTS and becomes a no-op, and the constraint attaches the
+-- prebuilt unique index without rebuilding it.
 ALTER TABLE "job_application" ADD COLUMN "company_tokens" text[];--> statement-breakpoint
 ALTER TABLE "job_application" ADD COLUMN "role_title_tokens" text[];--> statement-breakpoint
 -- Hand-added: rows that already carry the JavaScript-normalized match keys
@@ -6,16 +15,21 @@ ALTER TABLE "job_application" ADD COLUMN "role_title_tokens" text[];--> statemen
 -- words dropped. Literal characters only, so the database locale cannot
 -- change the result. Rows without keys stay NULL for the daily backfill.
 UPDATE "job_application" SET "company_tokens" = ARRAY(SELECT DISTINCT w FROM unnest(regexp_split_to_array("source_snapshot"->>'companyKey', '[ \t\n\v\f\r.-]+')) AS w WHERE w <> ''), "role_title_tokens" = ARRAY(SELECT DISTINCT w FROM unnest(regexp_split_to_array("source_snapshot"->>'roleTitleKey', '[ \t\n\v\f\r.-]+')) AS w WHERE w <> '') WHERE "source_snapshot" ? 'companyKey' AND "source_snapshot" ? 'roleTitleKey';--> statement-breakpoint
-CREATE INDEX "approval_checkpoint_applicationId_idx" ON "approval_checkpoint" USING btree ("application_id");--> statement-breakpoint
-CREATE INDEX "career_claim_evidenceId_idx" ON "career_claim" USING btree ("evidence_id");--> statement-breakpoint
-CREATE INDEX "interview_session_applicationId_idx" ON "interview_session" USING btree ("application_id");--> statement-breakpoint
-CREATE INDEX "job_application_jobId_idx" ON "job_application" USING btree ("job_id");--> statement-breakpoint
-CREATE INDEX "job_application_company_tokens_idx" ON "job_application" USING gin ("company_tokens");--> statement-breakpoint
-CREATE INDEX "job_application_role_title_tokens_idx" ON "job_application" USING gin ("role_title_tokens");--> statement-breakpoint
-CREATE INDEX "job_application_documentId_idx" ON "job_application" USING btree ("document_id");--> statement-breakpoint
-CREATE INDEX "job_listing_sourceId_idx" ON "job_listing" USING btree ("source_id");--> statement-breakpoint
-CREATE INDEX "referral_request_applicationId_idx" ON "referral_request" USING btree ("application_id");--> statement-breakpoint
-CREATE INDEX "saved_job_jobId_idx" ON "saved_job" USING btree ("job_id");--> statement-breakpoint
-CREATE INDEX "submission_receipt_userId_idx" ON "submission_receipt" USING btree ("user_id");--> statement-breakpoint
-CREATE INDEX "tailored_document_jobId_idx" ON "tailored_document" USING btree ("job_id");--> statement-breakpoint
-ALTER TABLE "match_evaluation" ADD CONSTRAINT "match_evaluation_user_job_unique" UNIQUE("user_id","job_id");
+CREATE INDEX IF NOT EXISTS "approval_checkpoint_applicationId_idx" ON "approval_checkpoint" USING btree ("application_id");--> statement-breakpoint
+CREATE INDEX IF NOT EXISTS "career_claim_evidenceId_idx" ON "career_claim" USING btree ("evidence_id");--> statement-breakpoint
+CREATE INDEX IF NOT EXISTS "interview_session_applicationId_idx" ON "interview_session" USING btree ("application_id");--> statement-breakpoint
+CREATE INDEX IF NOT EXISTS "job_application_jobId_idx" ON "job_application" USING btree ("job_id");--> statement-breakpoint
+CREATE INDEX IF NOT EXISTS "job_application_company_tokens_idx" ON "job_application" USING gin ("company_tokens");--> statement-breakpoint
+CREATE INDEX IF NOT EXISTS "job_application_role_title_tokens_idx" ON "job_application" USING gin ("role_title_tokens");--> statement-breakpoint
+CREATE INDEX IF NOT EXISTS "job_application_documentId_idx" ON "job_application" USING btree ("document_id");--> statement-breakpoint
+CREATE INDEX IF NOT EXISTS "job_listing_sourceId_idx" ON "job_listing" USING btree ("source_id");--> statement-breakpoint
+CREATE INDEX IF NOT EXISTS "referral_request_applicationId_idx" ON "referral_request" USING btree ("application_id");--> statement-breakpoint
+CREATE INDEX IF NOT EXISTS "saved_job_jobId_idx" ON "saved_job" USING btree ("job_id");--> statement-breakpoint
+CREATE INDEX IF NOT EXISTS "submission_receipt_userId_idx" ON "submission_receipt" USING btree ("user_id");--> statement-breakpoint
+CREATE INDEX IF NOT EXISTS "tailored_document_jobId_idx" ON "tailored_document" USING btree ("job_id");--> statement-breakpoint
+-- Hand-added preflight: no code has ever written match_evaluation, so it
+-- should be empty. If it is not and holds duplicates, stop with a clear
+-- message instead of deleting anyone's rows.
+DO $$ BEGIN IF EXISTS (SELECT 1 FROM "match_evaluation" GROUP BY "user_id", "job_id" HAVING count(*) > 1) THEN RAISE EXCEPTION 'match_evaluation has duplicate (user_id, job_id) rows; resolve them before applying migration 0021'; END IF; END $$;--> statement-breakpoint
+CREATE UNIQUE INDEX IF NOT EXISTS "match_evaluation_user_job_unique" ON "match_evaluation" USING btree ("user_id","job_id");--> statement-breakpoint
+ALTER TABLE "match_evaluation" ADD CONSTRAINT "match_evaluation_user_job_unique" UNIQUE USING INDEX "match_evaluation_user_job_unique";
