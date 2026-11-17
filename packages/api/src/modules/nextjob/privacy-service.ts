@@ -1,4 +1,4 @@
-import { eq } from "@workspace/db";
+import { eq, sql } from "@workspace/db";
 import {
   applicationEvent,
   approvalCheckpoint,
@@ -194,15 +194,21 @@ export const eraseCandidateData = async (
         // is replaced by an empty one at the next version instead of just
         // deleted: a missing row would let a writer expecting version 0
         // create it again.
-        const [prior] = await tx
-          .select({ version: careerProfile.version })
-          .from(careerProfile)
-          .where(eq(careerProfile.userId, userId))
-          .for("update");
+        // Upsert first: it takes the row lock whether or not the row exists
+        // (waiting out a concurrent first insert, then bumping it), so no
+        // writer can slip a profile in while the rest is deleted.
+        const [fence] = await tx
+          .insert(careerProfile)
+          .values({ userId, version: 1 })
+          .onConflictDoUpdate({
+            target: careerProfile.userId,
+            set: { version: sql`${careerProfile.version} + 1` },
+          })
+          .returning({ version: careerProfile.version });
         await tx.delete(careerProfile).where(eq(careerProfile.userId, userId));
         await tx
           .insert(careerProfile)
-          .values({ userId, version: (prior?.version ?? 0) + 1 });
+          .values({ userId, version: fence?.version ?? 1 });
         await tx.delete(careerClaim).where(eq(careerClaim.userId, userId));
         await tx
           .delete(careerEvidence)
