@@ -161,5 +161,40 @@ describe.skipIf(!TEST_DATABASE_URL)(
       expect(workspace.headline).not.toBe(markers.headline);
       expect(workspace.targetRoles).not.toEqual(markers.targetRoles);
     });
+
+    it("keeps a user's own edits to a seeded profile and preferences", async () => {
+      const userId = await createTestUser();
+      // Seeded workspace stored by a pre-fix build; the user then changed
+      // one profile field and one preference, leaving the rest as seeded.
+      await runWithWorkspace(userId, () =>
+        commitWorkspaceChange(userId, () => {
+          const store = getUserStore(userId);
+          store.profile.location = "Amman, Jordan";
+          store.preferences.dailyApplicationCap = 3;
+        }),
+      );
+
+      vi.stubEnv("NODE_ENV", "production");
+      simulateColdInstance();
+      // Any later write syncs the hydrated workspace back.
+      await runWithWorkspace(userId, () =>
+        commitWorkspaceChange(userId, () => undefined),
+      );
+      simulateColdInstance();
+      const after = await runWithWorkspace(userId, async () => {
+        const store = getUserStore(userId);
+        return {
+          location: store.profile.location,
+          headline: store.profile.headline,
+          cap: store.preferences.dailyApplicationCap,
+          targetRoles: store.preferences.targetRoles,
+        };
+      });
+      const markers = seedMarkersFor(userId);
+      expect(after.location).toBe("Amman, Jordan");
+      expect(after.cap).toBe(3);
+      expect(after.headline).not.toBe(markers.headline);
+      expect(after.targetRoles).not.toEqual(markers.targetRoles);
+    });
   },
 );
