@@ -96,18 +96,24 @@ describe.skipIf(!TEST_DATABASE_URL)(
       delete process.env.DATABASE_URL;
     });
 
-    it("still finds the owner of a legacy row written before the match keys", async () => {
+    it("scans every legacy row page by page and backfills their keys", async () => {
       const userId = await createTestUser();
       const company = "مؤسسة النجم الرقمية";
       const title = "محلل بيانات";
-      const jobId = await createTestJob(company, title);
+      const jobIdsForUser = [
+        await createTestJob("Northwind Analytics", "Platform Engineer"),
+        await createTestJob(company, title),
+        await createTestJob("Contoso Labs", "Data Engineer"),
+      ];
 
       await runWithWorkspace(userId, async () => {
-        createOrPrepareApplication(userId, { jobId, language: "ar" });
+        for (const jobId of jobIdsForUser) {
+          createOrPrepareApplication(userId, { jobId, language: "ar" });
+        }
         await requireDurableSync(userId);
       });
 
-      // Rewind the row to the pre-key shape, as deployed data has it.
+      // Rewind the rows to the pre-key shape, as deployed data has it.
       const { db } = await import("@workspace/db/server");
       const { jobApplication } = await import("@workspace/db/schema");
       const { eq, sql } = await import("@workspace/db");
@@ -118,6 +124,26 @@ describe.skipIf(!TEST_DATABASE_URL)(
         })
         .where(eq(jobApplication.userId, userId));
 
+      // One row per page: the match is found wherever it sits, with no cap.
+      expect(
+        await findWebhookCandidateOwnersInPostgres(
+          { companies: [company], titles: [title] },
+          { legacyPageSize: 1 },
+        ),
+      ).toEqual([userId]);
+
+      // Every scanned row now carries its keys for the exact keyed path.
+      const rows = await db
+        .select({ snapshot: jobApplication.sourceSnapshot })
+        .from(jobApplication)
+        .where(eq(jobApplication.userId, userId));
+      expect(rows).toHaveLength(jobIdsForUser.length);
+      for (const row of rows) {
+        expect(typeof row.snapshot.companyKey).toBe("string");
+        expect(typeof row.snapshot.roleTitleKey).toBe("string");
+      }
+
+      // And the keyed path alone now resolves the owner.
       expect(
         await findWebhookCandidateOwnersInPostgres({
           companies: [company],

@@ -1,4 +1,4 @@
-import { and, desc, eq, inArray, notInArray, sql } from "@workspace/db";
+import { and, asc, eq, gt, inArray, notInArray, sql } from "@workspace/db";
 import {
   careerClaim,
   careerPreference,
@@ -1236,12 +1236,32 @@ export const requireDurableSync = async (userId: string): Promise<void> => {
 /** Upper bound on workspaces one inbound webhook may inspect. */
 export const MAX_WEBHOOK_CANDIDATE_OWNERS = 5;
 
+/** Page size for scanning application rows written before the match keys. */
+export const LEGACY_WEBHOOK_SCAN_PAGE_SIZE = 500;
+
 /**
- * Most application rows written before the sync stored match keys that one
- * webhook lookup scans in JavaScript. These rows gain keys the next time
- * their workspace syncs; a scan that hits the cap is logged.
+ * Writes JavaScript-normalized match keys onto legacy application rows. The
+ * merge adds two derived fields and leaves the rest of the snapshot as is,
+ * so it is safe beside a concurrent sync (which writes the same keys).
  */
-export const MAX_LEGACY_WEBHOOK_SCAN = 1000;
+const backfillWebhookMatchKeys = async (
+  rows: { id: string; companyKey: string; roleTitleKey: string }[],
+): Promise<void> => {
+  if (rows.length === 0) {
+    return;
+  }
+  const { db } = await import("@workspace/db/server");
+  const values = sql.join(
+    rows.map((row) => sql`(${row.id}, ${row.companyKey}, ${row.roleTitleKey})`),
+    sql`, `,
+  );
+  await db.execute(
+    sql`update ${jobApplication} as ja
+        set source_snapshot = ja.source_snapshot || jsonb_build_object('companyKey', v.company_key, 'roleTitleKey', v.role_title_key)
+        from (values ${values}) as v(id, company_key, role_title_key)
+        where ja.id = v.id`,
+  );
+};
 
 /**
  * Same rule as `hintMatchesApplicationField`, on already normalized values:
@@ -1274,11 +1294,16 @@ const matchesAnyHint = (rawField: string, hints: string[]): boolean => {
  * owner's workspace. At most `MAX_WEBHOOK_CANDIDATE_OWNERS + 1` ids come
  * back, so the caller can tell "too many to attribute" from "at the cap".
  */
-export const findWebhookCandidateOwnersInPostgres = async (input: {
-  applicationId?: string;
-  companies: string[];
-  titles: string[];
-}): Promise<string[]> => {
+export const findWebhookCandidateOwnersInPostgres = async (
+  input: {
+    applicationId?: string;
+    companies: string[];
+    titles: string[];
+  },
+  {
+    legacyPageSize = LEGACY_WEBHOOK_SCAN_PAGE_SIZE,
+  }: { legacyPageSize?: number } = {},
+): Promise<string[]> => {
   const { db } = await import("@workspace/db/server");
 
   if (input.applicationId) {
@@ -1316,34 +1341,54 @@ export const findWebhookCandidateOwnersInPostgres = async (input: {
     )
     .limit(MAX_WEBHOOK_CANDIDATE_OWNERS + 1);
 
-  // Rows written before the keys existed: compared in JavaScript, because
-  // SQL lower-casing and character classes depend on the database locale.
-  const legacy = await db
-    .select({
-      userId: jobApplication.userId,
-      company: sql<string>`coalesce(${jobApplication.sourceSnapshot}->>'company', ${jobListing.companyName})`,
-      title: sql<string>`coalesce(${jobApplication.sourceSnapshot}->>'roleTitle', ${jobListing.title})`,
-    })
-    .from(jobApplication)
-    .innerJoin(jobListing, eq(jobListing.id, jobApplication.jobId))
-    .where(sql`${jobApplication.sourceSnapshot}->>'companyKey' is null`)
-    .orderBy(desc(jobApplication.updatedAt))
-    .limit(MAX_LEGACY_WEBHOOK_SCAN);
-  if (legacy.length === MAX_LEGACY_WEBHOOK_SCAN) {
-    logger.warn(
-      "Webhook lookup reached the legacy row scan cap; older unkeyed applications were not considered",
-      { scanned: legacy.length },
+  const owners = new Set(keyed.map((row) => row.userId));
+
+  // Rows written before the keys existed: every one is compared in
+  // JavaScript (SQL lower-casing and character classes depend on the
+  // database locale), page by page with no cap, and gets its keys written
+  // back so the next lookup finds it on the keyed path. The legacy scan
+  // therefore shrinks to nothing as webhooks arrive and workspaces sync.
+  let afterId: string | undefined;
+  for (;;) {
+    const page = await db
+      .select({
+        id: jobApplication.id,
+        userId: jobApplication.userId,
+        company: sql<string>`coalesce(${jobApplication.sourceSnapshot}->>'company', ${jobListing.companyName})`,
+        title: sql<string>`coalesce(${jobApplication.sourceSnapshot}->>'roleTitle', ${jobListing.title})`,
+      })
+      .from(jobApplication)
+      .innerJoin(jobListing, eq(jobListing.id, jobApplication.jobId))
+      .where(
+        and(
+          sql`${jobApplication.sourceSnapshot}->>'companyKey' is null`,
+          afterId === undefined ? undefined : gt(jobApplication.id, afterId),
+        ),
+      )
+      .orderBy(asc(jobApplication.id))
+      .limit(legacyPageSize);
+
+    for (const row of page) {
+      if (
+        matchesAnyHint(row.company, companies) &&
+        matchesAnyHint(row.title, titles)
+      ) {
+        owners.add(row.userId);
+      }
+    }
+    await backfillWebhookMatchKeys(
+      page.map((row) => ({
+        id: row.id,
+        companyKey: normalizeToken(row.company),
+        roleTitleKey: normalizeToken(row.title),
+      })),
     );
+
+    if (page.length < legacyPageSize) {
+      break;
+    }
+    afterId = page.at(-1)?.id;
   }
 
-  const owners = new Set(keyed.map((row) => row.userId));
-  for (const row of legacy) {
-    if (
-      matchesAnyHint(row.company, companies) &&
-      matchesAnyHint(row.title, titles)
-    ) {
-      owners.add(row.userId);
-    }
-  }
   return [...owners].slice(0, MAX_WEBHOOK_CANDIDATE_OWNERS + 1);
 };
