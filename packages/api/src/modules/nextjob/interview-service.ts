@@ -519,6 +519,20 @@ export const submitMockAnswer = async (
   // client cannot persist arbitrary Q/A pairs into the durable record.
   const expectedQuestion = session.questions[session.answers.length] ?? null;
   if (expectedQuestion === null || expectedQuestion !== payload.question) {
+    // A retry whose response was lost replays the last accepted answer —
+    // return the stored result instead of failing the session.
+    const last = session.answers[session.answers.length - 1];
+    if (
+      last &&
+      last.question === payload.question &&
+      last.answer === payload.answer
+    ) {
+      return {
+        session,
+        scores: session.rubricScores,
+        aiFeedback: session.aiFeedback,
+      };
+    }
     throw new HttpException(HttpStatusCode.BAD_REQUEST, {
       code: "error.badRequest",
       message: "Answer does not match the next session question.",

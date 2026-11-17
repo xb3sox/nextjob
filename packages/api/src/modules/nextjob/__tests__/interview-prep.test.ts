@@ -352,4 +352,35 @@ describe("Interview prep: mock session guards", () => {
       expect.objectContaining({ status: HttpStatusCode.BAD_REQUEST }),
     );
   });
+
+  it("replays the stored result for a duplicate last answer instead of 400ing", async () => {
+    const session = startMockSession(USER_A, {
+      questions: ["Q1", "Q2"],
+    });
+    const first = await submitMockAnswer(USER_A, {
+      sessionId: session.id,
+      question: "Q1",
+      answer: "Concrete outcome with a 25% latency improvement.",
+    });
+
+    // Lost-response retry: same question and answer replays, does not append.
+    const replay = await submitMockAnswer(USER_A, {
+      sessionId: session.id,
+      question: "Q1",
+      answer: "Concrete outcome with a 25% latency improvement.",
+    });
+    expect(replay.session.answers).toHaveLength(1);
+    expect(replay.scores).toEqual(first.scores);
+
+    // Same question with different answer text is still a mismatch.
+    await expect(
+      submitMockAnswer(USER_A, {
+        sessionId: session.id,
+        question: "Q1",
+        answer: "A different rewrite of the same answer.",
+      }),
+    ).rejects.toThrowError(
+      expect.objectContaining({ status: HttpStatusCode.BAD_REQUEST }),
+    );
+  });
 });

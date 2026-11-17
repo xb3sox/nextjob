@@ -15,6 +15,9 @@ export interface UserRateLimitOptions {
 // In-memory sliding-window bookkeeping: userId -> request timestamps.
 // Sufficient for a single API instance; swap for a shared store when
 // horizontally scaling.
+// shortcut: shared across every enforceUserRateLimit config — pruning uses the
+// mounting middleware's windowMs, so mount a second map if a custom windowMs
+// is ever introduced.
 const userRateLimitWindows = new Map<string, number[]>();
 
 /**

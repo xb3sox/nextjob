@@ -53,6 +53,8 @@ export interface DailyDigestRunResult {
   sent: number;
   skipped: number;
   errors: number;
+  /** True when this invocation returned early because another run is in flight. */
+  overlapped?: boolean;
 }
 
 export interface SendDigestEmailInput {
@@ -121,8 +123,8 @@ export const buildDigestForUser = (userId: string): UserDigest => {
               (24 * 60 * 60 * 1000),
           )
         : null,
-      // Filter guarantees non-null; no assertion so a future status without
-      // a stage mapping degrades the row instead of crashing the cron.
+      // Filter above guarantees a non-null stage here.
+      // Filter above guarantees a non-null stage here.
       stage: followUpStageOf(application.uiStatus) ?? "confirmed",
     }));
 
@@ -187,6 +189,7 @@ export const listFollowUpsAndInterviews = (
               (24 * 60 * 60 * 1000),
           )
         : null,
+      // Filter above guarantees a non-null stage here.
       stage: followUpStageOf(application.uiStatus) ?? "confirmed",
     }));
 
@@ -625,7 +628,7 @@ export const runDailyDigest = async (): Promise<DailyDigestRunResult> => {
   const result: DailyDigestRunResult = { sent: 0, skipped: 0, errors: 0 };
   if (digestRunInFlight) {
     logger.warn("Daily digest run skipped: another run is in flight");
-    return result;
+    return { ...result, overlapped: true };
   }
   digestRunInFlight = true;
   try {
