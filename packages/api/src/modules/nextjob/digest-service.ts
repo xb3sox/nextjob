@@ -1,5 +1,6 @@
 import { logger } from "@workspace/shared/logger";
 
+import { followUpStageOf } from "./applications-service";
 import { listJobsWithFitForUser } from "./jobs-service";
 import { getDigestDashboardUrl } from "./network-service";
 import { getCandidateConsent } from "./privacy-service";
@@ -126,6 +127,7 @@ export const buildDigestForUser = (userId: string): UserDigest => {
               (24 * 60 * 60 * 1000),
           )
         : null,
+      stage: followUpStageOf(application.uiStatus) ?? "confirmed",
     }));
 
   const upcomingInterviews = store.applications
@@ -189,6 +191,7 @@ export const listFollowUpsAndInterviews = (
               (24 * 60 * 60 * 1000),
           )
         : null,
+      stage: followUpStageOf(application.uiStatus) ?? "confirmed",
     }));
 
   const upcomingInterviews = store.applications

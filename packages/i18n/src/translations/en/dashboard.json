@@ -889,7 +889,15 @@
       "openApplicationAria": "Open application for {{role}} at {{company}}",
       "emptyHint": "Follow-ups and interviews will appear here.",
       "daysWaiting_one": "{{count}} day waiting",
-      "daysWaiting_other": "{{count}} days waiting"
+      "daysWaiting_other": "{{count}} days waiting",
+      "stages": {
+        "confirmed": "Status inquiry",
+        "interview": "Thank-you note",
+        "uncertain": "Verify receipt"
+      },
+      "draftCopied": "Follow-up draft copied to clipboard",
+      "draftFailed": "Could not build the draft. Try again.",
+      "copyDraftAria": "Copy a follow-up draft for the {{role}} role at {{company}}"
     },
     "digest": {
       "email": {

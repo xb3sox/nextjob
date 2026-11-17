@@ -723,6 +723,7 @@ export const followUpReminderItemSchema = z.object({
   roleTitle: z.string(),
   dueAt: z.string().nullable(),
   daysWaiting: z.number().nullable(),
+  stage: z.enum(["confirmed", "interview", "uncertain"]),
 });
 
 export const upcomingInterviewItemSchema = z.object({

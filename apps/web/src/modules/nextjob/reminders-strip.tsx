@@ -5,6 +5,7 @@ import { useEffect, useRef, useState } from "react";
 
 import { useTranslation } from "@workspace/i18n";
 import { Badge } from "@workspace/ui-web/badge";
+import { Button } from "@workspace/ui-web/button";
 import {
   Card,
   CardContent,
@@ -13,6 +14,7 @@ import {
   CardTitle,
 } from "@workspace/ui-web/card";
 import { Icons } from "@workspace/ui-web/icons";
+import { toast } from "@workspace/ui-web/toast";
 
 import type {
   followUpReminderItemSchema,
@@ -46,6 +48,50 @@ export const RemindersStrip = () => {
   const [selectedAppId, setSelectedAppId] = useQueryState("id", parseAsString);
   const [reminders, setReminders] = useState<RemindersPayload | null>(null);
   const activeFetchControllerRef = useRef<AbortController | null>(null);
+
+  // §3 P2-8: stage-aware localized draft, copied to the clipboard for the
+  // candidate to send themselves — the system never sends anything.
+  const copyFollowUpDraft = (item: FollowUpReminder) => {
+    const params = new URLSearchParams({
+      applicationId: item.applicationId,
+      locale: i18n.language.startsWith("ar")
+        ? "ar"
+        : i18n.language.startsWith("es")
+          ? "es"
+          : "en",
+    });
+    void (async () => {
+      try {
+        const res = await fetch(
+          `/api/nextjob/applications/follow-up-template?${params}`,
+          { cache: "no-store" },
+        );
+        if (!res.ok) {
+          toast.add({
+            title: t("nextjob.reminders.draftFailed"),
+            type: "error",
+          });
+          return;
+        }
+        const draft = (await res.json()) as {
+          subject: string;
+          body: string;
+        };
+        await navigator.clipboard.writeText(
+          `${draft.subject}\n\n${draft.body}`,
+        );
+        toast.add({
+          title: t("nextjob.reminders.draftCopied"),
+          type: "success",
+        });
+      } catch {
+        toast.add({
+          title: t("nextjob.reminders.draftFailed"),
+          type: "error",
+        });
+      }
+    })();
+  };
 
   useEffect(() => {
     const controller = new AbortController();
@@ -140,22 +186,35 @@ export const RemindersStrip = () => {
                 {t("nextjob.reminders.followUpsTitle")}
               </CardDescription>
               {reminders.followUpsDue.map((item) => (
-                <div key={item.applicationId}>
-                  {renderRow(
-                    item.applicationId,
-                    item.company,
-                    item.roleTitle,
-                    item.dueAt
-                      ? t("nextjob.reminders.dueLabel", {
-                          date: formatDate(item.dueAt, i18n.language),
-                        })
-                      : item.company,
-                    item.daysWaiting !== null
-                      ? t("nextjob.reminders.daysWaiting", {
-                          count: item.daysWaiting,
-                        })
-                      : undefined,
-                  )}
+                <div
+                  key={item.applicationId}
+                  className="flex items-center gap-1"
+                >
+                  <div className="min-w-0 flex-1">
+                    {renderRow(
+                      item.applicationId,
+                      item.company,
+                      item.roleTitle,
+                      item.dueAt
+                        ? t("nextjob.reminders.dueLabel", {
+                            date: formatDate(item.dueAt, i18n.language),
+                          })
+                        : item.company,
+                      t(`nextjob.reminders.stages.${item.stage}` as const),
+                    )}
+                  </div>
+                  <Button
+                    type="button"
+                    size="icon-xs"
+                    variant="ghost"
+                    onClick={() => copyFollowUpDraft(item)}
+                    aria-label={t("nextjob.reminders.copyDraftAria", {
+                      role: item.roleTitle,
+                      company: item.company,
+                    })}
+                  >
+                    <Icons.Copy />
+                  </Button>
                 </div>
               ))}
             </>

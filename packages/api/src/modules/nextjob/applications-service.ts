@@ -285,9 +285,6 @@ export const recordApplicationSubmission = (
   }
 
   const now = new Date().toISOString();
-  const followUpDate = new Date(
-    Date.now() + 7 * 24 * 60 * 60 * 1000,
-  ).toISOString();
   const previousState = app.internalState;
 
   const hasValidConfirmation = Boolean(
@@ -329,7 +326,6 @@ export const recordApplicationSubmission = (
   store.receipts.unshift(receipt);
   app.receipt = receipt;
   app.submittedAt = now;
-  app.followUpDueAt = followUpDate;
   app.updatedAt = now;
 
   if (hasValidConfirmation) {
@@ -361,6 +357,8 @@ export const recordApplicationSubmission = (
       createdAt: now,
     });
   }
+
+  scheduleFollowUpForStage(app);
 
   return app;
 };
@@ -417,6 +415,7 @@ export const transitionApplicationStatus = (
   if (payload.targetUiStatus === "Confirmed") {
     app.uncertaintyReason = null;
   }
+  scheduleFollowUpForStage(app);
   app.updatedAt = now;
 
   app.events.unshift({
@@ -537,6 +536,187 @@ export const getTodayDashboardForUser = (userId: string) => {
     preferences: store.preferences,
     pendingClaims: pendingClaims.slice(0, 5),
     recentActivity,
+  };
+};
+
+// ---------------------------------------------------------------------------
+// Follow-up automation (AUDIT 3 P2-8): stage-aware 2/5/7-day heuristics and
+// deterministic localized outreach drafts. The system never sends anything
+// itself - it schedules the reminder and hands the candidate a draft to
+// copy, consistent with the human-gate product truth.
+// ---------------------------------------------------------------------------
+
+export const FOLLOW_UP_CONFIRMED_DAYS = 7;
+export const FOLLOW_UP_INTERVIEW_DAYS = 5;
+export const FOLLOW_UP_INTERVIEW_PLUS_DAYS = 2;
+export const FOLLOW_UP_UNCERTAIN_DAYS = 2;
+export const FOLLOW_UP_REARM_DAYS = 7;
+
+const DAY_MS_FOLLOW_UP = 24 * 60 * 60 * 1000;
+
+export type FollowUpStage = "confirmed" | "interview" | "uncertain";
+
+const daysFromNow = (days: number): string =>
+  new Date(Date.now() + days * DAY_MS_FOLLOW_UP).toISOString();
+
+/**
+ * (Re)schedules followUpDueAt from the application's current stage:
+ * - Confirmed -> +7 days (status inquiry)
+ * - Interview -> interview date +2 days when scheduled, else +5 days
+ * - Submission Uncertain -> +2 days (verify soon)
+ * - Terminal stages (Offer/Rejected/Withdrawn/Failed) clear the reminder.
+ */
+export const scheduleFollowUpForStage = (app: ApplicationItem): void => {
+  switch (app.uiStatus) {
+    case "Confirmed":
+      app.followUpDueAt = daysFromNow(FOLLOW_UP_CONFIRMED_DAYS);
+      break;
+    case "Interview":
+      app.followUpDueAt =
+        app.interviewScheduledAt &&
+        Number.isFinite(new Date(app.interviewScheduledAt).getTime())
+          ? new Date(
+              new Date(app.interviewScheduledAt).getTime() +
+                FOLLOW_UP_INTERVIEW_PLUS_DAYS * DAY_MS_FOLLOW_UP,
+            ).toISOString()
+          : daysFromNow(FOLLOW_UP_INTERVIEW_DAYS);
+      break;
+    case "Submission Uncertain":
+      app.followUpDueAt = daysFromNow(FOLLOW_UP_UNCERTAIN_DAYS);
+      break;
+    case "Offer":
+    case "Rejected":
+    case "Withdrawn":
+    case "Failed":
+      app.followUpDueAt = null;
+      break;
+    default:
+      break;
+  }
+};
+
+export const followUpStageOf = (
+  uiStatus: ApplicationItem["uiStatus"],
+): FollowUpStage | null => {
+  if (uiStatus === "Confirmed") return "confirmed";
+  if (uiStatus === "Interview") return "interview";
+  if (uiStatus === "Submission Uncertain") return "uncertain";
+  return null;
+};
+
+const FOLLOW_UP_TEMPLATES: Record<
+  FollowUpStage,
+  Record<"en" | "ar" | "es", { subject: string; body: string }>
+> = {
+  confirmed: {
+    en: {
+      subject: "Following up on my {role} application",
+      body: "Hello {company} team,\n\nI submitted my application for the {role} role on {date} and wanted to kindly check where things stand. I remain very interested in the position and would be glad to provide anything else that helps.\n\nThank you for your time,\n{signature}",
+    },
+    ar: {
+      subject: "متابعة بخصوص طلبي لوظيفة {role}",
+      body: "مرحباً فريق {company}،\n\nقدَّمت طلب تعيين لوظيفة {role} بتاريخ {date}، وأودّ بمجاملة الاطلاع على آخر المستجدات. ما زلت مهتماً بالوظيفة جداً، ويسعدني تزويدكم بأي إضافي يساعد.\n\nشاكراً لكم وقتكم،\n{signature}",
+    },
+    es: {
+      subject: "Seguimiento de mi solicitud de {role}",
+      body: "Hola equipo de {company}:\n\nEnvié mi solicitud para el puesto de {role} el {date} y quería consultar amablemente cómo va el proceso. Sigo muy interesado en la posición y con gusto aportaré cualquier información adicional.\n\nGracias por su tiempo,\n{signature}",
+    },
+  },
+  interview: {
+    en: {
+      subject: "Thank you — {role} conversation at {company}",
+      body: "Hello {company} team,\n\nThank you for the conversation about the {role} role. It reinforced my interest, and I would love to hear about the next steps whenever convenient.\n\nBest regards,\n{signature}",
+    },
+    ar: {
+      subject: "شكراً — محادثة {role} في {company}",
+      body: "مرحباً فريق {company}،\n\nشكراً على المحادثة بخصوص وظيفة {role}. عزّزت اهتمامي بالفرصة، ويتشرفني معرفة الخطوات التالية متى ناسكم.\n\nمع أفضل التحيات،\n{signature}",
+    },
+    es: {
+      subject: "Gracias — conversación sobre {role} en {company}",
+      body: "Hola equipo de {company}:\n\nGracias por la conversación sobre el puesto de {role}. Reforzó mi interés y me encantaría conocer los próximos pasos cuando les resulte conveniente.\n\nUn saludo,\n{signature}",
+    },
+  },
+  uncertain: {
+    en: {
+      subject: "Confirming receipt of my {role} application",
+      body: "Hello {company} team,\n\nI recently submitted my application for the {role} role but have not yet received a confirmation. Could you confirm it arrived? Happy to resend anything if needed.\n\nThank you,\n{signature}",
+    },
+    ar: {
+      subject: "تأكيد استلام طلب {role}",
+      body: "مرحباً فريق {company}،\n\nقدَّمت مؤخراً طلب تعيين لوظيفة {role} لكنني لم أتلقَّ تأكيد استلام بعد. هل يمكنكم تأكيد وصوله؟ يسعدني إعادة إرسال أي شيء إن لزم.\n\nشاكراً لكم،\n{signature}",
+    },
+    es: {
+      subject: "Confirmación de recepción de mi solicitud de {role}",
+      body: "Hola equipo de {company}:\n\nEnvié recientemente mi solicitud para el puesto de {role} pero aún no he recibido confirmación. ¿Podrían confirmar que llegó? Con gusto reenvío lo necesario.\n\nGracias,\n{signature}",
+    },
+  },
+};
+
+const formatDateForTemplate = (
+  isoDate: string,
+  locale: "en" | "ar" | "es",
+): string => {
+  const date = new Date(isoDate);
+  if (Number.isNaN(date.getTime())) return isoDate;
+  try {
+    return new Intl.DateTimeFormat(locale, {
+      year: "numeric",
+      month: "long",
+      day: "numeric",
+    }).format(date);
+  } catch {
+    return isoDate;
+  }
+};
+
+/**
+ * Deterministic localized follow-up draft for one application. The draft is
+ * copy-ready text the candidate sends themselves — the system never sends.
+ */
+export const buildFollowUpDraft = (
+  userId: string,
+  applicationId: string,
+  locale: "en" | "ar" | "es",
+): {
+  stage: FollowUpStage;
+  subject: string;
+  body: string;
+} => {
+  const store = getUserStore(userId);
+  const app = store.applications.find((a) => a.id === applicationId);
+  if (!app) {
+    throw new HttpException(HttpStatusCode.NOT_FOUND, {
+      code: "error.notFound",
+      message: "Application not found.",
+    });
+  }
+  assertResourceOwnership(userId, app.userId, "application");
+
+  const stage = followUpStageOf(app.uiStatus);
+  if (stage === null) {
+    throw new HttpException(HttpStatusCode.UNPROCESSABLE_ENTITY, {
+      code: "error.invalid",
+      message: "This application stage has no follow-up draft.",
+    });
+  }
+
+  const template = FOLLOW_UP_TEMPLATES[stage][locale];
+  const interpolate = (text: string): string =>
+    text
+      .replaceAll("{role}", app.roleTitle)
+      .replaceAll("{company}", app.company)
+      .replaceAll(
+        "{date}",
+        app.submittedAt
+          ? formatDateForTemplate(app.submittedAt, locale)
+          : formatDateForTemplate(app.updatedAt, locale),
+      )
+      .replaceAll("{signature}", "[Your name]");
+
+  return {
+    stage,
+    subject: interpolate(template.subject),
+    body: interpolate(template.body),
   };
 };
 

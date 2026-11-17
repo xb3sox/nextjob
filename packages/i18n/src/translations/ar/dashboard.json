@@ -901,7 +901,15 @@
       "daysWaiting_two": "منتظر منذ يومين",
       "daysWaiting_few": "منتظر منذ {{count}} أيام",
       "daysWaiting_many": "منتظر منذ {{count}} يومًا",
-      "daysWaiting_other": "منتظر منذ {{count}} يومًا"
+      "daysWaiting_other": "منتظر منذ {{count}} يومًا",
+      "stages": {
+        "confirmed": "استفسار عن الحالة",
+        "interview": "رسالة شكر",
+        "uncertain": "تأكيد الاستلام"
+      },
+      "draftCopied": "تم نسخ مسودة المتابعة إلى الحافظة",
+      "draftFailed": "تعذّر إنشاء المسودة. حاول مجدداً.",
+      "copyDraftAria": "نسخ مسودة متابعة لوظيفة {{role}} في {{company}}"
     },
     "digest": {
       "email": {

@@ -889,7 +889,15 @@
       "openApplicationAria": "Abrir solicitud para {{role}} en {{company}}",
       "emptyHint": "Los seguimientos y las entrevistas aparecerán aquí.",
       "daysWaiting_one": "Esperando {{count}} día",
-      "daysWaiting_other": "Esperando {{count}} días"
+      "daysWaiting_other": "Esperando {{count}} días",
+      "stages": {
+        "confirmed": "Consultar estado",
+        "interview": "Nota de agradecimiento",
+        "uncertain": "Confirmar recepción"
+      },
+      "draftCopied": "Borrador de seguimiento copiado al portapapeles",
+      "draftFailed": "No se pudo crear el borrador. Inténtalo de nuevo.",
+      "copyDraftAria": "Copiar un borrador de seguimiento para {{role}} en {{company}}"
     },
     "digest": {
       "email": {

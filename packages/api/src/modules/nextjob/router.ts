@@ -43,6 +43,7 @@ import {
 } from "./ai-provider";
 import {
   approveApplicationForSubmission,
+  buildFollowUpDraft,
   createOrPrepareApplication,
   getApplicationAnalytics,
   getTodayDashboardForUser,
@@ -451,6 +452,20 @@ export const nextjobRouter = new Hono()
     c.header("Cache-Control", "private, no-cache, no-store, must-revalidate");
     return c.json(getApplicationAnalytics(c.var.user.id));
   })
+  .get(
+    "/applications/follow-up-template",
+    validate(
+      "query",
+      z.object({
+        applicationId: z.string().min(1),
+        locale: z.enum(["en", "ar", "es"]).default("en"),
+      }),
+    ),
+    (c) => {
+      const { applicationId, locale } = c.req.valid("query");
+      return c.json(buildFollowUpDraft(c.var.user.id, applicationId, locale));
+    },
+  )
   .post(
     "/applications/prepare",
     validate("json", createApplicationPayloadSchema),
