@@ -15,7 +15,6 @@ import {
   createId,
   capturedJobId,
   findVisibleJob,
-  getGlobalJobCatalog,
   getVisibleJobCatalog,
   getUserStore,
   normalizeToken,
@@ -1206,7 +1205,9 @@ export const syncPermittedPublicJobSources = async (
     return {
       syncedSource: activeSources.join(" + "),
       addedCount,
-      totalCatalogCount: getGlobalJobCatalog().length,
+      // Counted as this user sees it: other users' private captures share
+      // the process catalog, and even their number must not leak.
+      totalCatalogCount: getVisibleJobCatalog(userId).length,
       mode:
         activeSources.length > 1 ? "live_multi_board_api" : "live_remotive_api",
     };
@@ -1215,7 +1216,9 @@ export const syncPermittedPublicJobSources = async (
   return {
     syncedSource: "Permitted Public Feeds (Remotive, Greenhouse, Lever)",
     addedCount: 0,
-    totalCatalogCount: getGlobalJobCatalog().length,
+    // Counted as this user sees it: other users' private captures share
+    // the process catalog, and even their number must not leak.
+    totalCatalogCount: getVisibleJobCatalog(userId).length,
     mode: "curated_permitted_snapshot",
   };
 };

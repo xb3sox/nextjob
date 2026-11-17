@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { createOrPrepareApplication } from "../applications-service";
 import { getSalaryCompAnalysis } from "../comp-analysis-service";
@@ -6,6 +6,7 @@ import {
   captureJobFromPage,
   listJobsWithFitForUser,
   setSavedJob,
+  syncPermittedPublicJobSources,
 } from "../jobs-service";
 import {
   findVisibleJob,
@@ -33,6 +34,10 @@ const captureAsOwner = () => captureJobFromPage(OWNER, capturePayload);
 describe("captured job visibility", () => {
   beforeEach(() => {
     resetStoreForTesting();
+  });
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
   });
 
   it("makes a captured listing private to the user who captured it", async () => {
@@ -94,6 +99,20 @@ describe("captured job visibility", () => {
     );
     expect(findVisibleJob(OTHER, otherCapture.id)?.capturedByUserId).toBe(
       OTHER,
+    );
+  });
+
+  it("does not let another user's capture change their catalog count", async () => {
+    // Job boards offline: the sync reports the catalog it already has.
+    vi.stubGlobal("fetch", () => Promise.reject(new Error("offline")));
+    const before = (await syncPermittedPublicJobSources(OTHER))
+      .totalCatalogCount;
+    await captureAsOwner();
+    expect((await syncPermittedPublicJobSources(OTHER)).totalCatalogCount).toBe(
+      before,
+    );
+    expect((await syncPermittedPublicJobSources(OWNER)).totalCatalogCount).toBe(
+      before + 1,
     );
   });
 
