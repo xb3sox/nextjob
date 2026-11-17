@@ -33,9 +33,11 @@ const inScopeOf = <T>(
 /** Two unsaved job ids from the catalog, persisted by an initial sync. */
 const prepareWorkspace = async (userId: string) =>
   runWithWorkspace(userId, async () => {
-    // Seeded stores pre-save a job; toggling it would unsave it.
+    // Seeded stores pre-save a job; toggling it would unsave it. Listings
+    // other integration files create (job-it-*) are deleted by those files
+    // while this one may still run, so they are never picked.
     const jobs = listJobsWithFitForUser(userId, {}).filter(
-      (job) => !job.isSaved,
+      (job) => !job.isSaved && !job.id.startsWith("job-it-"),
     );
     expect(jobs.length).toBeGreaterThanOrEqual(2);
     await requireDurableSync(userId);
