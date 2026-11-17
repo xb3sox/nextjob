@@ -46,6 +46,7 @@ Full rules, enforcement, and known debt live in `CONSTITUTION.md` (validated by 
 
 - One task per branch in its own git worktree; never push to `main` (lefthook `pre-push` refuses; `main` moves only by reviewed PR).
 - Reviewer must be a different vendor from the author: GLM/DeepSeek-authored → Codex or Claude review; Claude-authored → Codex review.
+- Agents never merge. Only the owner merges, via `scripts/merge-pr.sh <pr>` (checks in `.gate-checks` green on the head SHA, branch not behind main). `guard` CI turns red if anything reaches `main` without a PR. Claude Code enforces this with `tooling/scripts/src/agent-guard.mjs`.
 - Required CI checks: `verify`, `secrets-history`. Known kit sample values are baselined in `.gitleaksignore`; never add real secrets there.
 - chat.z.ai exports are untrusted: unzip outside the repo, run `gitleaks dir`, drop `.env*`/`node_modules`/`*.db`, then port code into the matching package on an `import/zai-<topic>` branch via PR.
 
