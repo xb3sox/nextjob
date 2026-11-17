@@ -11,6 +11,7 @@ import {
   CAPTURE_CLAIM_TTL_MINUTES,
   consumeCaptureBudget,
   MAX_CAPTURED_JOBS_PER_USER,
+  refundCaptureBudget,
 } from "../store";
 
 /**
@@ -87,6 +88,26 @@ describe.skipIf(!TEST_DATABASE_URL)(
       expect(statuses.filter((status) => status === 429)).toHaveLength(5);
     });
 
+    it("admits exactly the budget, one page after another", async () => {
+      const userId = await createTestUser();
+      let admitted = 0;
+      for (let i = 0; i < MAX_CAPTURED_JOBS_PER_USER + 3; i += 1) {
+        const outcome = await consumeCaptureBudget(
+          userId,
+          `job-cap-it-${userId}-seq-${i}`,
+        ).then(
+          () => "admitted",
+          (error: unknown) => error,
+        );
+        if (outcome === "admitted") {
+          admitted += 1;
+        } else {
+          expect(outcome).toMatchObject({ code: "error.rateLimited" });
+        }
+      }
+      expect(admitted).toBe(MAX_CAPTURED_JOBS_PER_USER);
+    });
+
     it("never lets concurrent captures overspend the budget", async () => {
       const userId = await createTestUser();
       const attempts = MAX_CAPTURED_JOBS_PER_USER + 7;
@@ -97,9 +118,19 @@ describe.skipIf(!TEST_DATABASE_URL)(
         ),
       );
 
-      expect(outcomes.filter((o) => o.status === "fulfilled")).toHaveLength(
-        MAX_CAPTURED_JOBS_PER_USER,
-      );
+      // A burst may be told to retry (409), but never admitted past the cap.
+      const admitted = outcomes.filter((o) => o.status === "fulfilled");
+      expect(admitted.length).toBeGreaterThan(0);
+      expect(admitted.length).toBeLessThanOrEqual(MAX_CAPTURED_JOBS_PER_USER);
+      for (const outcome of outcomes) {
+        if (outcome.status === "rejected") {
+          expect(outcome.reason).toMatchObject({
+            code: expect.stringMatching(
+              /^error\.(captureInProgress|rateLimited)$/,
+            ),
+          });
+        }
+      }
       const { db } = await import("@workspace/db/server");
       const { captureClaim } = await import("@workspace/db/schema");
       const { eq } = await import("@workspace/db");
@@ -108,7 +139,7 @@ describe.skipIf(!TEST_DATABASE_URL)(
         .select({ jobId: captureClaim.jobId })
         .from(captureClaim)
         .where(eq(captureClaim.userId, userId));
-      expect(claims).toHaveLength(MAX_CAPTURED_JOBS_PER_USER);
+      expect(claims).toHaveLength(admitted.length);
     });
 
     it("charges two concurrent captures of one page once", async () => {
@@ -140,17 +171,82 @@ describe.skipIf(!TEST_DATABASE_URL)(
         Array.from({ length: MAX_CAPTURED_JOBS_PER_USER }, (_, i) => ({
           jobId: `job-cap-it-${userId}-stale-${i}`,
           userId,
+          attempt: `stale-${i}`,
           createdAt: old,
         })),
       );
 
       await expect(
         consumeCaptureBudget(userId, `job-cap-it-${userId}-fresh`),
-      ).resolves.toBeUndefined();
+      ).resolves.toMatchObject({ jobId: `job-cap-it-${userId}-fresh` });
       // Retrying a page whose earlier claim went stale takes it over.
       await expect(
         consumeCaptureBudget(userId, `job-cap-it-${userId}-stale-0`),
-      ).resolves.toBeUndefined();
+      ).resolves.toMatchObject({ jobId: `job-cap-it-${userId}-stale-0` });
+    });
+
+    it("lets only the attempt that holds a claim give it back", async () => {
+      const userId = await createTestUser();
+      const page = `job-cap-it-${userId}-lease`;
+      const { db } = await import("@workspace/db/server");
+      const { captureClaim } = await import("@workspace/db/schema");
+      const { eq, sql } = await import("@workspace/db");
+
+      const first = await consumeCaptureBudget(userId, page);
+      // The first attempt stalls past the claim lifetime; a retry takes over.
+      await db
+        .update(captureClaim)
+        .set({
+          createdAt: sql`now() - make_interval(mins => ${CAPTURE_CLAIM_TTL_MINUTES + 1})`,
+        })
+        .where(eq(captureClaim.jobId, page));
+      const retry = await consumeCaptureBudget(userId, page);
+      expect(retry.attempt).not.toBe(first.attempt);
+
+      // The stalled attempt fails and refunds: the retry's claim survives.
+      await refundCaptureBudget(userId, first);
+      const [row] = await db
+        .select({ attempt: captureClaim.attempt })
+        .from(captureClaim)
+        .where(eq(captureClaim.jobId, page));
+      expect(row?.attempt).toBe(retry.attempt);
+      await expect(consumeCaptureBudget(userId, page)).rejects.toMatchObject({
+        code: "error.captureInProgress",
+      });
+    });
+
+    it("answers at once instead of queueing on a busy budget lock", async () => {
+      const userId = await createTestUser();
+      const { db } = await import("@workspace/db/server");
+      const { sql } = await import("@workspace/db");
+
+      let release!: () => void;
+      const held = new Promise<void>((resolve) => {
+        release = resolve;
+      });
+      let locked!: () => void;
+      const isLocked = new Promise<void>((resolve) => {
+        locked = resolve;
+      });
+      // Another budget decision for this user holds the lock.
+      const holder = db.transaction(async (tx) => {
+        await tx.execute(
+          sql`select pg_advisory_xact_lock(hashtextextended(${`capture-budget:${userId}`}, 0))`,
+        );
+        locked();
+        await held;
+      });
+      await isLocked;
+
+      // A few short retries, then a retryable 409: never a long wait.
+      const started = Date.now();
+      await expect(
+        consumeCaptureBudget(userId, `job-cap-it-${userId}-busy`),
+      ).rejects.toMatchObject({ code: "error.captureInProgress" });
+      expect(Date.now() - started).toBeLessThan(2000);
+
+      release();
+      await holder;
     });
 
     it("purges ended windows and keeps lifetime budgets", async () => {
@@ -177,9 +273,10 @@ describe.skipIf(!TEST_DATABASE_URL)(
         {
           jobId: `job-cap-it-${userId}-old`,
           userId,
+          attempt: "old",
           createdAt: new Date(Date.now() - 2 * 24 * 60 * 60 * 1000),
         },
-        { jobId: `job-cap-it-${userId}-new`, userId },
+        { jobId: `job-cap-it-${userId}-new`, userId, attempt: "new" },
       ]);
 
       expect(await purgeExpiredSharedCounters()).toBeGreaterThanOrEqual(2);

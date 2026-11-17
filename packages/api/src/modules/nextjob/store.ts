@@ -440,23 +440,67 @@ const captureInProgress = () =>
  * captured listings + live claims without a listing yet. Fails closed: a
  * capture spends model tokens.
  */
+/** The per-user budget lock was held by another decision right now. */
+const BUDGET_LOCK_BUSY = "capture-budget-lock-busy";
+
+const isBudgetLockBusy = (error: unknown): boolean =>
+  error instanceof Error && error.message === BUDGET_LOCK_BUSY;
+
+const BUDGET_LOCK_ATTEMPTS = 5;
+const BUDGET_LOCK_RETRY_MS = 60;
+
+const pause = (ms: number) =>
+  new Promise<void>((resolve) => {
+    setTimeout(resolve, ms);
+  });
+
+/**
+ * A budget decision takes milliseconds, so a busy lock is retried a few
+ * times outside any transaction (no pooled connection is held while
+ * waiting) before the caller gets a retryable 409.
+ */
+const claimCaptureBudgetWithRetry = async (
+  userId: string,
+  jobId: string,
+): Promise<string> => {
+  for (let attempt = 1; ; attempt += 1) {
+    try {
+      return await claimCaptureBudgetInPostgres(userId, jobId);
+    } catch (error) {
+      if (!isBudgetLockBusy(error)) {
+        throw error;
+      }
+      if (attempt >= BUDGET_LOCK_ATTEMPTS) {
+        throw captureInProgress();
+      }
+      await pause(BUDGET_LOCK_RETRY_MS * attempt);
+    }
+  }
+};
+
 const claimCaptureBudgetInPostgres = async (
   userId: string,
   jobId: string,
-): Promise<void> => {
+): Promise<string> => {
   const { db } = await import("@workspace/db/server");
   const { sql } = await import("@workspace/db");
+  const attempt = randomUUID();
   try {
     await db.transaction(async (tx) => {
-      await tx.execute(
-        sql`select pg_advisory_xact_lock(hashtextextended(${`capture-budget:${userId}`}, 0))`,
+      // Never queue on the lock: a waiting transaction holds a pooled
+      // connection. Another budget decision for this user is running now.
+      const [lock] = await tx.execute<{ locked: boolean }>(
+        sql`select pg_try_advisory_xact_lock(hashtextextended(${`capture-budget:${userId}`}, 0)) as locked`,
       );
+      if (!lock?.locked) {
+        throw new Error(BUDGET_LOCK_BUSY);
+      }
       // A stale claim for the same page (an earlier attempt that never
       // finished) is taken over; a live one means a capture is running.
       const claimed = await tx.execute<{ job_id: string }>(
-        sql`insert into "capture_claim" ("job_id", "user_id", "created_at")
-            values (${jobId}, ${userId}, now())
-            on conflict ("job_id") do update set "created_at" = now()
+        sql`insert into "capture_claim" ("job_id", "user_id", "attempt", "created_at")
+            values (${jobId}, ${userId}, ${attempt}, now())
+            on conflict ("job_id") do update set "created_at" = now(), "attempt" = excluded."attempt"
             where "capture_claim"."created_at" < now() - make_interval(mins => ${CAPTURE_CLAIM_TTL_MINUTES})
             returning "job_id"`,
       );
@@ -480,7 +524,7 @@ const claimCaptureBudgetInPostgres = async (
       }
     });
   } catch (error) {
-    if (error instanceof HttpException) {
+    if (error instanceof HttpException || isBudgetLockBusy(error)) {
       throw error;
     }
     logger.error("Capture budget store unavailable", { userId, error });
@@ -490,15 +534,30 @@ const claimCaptureBudgetInPostgres = async (
         "Job capture is temporarily unavailable. Please try again shortly.",
     });
   }
+  return attempt;
 };
+
+/**
+ * A unit of capture budget held by one capture attempt. Pass it back to
+ * `refundCaptureBudget` if the capture does not complete. The model call a
+ * capture makes is bounded (30 s), far inside the claim's lifetime, so a
+ * running attempt never loses its claim.
+ */
+export interface CaptureBudgetClaim {
+  jobId: string;
+  /** Identifies the attempt in PostgreSQL; absent in in-memory mode. */
+  attempt?: string;
+}
 
 export const consumeCaptureBudget = async (
   userId: string,
   jobId: string,
-): Promise<void> => {
+): Promise<CaptureBudgetClaim> => {
   if (process.env.DATABASE_URL) {
-    await claimCaptureBudgetInPostgres(userId, jobId);
-    return;
+    return {
+      jobId,
+      attempt: await claimCaptureBudgetWithRetry(userId, jobId),
+    };
   }
 
   const { captureBudgets } = getGlobalStoreState();
@@ -507,19 +566,25 @@ export const consumeCaptureBudget = async (
     throw captureBudgetExhausted();
   }
   captureBudgets.set(userId, used + 1);
+  return { jobId };
 };
 
 /** Returns the unit a capture consumed when that capture did not complete. */
 export const refundCaptureBudget = async (
   userId: string,
-  jobId: string,
+  claim: CaptureBudgetClaim,
 ): Promise<void> => {
   if (process.env.DATABASE_URL) {
+    if (!claim.attempt) {
+      return;
+    }
     try {
       const { db } = await import("@workspace/db/server");
       const { sql } = await import("@workspace/db");
+      // Only this attempt's claim: after a takeover it belongs to another.
       await db.execute(
-        sql`delete from "capture_claim" where "job_id" = ${jobId} and "user_id" = ${userId}`,
+        sql`delete from "capture_claim"
+            where "job_id" = ${claim.jobId} and "user_id" = ${userId} and "attempt" = ${claim.attempt}`,
       );
     } catch (error) {
       // The claim expires on its own after CAPTURE_CLAIM_TTL_MINUTES.
@@ -543,6 +608,45 @@ export const refundCaptureBudget = async (
  */
 export const deleteUserCaptureBudget = (userId: string): void => {
   getGlobalStoreState().captureBudgets.delete(userId);
+};
+
+/**
+ * Drops the listings `userId` captured from this process's catalog (after
+ * erasure removed their rows). Other processes catch up on the user's next
+ * hydration, which reconciles their captures with PostgreSQL.
+ */
+export const dropCapturedListingsFromProcess = (
+  userId: string,
+  {
+    keepIds = new Set(),
+    onlyPersisted = false,
+  }: {
+    /** Captures PostgreSQL still has. */
+    keepIds?: ReadonlySet<string>;
+    /**
+     * Leave listings this process has not written yet: a concurrent
+     * request captured them and its own sync will store them.
+     */
+    onlyPersisted?: boolean;
+  } = {},
+): void => {
+  const state = getGlobalStoreState();
+  const dropped = state.globalJobCatalog.filter(
+    (job) =>
+      job.capturedByUserId === userId &&
+      !keepIds.has(job.id) &&
+      (!onlyPersisted || state.persistedJobIds.has(job.id)),
+  );
+  if (dropped.length === 0) {
+    return;
+  }
+  const droppedIds = new Set(dropped.map((job) => job.id));
+  state.globalJobCatalog = state.globalJobCatalog.filter(
+    (job) => !droppedIds.has(job.id),
+  );
+  for (const id of droppedIds) {
+    state.persistedJobIds.delete(id);
+  }
 };
 
 const createSeedStoreForUser = (userId: string): UserCareerStore => {
