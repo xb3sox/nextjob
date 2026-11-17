@@ -1,5 +1,6 @@
 import { and, asc, eq, gt, inArray, notInArray, sql } from "@workspace/db";
 import {
+  applicationEvent,
   careerClaim,
   careerPreference,
   careerProfile,
@@ -11,6 +12,7 @@ import {
   notificationState,
   pushDevice,
   referralRequest,
+  reusableAnswer,
   savedJob,
   submissionReceiptTable,
   tailoredDocument,
@@ -24,6 +26,7 @@ import {
   applicationItemSchema,
   applicationUiStatusSchema,
   tailoredStatementSchema,
+  workModeSchema,
 } from "../../schema/nextjob";
 import {
   computeJobFingerprint,
@@ -41,6 +44,7 @@ import type {
   CareerClaimItem,
   RawJobListing,
   TailoredDocumentItem,
+  UserCareerStore,
 } from "./store";
 import type { SQL } from "@workspace/db";
 import type { CareerClaimType } from "@workspace/db/schema";
@@ -235,37 +239,38 @@ export const syncUserWorkspaceWithPostgres = async (
           },
         });
 
-      // 2. Upsert career preferences
+      // 2. Upsert career preferences: every setting the store keeps, so a
+      // cold instance hydrates the same automation limits and work modes.
+      const preferenceRow = {
+        targetRoles: store.preferences.targetRoles,
+        locations: store.preferences.locations,
+        workMode: store.preferences.workModes[0] ?? "remote",
+        workModes: store.preferences.workModes,
+        salaryMin: store.preferences.minSalary,
+        salaryMax: store.preferences.maxSalary ?? undefined,
+        salaryCurrency: store.preferences.currency,
+        seniorityLevels: store.preferences.seniorityLevels,
+        employmentTypes: store.preferences.employmentTypes,
+        excludedCompanies: store.preferences.excludedCompanies,
+        excludedKeywords: store.preferences.excludedKeywords,
+        requireApprovalBeforeSubmit:
+          store.preferences.requireApprovalBeforeSubmit,
+        requireApprovalForProfileChanges:
+          store.preferences.requireApprovalForProfileChanges,
+        autopilotMode: store.preferences.automationMode,
+        autoApplyMinMatchScore: Math.round(
+          store.preferences.autoApplyMinMatchScore,
+        ),
+        dailyApplicationCap: Math.round(store.preferences.dailyApplicationCap),
+        autoApplyKeywords: store.preferences.autoApplyKeywords,
+        automationPaused: store.automationPaused,
+      };
       await tx
         .insert(careerPreference)
-        .values({
-          userId,
-          targetRoles: store.preferences.targetRoles,
-          locations: store.preferences.locations,
-          workMode: store.preferences.workModes[0] ?? "remote",
-          salaryMin: store.preferences.minSalary,
-          salaryMax: store.preferences.maxSalary ?? undefined,
-          salaryCurrency: store.preferences.currency,
-          seniorityLevels: store.preferences.seniorityLevels,
-          employmentTypes: store.preferences.employmentTypes,
-          excludedCompanies: store.preferences.excludedCompanies,
-          excludedKeywords: store.preferences.excludedKeywords,
-        })
+        .values({ userId, ...preferenceRow })
         .onConflictDoUpdate({
           target: careerPreference.userId,
-          set: {
-            targetRoles: store.preferences.targetRoles,
-            locations: store.preferences.locations,
-            workMode: store.preferences.workModes[0] ?? "remote",
-            salaryMin: store.preferences.minSalary,
-            salaryMax: store.preferences.maxSalary ?? undefined,
-            salaryCurrency: store.preferences.currency,
-            seniorityLevels: store.preferences.seniorityLevels,
-            employmentTypes: store.preferences.employmentTypes,
-            excludedCompanies: store.preferences.excludedCompanies,
-            excludedKeywords: store.preferences.excludedKeywords,
-            updatedAt: new Date(),
-          },
+          set: { ...preferenceRow, updatedAt: new Date() },
         });
 
       // 3. Upsert career claims
@@ -719,7 +724,72 @@ export const syncUserWorkspaceWithPostgres = async (
           });
       }
 
-      // 13. Upsert notification state (single row per user)
+      // 13. Mirror reusable answers (they can be edited and removed). One
+      // multi-row upsert, then delete what the store no longer holds.
+      const answerIds = store.reusableAnswers.map((answer) => answer.id);
+      if (answerIds.length === 0) {
+        await tx
+          .delete(reusableAnswer)
+          .where(eq(reusableAnswer.userId, userId));
+      } else {
+        await tx
+          .insert(reusableAnswer)
+          .values(
+            store.reusableAnswers.map((answer) => ({
+              id: answer.id,
+              userId,
+              questionPattern: answer.questionPattern,
+              category: answer.questionCategory,
+              answer: answer.verifiedAnswer,
+              isApprovedForReuse: answer.isApprovedForReuse,
+            })),
+          )
+          .onConflictDoUpdate({
+            target: reusableAnswer.id,
+            set: {
+              questionPattern: sql`excluded.question_pattern`,
+              category: sql`excluded.category`,
+              answer: sql`excluded.answer`,
+              isApprovedForReuse: sql`excluded.is_approved_for_reuse`,
+              updatedAt: new Date(),
+            },
+            // Collision-safe: never overwrite another account's row.
+            setWhere: eq(reusableAnswer.userId, userId),
+          });
+        await tx
+          .delete(reusableAnswer)
+          .where(
+            and(
+              eq(reusableAnswer.userId, userId),
+              notInArray(reusableAnswer.id, answerIds),
+            ),
+          );
+      }
+
+      // 14. Append application timeline events. Events are only ever added
+      // (newest first in memory), so a sequence counted from the oldest
+      // event never changes, and re-sending an event inserts nothing.
+      const eventRows = store.applications.flatMap((application) =>
+        application.events.map((event, index) => ({
+          id: event.id,
+          applicationId: application.id,
+          userId,
+          fromStatus: event.fromState ?? "",
+          toStatus: event.toState,
+          actor: event.actor,
+          reason: event.reason,
+          sequence: application.events.length - 1 - index,
+          createdAt: new Date(event.createdAt),
+        })),
+      );
+      if (eventRows.length > 0) {
+        await tx
+          .insert(applicationEvent)
+          .values(eventRows)
+          .onConflictDoNothing({ target: applicationEvent.id });
+      }
+
+      // 15. Upsert notification state (single row per user)
       await tx
         .insert(notificationState)
         .values({
@@ -855,6 +925,8 @@ export const hydrateWorkspaceFromPostgres = async (
       dbReferrals,
       dbDevices,
       dbNotificationState,
+      dbReusableAnswers,
+      dbApplicationEvents,
       dbCatalogJobs,
     ] = await Promise.all([
       db.select().from(careerProfile).where(eq(careerProfile.userId, userId)),
@@ -888,6 +960,12 @@ export const hydrateWorkspaceFromPostgres = async (
         .select()
         .from(notificationState)
         .where(eq(notificationState.userId, userId)),
+      db.select().from(reusableAnswer).where(eq(reusableAnswer.userId, userId)),
+      db
+        .select()
+        .from(applicationEvent)
+        .where(eq(applicationEvent.userId, userId))
+        .orderBy(asc(applicationEvent.sequence)),
       // Full public catalog at most once per refresh window per process.
       isJobCatalogFresh() ? null : db.select().from(jobListing),
     ]);
@@ -908,7 +986,14 @@ export const hydrateWorkspaceFromPostgres = async (
     if (dbPref) {
       store.preferences.targetRoles = dbPref.targetRoles;
       store.preferences.locations = dbPref.locations;
-      if (
+      // Every stored mode; rows written before `work_modes` existed fall
+      // back to the single legacy `work_mode` (which never stored "any").
+      const storedModes = dbPref.workModes.filter(
+        (mode) => workModeSchema.safeParse(mode).success,
+      );
+      if (storedModes.length > 0) {
+        store.preferences.workModes = storedModes;
+      } else if (
         dbPref.workMode === "remote" ||
         dbPref.workMode === "hybrid" ||
         dbPref.workMode === "on-site"
@@ -922,6 +1007,15 @@ export const hydrateWorkspaceFromPostgres = async (
       store.preferences.employmentTypes = dbPref.employmentTypes;
       store.preferences.excludedCompanies = dbPref.excludedCompanies;
       store.preferences.excludedKeywords = dbPref.excludedKeywords;
+      store.preferences.requireApprovalBeforeSubmit =
+        dbPref.requireApprovalBeforeSubmit;
+      store.preferences.requireApprovalForProfileChanges =
+        dbPref.requireApprovalForProfileChanges;
+      store.preferences.automationMode = dbPref.autopilotMode;
+      store.preferences.autoApplyMinMatchScore = dbPref.autoApplyMinMatchScore;
+      store.preferences.dailyApplicationCap = dbPref.dailyApplicationCap;
+      store.preferences.autoApplyKeywords = dbPref.autoApplyKeywords;
+      store.automationPaused = dbPref.automationPaused;
     }
 
     if (dbClaims.length > 0) {
@@ -1128,6 +1222,46 @@ export const hydrateWorkspaceFromPostgres = async (
         events: [],
         updatedAt: row.updatedAt.toISOString(),
       });
+    }
+
+    // Timeline events, newest first like the in-memory list (rows arrive
+    // oldest first by sequence). The database copy is authoritative: this
+    // runs at the start of a request, before anything is appended.
+    const eventsByApplication = new Map<
+      string,
+      UserCareerStore["applications"][number]["events"]
+    >();
+    for (const row of dbApplicationEvents) {
+      const events = eventsByApplication.get(row.applicationId) ?? [];
+      events.unshift({
+        id: row.id,
+        applicationId: row.applicationId,
+        fromState: row.fromStatus === "" ? null : row.fromStatus,
+        toState: row.toStatus,
+        actor: row.actor,
+        reason: row.reason ?? "",
+        createdAt: row.createdAt.toISOString(),
+      });
+      eventsByApplication.set(row.applicationId, events);
+    }
+    for (const application of store.applications) {
+      const events = eventsByApplication.get(application.id);
+      if (events) {
+        application.events = events;
+      }
+    }
+
+    // Reusable answers: the database copy replaces any seeded answers.
+    if (dbReusableAnswers.length > 0) {
+      store.reusableAnswers = dbReusableAnswers.map((row) => ({
+        id: row.id,
+        userId,
+        questionCategory: row.category,
+        questionPattern: row.questionPattern,
+        verifiedAnswer: row.answer,
+        isApprovedForReuse: row.isApprovedForReuse,
+        updatedAt: row.updatedAt.toISOString(),
+      }));
     }
 
     for (const row of dbSavedJobs) {

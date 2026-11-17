@@ -1,0 +1,200 @@
+import { randomUUID } from "node:crypto";
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
+
+import {
+  createOrPrepareApplication,
+  transitionApplicationStatus,
+} from "../applications-service";
+import {
+  updateCareerPreferences,
+  upsertReusableAnswer,
+} from "../career-service";
+import { getUserStore, resetStoreForTesting } from "../store";
+import { commitWorkspaceChange, runWithWorkspace } from "../workspace-context";
+
+/**
+ * Fields that used to live only in process memory survive a cold instance
+ * (M1c). Runs only with NEXTJOB_TEST_DATABASE_URL pointing at a disposable,
+ * migrated database; test users are deleted afterwards and rows cascade.
+ */
+const TEST_DATABASE_URL = process.env.NEXTJOB_TEST_DATABASE_URL;
+
+const simulateColdInstance = () => resetStoreForTesting();
+
+/** Reads `read()` as a fresh instance would, after dropping process state. */
+const readCold = async <T>(userId: string, read: () => T) => {
+  simulateColdInstance();
+  return runWithWorkspace(userId, async () => read());
+};
+
+describe.skipIf(!TEST_DATABASE_URL)(
+  "workspace fields survive a cold instance (M1c)",
+  () => {
+    const userIds: string[] = [];
+
+    const createTestUser = async (): Promise<string> => {
+      const { db } = await import("@workspace/db/server");
+      const { user } = await import("@workspace/db/schema");
+      const id = `it-${randomUUID()}`;
+      await db.insert(user).values({
+        id,
+        name: "Round Trip Test",
+        email: `${id}@example.test`,
+        emailVerified: true,
+      });
+      userIds.push(id);
+      return id;
+    };
+
+    beforeAll(() => {
+      process.env.DATABASE_URL = TEST_DATABASE_URL;
+    });
+
+    beforeEach(() => {
+      simulateColdInstance();
+    });
+
+    afterAll(async () => {
+      if (userIds.length > 0) {
+        const { db } = await import("@workspace/db/server");
+        const { user } = await import("@workspace/db/schema");
+        const { inArray } = await import("@workspace/db");
+        await db.delete(user).where(inArray(user.id, userIds));
+      }
+      delete process.env.DATABASE_URL;
+    });
+
+    it("keeps every work mode, the automation limits and the pause flag", async () => {
+      const userId = await createTestUser();
+
+      await runWithWorkspace(userId, () =>
+        commitWorkspaceChange(userId, () => {
+          const current = getUserStore(userId).preferences;
+          updateCareerPreferences(userId, {
+            ...current,
+            workModes: ["remote", "hybrid"],
+            requireApprovalForProfileChanges: false,
+            automationMode: "auto_apply",
+            autoApplyMinMatchScore: 91,
+            dailyApplicationCap: 7,
+            autoApplyKeywords: ["typescript", "platform"],
+          });
+          getUserStore(userId).automationPaused = true;
+        }),
+      );
+
+      const cold = await readCold(userId, () => ({
+        preferences: getUserStore(userId).preferences,
+        automationPaused: getUserStore(userId).automationPaused,
+      }));
+      expect(cold.preferences.workModes).toEqual(["remote", "hybrid"]);
+      expect(cold.preferences.requireApprovalForProfileChanges).toBe(false);
+      expect(cold.preferences.automationMode).toBe("auto_apply");
+      expect(cold.preferences.autoApplyMinMatchScore).toBe(91);
+      expect(cold.preferences.dailyApplicationCap).toBe(7);
+      expect(cold.preferences.autoApplyKeywords).toEqual([
+        "typescript",
+        "platform",
+      ]);
+      expect(cold.automationPaused).toBe(true);
+    });
+
+    it("reads a legacy preference row through its single work_mode", async () => {
+      const userId = await createTestUser();
+      await runWithWorkspace(userId, () =>
+        commitWorkspaceChange(userId, () => {
+          const current = getUserStore(userId).preferences;
+          updateCareerPreferences(userId, {
+            ...current,
+            workModes: ["hybrid"],
+          });
+        }),
+      );
+
+      // Rewind to the shape rows had before work_modes existed.
+      const { db } = await import("@workspace/db/server");
+      const { careerPreference } = await import("@workspace/db/schema");
+      const { eq } = await import("@workspace/db");
+      await db
+        .update(careerPreference)
+        .set({ workModes: [] })
+        .where(eq(careerPreference.userId, userId));
+
+      expect(
+        await readCold(
+          userId,
+          () => getUserStore(userId).preferences.workModes,
+        ),
+      ).toEqual(["hybrid"]);
+    });
+
+    it("keeps reusable answers, including their approval state", async () => {
+      const userId = await createTestUser();
+      const pattern = `Why this company? ${randomUUID()}`;
+
+      await runWithWorkspace(userId, () =>
+        commitWorkspaceChange(userId, () =>
+          upsertReusableAnswer(userId, {
+            questionCategory: "motivation",
+            questionPattern: pattern,
+            verifiedAnswer:
+              "Because the role matches my verified platform work.",
+            isApprovedForReuse: false,
+          }),
+        ),
+      );
+
+      const answers = await readCold(
+        userId,
+        () => getUserStore(userId).reusableAnswers,
+      );
+      const saved = answers.find(
+        (answer) => answer.questionPattern === pattern,
+      );
+      expect(saved).toMatchObject({
+        questionCategory: "motivation",
+        verifiedAnswer: "Because the role matches my verified platform work.",
+        isApprovedForReuse: false,
+      });
+    });
+
+    it("keeps the application timeline in order", async () => {
+      const userId = await createTestUser();
+
+      const { applicationId, events } = await runWithWorkspace(userId, () =>
+        commitWorkspaceChange(userId, () => {
+          const { application } = createOrPrepareApplication(userId, {
+            jobId: "job-remotive-101",
+            language: "en",
+          });
+          const updated = transitionApplicationStatus(userId, {
+            applicationId: application.id,
+            targetUiStatus: "Interview",
+            reason: "Recruiter scheduled a call.",
+          });
+          return {
+            applicationId: application.id,
+            events: updated.events.map((event) => ({
+              id: event.id,
+              toState: event.toState,
+              reason: event.reason,
+            })),
+          };
+        }),
+      );
+      expect(events.length).toBeGreaterThanOrEqual(2);
+
+      const coldEvents = await readCold(userId, () =>
+        getUserStore(userId)
+          .applications.find((app) => app.id === applicationId)
+          ?.events.map((event) => ({
+            id: event.id,
+            toState: event.toState,
+            reason: event.reason,
+          })),
+      );
+      // Same events, same newest-first order.
+      expect(coldEvents).toEqual(events);
+    });
+  },
+);

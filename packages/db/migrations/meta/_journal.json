@@ -134,6 +134,13 @@
       "when": 1794687612362,
       "tag": "0018_silly_james_howlett",
       "breakpoints": true
+    },
+    {
+      "idx": 19,
+      "version": "7",
+      "when": 1794925511744,
+      "tag": "0019_zippy_bug",
+      "breakpoints": true
     }
   ]
 }

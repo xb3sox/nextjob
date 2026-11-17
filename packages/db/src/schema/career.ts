@@ -208,6 +208,35 @@ export const careerPreference = pgTable(
       .$type<string[]>()
       .notNull()
       .default([]),
+    // Every selected work mode. `work_mode` keeps the first one for older
+    // readers; an empty array means "use work_mode" (rows written before
+    // this column existed).
+    workModes: jsonb("work_modes")
+      .$type<("remote" | "hybrid" | "on-site" | "any")[]>()
+      .notNull()
+      .default([]),
+    requireApprovalBeforeSubmit: boolean("require_approval_before_submit")
+      .notNull()
+      .default(true),
+    requireApprovalForProfileChanges: boolean(
+      "require_approval_for_profile_changes",
+    )
+      .notNull()
+      .default(true),
+    autopilotMode: text("autopilot_mode")
+      .$type<"review_first" | "auto_apply">()
+      .notNull()
+      .default("review_first"),
+    autoApplyMinMatchScore: integer("auto_apply_min_match_score")
+      .notNull()
+      .default(85),
+    dailyApplicationCap: integer("daily_application_cap").notNull().default(15),
+    autoApplyKeywords: jsonb("auto_apply_keywords")
+      .$type<string[]>()
+      .notNull()
+      .default([]),
+    /** Extension automation pause; never rewrites the daily cap. */
+    automationPaused: boolean("automation_paused").notNull().default(false),
     version: integer().notNull().default(1),
     updatedAt: timestamp("updated_at")
       .notNull()
@@ -452,9 +481,23 @@ export const applicationEvent = pgTable(
     actor: text().notNull().default("user"),
     reason: text(),
     metadata: jsonb().$type<Record<string, unknown>>(),
+    /** Position in the application's timeline, oldest event first (0). */
+    sequence: integer().notNull().default(0),
+    /**
+     * Stable identity of an externally triggered event (for example an ATS
+     * webhook delivery), so a replay cannot append the same event twice.
+     */
+    idempotencyKey: text("idempotency_key"),
     createdAt: timestamp("created_at").notNull().defaultNow(),
   },
-  (t) => [index("application_event_applicationId_idx").on(t.applicationId)],
+  (t) => [
+    index("application_event_applicationId_idx").on(t.applicationId),
+    index("application_event_userId_idx").on(t.userId),
+    unique("application_event_idempotency_unique").on(
+      t.applicationId,
+      t.idempotencyKey,
+    ),
+  ],
 );
 
 export const submissionReceiptTable = pgTable(
@@ -497,6 +540,10 @@ export const reusableAnswer = pgTable(
       .$type<string[]>()
       .notNull()
       .default([]),
+    /** Only approved answers are offered outside the approval flow. */
+    isApprovedForReuse: boolean("is_approved_for_reuse")
+      .notNull()
+      .default(false),
     updatedAt: timestamp("updated_at")
       .notNull()
       .defaultNow()
