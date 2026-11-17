@@ -2,7 +2,11 @@ import { randomUUID } from "node:crypto";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 
 import { WORKSPACE_CONFLICT_CODE, requireDurableSync } from "../db-persistence";
-import { claimDigestSend, releaseDigestClaim } from "../digest-service";
+import {
+  claimDigestSend,
+  isDigestStillWanted,
+  releaseDigestClaim,
+} from "../digest-service";
 import {
   listJobsWithFitForUser,
   setSavedJob,
@@ -247,6 +251,43 @@ describe.skipIf(!TEST_DATABASE_URL)(
           new Date().toISOString(),
         ),
       ).toBe(false);
+    });
+
+    it("re-checks opt-ins and consent right before dispatch", async () => {
+      const userId = await createTestUser();
+      const { db } = await import("@workspace/db/server");
+      const { notificationState, privacyConsent } =
+        await import("@workspace/db/schema");
+      const { eq } = await import("@workspace/db");
+      await db.insert(notificationState).values({
+        userId,
+        digestEnabled: true,
+        pushEnabled: true,
+      });
+      expect(
+        await claimDigestSend(userId, null, new Date().toISOString()),
+      ).toBe(true);
+      expect(await isDigestStillWanted(userId)).toBe(true);
+
+      // Opt-out after the claim succeeded, before the push goes out.
+      await db
+        .update(notificationState)
+        .set({ pushEnabled: false })
+        .where(eq(notificationState.userId, userId));
+      expect(await isDigestStillWanted(userId)).toBe(false);
+
+      // Consent revoked instead: also blocks the send.
+      await db
+        .update(notificationState)
+        .set({ pushEnabled: true })
+        .where(eq(notificationState.userId, userId));
+      await db.insert(privacyConsent).values({
+        userId,
+        dataProcessingConsent: false,
+        aiAnalysisConsent: false,
+        autoApplyConsent: false,
+      });
+      expect(await isDigestStillWanted(userId)).toBe(false);
     });
   },
 );
