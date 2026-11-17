@@ -96,6 +96,36 @@ describe.skipIf(!TEST_DATABASE_URL)(
       delete process.env.DATABASE_URL;
     });
 
+    it("still finds the owner of a legacy row written before the match keys", async () => {
+      const userId = await createTestUser();
+      const company = "مؤسسة النجم الرقمية";
+      const title = "محلل بيانات";
+      const jobId = await createTestJob(company, title);
+
+      await runWithWorkspace(userId, async () => {
+        createOrPrepareApplication(userId, { jobId, language: "ar" });
+        await requireDurableSync(userId);
+      });
+
+      // Rewind the row to the pre-key shape, as deployed data has it.
+      const { db } = await import("@workspace/db/server");
+      const { jobApplication } = await import("@workspace/db/schema");
+      const { eq, sql } = await import("@workspace/db");
+      await db
+        .update(jobApplication)
+        .set({
+          sourceSnapshot: sql`${jobApplication.sourceSnapshot} - 'companyKey' - 'roleTitleKey'`,
+        })
+        .where(eq(jobApplication.userId, userId));
+
+      expect(
+        await findWebhookCandidateOwnersInPostgres({
+          companies: [company],
+          titles: [title],
+        }),
+      ).toEqual([userId]);
+    });
+
     it("attributes and persists a webhook for an Arabic company and title", async () => {
       resetWebhookDedupForTesting();
       const userId = await createTestUser();

@@ -1,4 +1,4 @@
-import { and, eq, inArray, notInArray, sql } from "@workspace/db";
+import { and, desc, eq, inArray, notInArray, sql } from "@workspace/db";
 import {
   careerClaim,
   careerPreference,
@@ -1237,23 +1237,15 @@ export const requireDurableSync = async (userId: string): Promise<void> => {
 export const MAX_WEBHOOK_CANDIDATE_OWNERS = 5;
 
 /**
- * Approximate SQL `normalizeToken`, used only for application rows written
- * before the sync stored `companyKey`/`roleTitleKey`. `lower()` and
- * `[:alnum:]` follow the database locale: under a C locale non-ASCII letters
- * are not lower-cased and are dropped, so such legacy rows can miss a match
- * (the webhook is then acknowledged without an update). Rows written now
- * carry exact JavaScript-normalized keys and do not depend on the locale.
+ * Most application rows written before the sync stored match keys that one
+ * webhook lookup scans in JavaScript. These rows gain keys the next time
+ * their workspace syncs; a scan that hits the cap is logged.
  */
-const normalizedSql = (value: SQL): SQL =>
-  sql`btrim(regexp_replace(lower(${value}), '[^[:alnum:]+#.[:space:]-]', '', 'g'))`;
-
-/** The stored match key, or the approximate normalization for legacy rows. */
-const matchKeySql = (key: "companyKey" | "roleTitleKey", raw: SQL): SQL =>
-  sql`coalesce(${jobApplication.sourceSnapshot}->>${key}, ${normalizedSql(raw)})`;
+export const MAX_LEGACY_WEBHOOK_SCAN = 1000;
 
 /**
- * Same rule as `hintMatchesApplicationField`: either string contains the
- * other, and an empty field never matches.
+ * Same rule as `hintMatchesApplicationField`, on already normalized values:
+ * either string contains the other, and an empty field never matches.
  */
 const matchesAnyHintSql = (field: SQL, hints: string[]): SQL =>
   sql`(length(${field}) > 0 and (${sql.join(
@@ -1263,6 +1255,14 @@ const matchesAnyHintSql = (field: SQL, hints: string[]): SQL =>
     ),
     sql` or `,
   )}))`;
+
+const matchesAnyHint = (rawField: string, hints: string[]): boolean => {
+  const field = normalizeToken(rawField);
+  return (
+    field.length > 0 &&
+    hints.some((hint) => field.includes(hint) || hint.includes(field))
+  );
+};
 
 /**
  * Owners whose applications could be the target of an inbound ATS webhook,
@@ -1296,30 +1296,54 @@ export const findWebhookCandidateOwnersInPostgres = async (input: {
     return [];
   }
 
-  // Company and title as the in-memory application carries them: the
-  // submission snapshot when present, otherwise the job listing. Hints are
-  // normalized with the same `normalizeToken` as the stored keys, so
-  // `position()` (an exact substring test) matches what the in-memory
-  // matcher would.
-  const company = matchKeySql(
-    "companyKey",
-    sql`coalesce(${jobApplication.sourceSnapshot}->>'company', ${jobListing.companyName})`,
-  );
-  const title = matchKeySql(
-    "roleTitleKey",
-    sql`coalesce(${jobApplication.sourceSnapshot}->>'roleTitle', ${jobListing.title})`,
-  );
-
-  const rows = await db
+  // Rows with stored keys: the keys and the hints went through the same
+  // `normalizeToken`, so `position()` (an exact substring test) matches what
+  // the in-memory matcher would, whatever the database locale.
+  const keyed = await db
     .selectDistinct({ userId: jobApplication.userId })
     .from(jobApplication)
-    .innerJoin(jobListing, eq(jobListing.id, jobApplication.jobId))
     .where(
       and(
-        matchesAnyHintSql(company, companies),
-        matchesAnyHintSql(title, titles),
+        matchesAnyHintSql(
+          sql`${jobApplication.sourceSnapshot}->>'companyKey'`,
+          companies,
+        ),
+        matchesAnyHintSql(
+          sql`${jobApplication.sourceSnapshot}->>'roleTitleKey'`,
+          titles,
+        ),
       ),
     )
     .limit(MAX_WEBHOOK_CANDIDATE_OWNERS + 1);
-  return rows.map((row) => row.userId);
+
+  // Rows written before the keys existed: compared in JavaScript, because
+  // SQL lower-casing and character classes depend on the database locale.
+  const legacy = await db
+    .select({
+      userId: jobApplication.userId,
+      company: sql<string>`coalesce(${jobApplication.sourceSnapshot}->>'company', ${jobListing.companyName})`,
+      title: sql<string>`coalesce(${jobApplication.sourceSnapshot}->>'roleTitle', ${jobListing.title})`,
+    })
+    .from(jobApplication)
+    .innerJoin(jobListing, eq(jobListing.id, jobApplication.jobId))
+    .where(sql`${jobApplication.sourceSnapshot}->>'companyKey' is null`)
+    .orderBy(desc(jobApplication.updatedAt))
+    .limit(MAX_LEGACY_WEBHOOK_SCAN);
+  if (legacy.length === MAX_LEGACY_WEBHOOK_SCAN) {
+    logger.warn(
+      "Webhook lookup reached the legacy row scan cap; older unkeyed applications were not considered",
+      { scanned: legacy.length },
+    );
+  }
+
+  const owners = new Set(keyed.map((row) => row.userId));
+  for (const row of legacy) {
+    if (
+      matchesAnyHint(row.company, companies) &&
+      matchesAnyHint(row.title, titles)
+    ) {
+      owners.add(row.userId);
+    }
+  }
+  return [...owners].slice(0, MAX_WEBHOOK_CANDIDATE_OWNERS + 1);
 };
