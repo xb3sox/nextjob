@@ -744,14 +744,36 @@ const createDefaultNotificationState = (userId: string): NotificationState => ({
   lastDigestSentAt: null,
 });
 
+/** Environments that may start with sample data. Anything else gets none. */
+const SEED_DATA_ENVIRONMENTS: ReadonlySet<string> = new Set([
+  "development",
+  "test",
+]);
+
 export const isSeedDataEnabled = (): boolean => {
   // P0 security fix: the seed store contains fabricated "verified" career
-  // claims (fictional employers, education, certifications). Tailoring uses
-  // verified claims directly and db persistence syncs them to Postgres, so
-  // seeding must never run in production — real users start with an empty
-  // profile until they import or verify their own facts. Dev/test keep the
-  // seeds (vitest sets NODE_ENV=test).
-  return process.env.NODE_ENV !== "production";
+  // claims (fictional employers, education, certifications) and sample job
+  // listings. Tailoring uses verified claims directly and db persistence
+  // syncs them to Postgres, so seeding must never run in production — real
+  // users start with an empty profile until they import or verify their own
+  // facts. Fails closed: only an explicit development or test NODE_ENV
+  // (`next dev` and vitest set these) enables it, so a deploy that forgot to
+  // set NODE_ENV gets no sample data.
+  return SEED_DATA_ENVIRONMENTS.has(process.env.NODE_ENV ?? "");
+};
+
+/**
+ * Ids of the sample claims and evidence a seeded store creates for
+ * `userId`. Hydration skips them outside dev and test, so sample claims an
+ * earlier build stored are never served as the user's verified facts. The
+ * rows stay in PostgreSQL (claims are never mirror-deleted).
+ */
+export const seedCareerRecordIdsFor = (userId: string): ReadonlySet<string> => {
+  const seeded = createSeedStoreForUser(userId);
+  return new Set([
+    ...seeded.claims.map((claim) => claim.id),
+    ...seeded.evidence.map((evidence) => evidence.id),
+  ]);
 };
 
 /**

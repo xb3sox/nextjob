@@ -22,6 +22,18 @@ describe("sample data in production", () => {
     expect(createFreshUserStore("dev-user").claims.length).toBeGreaterThan(0);
   });
 
+  it.each(["production", undefined, "staging"])(
+    "starts with no sample data when NODE_ENV is %s",
+    (nodeEnv) => {
+      vi.stubEnv("NODE_ENV", nodeEnv);
+      resetStoreForTesting();
+
+      expect(getGlobalJobCatalog()).toEqual([]);
+      expect(listUnpersistedJobListings()).toEqual([]);
+      expect(createFreshUserStore("prod-user").claims).toEqual([]);
+    },
+  );
+
   it("starts with no sample listings or claims, so a sync writes none", () => {
     vi.stubEnv("NODE_ENV", "production");
     resetStoreForTesting();

@@ -50,6 +50,7 @@ import {
   mergePersistedJobListings,
   normalizeToken,
   SEED_JOB_IDS,
+  seedCareerRecordIdsFor,
 } from "./store";
 
 import type {
@@ -1069,8 +1070,19 @@ export const hydrateWorkspaceFromPostgres = async (
 
     const existingClaimIds = new Set(store.claims.map((c) => c.id));
     let hydratedClaims = 0;
+    // Sample claims an earlier build stored, or any claim citing the sample
+    // evidence, are not this user's facts: never served outside dev/test.
+    const seedRecordIds = isSeedDataEnabled()
+      ? new Set<string>()
+      : seedCareerRecordIdsFor(userId);
 
     for (const row of dbClaims) {
+      if (
+        seedRecordIds.has(row.id) ||
+        (row.evidenceId !== null && seedRecordIds.has(row.evidenceId))
+      ) {
+        continue;
+      }
       if (!existingClaimIds.has(row.id)) {
         const contentObj = row.content ?? {};
         store.claims.push({

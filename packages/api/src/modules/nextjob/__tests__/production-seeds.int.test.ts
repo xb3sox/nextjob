@@ -13,8 +13,10 @@ import {
 import { listJobsWithFitForUser, setSavedJob } from "../jobs-service";
 import {
   getGlobalJobCatalog,
+  getUserStore,
   resetStoreForTesting,
   SEED_JOB_IDS,
+  seedCareerRecordIdsFor,
 } from "../store";
 import { commitWorkspaceChange, runWithWorkspace } from "../workspace-context";
 
@@ -98,6 +100,39 @@ describe.skipIf(!TEST_DATABASE_URL)(
         ),
       );
       expect(saved).toContain(SEED_JOB);
+    });
+
+    it("never serves stored sample claims as the user's facts in production", async () => {
+      // A pre-fix build stored this user's sample claims.
+      const userId = await createTestUser();
+      await runWithWorkspace(userId, () =>
+        commitWorkspaceChange(userId, () => getUserStore(userId).claims.length),
+      );
+      const { db } = await import("@workspace/db/server");
+      const { careerClaim } = await import("@workspace/db/schema");
+      const { eq } = await import("@workspace/db");
+      const stored = await db
+        .select({ id: careerClaim.id })
+        .from(careerClaim)
+        .where(eq(careerClaim.userId, userId));
+      const seedIds = seedCareerRecordIdsFor(userId);
+      expect(stored.some((row) => seedIds.has(row.id))).toBe(true);
+      // And one real claim of their own.
+      await db.insert(careerClaim).values({
+        id: `claim-real-${randomUUID()}`,
+        userId,
+        type: "skill",
+        title: "TypeScript",
+        verificationStatus: "verified",
+      });
+
+      vi.stubEnv("NODE_ENV", "production");
+      simulateColdInstance();
+      const claims = await runWithWorkspace(userId, async () =>
+        getUserStore(userId).claims.map((claim) => claim.id),
+      );
+      expect(claims.filter((id) => seedIds.has(id))).toEqual([]);
+      expect(claims.some((id) => id.startsWith("claim-real-"))).toBe(true);
     });
   },
 );
