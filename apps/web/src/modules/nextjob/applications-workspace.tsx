@@ -36,6 +36,7 @@ import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuGroup,
+  DropdownMenuCheckboxItem,
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@workspace/ui-web/dropdown-menu";
@@ -259,6 +260,7 @@ export const ApplicationsWorkspace = ({
   const [confirmApp, setConfirmApp] = useState<ApplicationItem | null>(null);
   const [isVerifyingReceipt, setIsVerifyingReceipt] = useState(false);
   const [isExporting, setIsExporting] = useState(false);
+  const [includeAiDisclosure, setIncludeAiDisclosure] = useState(true);
   const [receiptVerification, setReceiptVerification] =
     useState<ReceiptVerificationResult | null>(null);
 
@@ -339,7 +341,7 @@ export const ApplicationsWorkspace = ({
       const res = await fetch("/api/nextjob/tailoring/export", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ documentId, format }),
+        body: JSON.stringify({ documentId, format, includeAiDisclosure }),
       });
       if (!res.ok) {
         setErrorBanner(t("nextjob.applications.workspace.exportFailed"));
@@ -359,7 +361,7 @@ export const ApplicationsWorkspace = ({
       link.click();
       link.remove();
       URL.revokeObjectURL(url);
-      track("document_exported", { format });
+      track("document_exported", { format, includeAiDisclosure });
     } catch {
       setErrorBanner(t("nextjob.applications.workspace.exportFailed"));
     } finally {
@@ -1051,6 +1053,18 @@ export const ApplicationsWorkspace = ({
                       </DropdownMenuTrigger>
                       <DropdownMenuContent align="end">
                         <DropdownMenuGroup>
+                          <DropdownMenuCheckboxItem
+                            checked={includeAiDisclosure}
+                            onCheckedChange={(checked) =>
+                              setIncludeAiDisclosure(checked)
+                            }
+                          >
+                            <span>
+                              {t(
+                                "nextjob.applications.workspace.aiDisclosureToggle",
+                              )}
+                            </span>
+                          </DropdownMenuCheckboxItem>
                           <DropdownMenuItem
                             onClick={() =>
                               void handleExportDocument(selectedDoc.id, "docx")

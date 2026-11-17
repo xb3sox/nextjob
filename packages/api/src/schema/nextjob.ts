@@ -351,6 +351,8 @@ export const tailoredDocumentItemSchema = z.object({
   status: z.enum(["draft", "pending_review", "approved", "exported"]),
   approvedAt: z.string().nullable(),
   updatedAt: z.string(),
+  /** Statement phrasing was refined by an LLM (claims kept verbatim-cited). */
+  aiRefined: z.boolean().optional(),
 });
 
 export const generateTailoredDocumentPayloadSchema = z.object({

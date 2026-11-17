@@ -415,11 +415,19 @@ export const nextjobRouter = new Hono()
       z.object({
         documentId: z.string().min(1),
         format: z.enum(["docx", "pdf_html", "json"]),
+        includeAiDisclosure: z.boolean().optional().default(false),
       }),
     ),
     (c) => {
-      const { documentId, format } = c.req.valid("json");
-      return c.json(exportTailoredDocument(c.var.user.id, documentId, format));
+      const { documentId, format, includeAiDisclosure } = c.req.valid("json");
+      return c.json(
+        exportTailoredDocument(
+          c.var.user.id,
+          documentId,
+          format,
+          includeAiDisclosure,
+        ),
+      );
     },
   )
   .get(

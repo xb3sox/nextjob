@@ -298,7 +298,8 @@
           "approvalReady": "Aprobación y listas",
           "submittedConfirmed": "Enviadas y confirmadas",
           "interviewOutcome": "Entrevista y resultado"
-        }
+        },
+        "aiDisclosureToggle": "Incluir declaración de uso de IA"
       },
       "charts": {
         "pipelineTitle": "Flujo",

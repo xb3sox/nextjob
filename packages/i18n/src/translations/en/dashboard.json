@@ -298,7 +298,8 @@
           "approvalReady": "Needs Approval & Ready",
           "submittedConfirmed": "Submitted & Confirmed",
           "interviewOutcome": "Interview & Outcome"
-        }
+        },
+        "aiDisclosureToggle": "Include AI-use disclosure"
       },
       "charts": {
         "pipelineTitle": "Pipeline",

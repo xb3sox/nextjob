@@ -518,10 +518,17 @@ const escapeXml = (str: string) =>
  * Exports a tailored document into DOCX (WordprocessingML XML), Print-ready PDF/HTML (with RTL support),
  * or JSON Resume format (Section 9 P0-07 & Section 21).
  */
+const AI_DISCLOSURE_TEXT: Record<"en" | "ar" | "es", string> = {
+  en: "AI-use disclosure: This document was drafted with AI assistance based on the candidate's own verified claims. Every statement was reviewed and explicitly approved by the candidate before submission.",
+  ar: "إفصاح عن استخدام الذكاء الاصطناعي: صِيغ هذا المستند بمساعدة الذكاء الاصطناعي استناداً إلى سجلات موثَّقة من مقدِّم الطلب نفسه، وقد راجع كل بند وافق عليه صراحةً قبل الإرسال.",
+  es: "Declaración de uso de IA: Este documento se redactó con asistencia de IA a partir de las afirmaciones verificadas del propio candidato. Cada afirmación fue revisada y aprobada explícitamente por el candidato antes del envío.",
+};
+
 export const exportTailoredDocument = (
   userId: string,
   documentId: string,
   format: "docx" | "pdf_html" | "json",
+  includeAiDisclosure = false,
 ): {
   documentId: string;
   format: "docx" | "pdf_html" | "json";
@@ -545,6 +552,12 @@ export const exportTailoredDocument = (
   const activeStatements = doc.statements.filter(
     (s) => s.status !== "rejected",
   );
+  // §3 P2-10: only claim disclosure when the document actually was
+  // AI-refined; the toggle alone never fabricates provenance.
+  const aiDisclosureText =
+    includeAiDisclosure && doc.aiRefined
+      ? AI_DISCLOSURE_TEXT[doc.language]
+      : null;
   const direction = doc.language === "ar" ? "rtl" : "ltr";
   const docSuffix =
     doc.documentType === "cover_letter" ? "Cover_Letter" : "Resume";
@@ -579,6 +592,7 @@ export const exportTailoredDocument = (
             .map((s) => s.proposedText),
         },
         coverLetter: doc.coverLetter,
+        ...(aiDisclosureText ? { aiDisclosure: aiDisclosureText } : {}),
       },
       null,
       2,
@@ -613,6 +627,7 @@ export const exportTailoredDocument = (
             ...(doc.coverLetter
               ? [escapeXml(`Cover Letter:\n${doc.coverLetter}`)]
               : []),
+            ...(aiDisclosureText ? [escapeXml(aiDisclosureText)] : []),
           ]
     )
       .map(
@@ -716,6 +731,11 @@ export const exportTailoredDocument = (
   ${renderSection(doc.language === "ar" ? "المشاريع" : doc.language === "es" ? "Proyectos destacados" : "Key Projects", "projects")}
   ${renderSection(doc.language === "ar" ? "التعليم" : doc.language === "es" ? "Educación" : "Education", "education")}
   ${coverLetterSection}`
+  }
+  ${
+    aiDisclosureText
+      ? `<section style="margin-top: 24px; padding-top: 12px; border-top: 1px solid #cbd5e1;"><p style="color: #475569; font-size: 9pt; line-height: 1.5;">${escapeXml(aiDisclosureText)}</p></section>`
+      : ""
   }
 </body>
 </html>`;

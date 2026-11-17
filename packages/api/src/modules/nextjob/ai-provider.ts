@@ -5,7 +5,7 @@ import * as z from "zod";
 import { importCareerDocument } from "./career-service";
 import { inspectJobPostingForInjection } from "./posting-guard";
 import { getCandidateConsent } from "./privacy-service";
-import { getGlobalJobCatalog } from "./store";
+import { getGlobalJobCatalog, getUserStore } from "./store";
 import { generateTailoredDocumentForJob } from "./tailoring-service";
 
 import type { importCareerPayloadSchema } from "../../schema/nextjob";
@@ -345,6 +345,7 @@ ${JSON.stringify(
             stmt.proposedText = candidate.proposedText;
           }
         }
+        persistAiRefinedFlag(userId, baseDoc.id, true);
         return {
           ...baseDoc,
           aiRefined: true,
@@ -359,6 +360,22 @@ ${JSON.stringify(
     ...baseDoc,
     aiRefined: false,
   };
+};
+
+/**
+ * Persists the AI-refinement provenance onto the stored document so the
+ * export-time disclosure (§3 P2-10) reflects what actually happened.
+ */
+const persistAiRefinedFlag = (
+  userId: string,
+  documentId: string,
+  refined: boolean,
+): void => {
+  const store = getUserStore(userId);
+  const storedDoc = store.tailoredDocuments.find((d) => d.id === documentId);
+  if (storedDoc) {
+    storedDoc.aiRefined = refined;
+  }
 };
 
 // ---------------------------------------------------------------------------

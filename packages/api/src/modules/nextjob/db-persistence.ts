@@ -309,6 +309,7 @@ export const syncUserWorkspaceWithPostgres = async (
           coverLetter: doc.coverLetter,
           status: doc.status,
           approvedAt: doc.approvedAt,
+          aiRefined: doc.aiRefined ?? false,
         };
         const sectionsPayload: Array<Record<string, unknown>> =
           doc.statements.map((s) => ({ ...s }));
@@ -902,6 +903,7 @@ export const hydrateWorkspaceFromPostgres = async (
             ? traceMeta.approvedAt
             : null,
         updatedAt: row.createdAt.toISOString(),
+        aiRefined: traceMeta.aiRefined === true,
       });
     }
 

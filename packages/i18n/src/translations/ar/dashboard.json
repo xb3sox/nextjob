@@ -298,7 +298,8 @@
           "approvalReady": "الاعتماد والجاهزية",
           "submittedConfirmed": "المقدمة والمؤكدة",
           "interviewOutcome": "المقابلات والنتائج"
-        }
+        },
+        "aiDisclosureToggle": "تضمين إفصاح استخدام الذكاء الاصطناعي"
       },
       "charts": {
         "pipelineTitle": "المسار",
