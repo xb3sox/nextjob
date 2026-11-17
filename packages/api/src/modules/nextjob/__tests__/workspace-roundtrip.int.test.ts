@@ -1,9 +1,21 @@
 import { randomUUID } from "node:crypto";
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import {
+  afterAll,
+  afterEach,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+} from "vitest";
 
 import {
+  approveApplicationForSubmission,
   createOrPrepareApplication,
+  recordApplicationSubmission,
   transitionApplicationStatus,
+  verifySubmissionReceipt,
 } from "../applications-service";
 import {
   updateCareerPreferences,
@@ -52,6 +64,10 @@ describe.skipIf(!TEST_DATABASE_URL)(
 
     beforeEach(() => {
       simulateColdInstance();
+    });
+
+    afterEach(() => {
+      vi.unstubAllEnvs();
     });
 
     afterAll(async () => {
@@ -195,6 +211,42 @@ describe.skipIf(!TEST_DATABASE_URL)(
       );
       // Same events, same newest-first order.
       expect(coldEvents).toEqual(events);
+    });
+
+    it("keeps a keyed receipt verifiable across a cold instance", async () => {
+      vi.stubEnv("RECEIPT_HMAC_SECRET", "r".repeat(40));
+      const userId = await createTestUser();
+      const applicationId = await runWithWorkspace(userId, async () => {
+        const { application } = createOrPrepareApplication(userId, {
+          jobId: "job-remotive-101",
+          language: "en",
+        });
+        approveApplicationForSubmission(userId, {
+          applicationId: application.id,
+        });
+        await commitWorkspaceChange(userId, () =>
+          recordApplicationSubmission(userId, {
+            applicationId: application.id,
+            hasConfirmationSignal: true,
+            confirmationCode: "CONF-RT-1",
+          }),
+        );
+        return application.id;
+      });
+
+      const receipt = await readCold(
+        userId,
+        () =>
+          getUserStore(userId).applications.find(
+            (app) => app.id === applicationId,
+          )?.receipt,
+      );
+      expect(receipt?.hashAlgorithm).toBe("hmac-sha256");
+      expect(receipt?.keyId).toMatch(/^[0-9a-f]{16}$/);
+      expect(receipt && verifySubmissionReceipt(receipt)).toEqual({
+        verified: true,
+        integrity: "keyed",
+      });
     });
 
     it("orders legacy events that share a sequence by time", async () => {

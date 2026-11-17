@@ -52,7 +52,7 @@ import {
   listApplicationsForUser,
   recordApplicationSubmission,
   transitionApplicationStatus,
-  verifySubmissionReceiptIntegrity,
+  verifySubmissionReceipt,
 } from "./applications-service";
 import { runAutopilotTick } from "./autopilot-service";
 import {
@@ -588,9 +588,10 @@ export const nextjobRouter = new Hono()
       if (!app || !app.receipt) {
         return c.json({ verified: false, reason: "No receipt found." });
       }
-      const isAuthentic = verifySubmissionReceiptIntegrity(app.receipt);
+      const { verified, integrity } = verifySubmissionReceipt(app.receipt);
       return c.json({
-        verified: isAuthentic,
+        verified,
+        integrity,
         receiptHash: app.receipt.receiptHash,
         payloadHash: app.receipt.payloadHash,
         verificationStatus: app.receipt.verificationStatus,

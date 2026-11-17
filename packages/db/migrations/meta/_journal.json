@@ -162,6 +162,13 @@
       "when": 1794946809150,
       "tag": "0022_safe_thanos",
       "breakpoints": true
+    },
+    {
+      "idx": 23,
+      "version": "7",
+      "when": 1794947111093,
+      "tag": "0023_bizarre_husk",
+      "breakpoints": true
     }
   ]
 }

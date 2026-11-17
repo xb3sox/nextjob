@@ -1,4 +1,7 @@
+import { createHmac, timingSafeEqual } from "node:crypto";
+
 import { HttpStatusCode } from "@workspace/shared/constants";
+import { logger } from "@workspace/shared/logger";
 import { HttpException } from "@workspace/shared/utils";
 
 import { listJobsWithFitForUser } from "./jobs-service";
@@ -43,7 +46,7 @@ const UI_STATUS_TO_INTERNAL: Record<
   Failed: "FAILED",
 };
 
-const computeReceiptHash = (params: {
+interface ReceiptFields {
   applicationId: string;
   userId: string;
   jobId: string;
@@ -52,27 +55,127 @@ const computeReceiptHash = (params: {
   confirmationCode: string | null;
   payloadHash: string;
   submittedAt: string;
-}): string => {
-  return computeSha256(
-    `${params.applicationId}|${params.userId}|${params.jobId}|${params.tailoredDocumentId ?? ""}|${params.verificationStatus}|${params.confirmationCode ?? ""}|${params.payloadHash}|${params.submittedAt}`,
-  );
+}
+
+/** The exact text a receipt hash or signature covers. */
+const receiptContent = (fields: ReceiptFields): string =>
+  `${fields.applicationId}|${fields.userId}|${fields.jobId}|${fields.tailoredDocumentId ?? ""}|${fields.verificationStatus}|${fields.confirmationCode ?? ""}|${fields.payloadHash}|${fields.submittedAt}`;
+
+/** Short public id of a signing secret, stored with each receipt. */
+const receiptKeyId = (secret: string): string =>
+  computeSha256(`nextjob-receipt-key\n${secret}`).slice(0, 16);
+
+interface ReceiptSigningKeys {
+  active: { id: string; secret: string } | null;
+  /** Every key that may verify, the active one included, by id. */
+  verifying: ReadonlyMap<string, string>;
+}
+
+/**
+ * Keys from the environment: `RECEIPT_HMAC_SECRET` signs; retired secrets in
+ * `RECEIPT_HMAC_PREVIOUS_SECRETS` (comma-separated) still verify, so a key
+ * can rotate without invalidating the receipts it signed.
+ */
+const readReceiptSigningKeys = (): ReceiptSigningKeys => {
+  const activeSecret = process.env.RECEIPT_HMAC_SECRET?.trim() ?? "";
+  const previous = (process.env.RECEIPT_HMAC_PREVIOUS_SECRETS ?? "")
+    .split(",")
+    .map((secret) => secret.trim())
+    .filter((secret) => secret.length > 0);
+  const verifying = new Map<string, string>();
+  for (const secret of [activeSecret, ...previous]) {
+    if (secret.length > 0) {
+      verifying.set(receiptKeyId(secret), secret);
+    }
+  }
+  return {
+    active:
+      activeSecret.length > 0
+        ? { id: receiptKeyId(activeSecret), secret: activeSecret }
+        : null,
+    verifying,
+  };
+};
+
+const hmacSha256 = (secret: string, content: string): string =>
+  createHmac("sha256", secret).update(content).digest("hex");
+
+const sameHex = (a: string, b: string): boolean => {
+  const left = Buffer.from(a, "hex");
+  const right = Buffer.from(b, "hex");
+  return left.length === right.length && timingSafeEqual(left, right);
+};
+
+let warnedUnkeyedReceipts = false;
+
+/**
+ * Signs a new receipt with the active key. Without one it falls back to the
+ * legacy unkeyed hash, labelled as such, so a missing secret degrades the
+ * receipt's strength (to what it was before keys existed) rather than
+ * blocking submissions; production logs it as an error.
+ */
+const signReceipt = (
+  fields: ReceiptFields,
+): Pick<SubmissionReceiptItem, "receiptHash" | "hashAlgorithm" | "keyId"> => {
+  const { active } = readReceiptSigningKeys();
+  const content = receiptContent(fields);
+  if (active) {
+    return {
+      receiptHash: hmacSha256(active.secret, content),
+      hashAlgorithm: "hmac-sha256",
+      keyId: active.id,
+    };
+  }
+  if (process.env.NODE_ENV === "production" && !warnedUnkeyedReceipts) {
+    warnedUnkeyedReceipts = true;
+    logger.error(
+      "RECEIPT_HMAC_SECRET is not set: issuing unkeyed (legacy) submission receipts",
+    );
+  }
+  return {
+    receiptHash: computeSha256(content),
+    hashAlgorithm: "sha256",
+    keyId: null,
+  };
+};
+
+/**
+ * - `keyed`: a valid signature by a known key.
+ * - `legacy_unkeyed`: a valid unkeyed hash. It shows the receipt was not
+ *   altered by accident, but anyone able to write the database could have
+ *   made it.
+ * - `tampered`: the content does not match.
+ * - `unknown_key`: signed by a key this deployment no longer has.
+ */
+export type ReceiptIntegrity =
+  | "keyed"
+  | "legacy_unkeyed"
+  | "tampered"
+  | "unknown_key";
+
+export const verifySubmissionReceipt = (
+  receipt: SubmissionReceiptItem,
+): { verified: boolean; integrity: ReceiptIntegrity } => {
+  const content = receiptContent(receipt);
+  if (receipt.hashAlgorithm === "hmac-sha256") {
+    const secret = receipt.keyId
+      ? readReceiptSigningKeys().verifying.get(receipt.keyId)
+      : undefined;
+    if (!secret) {
+      return { verified: false, integrity: "unknown_key" };
+    }
+    return sameHex(hmacSha256(secret, content), receipt.receiptHash)
+      ? { verified: true, integrity: "keyed" }
+      : { verified: false, integrity: "tampered" };
+  }
+  return sameHex(computeSha256(content), receipt.receiptHash)
+    ? { verified: true, integrity: "legacy_unkeyed" }
+    : { verified: false, integrity: "tampered" };
 };
 
 export const verifySubmissionReceiptIntegrity = (
   receipt: SubmissionReceiptItem,
-): boolean => {
-  const expected = computeReceiptHash({
-    applicationId: receipt.applicationId,
-    userId: receipt.userId,
-    jobId: receipt.jobId,
-    tailoredDocumentId: receipt.tailoredDocumentId,
-    verificationStatus: receipt.verificationStatus,
-    confirmationCode: receipt.confirmationCode,
-    payloadHash: receipt.payloadHash,
-    submittedAt: receipt.submittedAt,
-  });
-  return expected === receipt.receiptHash;
-};
+): boolean => verifySubmissionReceipt(receipt).verified;
 
 export const listApplicationsForUser = (userId: string): ApplicationItem[] => {
   const store = getUserStore(userId);
@@ -307,7 +410,7 @@ export const recordApplicationSubmission = (
     ? "SUBMITTED_VERIFIED"
     : "SUBMITTED_UNVERIFIED";
 
-  const receiptHash = computeReceiptHash({
+  const signature = signReceipt({
     applicationId: app.id,
     userId,
     jobId: app.jobId,
@@ -329,7 +432,7 @@ export const recordApplicationSubmission = (
     confirmationText: payload.confirmationText ?? null,
     submittedUrl: payload.submittedUrl ?? app.sourceUrl,
     payloadHash: app.approvedPayloadHash,
-    receiptHash,
+    ...signature,
     submittedAt: now,
   });
 
@@ -348,7 +451,7 @@ export const recordApplicationSubmission = (
       fromState: previousState,
       toState: "SUBMITTED_VERIFIED",
       actor: userId,
-      reason: `Confirmed submission with cryptographic receipt ${receipt.id} (SHA-256: ${receipt.receiptHash.slice(0, 16)}).`,
+      reason: `Confirmed submission with cryptographic receipt ${receipt.id} (${receipt.hashAlgorithm === "hmac-sha256" ? "HMAC-SHA256" : "SHA-256"}: ${receipt.receiptHash.slice(0, 16)}).`,
       createdAt: now,
     });
   } else {

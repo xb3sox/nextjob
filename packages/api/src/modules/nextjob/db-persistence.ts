@@ -505,6 +505,8 @@ export const syncUserWorkspaceWithPostgres = async (
                   ? "verified"
                   : "unverified",
               contentHash: app.receipt.receiptHash,
+              hashAlgorithm: app.receipt.hashAlgorithm,
+              keyId: app.receipt.keyId,
               submittedAt: new Date(app.receipt.submittedAt),
             })
             .onConflictDoNothing();
@@ -1374,6 +1376,11 @@ export const hydrateWorkspaceFromPostgres = async (
               submittedUrl: job?.sourceUrl ?? null,
               payloadHash: dbReceipt.fieldHashes.payloadHash ?? "",
               receiptHash: dbReceipt.contentHash,
+              hashAlgorithm:
+                dbReceipt.hashAlgorithm === "hmac-sha256"
+                  ? "hmac-sha256"
+                  : "sha256",
+              keyId: dbReceipt.keyId ?? null,
               submittedAt: dbReceipt.submittedAt.toISOString(),
             }
           : null,

@@ -546,6 +546,13 @@ export const submissionReceiptTable = pgTable(
       .$type<"unverified" | "verified">()
       .notNull(),
     contentHash: text("content_hash").notNull(),
+    // How content_hash was made: "sha256" (legacy, unkeyed) or
+    // "hmac-sha256" with the signing key named by key_id.
+    hashAlgorithm: text("hash_algorithm")
+      .$type<"sha256" | "hmac-sha256">()
+      .notNull()
+      .default("sha256"),
+    keyId: text("key_id"),
     submittedAt: timestamp("submitted_at").notNull().defaultNow(),
   },
   (t) => [

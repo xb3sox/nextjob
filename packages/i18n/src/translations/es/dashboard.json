@@ -314,7 +314,9 @@
           "submittedConfirmed": "Enviadas y confirmadas",
           "interviewOutcome": "Entrevista y resultado"
         },
-        "aiDisclosureToggle": "Incluir declaración de uso de IA"
+        "aiDisclosureToggle": "Incluir declaración de uso de IA",
+        "receiptLegacy": "Recibo antiguo: se comprobó sin clave de firma, así que prueba que el registro no se alteró por accidente, no que nadie lo alterara.",
+        "receiptUnknownKey": "Firmado con una clave que esta instalación ya no tiene, por lo que no se puede comprobar."
       },
       "charts": {
         "pipelineTitle": "Flujo",
