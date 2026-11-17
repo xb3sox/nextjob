@@ -473,6 +473,29 @@ export const getCandidateConsent = async (
 };
 
 /**
+ * Consent as stored at this moment, bypassing the request cache. For the
+ * last check right before an irreversible action (sending a push), where a
+ * revocation made earlier in the same request must still win. Fails closed
+ * like `getCandidateConsent`.
+ */
+export const readCandidateConsentNow = async (
+  userId: string,
+): Promise<ConsentRecord> => {
+  if (!process.env.DATABASE_URL) {
+    return userConsents.get(userId) ?? DEFAULT_CONSENT(userId);
+  }
+  try {
+    return (await loadConsentFromDb(userId)) ?? DEFAULT_CONSENT(userId);
+  } catch (error) {
+    logger.error(
+      "Consent database read failed; failing closed (features denied)",
+      { userId, error },
+    );
+    return UNKNOWN_CONSENT_FAIL_CLOSED(userId);
+  }
+};
+
+/**
  * GDPR Article 6 enforcement (§4 launch blocker): throws 403
  * `error.consentRequired` when `dataProcessingConsent` is revoked. Fail
  * closed — processing endpoints call this before touching candidate data.

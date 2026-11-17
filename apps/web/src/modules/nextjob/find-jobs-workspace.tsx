@@ -311,6 +311,12 @@ export const FindJobsWorkspace = ({
     },
   });
 
+  // One save request per job at a time: a save and an unsave racing each
+  // other could otherwise land in the wrong order and keep the stale state.
+  const [pendingSaveJobIds, setPendingSaveJobIds] = useState<
+    ReadonlySet<string>
+  >(() => new Set());
+
   // Optimistic save: show the desired state instantly, reconcile with the
   // server's { isSaved } truth, roll back on failure. The desired state is
   // sent (not a toggle) so a retried request can never undo itself.
@@ -374,7 +380,20 @@ export const FindJobsWorkspace = ({
       // Purge un-saved rows from a savedOnly view and refresh counts.
       void queryClient.invalidateQueries({ queryKey: ["nextjob", "jobs"] });
     },
+    onSettled: (_result, _error, { jobId }) => {
+      setPendingSaveJobIds((prev) => {
+        const next = new Set(prev);
+        next.delete(jobId);
+        return next;
+      });
+    },
   });
+
+  const requestSave = (jobId: string, saved: boolean) => {
+    if (pendingSaveJobIds.has(jobId)) return;
+    setPendingSaveJobIds((prev) => new Set(prev).add(jobId));
+    toggleSaveMutation.mutate({ jobId, saved });
+  };
 
   const jobs = jobsQuery.data ?? initialJobs;
   // Loading chrome only on the genuine cold start (initialData shown, no
@@ -812,11 +831,9 @@ export const FindJobsWorkspace = ({
                         size="sm"
                         variant="outline"
                         pressed={job.isSaved}
+                        disabled={pendingSaveJobIds.has(job.id)}
                         onPressedChange={() =>
-                          toggleSaveMutation.mutate({
-                            jobId: job.id,
-                            saved: !job.isSaved,
-                          })
+                          requestSave(job.id, !job.isSaved)
                         }
                         aria-label={
                           job.isSaved
@@ -1157,11 +1174,9 @@ export const FindJobsWorkspace = ({
                 </Button>
                 <Button
                   variant="outline"
+                  disabled={pendingSaveJobIds.has(inspectJob.id)}
                   onClick={() =>
-                    toggleSaveMutation.mutate({
-                      jobId: inspectJob.id,
-                      saved: !inspectJob.isSaved,
-                    })
+                    requestSave(inspectJob.id, !inspectJob.isSaved)
                   }
                 >
                   {inspectJob.isSaved && (

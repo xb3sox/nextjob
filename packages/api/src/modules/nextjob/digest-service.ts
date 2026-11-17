@@ -3,7 +3,10 @@ import { logger } from "@workspace/shared/logger";
 import { followUpStageOf } from "./applications-service";
 import { listJobsWithFitForUser } from "./jobs-service";
 import { getDigestDashboardUrl } from "./network-service";
-import { getCandidateConsent } from "./privacy-service";
+import {
+  getCandidateConsent,
+  readCandidateConsentNow,
+} from "./privacy-service";
 import { getUserStore, listAllUserStores } from "./store";
 
 import type {
@@ -498,6 +501,33 @@ export const claimDigestSend = async (
 };
 
 /**
+ * Whether the candidate still wants this digest right now: both opt-ins on
+ * and data-processing consent granted, read straight from PostgreSQL
+ * (bypassing the request cache).
+ */
+/** @internal Exported for the concurrency integration test. */
+export const isDigestStillWanted = async (userId: string): Promise<boolean> => {
+  if (!process.env.DATABASE_URL) {
+    return true;
+  }
+  const { db } = await import("@workspace/db/server");
+  const { notificationState } = await import("@workspace/db/schema");
+  const { eq } = await import("@workspace/db");
+  const [state] = await db
+    .select({
+      digestEnabled: notificationState.digestEnabled,
+      pushEnabled: notificationState.pushEnabled,
+    })
+    .from(notificationState)
+    .where(eq(notificationState.userId, userId))
+    .limit(1);
+  if (!state?.digestEnabled || !state.pushEnabled) {
+    return false;
+  }
+  return (await readCandidateConsentNow(userId)).dataProcessingConsent;
+};
+
+/**
  * The candidate's push tokens as they are now. Read after the claim, so a
  * device the user removed meanwhile is not sent to.
  */
@@ -604,7 +634,10 @@ const sendDurableCandidateDigest = async (
     candidate.userId,
     candidate.devices,
   );
-  if (devices.length === 0) {
+  // Last check before an irreversible send: opt-ins and consent as they are
+  // now, not as the run read them. A change after this point races the push
+  // provider itself and cannot be recalled.
+  if (devices.length === 0 || !(await isDigestStillWanted(candidate.userId))) {
     await releaseDigestClaim(candidate.userId, previous, claimedAt);
     result.skipped += 1;
     return;
