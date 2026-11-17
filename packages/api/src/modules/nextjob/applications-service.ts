@@ -77,11 +77,14 @@ interface ReceiptSigningKeys {
  * can rotate without invalidating the receipts it signed.
  */
 const readReceiptSigningKeys = (): ReceiptSigningKeys => {
-  const activeSecret = process.env.RECEIPT_HMAC_SECRET?.trim() ?? "";
-  const previous = (process.env.RECEIPT_HMAC_PREVIOUS_SECRETS ?? "")
+  // Typed explicitly: some consumers (the web app) type process.env as any.
+  const rawActive: string = process.env.RECEIPT_HMAC_SECRET ?? "";
+  const rawPrevious: string = process.env.RECEIPT_HMAC_PREVIOUS_SECRETS ?? "";
+  const activeSecret = rawActive.trim();
+  const previous = rawPrevious
     .split(",")
-    .map((secret) => secret.trim())
-    .filter((secret) => secret.length > 0);
+    .map((secret: string) => secret.trim())
+    .filter((secret: string) => secret.length > 0);
   const verifying = new Map<string, string>();
   for (const secret of [activeSecret, ...previous]) {
     if (secret.length > 0) {
