@@ -37,4 +37,24 @@ describe("submitting an application whose document is gone", () => {
       }),
     ).toThrow(/no longer available/i);
   });
+
+  it("refuses when the document link was cleared", () => {
+    const { application } = createOrPrepareApplication(USER, {
+      jobId: "job-remotive-101",
+      language: "en",
+    });
+    approveApplicationForSubmission(USER, { applicationId: application.id });
+
+    // job_application.document_id is ON DELETE SET NULL: the approval hash
+    // and state survive a deleted document, the link does not.
+    application.tailoredDocumentId = null;
+
+    expect(() =>
+      recordApplicationSubmission(USER, {
+        applicationId: application.id,
+        hasConfirmationSignal: true,
+        confirmationCode: "CONF-456",
+      }),
+    ).toThrow(/no longer available/i);
+  });
 });
