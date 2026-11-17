@@ -269,6 +269,15 @@ export const recordApplicationSubmission = (
   const doc = store.tailoredDocuments.find(
     (d) => d.id === app.tailoredDocumentId,
   );
+  // A linked document that is gone (erased, or a sample-data document no
+  // longer served) cannot be checked against the approval: never submit it.
+  if (app.tailoredDocumentId && !doc) {
+    throw new HttpException(HttpStatusCode.CONFLICT, {
+      code: "error.invalid",
+      message:
+        "The approved document is no longer available. Tailor and approve a document again before submitting.",
+    });
+  }
   const currentPayloadHash = doc?.payloadHash ?? app.approvedPayloadHash;
 
   // Guard: Must be explicitly approved for the exact current payload hash

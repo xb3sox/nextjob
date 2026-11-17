@@ -51,12 +51,14 @@ import {
   matchTokenSetsOverlapFully,
   normalizeToken,
   SEED_JOB_IDS,
+  createFreshUserStore,
   seedMarkersFor,
   toMatchTokens,
 } from "./store";
 
 import type {
   CareerClaimItem,
+  CareerPreferences,
   RawJobListing,
   TailoredDocumentItem,
   UserCareerStore,
@@ -890,6 +892,52 @@ export const syncUserWorkspaceWithPostgres = async (
   }
 };
 
+const SEEDED_PROFILE_FIELDS = [
+  "headline",
+  "summary",
+  "location",
+] as const satisfies readonly (keyof UserCareerStore["profile"])[];
+
+const SEEDED_PREFERENCE_FIELDS = [
+  "targetRoles",
+  "locations",
+  "workModes",
+  "minSalary",
+  "maxSalary",
+  "currency",
+  "seniorityLevels",
+  "employmentTypes",
+  "excludedCompanies",
+  "excludedKeywords",
+  "requireApprovalBeforeSubmit",
+  "requireApprovalForProfileChanges",
+  "workAuthorizationCountries",
+  "requiresSponsorship",
+  "automationMode",
+  "autoApplyMinMatchScore",
+  "dailyApplicationCap",
+  "autoApplyKeywords",
+] as const satisfies readonly (keyof CareerPreferences)[];
+
+const isSameSeedValue = (value: unknown, seeded: unknown): boolean =>
+  Array.isArray(value) && Array.isArray(seeded)
+    ? sameStrings(value.map(String), seeded.map(String))
+    : value === seeded;
+
+/** Puts `blank`'s value back in every listed field that still equals `seeded`. */
+const resetSeededFields = <T extends object, K extends keyof T>(
+  target: T,
+  seeded: T,
+  blank: T,
+  fields: readonly K[],
+): void => {
+  for (const field of fields) {
+    if (isSameSeedValue(target[field], seeded[field])) {
+      target[field] = blank[field];
+    }
+  }
+};
+
 /** Same members, ignoring order and duplicates. */
 const sameStrings = (a: readonly string[], b: readonly string[]): boolean => {
   const left = new Set(a);
@@ -1042,7 +1090,7 @@ export const hydrateWorkspaceFromPostgres = async (
       seedMarkers !== null &&
       dbProfile?.headline === seedMarkers.headline &&
       dbProfile.summary === seedMarkers.summary;
-    if (dbProfile && !isSeededProfile) {
+    if (dbProfile) {
       store.profile.headline = dbProfile.headline ?? store.profile.headline;
       store.profile.summary = dbProfile.summary ?? store.profile.summary;
       store.profile.location =
@@ -1058,7 +1106,7 @@ export const hydrateWorkspaceFromPostgres = async (
       dbPref !== undefined &&
       sameStrings(dbPref.targetRoles, seedMarkers.targetRoles) &&
       sameStrings(dbPref.excludedCompanies, seedMarkers.excludedCompanies);
-    if (dbPref && !isSeededPreference) {
+    if (dbPref) {
       store.preferences.targetRoles = dbPref.targetRoles;
       store.preferences.locations = dbPref.locations;
       // Every stored mode; rows written before `work_modes` existed fall
@@ -1095,6 +1143,27 @@ export const hydrateWorkspaceFromPostgres = async (
 
     if (dbClaims.length > 0) {
       store.claims = store.claims.filter((c) => !c.id.endsWith(`-${userId}`));
+    }
+
+    // A seeded row the user later edited keeps their edits: only fields
+    // still holding the seeded value fall back to the empty default, so a
+    // later sync rewrites the invented values and nothing else.
+    if (seedMarkers && (isSeededProfile || isSeededPreference)) {
+      const blank = createFreshUserStore(userId);
+      if (isSeededProfile) {
+        resetSeededFields(
+          store.profile,
+          seedMarkers.profile,
+          blank.profile,
+          SEEDED_PROFILE_FIELDS,
+        );
+      }
+      resetSeededFields(
+        store.preferences,
+        seedMarkers.preferences,
+        blank.preferences,
+        SEEDED_PREFERENCE_FIELDS,
+      );
     }
 
     const existingClaimIds = new Set(store.claims.map((c) => c.id));
