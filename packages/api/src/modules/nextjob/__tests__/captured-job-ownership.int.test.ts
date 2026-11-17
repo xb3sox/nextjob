@@ -82,6 +82,22 @@ describe.skipIf(!TEST_DATABASE_URL)(
       delete process.env.DATABASE_URL;
     });
 
+    it("drops a capture removed in PostgreSQL from this process on the next read", async () => {
+      const owner = await createTestUser();
+      const jobId = await captureThenUnsave(owner);
+      // Still in this process's catalog after the capture request.
+      expect(getGlobalJobCatalog().some((job) => job.id === jobId)).toBe(true);
+
+      // Removed through another instance (erasure there).
+      const { db } = await import("@workspace/db/server");
+      const { jobListing } = await import("@workspace/db/schema");
+      const { eq } = await import("@workspace/db");
+      await db.delete(jobListing).where(eq(jobListing.id, jobId));
+
+      expect(await visibleJobIds(owner)).not.toContain(jobId);
+      expect(getGlobalJobCatalog().some((job) => job.id === jobId)).toBe(false);
+    });
+
     it("stores the owner and never loads the listing for another user", async () => {
       const owner = await createTestUser();
       const other = await createTestUser();

@@ -33,6 +33,7 @@ import {
   computeSha256,
   createId,
   deleteUserCaptureBudget,
+  dropCapturedListingsFromProcess,
   deleteUserStore,
   discardActiveWorkspace,
   getActiveWorkspaceScope,
@@ -179,6 +180,7 @@ export const eraseCandidateData = async (
   deleteUserStore(userId);
   userConsents.delete(userId);
   deleteUserCaptureBudget(userId);
+  dropCapturedListingsFromProcess(userId);
   discardActiveWorkspace(userId);
 
   // 2. Cascade delete from PostgreSQL atomically if connected

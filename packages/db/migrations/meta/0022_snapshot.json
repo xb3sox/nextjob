@@ -1,5 +1,5 @@
 {
-  "id": "1b16ce0a-cee3-418a-8f08-bc798f5ef491",
+  "id": "5f17af47-c2ee-4dd4-9bbe-6d3c9dcb7d81",
   "prevId": "76ac4074-23a2-4870-b281-7ecf87b33660",
   "version": "7",
   "dialect": "postgresql",
@@ -4202,6 +4202,12 @@
         },
         "user_id": {
           "name": "user_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "attempt": {
+          "name": "attempt",
           "type": "text",
           "primaryKey": false,
           "notNull": true

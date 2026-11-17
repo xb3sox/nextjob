@@ -1,6 +1,7 @@
 CREATE TABLE "capture_claim" (
 	"job_id" text PRIMARY KEY NOT NULL,
 	"user_id" text NOT NULL,
+	"attempt" text NOT NULL,
 	"created_at" timestamp DEFAULT now() NOT NULL
 );
 --> statement-breakpoint

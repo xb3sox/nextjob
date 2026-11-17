@@ -52,6 +52,7 @@ import {
   normalizeToken,
   SEED_JOB_IDS,
   createFreshUserStore,
+  dropCapturedListingsFromProcess,
   seedMarkersFor,
   toMatchTokens,
 } from "./store";
@@ -1232,6 +1233,12 @@ export const hydrateWorkspaceFromPostgres = async (
     // always loaded, even between full catalog refreshes, so the user's own
     // jobs never go missing from a fresh instance.
     const catalogRows = [...(dbCatalogJobs ?? []), ...dbOwnCapturedJobs];
+    // This user's captures as PostgreSQL has them now: one erased or removed
+    // through another instance leaves this process's catalog too.
+    dropCapturedListingsFromProcess(userId, {
+      keepIds: new Set(dbOwnCapturedJobs.map((row) => row.id)),
+      onlyPersisted: true,
+    });
     const knownJobIds = new Set([
       ...getGlobalJobCatalog().map((job) => job.id),
       ...catalogRows.map((row) => row.id),

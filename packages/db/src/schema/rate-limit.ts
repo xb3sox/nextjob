@@ -49,6 +49,9 @@ export const captureClaim = pgTable(
     userId: text("user_id")
       .notNull()
       .references(() => user.id, { onDelete: "cascade" }),
+    // The attempt holding the claim: only it may give the claim back, so a
+    // slow attempt whose claim was taken over cannot release the newer one.
+    attempt: text().notNull(),
     createdAt: timestamp("created_at").notNull().defaultNow(),
   },
   (t) => [index("capture_claim_user_id_idx").on(t.userId, t.createdAt)],
