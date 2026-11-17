@@ -1,0 +1,198 @@
+import { randomUUID } from "node:crypto";
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
+
+import { WORKSPACE_CONFLICT_CODE, requireDurableSync } from "../db-persistence";
+import { claimDigestSend, releaseDigestClaim } from "../digest-service";
+import { listJobsWithFitForUser, toggleSavedJob } from "../jobs-service";
+import { resetStoreForTesting, runInWorkspaceScope } from "../store";
+import {
+  commitWorkspaceChange,
+  loadWorkspaceStore,
+  runWithWorkspace,
+} from "../workspace-context";
+
+import type { UserCareerStore } from "../store";
+
+/**
+ * Concurrent writers against a real PostgreSQL (M1b). Same contract as
+ * workspace-durability.int.test.ts: runs only with NEXTJOB_TEST_DATABASE_URL
+ * pointing at a disposable, migrated database; test users are deleted
+ * afterwards and their rows cascade.
+ */
+const TEST_DATABASE_URL = process.env.NEXTJOB_TEST_DATABASE_URL;
+
+const simulateColdInstance = () => resetStoreForTesting();
+
+/** Runs `fn` against `store`, as a request that hydrated it would. */
+const inScopeOf = <T>(
+  userId: string,
+  store: UserCareerStore,
+  fn: () => Promise<T>,
+) => runInWorkspaceScope({ userId, store }, fn);
+
+/** Two unsaved job ids from the catalog, persisted by an initial sync. */
+const prepareWorkspace = async (userId: string) =>
+  runWithWorkspace(userId, async () => {
+    // Seeded stores pre-save a job; toggling it would unsave it.
+    const jobs = listJobsWithFitForUser(userId, {}).filter(
+      (job) => !job.isSaved,
+    );
+    expect(jobs.length).toBeGreaterThanOrEqual(2);
+    await requireDurableSync(userId);
+    return [jobs[0]!.id, jobs[1]!.id] as const;
+  });
+
+/** Saved job ids as a cold instance reads them. */
+const savedJobIds = async (userId: string) => {
+  simulateColdInstance();
+  return runWithWorkspace(userId, async () =>
+    listJobsWithFitForUser(userId, { savedOnly: true }).map((j) => j.id),
+  );
+};
+
+describe.skipIf(!TEST_DATABASE_URL)(
+  "concurrent workspace writers against PostgreSQL (M1b)",
+  () => {
+    const userIds: string[] = [];
+
+    const createTestUser = async (): Promise<string> => {
+      const { db } = await import("@workspace/db/server");
+      const { user } = await import("@workspace/db/schema");
+      const id = `it-${randomUUID()}`;
+      await db.insert(user).values({
+        id,
+        name: "Concurrency Test",
+        email: `${id}@example.test`,
+        emailVerified: true,
+      });
+      userIds.push(id);
+      return id;
+    };
+
+    beforeAll(() => {
+      process.env.DATABASE_URL = TEST_DATABASE_URL;
+    });
+
+    beforeEach(() => {
+      simulateColdInstance();
+    });
+
+    afterAll(async () => {
+      if (userIds.length > 0) {
+        const { db } = await import("@workspace/db/server");
+        const { user } = await import("@workspace/db/schema");
+        const { inArray } = await import("@workspace/db");
+        await db.delete(user).where(inArray(user.id, userIds));
+      }
+      delete process.env.DATABASE_URL;
+    });
+
+    it("refuses a stale writer instead of deleting the other writer's row", async () => {
+      const userId = await createTestUser();
+      const [jobA, jobB] = await prepareWorkspace(userId);
+
+      // Two requests hydrate the same version of the workspace.
+      const storeA = await loadWorkspaceStore(userId);
+      const storeB = await loadWorkspaceStore(userId);
+
+      await inScopeOf(userId, storeB, async () => {
+        toggleSavedJob(userId, jobB);
+        await requireDurableSync(userId);
+      });
+
+      // Without the guard, A's mirror-delete would drop B's saved job.
+      await expect(
+        inScopeOf(userId, storeA, async () => {
+          toggleSavedJob(userId, jobA);
+          await requireDurableSync(userId);
+        }),
+      ).rejects.toMatchObject({ code: WORKSPACE_CONFLICT_CODE });
+
+      const saved = await savedJobIds(userId);
+      expect(saved).toContain(jobB);
+      expect(saved).not.toContain(jobA);
+    });
+
+    it("re-applies a stale writer's change on fresh state, keeping both", async () => {
+      const userId = await createTestUser();
+      const [jobA, jobB] = await prepareWorkspace(userId);
+
+      const storeA = await loadWorkspaceStore(userId);
+      const storeB = await loadWorkspaceStore(userId);
+
+      await inScopeOf(userId, storeB, () =>
+        commitWorkspaceChange(userId, () => toggleSavedJob(userId, jobB)),
+      );
+      await inScopeOf(userId, storeA, () =>
+        commitWorkspaceChange(userId, () => toggleSavedJob(userId, jobA)),
+      );
+
+      expect(await savedJobIds(userId)).toEqual(
+        expect.arrayContaining([jobA, jobB]),
+      );
+    });
+
+    it("lets exactly one of two first-time writers win", async () => {
+      const userId = await createTestUser();
+      // No career_profile row yet: both writers expect version 0.
+      const storeA = await loadWorkspaceStore(userId);
+      const storeB = await loadWorkspaceStore(userId);
+
+      const outcomes = await Promise.allSettled([
+        inScopeOf(userId, storeA, () => requireDurableSync(userId)),
+        inScopeOf(userId, storeB, () => requireDurableSync(userId)),
+      ]);
+
+      expect(outcomes.filter((o) => o.status === "fulfilled")).toHaveLength(1);
+      const rejected = outcomes.find((o) => o.status === "rejected");
+      expect(rejected?.status === "rejected" && rejected.reason).toMatchObject({
+        code: WORKSPACE_CONFLICT_CODE,
+      });
+    });
+
+    it("lets only one instance claim a candidate's digest", async () => {
+      const userId = await createTestUser();
+      const { db } = await import("@workspace/db/server");
+      const { notificationState } = await import("@workspace/db/schema");
+      const { eq } = await import("@workspace/db");
+      const previous = new Date(Date.now() - 26 * 60 * 60 * 1000);
+      await db.insert(notificationState).values({
+        userId,
+        digestEnabled: true,
+        pushEnabled: true,
+        lastDigestSentAt: previous,
+      });
+
+      // Both instances hydrated the same lastDigestSentAt and race to claim.
+      const claims = await Promise.all([
+        claimDigestSend(
+          userId,
+          previous.toISOString(),
+          new Date().toISOString(),
+        ),
+        claimDigestSend(
+          userId,
+          previous.toISOString(),
+          new Date(Date.now() + 1).toISOString(),
+        ),
+      ]);
+      expect(claims.filter(Boolean)).toHaveLength(1);
+
+      // A failed delivery gives the claim back for the next run.
+      const [row] = await db
+        .select({ sentAt: notificationState.lastDigestSentAt })
+        .from(notificationState)
+        .where(eq(notificationState.userId, userId));
+      await releaseDigestClaim(
+        userId,
+        previous.toISOString(),
+        row!.sentAt!.toISOString(),
+      );
+      const [released] = await db
+        .select({ sentAt: notificationState.lastDigestSentAt })
+        .from(notificationState)
+        .where(eq(notificationState.userId, userId));
+      expect(released!.sentAt!.toISOString()).toBe(previous.toISOString());
+    });
+  },
+);

@@ -115,6 +115,12 @@ export interface UserCareerStore {
    * the persisted `saved_job` rows on its first durable sync.
    */
   postgresHydrated?: boolean;
+  /**
+   * `career_profile.version` when this store was hydrated (0 when the
+   * workspace has never been persisted). The durable sync claims the next
+   * version and stops with a conflict if another writer persisted first.
+   */
+  workspaceVersion?: number;
 }
 
 /**

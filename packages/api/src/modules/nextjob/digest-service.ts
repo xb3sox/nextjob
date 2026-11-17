@@ -458,32 +458,81 @@ const listDigestCandidatesFromDatabase = async (): Promise<
   return candidates;
 };
 
-const persistLastDigestSentAt = async (
+/**
+ * Claims one candidate's digest across every instance before anything is
+ * sent: a compare-and-set of `last_digest_sent_at` from the value this run
+ * hydrated (and windowed the digest on) to `claimedAt`. Exactly one of two
+ * concurrent workers matches; the other finds the value already moved and
+ * skips the candidate. Millisecond truncation matches the JavaScript Date
+ * round trip of the hydrated value.
+ */
+/** @internal Exported for the concurrency integration test. */
+export const claimDigestSend = async (
   userId: string,
-  sentAt: string,
+  previous: string | null,
+  claimedAt: string,
 ): Promise<boolean> => {
   if (!process.env.DATABASE_URL) {
     return true;
   }
+  const { db } = await import("@workspace/db/server");
+  const { notificationState } = await import("@workspace/db/schema");
+  const { and, eq, isNull, sql } = await import("@workspace/db");
+  const rows = await db
+    .update(notificationState)
+    .set({ lastDigestSentAt: new Date(claimedAt), updatedAt: new Date() })
+    .where(
+      and(
+        eq(notificationState.userId, userId),
+        previous === null
+          ? isNull(notificationState.lastDigestSentAt)
+          : sql`date_trunc('milliseconds', ${notificationState.lastDigestSentAt}) = ${previous}::timestamp`,
+      ),
+    )
+    .returning({ userId: notificationState.userId });
+  return rows.length > 0;
+};
+
+/**
+ * Gives a claim back when nothing was delivered, so the next run can try
+ * again. Compare-and-set as well: a newer claim by another run is kept.
+ */
+/** @internal Exported for the concurrency integration test. */
+export const releaseDigestClaim = async (
+  userId: string,
+  previous: string | null,
+  claimedAt: string,
+): Promise<void> => {
+  if (!process.env.DATABASE_URL) {
+    return;
+  }
   try {
     const { db } = await import("@workspace/db/server");
     const { notificationState } = await import("@workspace/db/schema");
-    const { eq } = await import("@workspace/db");
+    const { and, eq, sql } = await import("@workspace/db");
     await db
       .update(notificationState)
-      .set({ lastDigestSentAt: new Date(sentAt), updatedAt: new Date() })
-      .where(eq(notificationState.userId, userId));
-    return true;
+      .set({
+        lastDigestSentAt: previous === null ? null : new Date(previous),
+        updatedAt: new Date(),
+      })
+      .where(
+        and(
+          eq(notificationState.userId, userId),
+          sql`date_trunc('milliseconds', ${notificationState.lastDigestSentAt}) = ${claimedAt}::timestamp`,
+        ),
+      );
   } catch (error) {
-    logger.error("Failed to persist lastDigestSentAt", { userId, error });
-    return false;
+    logger.error("Failed to release an undelivered digest claim", {
+      userId,
+      error,
+    });
   }
 };
 
-// Single-instance overlap guard: a second concurrent invocation returns
-// instead of racing the first one and double-sending the same digest.
-// Same single-process scope as the in-memory rate limiters; a multi-instance
-// deployment needs a shared lock (e.g. Postgres advisory lock).
+// Single-process overlap guard: a second invocation in the same process
+// returns early. Across instances, `claimDigestSend` makes each candidate's
+// digest send at most once.
 let digestRunInFlight = false;
 
 /**
@@ -517,26 +566,29 @@ const sendDurableCandidateDigest = async (
     return;
   }
 
+  // Claim before sending: another instance running the same cron may be
+  // about to send this exact digest.
+  const previous = notification?.lastDigestSentAt ?? null;
+  const claimedAt = now.toISOString();
+  if (!(await claimDigestSend(candidate.userId, previous, claimedAt))) {
+    result.skipped += 1;
+    return;
+  }
+
   const body = `${digest.newMatches.length} new strong matches, ${digest.followUpsDue.length} follow-ups due`;
   const push = await sendExpoPush(candidate.devices, DIGEST_PUSH_TITLE, body, {
     channelId: "default",
   });
 
   if (push.delivered === 0) {
+    await releaseDigestClaim(candidate.userId, previous, claimedAt);
     result.errors += 1;
     return;
   }
 
   result.sent += 1;
-  const sentAt = now.toISOString();
   if (store) {
-    store.notificationState.lastDigestSentAt = sentAt;
-  }
-  const persisted = await persistLastDigestSentAt(candidate.userId, sentAt);
-  // Delivery happened but the dedupe window is stale — signal it so the
-  // next run's re-send risk is visible in the run result.
-  if (!persisted) {
-    result.errors += 1;
+    store.notificationState.lastDigestSentAt = claimedAt;
   }
 };
 

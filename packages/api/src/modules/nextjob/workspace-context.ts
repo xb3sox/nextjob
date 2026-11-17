@@ -1,7 +1,11 @@
 import { HttpStatusCode } from "@workspace/shared/constants";
 import { HttpException } from "@workspace/shared/utils";
 
-import { hydrateWorkspaceFromPostgres } from "./db-persistence";
+import {
+  hydrateWorkspaceFromPostgres,
+  isWorkspaceConflict,
+  requireDurableSync,
+} from "./db-persistence";
 import {
   createFreshUserStore,
   getActiveWorkspaceScope,
@@ -59,4 +63,51 @@ export const runWithWorkspace = async <T>(
   }
   const store = await loadWorkspaceStore(userId);
   return runInWorkspaceScope({ userId, store }, fn);
+};
+
+export interface CommitWorkspaceChangeOptions {
+  /**
+   * Re-apply `mutate` once on a freshly hydrated workspace when another
+   * writer persisted first. Turn it off for mutations that call an LLM or
+   * another paid service, so a conflict never bills the model twice; those
+   * surface the 409 instead.
+   */
+  retryOnConflict?: boolean;
+}
+
+/**
+ * Applies `mutate` to the request's workspace and persists it under the
+ * optimistic version guard (see `syncUserWorkspaceWithPostgres`). When
+ * another request persisted this workspace after it was hydrated, the scope
+ * is re-hydrated and `mutate` re-applied once; a second conflict, or a
+ * conflict with `retryOnConflict: false`, is the 409 from
+ * `requireDurableSync`.
+ */
+export const commitWorkspaceChange = async <T>(
+  userId: string,
+  mutate: () => T | Promise<T>,
+  { retryOnConflict = true }: CommitWorkspaceChangeOptions = {},
+): Promise<T> => {
+  const first = await mutate();
+  try {
+    await requireDurableSync(userId);
+    return first;
+  } catch (error) {
+    const scope = getActiveWorkspaceScope();
+    if (
+      !retryOnConflict ||
+      !isWorkspaceConflict(error) ||
+      scope?.userId !== userId
+    ) {
+      throw error;
+    }
+    // Drop this request's stale copy; apply the change to what is
+    // persisted now.
+    scope.store = await loadWorkspaceStore(userId);
+    scope.consent = undefined;
+  }
+
+  const second = await mutate();
+  await requireDurableSync(userId);
+  return second;
 };
