@@ -1,14 +1,25 @@
 import { randomUUID } from "node:crypto";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 
+import {
+  createOrPrepareApplication,
+  listApplicationsForUser,
+} from "../applications-service";
 import { getCareerWorkspace, createManualCareerClaim } from "../career-service";
-import { requireDurableSync } from "../db-persistence";
+import {
+  findWebhookCandidateOwnersInPostgres,
+  requireDurableSync,
+} from "../db-persistence";
 import { listJobsWithFitForUser, toggleSavedJob } from "../jobs-service";
 import {
   getCandidateConsent,
   updateCandidateConsent,
 } from "../privacy-service";
 import { resetStoreForTesting } from "../store";
+import {
+  processAtsWebhookEventDurably,
+  resetWebhookDedupForTesting,
+} from "../webhook-service";
 import { runWithWorkspace } from "../workspace-context";
 
 /**
@@ -26,6 +37,29 @@ describe.skipIf(!TEST_DATABASE_URL)(
   "workspace durability against PostgreSQL (M1a)",
   () => {
     const userIds: string[] = [];
+    const jobIds: string[] = [];
+
+    /** A job listing that only this test run owns. */
+    const createTestJob = async (company: string, title: string) => {
+      const { db } = await import("@workspace/db/server");
+      const { jobListing } = await import("@workspace/db/schema");
+      const id = `job-it-${randomUUID()}`;
+      await db.insert(jobListing).values({
+        id,
+        sourceName: "integration-test",
+        externalId: id,
+        fingerprint: id,
+        title,
+        companyName: company,
+        locationCountry: "SA",
+        remote: true,
+        workMode: "remote",
+        description: `${title} — ${company}`,
+        sourceUrl: `https://jobs.example.test/${id}`,
+      });
+      jobIds.push(id);
+      return id;
+    };
 
     const createTestUser = async (): Promise<string> => {
       const { db } = await import("@workspace/db/server");
@@ -50,13 +84,54 @@ describe.skipIf(!TEST_DATABASE_URL)(
     });
 
     afterAll(async () => {
+      const { db } = await import("@workspace/db/server");
+      const { jobListing, user } = await import("@workspace/db/schema");
+      const { inArray } = await import("@workspace/db");
       if (userIds.length > 0) {
-        const { db } = await import("@workspace/db/server");
-        const { user } = await import("@workspace/db/schema");
-        const { inArray } = await import("@workspace/db");
         await db.delete(user).where(inArray(user.id, userIds));
       }
+      if (jobIds.length > 0) {
+        await db.delete(jobListing).where(inArray(jobListing.id, jobIds));
+      }
       delete process.env.DATABASE_URL;
+    });
+
+    it("attributes and persists a webhook for an Arabic company and title", async () => {
+      resetWebhookDedupForTesting();
+      const userId = await createTestUser();
+      const company = "شركة الأفق للتقنية";
+      const title = "مهندس برمجيات أول";
+      const jobId = await createTestJob(company, title);
+
+      await runWithWorkspace(userId, async () => {
+        createOrPrepareApplication(userId, { jobId, language: "ar" });
+        await requireDurableSync(userId);
+      });
+
+      simulateColdInstance();
+      // Hints arrive with different spacing and punctuation than the stored
+      // names; the stored keys and the hints share one normalizer.
+      expect(
+        await findWebhookCandidateOwnersInPostgres({
+          companies: [`  ${company}!`],
+          titles: [title],
+        }),
+      ).toEqual([userId]);
+
+      const result = await processAtsWebhookEventDurably("lever", {
+        event: "candidateRejected",
+        data: { company, position: title },
+      });
+      expect(result.handled).toBe(true);
+
+      simulateColdInstance();
+      const status = await runWithWorkspace(
+        userId,
+        async () =>
+          listApplicationsForUser(userId).find((app) => app.jobId === jobId)
+            ?.uiStatus,
+      );
+      expect(status).toBe("Rejected");
     });
 
     it("returns a claim written by one instance from a cold instance", async () => {

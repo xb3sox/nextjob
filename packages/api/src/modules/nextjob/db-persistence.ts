@@ -362,6 +362,11 @@ export const syncUserWorkspaceWithPostgres = async (
         const sourceSnapshot: Record<string, unknown> = {
           company: app.company,
           roleTitle: app.roleTitle,
+          // Match keys for inbound webhooks, normalized here in JavaScript
+          // so the SQL lookup compares them exactly, independent of the
+          // database locale (see findWebhookCandidateOwnersInPostgres).
+          companyKey: normalizeToken(app.company),
+          roleTitleKey: normalizeToken(app.roleTitle),
           sourceUrl: app.sourceUrl,
           approvedPayloadHash: app.approvedPayloadHash,
           approvedAt: app.approvedAt,
@@ -1232,13 +1237,19 @@ export const requireDurableSync = async (userId: string): Promise<void> => {
 export const MAX_WEBHOOK_CANDIDATE_OWNERS = 5;
 
 /**
- * SQL mirror of `normalizeToken`: lower-case, keep letters, digits, + # . -
- * and whitespace, trim. `[:alnum:]` follows the database ctype; with a C
- * locale non-ASCII letters would be dropped, which only makes the prefilter
- * stricter (no match), never wrong, because the caller re-checks in memory.
+ * Approximate SQL `normalizeToken`, used only for application rows written
+ * before the sync stored `companyKey`/`roleTitleKey`. `lower()` and
+ * `[:alnum:]` follow the database locale: under a C locale non-ASCII letters
+ * are not lower-cased and are dropped, so such legacy rows can miss a match
+ * (the webhook is then acknowledged without an update). Rows written now
+ * carry exact JavaScript-normalized keys and do not depend on the locale.
  */
 const normalizedSql = (value: SQL): SQL =>
   sql`btrim(regexp_replace(lower(${value}), '[^[:alnum:]+#.[:space:]-]', '', 'g'))`;
+
+/** The stored match key, or the approximate normalization for legacy rows. */
+const matchKeySql = (key: "companyKey" | "roleTitleKey", raw: SQL): SQL =>
+  sql`coalesce(${jobApplication.sourceSnapshot}->>${key}, ${normalizedSql(raw)})`;
 
 /**
  * Same rule as `hintMatchesApplicationField`: either string contains the
@@ -1286,11 +1297,16 @@ export const findWebhookCandidateOwnersInPostgres = async (input: {
   }
 
   // Company and title as the in-memory application carries them: the
-  // submission snapshot when present, otherwise the job listing.
-  const company = normalizedSql(
+  // submission snapshot when present, otherwise the job listing. Hints are
+  // normalized with the same `normalizeToken` as the stored keys, so
+  // `position()` (an exact substring test) matches what the in-memory
+  // matcher would.
+  const company = matchKeySql(
+    "companyKey",
     sql`coalesce(${jobApplication.sourceSnapshot}->>'company', ${jobListing.companyName})`,
   );
-  const title = normalizedSql(
+  const title = matchKeySql(
+    "roleTitleKey",
     sql`coalesce(${jobApplication.sourceSnapshot}->>'roleTitle', ${jobListing.title})`,
   );
 
