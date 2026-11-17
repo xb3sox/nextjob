@@ -4,9 +4,11 @@ import { emitUserDeleted } from "@workspace/shared/events";
 
 import { captureJobFromPage } from "../jobs-service";
 import {
+  createFreshUserStore,
   getGlobalJobCatalog,
   getUserStore,
   resetStoreForTesting,
+  runInWorkspaceScope,
 } from "../store";
 
 const DELETED = "purge-deleted-user";
@@ -43,5 +45,15 @@ describe("process state after an account is deleted", () => {
     expect(getUserStore(DELETED).profile.headline).not.toBe(
       "Should not survive",
     );
+  });
+
+  it("stops a request that hydrated the account before it was deleted", async () => {
+    const store = createFreshUserStore(DELETED);
+    await runInWorkspaceScope({ userId: DELETED, store }, async () => {
+      expect(getUserStore(DELETED)).toBe(store);
+      // The deletion lands while this request is still running.
+      await emitUserDeleted(DELETED);
+      expect(() => getUserStore(DELETED)).toThrow(/deleted/i);
+    });
   });
 });

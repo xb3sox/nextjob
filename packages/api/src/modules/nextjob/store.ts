@@ -375,6 +375,12 @@ interface NextJobGlobalStore {
   persistedJobIds: Set<string>;
   /** Epoch ms of the last full catalog read from PostgreSQL (0 = never). */
   catalogRefreshedAt: number;
+  /**
+   * Accounts deleted while this process ran. In-flight requests that
+   * hydrated one of them stop serving it (`getUserStore` refuses). User ids
+   * are never reused, so the set only grows by one per deletion.
+   */
+  deletedUserIds: Set<string>;
 }
 
 const globalForNextJob = globalThis as typeof globalThis & {
@@ -390,6 +396,7 @@ const getGlobalStoreState = (): NextJobGlobalStore => {
       captureBudgets: new Map<string, number>(),
       persistedJobIds: new Set<string>(),
       catalogRefreshedAt: 0,
+      deletedUserIds: new Set<string>(),
     };
   }
   return globalForNextJob.__nextjobGlobalStore;
@@ -915,6 +922,14 @@ export const getUserStore = (userId: string): UserCareerStore => {
         message: "Access denied: cannot access another user's workspace.",
       });
     }
+    // A request that hydrated this workspace before the account was
+    // deleted must not keep serving it.
+    if (getGlobalStoreState().deletedUserIds.has(userId)) {
+      throw new HttpException(HttpStatusCode.UNAUTHORIZED, {
+        code: "error.unauthorized",
+        message: "This account has been deleted.",
+      });
+    }
     return scope.store;
   }
 
@@ -1065,6 +1080,7 @@ export const resetStoreForTesting = (): void => {
   state.captureBudgets.clear();
   state.persistedJobIds.clear();
   state.catalogRefreshedAt = 0;
+  state.deletedUserIds.clear();
 };
 
 export const deleteUserStore = (userId: string): boolean => {
@@ -1079,6 +1095,7 @@ export const deleteUserStore = (userId: string): boolean => {
  */
 export const purgeDeletedUserFromProcess = (userId: string): void => {
   const state = getGlobalStoreState();
+  state.deletedUserIds.add(userId);
   state.userStores.delete(userId);
   state.userConsents.delete(userId);
   state.captureBudgets.delete(userId);
