@@ -73,7 +73,7 @@
 8. ~~Follow-up automation (stage reminders, 5–7-day heuristics, localized templates)~~ → SHIPPED Nov 2026 (stage-aware 2/5/7-day scheduling incl. webhook paths, stage-labeled reminders, deterministic localized drafts the candidate copies and sends).
 9. ~~Pipeline analytics (response time, ghost rate, stage conversion — kanban data already exists)~~ → SHIPPED Nov 2026 (`GET /applications/analytics` + PipelineAnalyticsCard, deterministic store metrics).
 10. ~~AI-use disclosure toggle on exports (extends VisualDiffViewer provenance)~~ → SHIPPED Nov 2026 (`aiRefined` persisted via evidence_traceability JSONB, `includeAiDisclosure` on /tailoring/export, localized en/ar/es; deterministic documents never disclose).
-11. Visa-sponsorship employer filters (eligibility engine already scores sponsorship).
+11. ~~Visa-sponsorship employer filters (eligibility engine already scores sponsorship)~~ → SHIPPED Nov 2026 (filter-bar Toggle wired to the existing sponsorshipOnly server filter + card badge, en/ar/es).
 12. ~~Guest onboarding: paste job → tailored output pre-signup, ≤3 steps, value <1 min~~ → SHIPPED Nov 2026 (`/preview` page + `POST /guest/preview`: deterministic, in-memory only, verbatim bullets, IP rate-limited).
 
 ### OSS adoption notes (evaluate before building)
