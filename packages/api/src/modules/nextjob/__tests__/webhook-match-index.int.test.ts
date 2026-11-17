@@ -29,9 +29,12 @@ const SAMPLES = [
 describe.skipIf(!TEST_DATABASE_URL)(
   "webhook match words in PostgreSQL (M1d)",
   () => {
-    beforeAll(() => {
+    beforeAll(async () => {
       process.env.DATABASE_URL = TEST_DATABASE_URL;
-    });
+      // Load the database client up front: a cold import under parallel
+      // test files can outlast the first test's own timeout.
+      await import("@workspace/db/server");
+    }, 30_000);
 
     afterAll(() => {
       delete process.env.DATABASE_URL;

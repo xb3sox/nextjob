@@ -188,7 +188,21 @@ export const eraseCandidateData = async (
     try {
       const { db } = await import("@workspace/db/server");
       await db.transaction(async (tx) => {
+        // Fence: a request that hydrated this workspace before the erasure
+        // (on any instance) holds the old version, so its version claim
+        // fails (409) and it cannot write erased data back. The profile row
+        // is replaced by an empty one at the next version instead of just
+        // deleted: a missing row would let a writer expecting version 0
+        // create it again.
+        const [prior] = await tx
+          .select({ version: careerProfile.version })
+          .from(careerProfile)
+          .where(eq(careerProfile.userId, userId))
+          .for("update");
         await tx.delete(careerProfile).where(eq(careerProfile.userId, userId));
+        await tx
+          .insert(careerProfile)
+          .values({ userId, version: (prior?.version ?? 0) + 1 });
         await tx.delete(careerClaim).where(eq(careerClaim.userId, userId));
         await tx
           .delete(careerEvidence)
