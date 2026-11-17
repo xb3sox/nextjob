@@ -7,6 +7,7 @@ import {
   createFreshUserStore,
   getGlobalJobCatalog,
   getUserStore,
+  listAllUserStores,
   resetStoreForTesting,
   runInWorkspaceScope,
 } from "../store";
@@ -40,11 +41,9 @@ describe("process state after an account is deleted", () => {
     const catalogIds = getGlobalJobCatalog().map((job) => job.id);
     expect(catalogIds).not.toContain(deletedJob.id);
     expect(catalogIds).toContain(keptJob.id);
-    // A fresh store, not the deleted user's cached one.
-    expect(getUserStore(DELETED)).not.toBe(deletedStore);
-    expect(getUserStore(DELETED).profile.headline).not.toBe(
-      "Should not survive",
-    );
+    // Neither the cached store nor a recreated one is served.
+    expect(listAllUserStores()).not.toContain(deletedStore);
+    expect(() => getUserStore(DELETED)).toThrow(/deleted/i);
   });
 
   it("stops a request that hydrated the account before it was deleted", async () => {
@@ -54,6 +53,17 @@ describe("process state after an account is deleted", () => {
       // The deletion lands while this request is still running.
       await emitUserDeleted(DELETED);
       expect(() => getUserStore(DELETED)).toThrow(/deleted/i);
+      // Server-to-server paths (digest, webhooks) enumerate stores instead.
+      expect(listAllUserStores()).toEqual([]);
     });
+  });
+
+  it("leaves a deleted account out of every store enumeration", async () => {
+    getUserStore(KEPT);
+    getUserStore(DELETED);
+    await emitUserDeleted(DELETED);
+
+    expect(listAllUserStores().map((store) => store.userId)).toEqual([KEPT]);
+    expect(() => getUserStore(DELETED)).toThrow(/deleted/i);
   });
 });

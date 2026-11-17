@@ -927,14 +927,7 @@ export const getUserStore = (userId: string): UserCareerStore => {
         message: "Access denied: cannot access another user's workspace.",
       });
     }
-    // A request that hydrated this workspace before the account was
-    // deleted must not keep serving it.
-    if (getGlobalStoreState().deletedUserIds.has(userId)) {
-      throw new HttpException(HttpStatusCode.UNAUTHORIZED, {
-        code: "error.unauthorized",
-        message: "This account has been deleted.",
-      });
-    }
+    assertAccountNotDeleted(userId);
     return scope.store;
   }
 
@@ -943,7 +936,26 @@ export const getUserStore = (userId: string): UserCareerStore => {
       "NextJob workspace accessed outside runWithWorkspace; wrap the entry point.",
     );
   }
+  assertAccountNotDeleted(userId);
   return getProcessUserStore(userId);
+};
+
+/** Whether this process saw `userId`'s account being deleted. */
+const isDeletedAccount = (userId: string): boolean =>
+  getGlobalStoreState().deletedUserIds.has(userId);
+
+/**
+ * Refuses a workspace of a deleted account: a request that hydrated it
+ * before the deletion, or anything that would recreate it, must not serve
+ * or change it.
+ */
+const assertAccountNotDeleted = (userId: string): void => {
+  if (isDeletedAccount(userId)) {
+    throw new HttpException(HttpStatusCode.UNAUTHORIZED, {
+      code: "error.unauthorized",
+      message: "This account has been deleted.",
+    });
+  }
 };
 
 /**
@@ -1129,9 +1141,11 @@ onUserDeleted(purgeDeletedUserFromProcess);
 export const listAllUserStores = (): UserCareerStore[] => {
   const scope = workspaceScopeStorage.getStore();
   if (scope) {
-    return [scope.store];
+    return isDeletedAccount(scope.userId) ? [] : [scope.store];
   }
-  return Array.from(getGlobalStoreState().userStores.values());
+  return Array.from(getGlobalStoreState().userStores.values()).filter(
+    (store) => !isDeletedAccount(store.userId),
+  );
 };
 
 export const createId = (prefix: string): string => {
