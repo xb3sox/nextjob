@@ -7,6 +7,11 @@
 -- ON "match_evaluation" ("user_id","job_id")); every build here is
 -- IF NOT EXISTS and becomes a no-op, and the constraint attaches the
 -- prebuilt unique index without rebuilding it.
+-- An interrupted CONCURRENTLY build leaves an INVALID index behind, which
+-- IF NOT EXISTS would then skip. The preflight below stops the migration
+-- if any of these names is invalid (or the unique one is not unique);
+-- recover with DROP INDEX CONCURRENTLY "<name>" and build it again.
+DO $$ DECLARE problems text; BEGIN SELECT string_agg(c.relname, ', ') INTO problems FROM pg_index i JOIN pg_class c ON c.oid = i.indexrelid WHERE c.relname IN ('approval_checkpoint_applicationId_idx', 'career_claim_evidenceId_idx', 'interview_session_applicationId_idx', 'job_application_jobId_idx', 'job_application_company_tokens_idx', 'job_application_role_title_tokens_idx', 'job_application_documentId_idx', 'job_listing_sourceId_idx', 'referral_request_applicationId_idx', 'saved_job_jobId_idx', 'submission_receipt_userId_idx', 'tailored_document_jobId_idx', 'match_evaluation_user_job_unique') AND (NOT i.indisvalid OR (c.relname = 'match_evaluation_user_job_unique' AND NOT i.indisunique)); IF problems IS NOT NULL THEN RAISE EXCEPTION 'Migration 0021: invalid or non-unique prebuilt index(es): %. DROP INDEX CONCURRENTLY each and rebuild it before migrating.', problems; END IF; END $$;--> statement-breakpoint
 ALTER TABLE "job_application" ADD COLUMN "company_tokens" text[];--> statement-breakpoint
 ALTER TABLE "job_application" ADD COLUMN "role_title_tokens" text[];--> statement-breakpoint
 -- Hand-added: rows that already carry the JavaScript-normalized match keys
