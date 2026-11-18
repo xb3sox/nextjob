@@ -95,7 +95,7 @@ export const PipelineAnalyticsCard = ({
       aria-label={t("nextjob.applications.analytics.analyticsAria")}
     >
       <CardHeader>
-        <CardTitle className="text-base">
+        <CardTitle as="h2" className="text-base">
           {t("nextjob.applications.analytics.analyticsTitle")}
         </CardTitle>
         {analytics ? (

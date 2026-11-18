@@ -1064,7 +1064,7 @@ export const ApplicationsWorkspace = ({
               <CardHeader className="flex flex-row flex-wrap items-start justify-between gap-3 border-b">
                 <div className="flex flex-col gap-1">
                   <div className="flex flex-wrap items-center gap-2">
-                    <CardTitle className="text-xl">
+                    <CardTitle as="h2" className="text-xl">
                       {selectedApp.roleTitle}
                     </CardTitle>
                     <Badge

@@ -174,7 +174,7 @@ export const RemindersStrip = () => {
     <Card aria-label={t("nextjob.reminders.title")}>
       <CardHeader className="flex flex-row items-center gap-2 pb-2">
         <Icons.Clock className="text-primary size-4" />
-        <CardTitle className="text-sm">
+        <CardTitle as="h2" className="text-sm">
           {t("nextjob.reminders.title")}
         </CardTitle>
       </CardHeader>

@@ -530,7 +530,7 @@ export const NetworkWorkspace = ({
 
       <Card>
         <CardHeader>
-          <CardTitle>{t("nextjob.network.contacts.title")}</CardTitle>
+          <CardTitle as="h2">{t("nextjob.network.contacts.title")}</CardTitle>
           <CardDescription>
             {t("nextjob.network.contacts.subtitle")}
           </CardDescription>
@@ -650,7 +650,7 @@ export const NetworkWorkspace = ({
 
       <Card>
         <CardHeader>
-          <CardTitle>{t("nextjob.network.referrals.title")}</CardTitle>
+          <CardTitle as="h2">{t("nextjob.network.referrals.title")}</CardTitle>
           <CardDescription>
             {t("nextjob.network.referrals.subtitle")}
           </CardDescription>
@@ -1240,7 +1240,7 @@ export const NetworkWorkspaceSkeleton = () => {
     <div aria-busy="true" className="flex flex-col gap-6">
       <Card>
         <CardHeader>
-          <CardTitle>{t("nextjob.network.contacts.title")}</CardTitle>
+          <CardTitle as="h2">{t("nextjob.network.contacts.title")}</CardTitle>
           <CardDescription>
             {t("nextjob.network.contacts.subtitle")}
           </CardDescription>

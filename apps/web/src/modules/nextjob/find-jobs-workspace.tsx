@@ -735,7 +735,9 @@ export const FindJobsWorkspace = ({
                 >
                   <CardHeader className="flex flex-row flex-wrap items-start justify-between gap-3">
                     <div className="flex min-w-0 flex-col gap-1">
-                      <CardTitle className="text-base">{job.title}</CardTitle>
+                      <CardTitle as="h2" className="text-base">
+                        {job.title}
+                      </CardTitle>
                       <CardDescription>
                         {job.company} · {job.location}
                       </CardDescription>
