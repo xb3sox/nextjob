@@ -386,7 +386,7 @@
         "addedNeedsReviewFallback": "تمت الإضافة تحت قائمة بانتظار المراجعة أدناه.",
         "emptyContentError": "الصق محتوى السيرة الذاتية أو JSON Resume أولاً.",
         "importFailedError": "تعذر استيراد السيرة. تحقق من الصيغة وحاول مجدداً.",
-        "importedSummary": "تم استيراد {{count}} عنصر/عناصر للمراجعة ({{conflicts}} تعارض).",
+        "importedSummary": "تم استيراد {{items}} للمراجعة ({{conflicts}}).",
         "binaryFileError": "لا يمكن قراءة ملفات .pdf و .docx الثنائية مباشرة هنا. ارفع ملف .txt أو .md أو .json أو .csv، أو الصق النص أدناه.",
         "fileReadError": "تعذرت قراءة الملف المحدد. جرّب ملفاً نصياً آخر أو الصق سيرتك أدناه.",
         "quickAddAria": "أضف بسرعة دوراً أو مهارة أو إنجازاً",

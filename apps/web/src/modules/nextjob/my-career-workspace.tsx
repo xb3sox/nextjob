@@ -444,7 +444,9 @@ export function MyCareerWorkspace({ initialData }: MyCareerWorkspaceProps) {
             onImportOpenChange={setIsImportOpen}
             onSuccessMessage={(message) => {
               setErrorMessage(null);
-              setStatusMessage(message);
+              // A toast, not inline status: the refresh after an import
+              // remounts this workspace and would drop inline state (#355).
+              toast.add({ title: message, type: "success" });
             }}
             onErrorMessage={(message) => {
               setStatusMessage(null);

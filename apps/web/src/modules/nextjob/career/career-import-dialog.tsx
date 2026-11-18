@@ -98,7 +98,7 @@ export function CareerImportDialog({
     if (i18n.language.startsWith("ar")) {
       return t(`${IMPORT_PREFIX}.importedSummary`, {
         items: arabicQuantity(count, ["عنصر", "عنصران", "عناصر"]),
-        conflicts: arabicQuantity(conflicts, ["صراع", "صراعان", "صراعات"]),
+        conflicts: arabicQuantity(conflicts, ["تعارض", "تعارضان", "تعارضات"]),
       });
     }
     return t(`${IMPORT_PREFIX}.importedSummary`, {

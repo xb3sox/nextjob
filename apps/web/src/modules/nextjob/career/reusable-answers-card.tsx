@@ -183,7 +183,7 @@ export function ReusableAnswersCard({
 
   return (
     <Card id="reusable-answers">
-      <CardHeader className="flex flex-row items-start justify-between gap-2">
+      <CardHeader className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
         <div className="flex flex-col gap-1">
           <CardTitle className="text-base">{t(`${PREFIX}.title`)}</CardTitle>
           <CardDescription>{t(`${PREFIX}.description`)}</CardDescription>
@@ -192,6 +192,7 @@ export function ReusableAnswersCard({
           type="button"
           size="sm"
           variant="outline"
+          className="self-start"
           onClick={() => openEditor()}
         >
           <Icons.Plus data-icon="inline-start" />
@@ -216,7 +217,9 @@ export function ReusableAnswersCard({
               <li key={answer.id} className="flex flex-col gap-1.5 py-3">
                 <div className="flex items-start justify-between gap-2">
                   <div className="flex min-w-0 flex-col gap-1">
-                    <span className="text-sm font-medium">
+                    {/* dir="auto": the candidate's own text keeps its direction
+                        inside either page direction. */}
+                    <span dir="auto" className="text-sm font-medium">
                       {answer.questionCategory}
                     </span>
                     <AnswerReuseBadge answer={answer} />
@@ -246,10 +249,15 @@ export function ReusableAnswersCard({
                     </Button>
                   </div>
                 </div>
-                <p className="text-muted-foreground line-clamp-2 text-xs">
+                <p
+                  dir="auto"
+                  className="text-muted-foreground line-clamp-2 text-xs"
+                >
                   {answer.questionPattern}
                 </p>
-                <p className="line-clamp-3 text-sm">{answer.verifiedAnswer}</p>
+                <p dir="auto" className="line-clamp-3 text-sm">
+                  {answer.verifiedAnswer}
+                </p>
               </li>
             ))}
           </ul>
