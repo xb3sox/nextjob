@@ -1,3 +1,8 @@
+import {
+  CONTACT_FIELD_KEYS,
+  classifyContactField,
+  mayFillContactField,
+} from "./contact-fields";
 import { findCustomAnswer } from "./custom-answers";
 
 import type {
@@ -149,22 +154,20 @@ const resolveFieldKey = (
   if (auto === "email" || el.type === "email" || text.includes("email")) {
     return { key: "email", confidence: 0.95 };
   }
-  if (
-    auto === "tel" ||
-    el.type === "tel" ||
-    text.includes("phone") ||
-    text.includes("tel")
-  ) {
-    return { key: "phone", confidence: 0.95 };
-  }
-  if (text.includes("linkedin")) {
-    return { key: "linkedin", confidence: 0.95 };
-  }
-  if (text.includes("github")) {
-    return { key: "github", confidence: 0.95 };
-  }
-  if (text.includes("portfolio") || text.includes("website")) {
-    return { key: "portfolio", confidence: 0.9 };
+  // Phone and profile links: whole-word, candidate-only matching (see
+  // contact-fields.ts). Raw attributes keep camelCase word boundaries.
+  const contactKey = classifyContactField({
+    identifiers: [
+      el.name,
+      el.id,
+      el.getAttribute("data-automation-id") ?? "",
+      readFieldLabel(el),
+    ],
+    autocomplete: el.autocomplete || "",
+    inputType: el.type,
+  });
+  if (contactKey) {
+    return { key: contactKey, confidence: 0.95 };
   }
   if (
     text.includes("authorized") ||
@@ -303,7 +306,9 @@ export const isNonFillableElement = (
   NON_FILLABLE_INPUT_TYPES.has(element.type);
 
 export const isFillExcludedField = (field: DetectedField): boolean =>
-  isNonFillableElement(field.element);
+  isNonFillableElement(field.element) ||
+  // The candidate's contact details never overwrite a filled field.
+  (CONTACT_FIELD_KEYS.has(field.key) && !mayFillContactField(field.element));
 
 export const detectRequiredFileInputs = (
   container: ParentNode = document,

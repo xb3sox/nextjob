@@ -1,3 +1,4 @@
+import { classifyContactField, mayFillContactField } from "./contact-fields";
 import { findCustomAnswer, toAnswerKey } from "./custom-answers";
 import {
   applyFieldValue,
@@ -170,49 +171,23 @@ const resolveFieldMappings = (
       continue;
     }
 
-    if (
-      (auto === "tel" || el.type === "tel" || fieldDesc.includes("phone")) &&
-      profile.phone
-    ) {
-      mappings.push({
-        element: el,
-        key: "phone",
-        name: el.name || el.id,
-        value: profile.phone,
-      });
-      continue;
-    }
-
-    if (fieldDesc.includes("linkedin") && profile.linkedin) {
-      mappings.push({
-        element: el,
-        key: "linkedin",
-        name: el.name || el.id,
-        value: profile.linkedin,
-      });
-      continue;
-    }
-
-    if (fieldDesc.includes("github") && profile.github) {
-      mappings.push({
-        element: el,
-        key: "github",
-        name: el.name || el.id,
-        value: profile.github,
-      });
-      continue;
-    }
-
-    if (
-      (fieldDesc.includes("portfolio") || fieldDesc.includes("website")) &&
-      profile.portfolio
-    ) {
-      mappings.push({
-        element: el,
-        key: "portfolio",
-        name: el.name || el.id,
-        value: profile.portfolio,
-      });
+    // Phone and profile links: whole-word, candidate-only matching, and
+    // never over a value already in the field (see contact-fields.ts).
+    const contactKey = classifyContactField({
+      identifiers: [el.name, el.id, getLabelText(el)],
+      autocomplete: el.autocomplete || "",
+      inputType: el.type,
+    });
+    if (contactKey) {
+      const contactValue = profile[contactKey] ?? "";
+      if (contactValue && mayFillContactField(el)) {
+        mappings.push({
+          element: el,
+          key: contactKey,
+          name: el.name || el.id,
+          value: contactValue,
+        });
+      }
       continue;
     }
 
