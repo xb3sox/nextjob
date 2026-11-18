@@ -1168,6 +1168,58 @@
         "finalSubmitValue": "Always yours",
         "openApplications": "Open applications and receipts"
       }
+    },
+    "today": {
+      "title": "Today",
+      "description": "What needs you now, most urgent first.",
+      "empty": "Nothing needs you right now.",
+      "emptyHint": "Strong new matches, approvals and reminders will show up here.",
+      "emptyCta": "Find jobs",
+      "more": "+{{count}} more",
+      "dates": {
+        "submitted": "Submitted {{date}}",
+        "approved": "Approved {{date}}",
+        "scheduled": "On {{date}}",
+        "due": "Due {{date}}",
+        "posted": "Posted {{date}}"
+      },
+      "actions": {
+        "verifySubmission": {
+          "title": "Confirm these submissions",
+          "hint": "We could not confirm they reached the employer. Check and record what happened.",
+          "cta": "Open applications"
+        },
+        "approveApplication": {
+          "title": "Approve applications",
+          "hint": "Prepared and waiting for your approval. Nothing is sent before you approve.",
+          "cta": "Review"
+        },
+        "submitApplication": {
+          "title": "Submit approved applications",
+          "hint": "You approved these. Submit them on the employer's site.",
+          "cta": "Open applications"
+        },
+        "prepareInterview": {
+          "title": "Prepare for interviews",
+          "hint": "Scheduled in the next 7 days.",
+          "cta": "Interview prep"
+        },
+        "followUp": {
+          "title": "Follow up",
+          "hint": "Long enough to check in. NextJob drafts the note; you send it.",
+          "cta": "Open applications"
+        },
+        "reviewClaim": {
+          "title": "Review career claims",
+          "hint": "Check these before they are used in an application.",
+          "cta": "My career"
+        },
+        "newMatches": {
+          "title": "Strong new matches",
+          "hint": "Roles you are eligible for that fit your profile well.",
+          "cta": "Find jobs"
+        }
+      }
     }
   }
 }

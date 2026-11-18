@@ -25,6 +25,11 @@ const menu: Menu = [
     label: "platform",
     items: [
       {
+        title: "today",
+        href: pathsConfig.dashboard.user.index,
+        icon: <Icons.Home />,
+      },
+      {
         title: "findJobs",
         href: pathsConfig.dashboard.user.jobs,
         icon: <Icons.Briefcase />,
