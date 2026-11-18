@@ -80,7 +80,8 @@ const DevAutofillCheck = import.meta.env.DEV
   ? lazy(() => import("./dev-autofill-check"))
   : null;
 
-const Popup = () => {
+// Hooks (React Query, translations) need Layout's providers above them.
+const PopupContent = () => {
   const { t } = useTranslation("dashboard");
   const bundle = useQuery({
     queryKey: ["nextjob", "extension", "bundle"],
@@ -130,7 +131,7 @@ const Popup = () => {
   const signedIn = syncState === "synced" && profile !== null;
 
   return (
-    <Layout className="gap-4 p-3">
+    <>
       <div className="flex w-92 flex-col gap-3">
         <Card>
           <CardHeader className="pb-2">
@@ -249,8 +250,14 @@ const Popup = () => {
           </CardContent>
         </Card>
       </div>
-    </Layout>
+    </>
   );
 };
+
+const Popup = () => (
+  <Layout className="gap-4 p-3">
+    <PopupContent />
+  </Layout>
+);
 
 render("root", <Popup />);

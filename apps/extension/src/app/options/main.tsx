@@ -35,7 +35,8 @@ interface BundleStatusResponse {
   automationPaused?: boolean;
 }
 
-const Options = () => {
+// Hooks (React Query, translations) need Layout's providers above them.
+const OptionsContent = () => {
   const { t } = useTranslation("dashboard");
   const [connection, setConnection] = useState<ConnectionStatus>("offline");
   const [isPaused, setIsPaused] = useState(false);
@@ -121,7 +122,7 @@ const Options = () => {
   };
 
   return (
-    <Layout className="p-6">
+    <>
       <div className="flex w-96 max-w-full flex-col gap-3">
         <Card>
           <CardHeader className="pb-2">
@@ -213,8 +214,14 @@ const Options = () => {
           <Icons.ArrowUpRight data-icon="inline-end" />
         </Button>
       </div>
-    </Layout>
+    </>
   );
 };
+
+const Options = () => (
+  <Layout className="p-6">
+    <OptionsContent />
+  </Layout>
+);
 
 render("root", <Options />);
