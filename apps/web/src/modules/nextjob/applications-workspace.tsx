@@ -102,17 +102,22 @@ type ApplicationItem = z.infer<typeof applicationItemSchema>;
 type TailoredDocumentItem = z.infer<typeof tailoredDocumentItemSchema>;
 type ApplicationUiStatus = z.infer<typeof applicationUiStatusSchema>;
 
+/**
+ * Status colors: success = done well, warning = waiting on the candidate,
+ * destructive = it failed, secondary (brand) = a milestone to notice,
+ * outline = in progress or neutral.
+ */
 function getStatusBadgeVariant(status: ApplicationUiStatus) {
   if (status === "Confirmed" || status === "Offer") return "success";
-  if (status === "Rejected") return "destructive";
+  if (status === "Rejected" || status === "Failed") return "destructive";
   if (
     status === "Needs Approval" ||
-    status === "Preparing" ||
-    status === "Interview" ||
-    status === "Ready"
+    status === "Ready" ||
+    status === "Submission Uncertain"
   ) {
-    return "secondary";
+    return "warning";
   }
+  if (status === "Interview") return "secondary";
   return "outline";
 }
 

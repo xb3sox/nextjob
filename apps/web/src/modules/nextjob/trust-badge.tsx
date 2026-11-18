@@ -36,11 +36,12 @@ type PostingFlag = z.infer<typeof postingFlagSchema>;
 const getTrustBadgeVariant = (label: TrustScore["label"]) => {
   switch (label) {
     case "trusted":
-      return "secondary" as const;
+      return "success" as const;
     case "flagged":
       return "destructive" as const;
     default:
-      return "outline" as const;
+      // Worth a look before applying; not a failure.
+      return "warning" as const;
   }
 };
 

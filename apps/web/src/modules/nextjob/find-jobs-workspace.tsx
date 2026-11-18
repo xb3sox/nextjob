@@ -161,7 +161,8 @@ const getEligibilityBadgeVariant = (
     case "ineligible":
       return "destructive";
     default:
-      return "secondary";
+      // Not known yet: worth checking, not a failure.
+      return "warning";
   }
 };
 

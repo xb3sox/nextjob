@@ -27,6 +27,8 @@
       --destructive-foreground: oklch(0.985 0.002 247.839);
       --success: oklch(0.6109 0.0972 157.22);
       --success-foreground: oklch(0.9848 0 0);
+      --warning: oklch(0.555 0.163 49);
+      --warning-foreground: oklch(0.985 0.003 95);
       --border: oklch(0.92 0.004 286.32);
       --input: oklch(0.92 0.004 286.32);
       --ring: oklch(0.696 0.17 162.48);
@@ -64,6 +66,8 @@
       --destructive-foreground: oklch(0.985 0.002 247.839);
       --success: oklch(0.86 0.1545 149.61);
       --success-foreground: oklch(0.985 0 0);
+      --warning: oklch(0.75 0.17 55);
+      --warning-foreground: oklch(0.17 0.02 260);
       --border: oklch(1 0 0 / 10%);
       --input: oklch(1 0 0 / 15%);
       --ring: oklch(0.696 0.17 162.48);
@@ -102,6 +106,8 @@
     --destructive-foreground: oklch(0.985 0.002 247.839);
     --success: oklch(0.6109 0.0972 157.22);
     --success-foreground: oklch(0.9848 0 0);
+    --warning: oklch(0.555 0.163 49);
+    --warning-foreground: oklch(0.985 0.003 95);
     --border: oklch(0.92 0.004 286.32);
     --input: oklch(0.92 0.004 286.32);
     --ring: oklch(0.696 0.17 162.48);
@@ -138,6 +144,8 @@
       --destructive-foreground: oklch(0.985 0.002 247.839);
       --success: oklch(0.86 0.1545 149.61);
       --success-foreground: oklch(0.985 0 0);
+      --warning: oklch(0.75 0.17 55);
+      --warning-foreground: oklch(0.17 0.02 260);
       --border: oklch(1 0 0 / 10%);
       --input: oklch(1 0 0 / 15%);
       --ring: oklch(0.696 0.17 162.48);
@@ -176,6 +184,8 @@
     --destructive-foreground: oklch(0.985 0.002 247.839);
     --success: oklch(0.6109 0.0972 157.22);
     --success-foreground: oklch(0.9848 0 0);
+    --warning: oklch(0.555 0.163 49);
+    --warning-foreground: oklch(0.985 0.003 95);
     --border: oklch(0.92 0.004 286.32);
     --input: oklch(0.92 0.004 286.32);
     --ring: oklch(0.6387 0.2151 36.46);
@@ -212,6 +222,8 @@
       --destructive-foreground: oklch(0.985 0.002 247.839);
       --success: oklch(0.86 0.1545 149.61);
       --success-foreground: oklch(0.985 0 0);
+      --warning: oklch(0.75 0.17 55);
+      --warning-foreground: oklch(0.17 0.02 260);
       --border: oklch(1 0 0 / 10%);
       --input: oklch(1 0 0 / 15%);
       --ring: oklch(0.6387 0.2151 36.46);
@@ -250,6 +262,8 @@
     --destructive-foreground: oklch(0.985 0.002 247.839);
     --success: oklch(0.6109 0.0972 157.22);
     --success-foreground: oklch(0.9848 0 0);
+    --warning: oklch(0.555 0.163 49);
+    --warning-foreground: oklch(0.985 0.003 95);
     --border: oklch(0.92 0.004 286.32);
     --input: oklch(0.92 0.004 286.32);
     --ring: oklch(0.623 0.214 259.815);
@@ -286,6 +300,8 @@
       --destructive-foreground: oklch(0.985 0.002 247.839);
       --success: oklch(0.86 0.1545 149.61);
       --success-foreground: oklch(0.985 0 0);
+      --warning: oklch(0.75 0.17 55);
+      --warning-foreground: oklch(0.17 0.02 260);
       --border: oklch(1 0 0 / 10%);
       --input: oklch(1 0 0 / 15%);
       --ring: oklch(0.488 0.243 264.376);
@@ -324,6 +340,8 @@
     --destructive-foreground: oklch(0.985 0.002 247.839);
     --success: oklch(0.6109 0.0972 157.22);
     --success-foreground: oklch(0.9848 0 0);
+    --warning: oklch(0.555 0.163 49);
+    --warning-foreground: oklch(0.985 0.003 95);
     --border: oklch(0.928 0.006 264.531);
     --input: oklch(0.928 0.006 264.531);
     --ring: oklch(0.707 0.022 261.325);
@@ -360,6 +378,8 @@
       --destructive-foreground: oklch(0.985 0.002 247.839);
       --success: oklch(0.86 0.1545 149.61);
       --success-foreground: oklch(0.985 0 0);
+      --warning: oklch(0.75 0.17 55);
+      --warning-foreground: oklch(0.17 0.02 260);
       --border: oklch(1 0 0 / 10%);
       --input: oklch(1 0 0 / 15%);
       --ring: oklch(0.551 0.027 264.364);
@@ -398,6 +418,8 @@
     --destructive-foreground: oklch(0.985 0.002 247.839);
     --success: oklch(0.6109 0.0972 157.22);
     --success-foreground: oklch(0.9848 0 0);
+    --warning: oklch(0.555 0.163 49);
+    --warning-foreground: oklch(0.985 0.003 95);
     --border: oklch(0.92 0.004 286.32);
     --input: oklch(0.92 0.004 286.32);
     --ring: oklch(0.723 0.219 149.579);
@@ -434,6 +456,8 @@
       --destructive-foreground: oklch(0.985 0.002 247.839);
       --success: oklch(0.86 0.1545 149.61);
       --success-foreground: oklch(0.985 0 0);
+      --warning: oklch(0.75 0.17 55);
+      --warning-foreground: oklch(0.17 0.02 260);
       --border: oklch(1 0 0 / 10%);
       --input: oklch(1 0 0 / 15%);
       --ring: oklch(0.527 0.154 150.069);
@@ -472,6 +496,8 @@
     --destructive-foreground: oklch(0.985 0.002 247.839);
     --success: oklch(0.6109 0.0972 157.22);
     --success-foreground: oklch(0.9848 0 0);
+    --warning: oklch(0.555 0.163 49);
+    --warning-foreground: oklch(0.985 0.003 95);
     --border: oklch(0.92 0.004 286.32);
     --input: oklch(0.92 0.004 286.32);
     --ring: oklch(0.637 0.237 25.331);
@@ -508,6 +534,8 @@
       --destructive-foreground: oklch(0.985 0.002 247.839);
       --success: oklch(0.86 0.1545 149.61);
       --success-foreground: oklch(0.985 0 0);
+      --warning: oklch(0.75 0.17 55);
+      --warning-foreground: oklch(0.17 0.02 260);
       --border: oklch(1 0 0 / 10%);
       --input: oklch(1 0 0 / 15%);
       --ring: oklch(0.637 0.237 25.331);
@@ -546,6 +574,8 @@
     --destructive-foreground: oklch(0.985 0.002 247.839);
     --success: oklch(0.6109 0.0972 157.22);
     --success-foreground: oklch(0.9848 0 0);
+    --warning: oklch(0.555 0.163 49);
+    --warning-foreground: oklch(0.985 0.003 95);
     --border: oklch(0.92 0.004 286.32);
     --input: oklch(0.92 0.004 286.32);
     --ring: oklch(0.645 0.246 16.439);
@@ -582,6 +612,8 @@
       --destructive-foreground: oklch(0.985 0.002 247.839);
       --success: oklch(0.86 0.1545 149.61);
       --success-foreground: oklch(0.985 0 0);
+      --warning: oklch(0.75 0.17 55);
+      --warning-foreground: oklch(0.17 0.02 260);
       --border: oklch(1 0 0 / 10%);
       --input: oklch(1 0 0 / 15%);
       --ring: oklch(0.645 0.246 16.439);
@@ -620,6 +652,8 @@
     --destructive-foreground: oklch(0.985 0.002 247.839);
     --success: oklch(0.6109 0.0972 157.22);
     --success-foreground: oklch(0.9848 0 0);
+    --warning: oklch(0.555 0.163 49);
+    --warning-foreground: oklch(0.985 0.003 95);
     --border: oklch(0.923 0.003 48.717);
     --input: oklch(0.923 0.003 48.717);
     --ring: oklch(0.709 0.01 56.259);
@@ -656,6 +690,8 @@
       --destructive-foreground: oklch(0.985 0.002 247.839);
       --success: oklch(0.86 0.1545 149.61);
       --success-foreground: oklch(0.985 0 0);
+      --warning: oklch(0.75 0.17 55);
+      --warning-foreground: oklch(0.17 0.02 260);
       --border: oklch(1 0 0 / 10%);
       --input: oklch(1 0 0 / 15%);
       --ring: oklch(0.553 0.013 58.071);
@@ -694,6 +730,8 @@
     --destructive-foreground: oklch(0.985 0.002 247.839);
     --success: oklch(0.6109 0.0972 157.22);
     --success-foreground: oklch(0.9848 0 0);
+    --warning: oklch(0.555 0.163 49);
+    --warning-foreground: oklch(0.985 0.003 95);
     --border: oklch(0.92 0.004 286.32);
     --input: oklch(0.92 0.004 286.32);
     --ring: oklch(0.606 0.25 292.717);
@@ -730,6 +768,8 @@
       --destructive-foreground: oklch(0.985 0.002 247.839);
       --success: oklch(0.86 0.1545 149.61);
       --success-foreground: oklch(0.985 0 0);
+      --warning: oklch(0.75 0.17 55);
+      --warning-foreground: oklch(0.17 0.02 260);
       --border: oklch(1 0 0 / 10%);
       --input: oklch(1 0 0 / 15%);
       --ring: oklch(0.541 0.281 293.009);
@@ -768,6 +808,8 @@
     --destructive-foreground: oklch(0.985 0.002 247.839);
     --success: oklch(0.6109 0.0972 157.22);
     --success-foreground: oklch(0.9848 0 0);
+    --warning: oklch(0.555 0.163 49);
+    --warning-foreground: oklch(0.985 0.003 95);
     --border: oklch(0.92 0.004 286.32);
     --input: oklch(0.92 0.004 286.32);
     --ring: oklch(0.795 0.184 86.047);
@@ -804,6 +846,8 @@
       --destructive-foreground: oklch(0.985 0.002 247.839);
       --success: oklch(0.86 0.1545 149.61);
       --success-foreground: oklch(0.985 0 0);
+      --warning: oklch(0.75 0.17 55);
+      --warning-foreground: oklch(0.17 0.02 260);
       --border: oklch(1 0 0 / 10%);
       --input: oklch(1 0 0 / 15%);
       --ring: oklch(0.554 0.135 66.442);
@@ -842,6 +886,8 @@
     --destructive-foreground: oklch(0.985 0.002 247.839);
     --success: oklch(0.6109 0.0972 157.22);
     --success-foreground: oklch(0.9848 0 0);
+    --warning: oklch(0.555 0.163 49);
+    --warning-foreground: oklch(0.985 0.003 95);
     --border: oklch(0.915 0.006 260);
     --input: oklch(0.9 0.008 260);
     --ring: oklch(0.22 0.025 260);
@@ -878,6 +924,8 @@
       --destructive-foreground: oklch(0.985 0.002 247.839);
       --success: oklch(0.696 0.17 162.48);
       --success-foreground: oklch(0.17 0.02 260);
+      --warning: oklch(0.75 0.17 55);
+      --warning-foreground: oklch(0.17 0.02 260);
       --border: oklch(0.28 0.015 260);
       --input: oklch(0.32 0.015 260);
       --ring: oklch(0.72 0.1 80);

@@ -96,7 +96,8 @@ function getStatusBadgeVariant(status: CareerClaimItem["verificationStatus"]) {
       return "destructive";
     case "pending_review":
     case "unverified":
-      return "secondary";
+      // Waiting on the candidate to check it.
+      return "warning";
     default:
       return "outline";
   }

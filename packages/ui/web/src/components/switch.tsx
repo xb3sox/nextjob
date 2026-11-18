@@ -21,9 +21,10 @@ function Switch({
       )}
       {...props}
     >
+      {/* The thumb travels toward the inline end: right in LTR, left in RTL. */}
       <SwitchPrimitive.Thumb
         data-slot="switch-thumb"
-        className="bg-background dark:data-unchecked:bg-foreground dark:data-checked:bg-primary-foreground pointer-events-none block rounded-xl ring-0 transition-transform group-data-[size=default]/switch:size-5 group-data-[size=sm]/switch:size-4 group-data-[size=default]/switch:data-checked:translate-x-[calc(100%-3px)] group-data-[size=sm]/switch:data-checked:translate-x-[calc(100%-2px)] group-data-[size=default]/switch:data-unchecked:translate-x-px group-data-[size=sm]/switch:data-unchecked:translate-x-0"
+        className="bg-background dark:data-unchecked:bg-foreground dark:data-checked:bg-primary-foreground pointer-events-none block rounded-xl ring-0 transition-transform [--dir:1] group-data-[size=default]/switch:size-5 group-data-[size=sm]/switch:size-4 group-data-[size=default]/switch:data-checked:translate-x-[calc((100%-3px)*var(--dir))] group-data-[size=sm]/switch:data-checked:translate-x-[calc((100%-2px)*var(--dir))] group-data-[size=default]/switch:data-unchecked:translate-x-[calc(1px*var(--dir))] group-data-[size=sm]/switch:data-unchecked:translate-x-0 rtl:[--dir:-1]"
       />
     </SwitchPrimitive.Root>
   );
