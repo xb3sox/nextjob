@@ -5,7 +5,7 @@ import { useEffect } from "react";
 
 import { captureException } from "@workspace/monitoring-web";
 
-const SHOWS_ERROR_DETAILS = process.env.NODE_ENV === "development";
+import { visibleErrorDetails } from "~/lib/error-details";
 
 export default function GlobalError({
   error,
@@ -18,18 +18,21 @@ export default function GlobalError({
     captureException(error);
   }, [error]);
 
+  const details = visibleErrorDetails(
+    error,
+    process.env.NODE_ENV === "development",
+  );
+
   return (
     <html lang="en">
       <body>
         <h2>Something went wrong!</h2>
-        {/* Messages and stacks can expose internals: development only.
-            The digest is a reference to the server log, safe to show. */}
-        {SHOWS_ERROR_DETAILS && <p>{error.message}</p>}
-        {(error.digest ?? (SHOWS_ERROR_DETAILS && error.stack)) && (
+        {details.message && <p>{details.message}</p>}
+        {(details.digest ?? details.stack) && (
           <details>
             <summary>More details</summary>
-            {error.digest && <p>Reference: {error.digest}</p>}
-            {SHOWS_ERROR_DETAILS && error.stack && <pre>{error.stack}</pre>}
+            {details.digest && <p>Reference: {details.digest}</p>}
+            {details.stack && <pre>{details.stack}</pre>}
           </details>
         )}
         <button onClick={() => retry()}>Try again</button>
