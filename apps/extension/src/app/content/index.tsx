@@ -21,11 +21,17 @@ import {
   detectFields,
   detectPlatform,
   detectRequiredFileInputs,
+  readSubmissionOutcome,
   runSyntheticAtsFill,
+  watchFormSubmission,
 } from "~/modules/connectors";
 
 import type { ApiFetchResponse } from "~/lib/messaging";
-import type { AtsPlatform, CandidateProfile } from "~/modules/connectors";
+import type {
+  AtsPlatform,
+  CandidateProfile,
+  SubmissionReportOutcome,
+} from "~/modules/connectors";
 
 const ATS_CONNECTORS = {
   greenhouse: createGreenhouseConnector(),
@@ -52,6 +58,36 @@ const extractJobPageText = (): string => {
   return (document.body?.innerText || "")
     .trim()
     .slice(0, MAX_CAPTURE_TEXT_CHARS);
+};
+
+const SUBMISSION_STATUS: Record<SubmissionReportOutcome, string> = {
+  recorded:
+    "Submission recorded in NextJob as unverified. Add the employer's confirmation when it arrives.",
+  already_recorded: "This submission is already recorded in NextJob.",
+  ambiguous:
+    "Not recorded: more than one approved NextJob application matches this page. Record it in the web app.",
+  no_match: "Not recorded: no approved NextJob application matches this page.",
+  failed:
+    "Could not record this submission in NextJob. Record it in the web app.",
+};
+
+/**
+ * Tells the server the candidate submitted the form on this page. The
+ * server records it against the one approved application for this job,
+ * as submitted but unverified.
+ */
+const reportSubmission = async (): Promise<SubmissionReportOutcome> => {
+  try {
+    const response = await sendMessage(Message.API_FETCH, {
+      path: "/api/nextjob/extension/submissions",
+      method: "POST",
+      body: { pageUrl: window.location.href },
+    });
+    return readSubmissionOutcome(response.ok, response.data);
+  } catch (error) {
+    logger.warn("Failed to report the application submission", error);
+    return "failed";
+  }
 };
 
 const formatRequiredFieldsNotice = (count: number): string =>
@@ -162,6 +198,16 @@ const ContentScriptUI = ({ platform, detectedCount }: ContentScriptUIProps) => {
           messages.push(fileNotice);
         }
         setStatusText(messages.join(" — "));
+
+        // After a fill, report the candidate's own submit of this form.
+        const form = connector.detect(document).formElement;
+        if (result.success && form) {
+          watchFormSubmission(form, () => {
+            void reportSubmission().then((outcome) =>
+              setStatusText(SUBMISSION_STATUS[outcome]),
+            );
+          });
+        }
 
         // Record submission intent after a clean fill (results are shown above)
         // so duplicate detection can block accidental resubmission on retry.

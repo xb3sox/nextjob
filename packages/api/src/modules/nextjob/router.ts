@@ -38,6 +38,7 @@ import {
   upsertInterviewStoryPayloadSchema,
   upsertNetworkContactPayloadSchema,
   candidateContactSchema,
+  extensionSubmissionPayloadSchema,
   upsertReusableAnswerPayloadSchema,
   verifyClaimPayloadSchema,
 } from "../../schema/nextjob";
@@ -54,6 +55,7 @@ import {
   listApplicationsForUser,
   confirmSubmissionWithEvidence,
   recordApplicationSubmission,
+  recordExtensionSubmission,
   transitionApplicationStatus,
   verifySubmissionReceipt,
 } from "./applications-service";
@@ -793,6 +795,17 @@ export const nextjobRouter = new Hono()
       policyPreview: standardFields,
     });
   })
+  .post(
+    "/extension/submissions",
+    enforceUserRateLimit(),
+    validate("json", extensionSubmissionPayloadSchema),
+    async (c) => {
+      const result = await commitWorkspaceChange(c.var.user.id, () =>
+        recordExtensionSubmission(c.var.user.id, c.req.valid("json")),
+      );
+      return c.json(result);
+    },
+  )
   .post(
     "/extension/pause",
     validate("json", z.object({ paused: z.boolean() })),
