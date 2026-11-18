@@ -104,7 +104,8 @@ const escapeRegExp = (text) => text.replace(/[.*+?^${}()|[\]\\/]/g, "\\$&");
  * own `overrides:` echo and are not packages.
  */
 export const lockedVersions = (lockfile, name) => {
-  const key = new RegExp(`^  '?${escapeRegExp(name)}@([^'(:\\s]+)`, "gm");
+  // Keys may be unquoted, 'single' or "double" quoted (all valid YAML).
+  const key = new RegExp(`^  ['"]?${escapeRegExp(name)}@([^'"(:\\s]+)`, "gm");
   /** @type {Set<string>} */
   const versions = new Set();
   for (const match of lockfile.matchAll(key)) {

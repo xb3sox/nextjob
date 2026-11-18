@@ -34,6 +34,19 @@ void describe("lockfile override check", () => {
     ]);
   });
 
+  void it("reads unquoted, single- and double-quoted lockfile keys", () => {
+    const problems = findOverrideProblems(
+      workspace("  pkg: 2.0.0"),
+      lock(
+        `  pkg@2.0.0:\n    resolution: {}\n\n  'pkg@1.0.0':\n    resolution: {}\n\n  "pkg@1.5.0(peer@1.0.0)":\n    resolution: {}`,
+      ),
+    );
+    assert.deepEqual(problems, [
+      "pkg@1.0.0: bare override pins 2.0.0",
+      "pkg@1.5.0: bare override pins 2.0.0",
+    ]);
+  });
+
   void it("treats prereleases inside the range as vulnerable", () => {
     const problems = findOverrideProblems(
       workspace('  "pkg@>=2.0.0 <2.1.6": 2.1.6'),
