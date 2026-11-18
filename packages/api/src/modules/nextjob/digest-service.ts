@@ -459,8 +459,12 @@ const wasNeverSent = (error: unknown): boolean => {
   return typeof code === "string" && NEVER_SENT_ERROR_CODES.has(code);
 };
 
-/** Gateway statuses after which Expo may still have taken the batch. */
-const AMBIGUOUS_PUSH_STATUSES = new Set([502, 504]);
+/**
+ * A server error (5xx) can come after Expo already took the batch, so its
+ * outcome is unknown. A client error (4xx, rate limiting included) means
+ * the request was refused before anything was sent.
+ */
+const isAmbiguousPushStatus = (status: number): boolean => status >= 500;
 
 /**
  * Sends one Expo push notification per token via the Expo push API v2,
@@ -526,7 +530,7 @@ export const sendExpoPush = async (
         status: response.status,
         batchSize: batch.length,
       });
-      if (AMBIGUOUS_PUSH_STATUSES.has(response.status)) {
+      if (isAmbiguousPushStatus(response.status)) {
         outcome.unknown += batch.length;
       } else {
         outcome.rejected += batch.length;

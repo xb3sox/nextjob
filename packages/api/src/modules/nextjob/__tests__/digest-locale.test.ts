@@ -248,10 +248,18 @@ describe("sending one phone its digest", () => {
       { delivered: 0, rejected: 1, unknown: 0 },
     ],
     [
-      "a gateway timeout",
-      () => Promise.resolve(new Response("timeout", { status: 504 })),
-      { delivered: 0, rejected: 0, unknown: 1 },
+      "rate limiting",
+      () => Promise.resolve(new Response("slow down", { status: 429 })),
+      { delivered: 0, rejected: 1, unknown: 0 },
     ],
+    ...[500, 502, 503, 504].map(
+      (status) =>
+        [
+          `a server error ${status}`,
+          () => Promise.resolve(new Response("error", { status })),
+          { delivered: 0, rejected: 0, unknown: 1 },
+        ] as const,
+    ),
     [
       "an accepted request with an unreadable reply",
       () => Promise.resolve(new Response("<html>", { status: 200 })),
@@ -355,15 +363,18 @@ describe("hourly runs across phones in different zones", () => {
     expect(sent).toHaveLength(2);
   });
 
-  it("does not send again after a push whose outcome is unknown", async () => {
-    stubPushApi(sent, () =>
-      Promise.resolve(new Response("timeout", { status: 504 })),
-    );
-    await runDailyDigest();
-    vi.setSystemTime(new Date(WINTER.getTime() + HOUR));
-    await runDailyDigest();
-    expect(sent.map(({ to }) => to)).toEqual([LOS_ANGELES]);
-  });
+  it.each([500, 503, 504])(
+    "does not send again after a %i, whose outcome is unknown",
+    async (status) => {
+      stubPushApi(sent, () =>
+        Promise.resolve(new Response("error", { status })),
+      );
+      await runDailyDigest();
+      vi.setSystemTime(new Date(WINTER.getTime() + HOUR));
+      await runDailyDigest();
+      expect(sent.map(({ to }) => to)).toEqual([LOS_ANGELES]);
+    },
+  );
 
   it("tries again after a push that was refused", async () => {
     stubPushApi(sent, () =>
