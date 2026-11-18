@@ -12,6 +12,7 @@ import type {
   ConnectorDetectionResult,
   ConnectorFillPayload,
   ConnectorFillResult,
+  DetectedField,
   FilledFieldReport,
   SubmissionRecord,
 } from "./types";
@@ -59,11 +60,11 @@ const computeSubmissionHash = async (
 };
 
 const resolveProfileFieldValue = (
-  key: string,
-  fieldName: string,
+  field: Pick<DetectedField, "key" | "name" | "id" | "label">,
   profile: CandidateProfile,
   answers?: Record<string, string>,
 ): string => {
+  const { key } = field;
   const combinedCustom = { ...profile.customAnswers, ...answers };
   switch (key) {
     case "firstName":
@@ -95,7 +96,11 @@ const resolveProfileFieldValue = (
           : "0"
         : "";
     default:
-      return findCustomAnswer([fieldName], combinedCustom);
+      // Exact category match on the field's name, id or visible label.
+      return findCustomAnswer(
+        [field.name, field.id, field.label],
+        combinedCustom,
+      );
   }
 };
 
@@ -212,8 +217,7 @@ export const createParameterizedAtsConnector = (
       if (isFillExcludedField(field)) continue;
 
       const value = resolveProfileFieldValue(
-        field.key,
-        field.name,
+        field,
         payload.profile,
         payload.answers,
       );

@@ -78,6 +78,28 @@ const normalizeCueText = (value: string): string =>
     .replace(/[_\-\s]+/g, " ")
     .trim();
 
+/**
+ * The visible label of a form control: `label[for=id]`, an enclosing
+ * label, or a sibling label, in that order. Original case and spacing.
+ */
+export const readFieldLabel = (el: HTMLElement): string => {
+  if (el.id && el.ownerDocument) {
+    // CSS.escape: a page-controlled id containing quotes would throw and
+    // crash the whole field-detection pass.
+    const label = el.ownerDocument.querySelector(
+      `label[for="${CSS.escape(el.id)}"]`,
+    );
+    if (label?.textContent) {
+      return label.textContent.trim();
+    }
+  }
+  const enclosing = el.closest("label")?.textContent;
+  if (enclosing) {
+    return enclosing.trim();
+  }
+  return el.parentElement?.querySelector("label")?.textContent?.trim() ?? "";
+};
+
 const resolveFieldKey = (
   el: HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement,
 ): {
@@ -96,25 +118,7 @@ const resolveFieldKey = (
     el.getAttribute("data-automation-id") || ""
   ).toLowerCase();
 
-  let labelText = "";
-  if (el.id && el.ownerDocument) {
-    // CSS.escape: a page-controlled id containing quotes would throw and
-    // crash the whole field-detection pass.
-    const label = el.ownerDocument.querySelector(
-      `label[for="${CSS.escape(el.id)}"]`,
-    );
-    if (label) {
-      labelText = (label.textContent || "").toLowerCase();
-    }
-  }
-  if (!labelText && el.closest("label")) {
-    labelText = (el.closest("label")?.textContent || "").toLowerCase();
-  }
-  if (!labelText && el.parentElement?.querySelector("label")) {
-    labelText = (
-      el.parentElement.querySelector("label")?.textContent || ""
-    ).toLowerCase();
-  }
+  const labelText = readFieldLabel(el).toLowerCase();
 
   const text = `${name} ${id} ${auto} ${placeholder} ${automationId} ${labelText}`;
 
@@ -194,6 +198,8 @@ export const detectFields = (
       key,
       name:
         el.name || el.id || el.getAttribute("data-automation-id") || "unnamed",
+      id: el.id,
+      label: readFieldLabel(el),
       type: el.type || "select",
       required: el.required || el.getAttribute("aria-required") === "true",
       confidence,
@@ -365,7 +371,10 @@ export const runSyntheticAtsFill = (
         break;
       case "custom":
       case "resume":
-        valueToFill = findCustomAnswer([field.name], profile.customAnswers);
+        valueToFill = findCustomAnswer(
+          [field.name, field.id, field.label],
+          profile.customAnswers,
+        );
         break;
     }
 
