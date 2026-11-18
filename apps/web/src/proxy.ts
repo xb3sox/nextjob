@@ -9,8 +9,8 @@ import {
   buildContentSecurityPolicy,
   contentSecurityPolicyHeaderName,
   createNonce,
+  configuredServiceOrigins,
   isDynamicRoute,
-  originsFromUrls,
 } from "~/lib/csp";
 
 import env from "../env.config";
@@ -28,23 +28,19 @@ export const proxy = (request: NextRequest) => {
   const nonce = isDynamicRoute(request.nextUrl.pathname, i18nConfig.locales)
     ? createNonce()
     : undefined;
-  // Hosts this deployment configured for browser-side services.
-  const posthogOrigins = originsFromUrls([
-    process.env.NEXT_PUBLIC_POSTHOG_HOST,
-  ]);
   const policy = buildContentSecurityPolicy({
     nonce,
     isDevelopment,
-    configuredOrigins: {
-      connect: [
-        ...posthogOrigins,
-        ...originsFromUrls([
-          process.env.NEXT_PUBLIC_C15T_BACKEND_URL,
-          process.env.NEXT_PUBLIC_SENTRY_DSN,
-        ]),
-      ],
-      script: posthogOrigins,
-    },
+    // Hosts this deployment configured for browser-side services.
+    configuredOrigins: configuredServiceOrigins({
+      NEXT_PUBLIC_POSTHOG_HOST: process.env.NEXT_PUBLIC_POSTHOG_HOST,
+      NEXT_PUBLIC_PLAUSIBLE_HOST: process.env.NEXT_PUBLIC_PLAUSIBLE_HOST,
+      NEXT_PUBLIC_UMAMI_HOST: process.env.NEXT_PUBLIC_UMAMI_HOST,
+      NEXT_PUBLIC_GROWTHBOOK_API_HOST:
+        process.env.NEXT_PUBLIC_GROWTHBOOK_API_HOST,
+      NEXT_PUBLIC_C15T_BACKEND_URL: process.env.NEXT_PUBLIC_C15T_BACKEND_URL,
+      NEXT_PUBLIC_SENTRY_DSN: process.env.NEXT_PUBLIC_SENTRY_DSN,
+    }),
   });
 
   const requestHeaders = new Headers(request.headers);

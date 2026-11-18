@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import {
   buildContentSecurityPolicy,
+  configuredServiceOrigins,
   contentSecurityPolicyHeaderName,
   createNonce,
   isDynamicRoute,
@@ -127,6 +128,37 @@ describe("content security policy", () => {
     );
     // Credentials in a DSN never reach the header.
     expect(policy).not.toContain("key@");
+  });
+
+  it("allows every configurable provider host, with GrowthBook's default", () => {
+    expect(configuredServiceOrigins({})).toEqual({
+      connect: ["https://cdn.growthbook.io"],
+      script: [],
+    });
+
+    const origins = configuredServiceOrigins({
+      NEXT_PUBLIC_POSTHOG_HOST: "https://ph.example.org",
+      NEXT_PUBLIC_PLAUSIBLE_HOST: "https://plausible.example.org",
+      NEXT_PUBLIC_UMAMI_HOST: "https://umami.example.org",
+      NEXT_PUBLIC_GROWTHBOOK_API_HOST: "https://flags.example.org",
+      NEXT_PUBLIC_C15T_BACKEND_URL: "https://consent.example.app",
+      NEXT_PUBLIC_SENTRY_DSN: "https://key@o1.ingest.sentry.io/2",
+    });
+    expect(origins.script).toEqual([
+      "https://ph.example.org",
+      "https://plausible.example.org",
+      "https://umami.example.org",
+    ]);
+    expect(origins.connect).toEqual([
+      "https://ph.example.org",
+      "https://plausible.example.org",
+      "https://umami.example.org",
+      "https://flags.example.org",
+      "https://consent.example.app",
+      "https://o1.ingest.sentry.io",
+    ]);
+    // A self-hosted GrowthBook replaces the default.
+    expect(origins.connect).not.toContain("https://cdn.growthbook.io");
   });
 
   it("can fall back to report-only", () => {

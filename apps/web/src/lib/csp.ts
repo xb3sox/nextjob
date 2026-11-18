@@ -22,7 +22,48 @@ const ANALYTICS_ORIGINS = [
   "https://*.posthog.com",
   "https://*.mixpanel.com",
   "https://*.openpanel.dev",
+  // Vemetric: script from cdn., events to hub.
+  "https://*.vemetric.com",
 ] as const;
+
+/** GrowthBook's API host when NEXT_PUBLIC_GROWTHBOOK_API_HOST is unset. */
+const DEFAULT_GROWTHBOOK_API_HOST = "https://cdn.growthbook.io";
+
+/**
+ * The public environment values that point browser-side providers at a
+ * host this deployment chooses. Every provider in packages/analytics/web,
+ * packages/monitoring/web and packages/flags/web that takes a host is
+ * listed; providers with fixed hosts are in ANALYTICS_ORIGINS.
+ */
+export interface ServiceHostEnvironment {
+  NEXT_PUBLIC_POSTHOG_HOST?: string;
+  NEXT_PUBLIC_PLAUSIBLE_HOST?: string;
+  NEXT_PUBLIC_UMAMI_HOST?: string;
+  NEXT_PUBLIC_GROWTHBOOK_API_HOST?: string;
+  NEXT_PUBLIC_C15T_BACKEND_URL?: string;
+  NEXT_PUBLIC_SENTRY_DSN?: string;
+}
+
+/**
+ * Origins to allow for the configured services. Analytics hosts that serve
+ * a script (PostHog, Plausible, Umami) go in both lists; API-only services
+ * (GrowthBook, c15t, Sentry) only in connect.
+ */
+export const configuredServiceOrigins = (
+  environment: ServiceHostEnvironment,
+): { connect: string[]; script: string[] } => {
+  const script = originsFromUrls([
+    environment.NEXT_PUBLIC_POSTHOG_HOST,
+    environment.NEXT_PUBLIC_PLAUSIBLE_HOST,
+    environment.NEXT_PUBLIC_UMAMI_HOST,
+  ]);
+  const apiOnly = originsFromUrls([
+    environment.NEXT_PUBLIC_GROWTHBOOK_API_HOST || DEFAULT_GROWTHBOOK_API_HOST,
+    environment.NEXT_PUBLIC_C15T_BACKEND_URL,
+    environment.NEXT_PUBLIC_SENTRY_DSN,
+  ]);
+  return { connect: [...new Set([...script, ...apiOnly])], script };
+};
 
 /** Google One Tap sign-in: its script, iframe, styles and token calls. */
 const GOOGLE_SIGN_IN_ORIGIN = "https://accounts.google.com";
