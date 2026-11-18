@@ -119,6 +119,9 @@ type DigestSettings = Pick<
   "timeZone" | "locale" | "quietHoursStart" | "quietHoursEnd"
 >;
 
+type CurrentDigestSettings = DigestSettings &
+  Pick<NotificationState, "pushEnabled" | "emailEnabled">;
+
 /**
  * The devices outside quiet hours right now. Each device is judged on its
  * own wall clock: the zone the candidate chose in settings, else the zone
@@ -570,13 +573,13 @@ export const sendExpoPush = async (
 
 /**
  * Sends the digest as an email through the shared email package
- * (`daily-digest` template). Wired separately by cron once user emails are
- * available from the durable user table (the in-memory career store holds no
- * email address). Returns `false` (never throws) on any delivery failure.
+ * (`daily-digest` template). Never throws. A failure is reported as
+ * "unknown", not "not sent": the provider may have taken the message before
+ * the error, and an email sent twice is worse than one missed.
  */
 export const sendDigestEmail = async (
   input: SendDigestEmailInput,
-): Promise<boolean> => {
+): Promise<"sent" | "unknown"> => {
   try {
     const { sendEmail } = await import("@workspace/email/server");
     await sendEmail({
@@ -590,13 +593,13 @@ export const sendDigestEmail = async (
         dashboardUrl: getDigestDashboardUrl(),
       },
     });
-    return true;
+    return "sent";
   } catch (error) {
     logger.error("Daily digest email send failed", {
       userId: input.userId,
       error,
     });
-    return false;
+    return "unknown";
   }
 };
 
@@ -629,7 +632,10 @@ export const sendDigestEmail = async (
  */
 interface DigestCandidate {
   userId: string;
+  /** Every phone, also when the push channel is off (for their zone). */
   devices: DigestDevice[];
+  pushEnabled: boolean;
+  emailEnabled: boolean;
 }
 
 const toDigestDevice = (row: {
@@ -660,48 +666,174 @@ const listDigestCandidatesFromDatabase = async (): Promise<
   const { db } = await import("@workspace/db/server");
   const { notificationState, pushDevice } =
     await import("@workspace/db/schema");
-  const { and, eq } = await import("@workspace/db");
+  const { and, eq, or } = await import("@workspace/db");
 
-  // One join for every opted-in candidate's devices: no query per
-  // candidate, and no parameter list that grows with the user count.
+  // One join for every opted-in candidate and their phones: no query per
+  // candidate, and no parameter list that grows with the user count. A
+  // left join keeps email-only candidates without a phone.
   const rows = await db
     .select({
-      userId: pushDevice.userId,
+      userId: notificationState.userId,
+      pushEnabled: notificationState.pushEnabled,
+      emailEnabled: notificationState.emailEnabled,
       expoToken: pushDevice.expoToken,
       timeZone: pushDevice.timeZone,
       locale: pushDevice.locale,
       lastDigestSentAt: pushDevice.lastDigestSentAt,
     })
     .from(notificationState)
-    .innerJoin(pushDevice, eq(pushDevice.userId, notificationState.userId))
+    .leftJoin(pushDevice, eq(pushDevice.userId, notificationState.userId))
     .where(
       and(
         eq(notificationState.digestEnabled, true),
-        eq(notificationState.pushEnabled, true),
+        or(
+          eq(notificationState.pushEnabled, true),
+          eq(notificationState.emailEnabled, true),
+        ),
       ),
     );
 
-  const devicesByUser = new Map<string, DigestDevice[]>();
+  const candidates = new Map<string, DigestCandidate>();
   for (const row of rows) {
-    devicesByUser.set(row.userId, [
-      ...(devicesByUser.get(row.userId) ?? []),
-      toDigestDevice(row),
-    ]);
+    const candidate = candidates.get(row.userId) ?? {
+      userId: row.userId,
+      devices: [],
+      pushEnabled: row.pushEnabled,
+      emailEnabled: row.emailEnabled,
+    };
+    if (row.expoToken !== null) {
+      candidate.devices.push(
+        toDigestDevice({
+          expoToken: row.expoToken,
+          timeZone: row.timeZone,
+          locale: row.locale,
+          lastDigestSentAt: row.lastDigestSentAt,
+        }),
+      );
+    }
+    candidates.set(row.userId, candidate);
   }
-  return [...devicesByUser].map(([userId, devices]) => ({ userId, devices }));
+  // Push needs a phone; email does not.
+  return [...candidates.values()].filter(
+    (candidate) =>
+      candidate.emailEnabled ||
+      (candidate.pushEnabled && candidate.devices.length > 0),
+  );
 };
 
 /**
- * Account-level claim on `notification_state.last_digest_sent_at`. The
- * push digest claims per phone (claimDeviceDigest); this one is kept for
- * the account-wide email digest (#329 follow-up).
+ * The account's address for the digest email, read when it is sent: only a
+ * verified address of a non-anonymous account, else null.
+ */
+/** @internal Exported for the integration test. */
+export const loadDigestEmailAddress = async (
+  userId: string,
+): Promise<string | null> => {
+  const { db } = await import("@workspace/db/server");
+  const { user } = await import("@workspace/db/schema");
+  const { eq } = await import("@workspace/db");
+  const [row] = await db
+    .select({
+      email: user.email,
+      emailVerified: user.emailVerified,
+      isAnonymous: user.isAnonymous,
+    })
+    .from(user)
+    .where(eq(user.id, userId))
+    .limit(1);
+  return row?.emailVerified && !row.isAnonymous ? row.email : null;
+};
+
+/**
+ * The account's digest email, once a day, outside quiet hours in the zone
+ * chosen in settings (else a phone's reported zone, else UTC), windowed on
+ * the last email digest. Claims the account first (claimDigestSend), then
+ * re-reads the settings and the address before sending. A send whose
+ * outcome is unknown keeps the claim, so the same email is never sent twice.
+ */
+const sendDurableEmailDigest = async (
+  candidate: DigestCandidate,
+  settings: CurrentDigestSettings,
+  lastSentAt: string | null,
+  now: Date,
+): Promise<DeviceDigestOutcome> => {
+  if (!candidate.emailEnabled || !isDigestDue(lastSentAt, now.getTime())) {
+    return "skipped";
+  }
+  const fallbackZone =
+    candidate.devices.find((device) => device.timeZone)?.timeZone ?? null;
+  const isQuiet = (current: DigestSettings) =>
+    isWithinQuietHours(
+      formatHmInZone(now, current.timeZone ?? fallbackZone),
+      current.quietHoursStart,
+      current.quietHoursEnd,
+    );
+  if (isQuiet(settings)) {
+    return "skipped";
+  }
+
+  const digest = buildDigestForUser(candidate.userId, lastSentAt);
+  if (!digest.hasContent) {
+    return "skipped";
+  }
+
+  const claimedAt = now.toISOString();
+  if (!(await claimDigestSend(candidate.userId, lastSentAt, claimedAt))) {
+    return "skipped";
+  }
+
+  // Last check before an irreversible send: opt-ins, consent, quiet hours,
+  // language and the address as they are now.
+  const ready = await releasingClaimOnFailure(
+    candidate.userId,
+    lastSentAt,
+    claimedAt,
+    async () => {
+      const current = await loadCurrentDigestSettings(
+        candidate.userId,
+        settings,
+      );
+      if (!current?.emailEnabled || isQuiet(current)) {
+        return null;
+      }
+      const email = await loadDigestEmailAddress(candidate.userId);
+      return email ? { email, current } : null;
+    },
+  );
+  if (!ready) {
+    await releaseDigestClaim(candidate.userId, lastSentAt, claimedAt);
+    return "skipped";
+  }
+
+  const locale =
+    ready.current.locale ??
+    candidate.devices.find((device) => device.locale)?.locale ??
+    "en";
+  const outcome = await sendDigestEmail({
+    userId: candidate.userId,
+    email: ready.email,
+    locale,
+    digest,
+  });
+  if (outcome === "unknown") {
+    logger.warn("Digest email outcome unknown; its claim is kept", {
+      userId: candidate.userId,
+    });
+    return "failed";
+  }
+  return "delivered";
+};
+
+/**
+ * Account-level claim on `notification_state.last_digest_sent_at`, used by
+ * the email digest. The push digest claims per phone (claimDeviceDigest).
  *
  * Claims one candidate's digest across every instance before anything is
  * sent: a compare-and-set of `last_digest_sent_at` from the value this run
  * hydrated (and windowed the digest on) to `claimedAt`. Exactly one of two
  * concurrent workers matches; the other finds the value already moved and
- * skips the candidate. The claim also requires the digest and push opt-ins
- * as they are now, so an opt-out made after the candidate list was read
+ * skips the candidate. The claim also requires the digest and email
+ * opt-ins as they are now, so an opt-out made after the candidate list was read
  * wins. Millisecond truncation matches the JavaScript Date round trip of the
  * hydrated value.
  */
@@ -724,7 +856,7 @@ export const claimDigestSend = async (
       and(
         eq(notificationState.userId, userId),
         eq(notificationState.digestEnabled, true),
-        eq(notificationState.pushEnabled, true),
+        eq(notificationState.emailEnabled, true),
         previous === null
           ? isNull(notificationState.lastDigestSentAt)
           : sql`date_trunc('milliseconds', ${notificationState.lastDigestSentAt}) = ${previous}::timestamp`,
@@ -760,16 +892,17 @@ export const releasingClaimOnFailure = async <T>(
  * (bypassing the request cache).
  */
 /**
- * The candidate's digest settings as they are now, or null when the digest
- * is no longer wanted (opted out, or processing consent withdrawn). Read
+ * The candidate's digest settings and channel opt-ins as they are now, or
+ * null when the digest is no longer wanted (turned off, or processing
+ * consent withdrawn). Read
  * after the claim, so quiet hours, zone and language saved while the run
  * was working are the ones the send uses. Without a database the run's own
  * settings stand.
  */
 export const loadCurrentDigestSettings = async (
   userId: string,
-  fallback: DigestSettings,
-): Promise<DigestSettings | null> => {
+  fallback: CurrentDigestSettings,
+): Promise<CurrentDigestSettings | null> => {
   if (!process.env.DATABASE_URL) {
     return fallback;
   }
@@ -780,6 +913,7 @@ export const loadCurrentDigestSettings = async (
     .select({
       digestEnabled: notificationState.digestEnabled,
       pushEnabled: notificationState.pushEnabled,
+      emailEnabled: notificationState.emailEnabled,
       quietHoursStart: notificationState.quietHoursStart,
       quietHoursEnd: notificationState.quietHoursEnd,
       timeZone: notificationState.timeZone,
@@ -788,13 +922,15 @@ export const loadCurrentDigestSettings = async (
     .from(notificationState)
     .where(eq(notificationState.userId, userId))
     .limit(1);
-  if (!state?.digestEnabled || !state.pushEnabled) {
+  if (!state?.digestEnabled) {
     return null;
   }
   if (!(await readCandidateConsentNow(userId)).dataProcessingConsent) {
     return null;
   }
   return {
+    pushEnabled: state.pushEnabled,
+    emailEnabled: state.emailEnabled,
     quietHoursStart: state.quietHoursStart,
     quietHoursEnd: state.quietHoursEnd,
     timeZone:
@@ -805,14 +941,19 @@ export const loadCurrentDigestSettings = async (
   };
 };
 
+/** Whether the push digest is still wanted. */
 /** @internal Exported for the concurrency integration test. */
 export const isDigestStillWanted = async (userId: string): Promise<boolean> =>
-  (await loadCurrentDigestSettings(userId, {
-    quietHoursStart: "22:00",
-    quietHoursEnd: "07:00",
-    timeZone: null,
-    locale: null,
-  })) !== null;
+  (
+    await loadCurrentDigestSettings(userId, {
+      pushEnabled: true,
+      emailEnabled: false,
+      quietHoursStart: "22:00",
+      quietHoursEnd: "07:00",
+      timeZone: null,
+      locale: null,
+    })
+  )?.pushEnabled === true;
 
 /**
  * Claims one phone's digest across every instance before it is sent: a
@@ -898,7 +1039,7 @@ type DeviceDigestOutcome = "delivered" | "failed" | "skipped";
 const sendDurableDeviceDigest = async (
   userId: string,
   device: DigestDevice,
-  settings: DigestSettings,
+  settings: CurrentDigestSettings,
   now: Date,
 ): Promise<DeviceDigestOutcome> => {
   const digest = buildDigestForUser(userId, device.lastDigestSentAt);
@@ -922,7 +1063,7 @@ const sendDurableDeviceDigest = async (
 
   // Last check before an irreversible send. A change after this point
   // races the push provider itself and cannot be recalled.
-  let current: DigestSettings | null;
+  let current: CurrentDigestSettings | null;
   try {
     current = await loadCurrentDigestSettings(userId, settings);
   } catch (error) {
@@ -930,6 +1071,7 @@ const sendDurableDeviceDigest = async (
     throw error;
   }
   if (
+    !current?.pushEnabled ||
     !current ||
     devicesOutsideQuietHours([claimed], current, now).length === 0
   ) {
@@ -1009,37 +1151,46 @@ const sendDurableCandidateDigest = async (
 
   const now = new Date();
   const notification = store?.notificationState;
-  const settings: DigestSettings = {
+  const settings: CurrentDigestSettings = {
+    pushEnabled: candidate.pushEnabled,
+    emailEnabled: candidate.emailEnabled,
     timeZone: notification?.timeZone ?? null,
     locale: notification?.locale ?? null,
     quietHoursStart: notification?.quietHoursStart ?? "22:00",
     quietHoursEnd: notification?.quietHoursEnd ?? "07:00",
   };
   // Each phone on its own: due once a day, outside its own quiet hours.
-  const due = devicesOutsideQuietHours(
-    candidate.devices.filter((device) =>
-      isDigestDue(device.lastDigestSentAt, now.getTime()),
-    ),
+  const due = candidate.pushEnabled
+    ? devicesOutsideQuietHours(
+        candidate.devices.filter((device) =>
+          isDigestDue(device.lastDigestSentAt, now.getTime()),
+        ),
+        settings,
+        now,
+      )
+    : [];
+
+  const outcomes: DeviceDigestOutcome[] = [];
+  for (const device of due) {
+    outcomes.push(
+      await sendDurableDeviceDigest(candidate.userId, device, settings, now),
+    );
+  }
+  const emailOutcome = await sendDurableEmailDigest(
+    candidate,
     settings,
+    notification?.lastDigestSentAt ?? null,
     now,
   );
-  if (due.length === 0) {
-    result.skipped += 1;
-    return;
+  outcomes.push(emailOutcome);
+  if (emailOutcome !== "skipped" && store) {
+    store.notificationState.lastDigestSentAt = now.toISOString();
   }
 
-  let delivered = 0;
-  let failed = 0;
-  for (const device of due) {
-    const outcome = await sendDurableDeviceDigest(
-      candidate.userId,
-      device,
-      settings,
-      now,
-    );
-    if (outcome === "delivered") delivered += 1;
-    if (outcome === "failed") failed += 1;
-  }
+  const delivered = outcomes.filter(
+    (outcome) => outcome === "delivered",
+  ).length;
+  const failed = outcomes.filter((outcome) => outcome === "failed").length;
   if (delivered > 0) {
     result.sent += 1;
   } else if (failed > 0) {

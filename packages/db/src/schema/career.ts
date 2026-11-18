@@ -815,6 +815,8 @@ export const notificationState = pgTable("notification_state", {
     .references(() => user.id, { onDelete: "cascade" }),
   digestEnabled: boolean("digest_enabled").notNull().default(true),
   pushEnabled: boolean("push_enabled").notNull().default(true),
+  /** The digest by email, to the account's verified address. Opt-in. */
+  emailEnabled: boolean("email_enabled").notNull().default(false),
   quietHoursStart: text("quiet_hours_start").notNull().default("22:00"),
   quietHoursEnd: text("quiet_hours_end").notNull().default("07:00"),
   /** Zone the candidate chose for quiet hours in settings; NULL if never. */

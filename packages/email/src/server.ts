@@ -16,7 +16,8 @@ const sendEmail = async <T extends EmailTemplate>({
   variables: EmailVariables[T];
   locale?: string;
 }) => {
-  logger.info(`Sending email ${template} to ${to}`);
+  // Addresses are personal data: logs name the template only.
+  logger.info(`Sending email ${template}`);
 
   try {
     const { html, text, subject } = await getTemplate({
@@ -26,11 +27,11 @@ const sendEmail = async <T extends EmailTemplate>({
     });
 
     const result = await strategy.send({ to, subject, html, text });
-    logger.info(`Email sent successfully to ${to}`);
+    logger.info(`Email ${template} sent`);
 
     return result;
   } catch (error) {
-    logger.error(error, `Failed to send email ${template} to ${to}`);
+    logger.error(error, `Failed to send email ${template}`);
     throw error;
   }
 };

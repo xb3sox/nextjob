@@ -193,6 +193,7 @@ describe.skipIf(!TEST_DATABASE_URL)(
         userId,
         digestEnabled: true,
         pushEnabled: true,
+        emailEnabled: true,
         lastDigestSentAt: previous,
       });
 
@@ -238,6 +239,7 @@ describe.skipIf(!TEST_DATABASE_URL)(
         userId,
         digestEnabled: true,
         pushEnabled: true,
+        emailEnabled: true,
         lastDigestSentAt: previous,
       });
 
@@ -267,6 +269,7 @@ describe.skipIf(!TEST_DATABASE_URL)(
         userId,
         digestEnabled: true,
         pushEnabled: true,
+        emailEnabled: true,
       });
       // An explicit choice to allow processing (none is the default).
       await db.insert(privacyConsent).values({
@@ -374,6 +377,7 @@ describe.skipIf(!TEST_DATABASE_URL)(
         userId,
         digestEnabled: true,
         pushEnabled: true,
+        emailEnabled: true,
       });
       await db.insert(privacyConsent).values({
         userId,
@@ -382,6 +386,8 @@ describe.skipIf(!TEST_DATABASE_URL)(
         autoApplyConsent: false,
       });
       const runSettings = {
+        pushEnabled: true,
+        emailEnabled: true,
         quietHoursStart: "22:00",
         quietHoursEnd: "07:00",
         timeZone: null,
@@ -402,6 +408,8 @@ describe.skipIf(!TEST_DATABASE_URL)(
         })
         .where(eq(notificationState.userId, userId));
       expect(await loadCurrentDigestSettings(userId, runSettings)).toEqual({
+        pushEnabled: true,
+        emailEnabled: true,
         quietHoursStart: "08:00",
         quietHoursEnd: "18:00",
         timeZone: "Asia/Dubai",
@@ -428,6 +436,7 @@ describe.skipIf(!TEST_DATABASE_URL)(
         userId,
         digestEnabled: true,
         pushEnabled: true,
+        emailEnabled: true,
         lastDigestSentAt: previous,
       });
       const claimedAt = new Date().toISOString();
