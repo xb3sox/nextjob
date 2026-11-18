@@ -61,7 +61,7 @@ describe("watching the candidate submit a filled form", () => {
 
   it("reports a trusted, user-initiated, uncancelled submit once", async () => {
     const form = makeForm();
-    const onSubmit = vi.fn<() => void>();
+    const onSubmit = vi.fn<(pageUrl: string) => void>();
     watchFormSubmission(form, onSubmit);
     watchFormSubmission(form, onSubmit);
     fillEmail(form);
@@ -73,9 +73,27 @@ describe("watching the candidate submit a filled form", () => {
     expect(onSubmit).toHaveBeenCalledOnce();
   });
 
+  it("reports the URL the form was submitted on, not one a handler pushes", async () => {
+    window.history.replaceState(null, "", "/jobs/1234-abcd/apply");
+    const form = makeForm();
+    form.addEventListener("submit", () => {
+      window.history.pushState(null, "", "/jobs/9999-other/apply");
+    });
+    const onSubmit = vi.fn<(pageUrl: string) => void>();
+    watchFormSubmission(form, onSubmit);
+    fillEmail(form);
+
+    form.requestSubmit();
+    await settle();
+
+    expect(onSubmit).toHaveBeenCalledWith(
+      `${window.location.origin}/jobs/1234-abcd/apply`,
+    );
+  });
+
   it("ignores a submit event dispatched by page script", async () => {
     const form = makeForm();
-    const onSubmit = vi.fn<() => void>();
+    const onSubmit = vi.fn<(pageUrl: string) => void>();
     watchFormSubmission(form, onSubmit);
 
     form.dispatchEvent(new Event("submit", { cancelable: true }));
@@ -87,7 +105,7 @@ describe("watching the candidate submit a filled form", () => {
   it("ignores a submit that a page handler cancels", async () => {
     const form = makeForm();
     form.addEventListener("submit", (event) => event.preventDefault());
-    const onSubmit = vi.fn<() => void>();
+    const onSubmit = vi.fn<(pageUrl: string) => void>();
     watchFormSubmission(form, onSubmit);
     fillEmail(form);
 
@@ -100,7 +118,7 @@ describe("watching the candidate submit a filled form", () => {
   it("ignores a submit without the candidate's own gesture", async () => {
     setUserActivation(false);
     const form = makeForm();
-    const onSubmit = vi.fn<() => void>();
+    const onSubmit = vi.fn<(pageUrl: string) => void>();
     watchFormSubmission(form, onSubmit);
     fillEmail(form);
 
@@ -112,7 +130,7 @@ describe("watching the candidate submit a filled form", () => {
 
   it("does not report a submit button click on a form that fails validation", async () => {
     const form = makeForm();
-    const onSubmit = vi.fn<() => void>();
+    const onSubmit = vi.fn<(pageUrl: string) => void>();
     watchFormSubmission(form, onSubmit);
 
     // The required email is empty, so the browser never submits.

@@ -40,12 +40,12 @@ const hasTransientUserActivation = (): boolean => {
 
 /**
  * Calls `onSubmit` the first time `form` is genuinely submitted (see
- * above). Watching the same form again is a no-op, so repeated autofill
- * clicks report once.
+ * above), with the page URL as it was when the submit happened. Watching
+ * the same form again is a no-op, so repeated autofill clicks report once.
  */
 export const watchFormSubmission = (
   form: HTMLFormElement,
-  onSubmit: () => void,
+  onSubmit: (pageUrl: string) => void,
 ): void => {
   if (watchedForms.has(form)) return;
   watchedForms.add(form);
@@ -54,8 +54,11 @@ export const watchFormSubmission = (
     "submit",
     (event) => {
       if (reported) return;
-      // Read activation now: it can expire before the check below.
+      // Read activation and the URL now. Activation can expire, and a
+      // submit handler can rewrite history (pushState) before the check
+      // below; the report must name the page the form was submitted on.
       const hasUserActivation = hasTransientUserActivation();
+      const pageUrl = form.ownerDocument.location.href;
       // Decide after every handler has run, when a cancellation is final.
       setTimeout(() => {
         if (
@@ -67,7 +70,7 @@ export const watchFormSubmission = (
           })
         ) {
           reported = true;
-          onSubmit();
+          onSubmit(pageUrl);
         }
       }, 0);
     },

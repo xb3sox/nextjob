@@ -76,12 +76,14 @@ const SUBMISSION_STATUS: Record<SubmissionReportOutcome, string> = {
  * server records it against the one approved application for this job,
  * as submitted but unverified.
  */
-const reportSubmission = async (): Promise<SubmissionReportOutcome> => {
+const reportSubmission = async (
+  pageUrl: string,
+): Promise<SubmissionReportOutcome> => {
   try {
     const response = await sendMessage(Message.API_FETCH, {
       path: "/api/nextjob/extension/submissions",
       method: "POST",
-      body: { pageUrl: window.location.href },
+      body: { pageUrl },
     });
     return readSubmissionOutcome(response.ok, response.data);
   } catch (error) {
@@ -202,8 +204,8 @@ const ContentScriptUI = ({ platform, detectedCount }: ContentScriptUIProps) => {
         // After a fill, report the candidate's own submit of this form.
         const form = connector.detect(document).formElement;
         if (result.success && form) {
-          watchFormSubmission(form, () => {
-            void reportSubmission().then((outcome) =>
+          watchFormSubmission(form, (pageUrl) => {
+            void reportSubmission(pageUrl).then((outcome) =>
               setStatusText(SUBMISSION_STATUS[outcome]),
             );
           });
