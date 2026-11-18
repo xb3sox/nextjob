@@ -13,8 +13,8 @@ const workspace = (overrides) =>
 const lock = (entries) =>
   `lockfileVersion: '9.0'\n\noverrides:\n  esbuild: 0.28.1\n  '@scope/pkg@>=2.0.0 <2.1.6': 2.1.6\n\npackages:\n\n${entries}\n`;
 
-describe("lockfile override check", () => {
-  it("passes when every copy is outside the overridden range", () => {
+void describe("lockfile override check", () => {
+  void it("passes when every copy is outside the overridden range", () => {
     const problems = findOverrideProblems(
       workspace('  "@scope/pkg@>=2.0.0 <2.1.6": 2.1.6\n  esbuild: 0.28.1'),
       lock(
@@ -24,7 +24,7 @@ describe("lockfile override check", () => {
     assert.deepEqual(problems, []);
   });
 
-  it("flags a vulnerable copy, including a peer-suffixed snapshot", () => {
+  void it("flags a vulnerable copy, including a peer-suffixed snapshot", () => {
     const problems = findOverrideProblems(
       workspace('  "@scope/pkg@>=2.0.0 <2.1.6": 2.1.6'),
       lock("  '@scope/pkg@2.1.0(hono@4.13.16)':\n    dependencies: {}"),
@@ -34,7 +34,7 @@ describe("lockfile override check", () => {
     ]);
   });
 
-  it("treats prereleases inside the range as vulnerable", () => {
+  void it("treats prereleases inside the range as vulnerable", () => {
     const problems = findOverrideProblems(
       workspace('  "pkg@>=2.0.0 <2.1.6": 2.1.6'),
       lock(
@@ -46,7 +46,7 @@ describe("lockfile override check", () => {
     ]);
   });
 
-  it("enforces bare overrides on every copy", () => {
+  void it("enforces bare overrides on every copy", () => {
     const problems = findOverrideProblems(
       workspace("  esbuild: 0.28.1"),
       lock(
@@ -56,7 +56,7 @@ describe("lockfile override check", () => {
     assert.deepEqual(problems, ["esbuild@0.25.0: bare override pins 0.28.1"]);
   });
 
-  it("fails closed on selectors, targets and versions it cannot read", () => {
+  void it("fails closed on selectors, targets and versions it cannot read", () => {
     const problems = findOverrideProblems(
       workspace(
         '  "pkg@^2.0.0": 2.1.6\n  "other@>=1.0.0 <1.2.0": ^1.2.0\n  linked: 1.0.0',
@@ -70,7 +70,7 @@ describe("lockfile override check", () => {
     ]);
   });
 
-  it("orders versions by SemVer precedence", () => {
+  void it("orders versions by SemVer precedence", () => {
     const order = [
       "1.0.0-alpha",
       "1.0.0-alpha.1",
