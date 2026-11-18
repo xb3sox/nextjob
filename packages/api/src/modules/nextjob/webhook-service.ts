@@ -7,6 +7,7 @@ import {
   MAX_WEBHOOK_CANDIDATE_OWNERS,
   requireDurableSync,
 } from "./db-persistence";
+import { getCandidateConsent } from "./privacy-service";
 import {
   assertResourceOwnership,
   computeSha256,
@@ -807,8 +808,16 @@ export const processAtsWebhookEventDurably = async (
   // several across owners).
   const matchingOwners: string[] = [];
   let totalMatches = 0;
+  // An owner without data-processing consent is never loaded or changed
+  // (#326). Dropping them from the count could make another owner's match
+  // look unique, so any such candidate leaves the delivery unapplied.
+  let hasNonConsentingCandidate = false;
   if (owners.length <= MAX_WEBHOOK_CANDIDATE_OWNERS) {
     for (const ownerId of owners) {
+      if (!(await getCandidateConsent(ownerId)).dataProcessingConsent) {
+        hasNonConsentingCandidate = true;
+        continue;
+      }
       const matches = await runWithWorkspace(ownerId, async () =>
         findWebhookApplicationMatches(payload, explicitApplicationId, [
           getUserStore(ownerId),
@@ -822,7 +831,7 @@ export const processAtsWebhookEventDurably = async (
   }
 
   const ownerId = matchingOwners[0];
-  if (totalMatches !== 1 || !ownerId) {
+  if (hasNonConsentingCandidate || totalMatches !== 1 || !ownerId) {
     // Ambiguous or unmatched: acknowledge, search nothing, mutate nothing.
     return processAtsWebhookEvent(provider, payload, undefined, []);
   }

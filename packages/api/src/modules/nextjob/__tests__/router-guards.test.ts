@@ -112,7 +112,9 @@ describe("nextjob router guards (M0.1)", () => {
   });
 
   it("throttles sync and hydrate in their own bucket", async () => {
-    useFreshUser("sync-limit");
+    await updateCandidateConsent(useFreshUser("sync-limit"), {
+      dataProcessingConsent: true,
+    });
     const app = createTestApp();
 
     for (let i = 0; i < 5; i++) {
@@ -153,7 +155,9 @@ describe("nextjob router guards (M0.1)", () => {
   });
 
   it("rejects career import content over the cap", async () => {
-    useFreshUser("import-cap");
+    await updateCandidateConsent(useFreshUser("import-cap"), {
+      dataProcessingConsent: true,
+    });
 
     const res = await createTestApp().request(
       "/career/import",

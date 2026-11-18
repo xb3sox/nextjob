@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 
 import { useTranslation } from "@workspace/i18n";
+import { Alert, AlertDescription, AlertTitle } from "@workspace/ui-web/alert";
 import { Button } from "@workspace/ui-web/button";
 import { Checkbox } from "@workspace/ui-web/checkbox";
 import {
@@ -21,7 +22,11 @@ import {
   FieldGroup,
   FieldLabel,
 } from "@workspace/ui-web/field";
+import { Icons } from "@workspace/ui-web/icons";
 import { Spinner } from "@workspace/ui-web/spinner";
+
+import { pathsConfig } from "~/config/paths";
+import { TurboLink } from "~/modules/common/turbo-link";
 
 const PREFIX = "nextjob.consentStep";
 
@@ -35,6 +40,8 @@ export const ConsentStep = () => {
   const { t } = useTranslation("dashboard");
   const router = useRouter();
   const [isOpen, setIsOpen] = useState(false);
+  // Chose not to allow processing: say why the workspace stays empty.
+  const [isDeclined, setIsDeclined] = useState(false);
   const [dataProcessing, setDataProcessing] = useState(false);
   const [aiAnalysis, setAiAnalysis] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
@@ -48,9 +55,15 @@ export const ConsentStep = () => {
           cache: "no-store",
         });
         if (!res.ok) return;
-        const data = (await res.json()) as { hasChosen?: boolean };
-        if (isActive && data.hasChosen === false) {
+        const data = (await res.json()) as {
+          hasChosen?: boolean;
+          dataProcessingConsent?: boolean;
+        };
+        if (!isActive) return;
+        if (data.hasChosen === false) {
           setIsOpen(true);
+        } else if (data.dataProcessingConsent === false) {
+          setIsDeclined(true);
         }
       } catch {
         // Not shown when the choice cannot be read; features stay gated.
@@ -82,6 +95,7 @@ export const ConsentStep = () => {
         return;
       }
       setIsOpen(false);
+      setIsDeclined(!dataProcessing);
       router.refresh();
     } catch {
       setHasError(true);
@@ -89,6 +103,24 @@ export const ConsentStep = () => {
       setIsSaving(false);
     }
   };
+
+  if (isDeclined) {
+    return (
+      <Alert className="mx-4 mb-4 w-auto">
+        <Icons.Info />
+        <AlertTitle>{t(`${PREFIX}.declinedTitle`)}</AlertTitle>
+        <AlertDescription>
+          <p>{t(`${PREFIX}.declinedDescription`)}</p>
+          <TurboLink
+            href={pathsConfig.dashboard.user.settings.index}
+            className="text-primary font-medium underline-offset-4 hover:underline focus-visible:underline"
+          >
+            {t(`${PREFIX}.declinedAction`)}
+          </TurboLink>
+        </AlertDescription>
+      </Alert>
+    );
+  }
 
   return (
     <Dialog open={isOpen}>

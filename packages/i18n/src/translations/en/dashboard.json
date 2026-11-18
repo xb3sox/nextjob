@@ -999,7 +999,10 @@
       "aiAnalysisHint": "Sends the relevant parts of your CV and the job posting to our AI provider to write drafts. Without it, NextJob uses its built-in rules.",
       "changeLater": "You can change these choices at any time in Settings.",
       "save": "Save my choices",
-      "saveFailed": "Your choices could not be saved. Please try again."
+      "saveFailed": "Your choices could not be saved. Please try again.",
+      "declinedTitle": "Data processing is off",
+      "declinedDescription": "NextJob cannot save or analyse your career data until you allow it.",
+      "declinedAction": "Change in Settings"
     }
   }
 }

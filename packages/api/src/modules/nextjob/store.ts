@@ -934,6 +934,10 @@ const createSeedStoreForUser = (userId: string): UserCareerStore => {
   };
 };
 
+/** A workspace with nothing in it: no stored data, no sample data. */
+export const createEmptyWorkspaceStore = (userId: string): UserCareerStore =>
+  createEmptyStoreForUser(userId);
+
 const createEmptyStoreForUser = (userId: string): UserCareerStore => {
   return {
     userId,

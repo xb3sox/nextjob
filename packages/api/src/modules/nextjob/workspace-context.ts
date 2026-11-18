@@ -6,7 +6,9 @@ import {
   isWorkspaceConflict,
   requireDurableSync,
 } from "./db-persistence";
+import { getCandidateConsent } from "./privacy-service";
 import {
+  createEmptyWorkspaceStore,
   createFreshUserStore,
   getActiveWorkspaceScope,
   getProcessUserStore,
@@ -53,6 +55,20 @@ export const loadWorkspaceStore = async (
  * `loadWorkspaceStore`. Nested calls for the same user reuse the active scope
  * instead of hydrating again.
  */
+/**
+ * The workspace to render for `userId`, or an empty one while they have not
+ * consented to data processing: their stored data is not even loaded until
+ * they do (#326). For server-rendered pages; API routes refuse instead.
+ */
+export const loadConsentedWorkspaceStore = async (
+  userId: string,
+): Promise<UserCareerStore> => {
+  const consent = await getCandidateConsent(userId);
+  return consent.dataProcessingConsent
+    ? loadWorkspaceStore(userId)
+    : createEmptyWorkspaceStore(userId);
+};
+
 export const runWithWorkspace = async <T>(
   userId: string,
   fn: () => Promise<T>,

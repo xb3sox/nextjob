@@ -11,7 +11,27 @@ const persistence = vi.hoisted(() => ({
   owners: [] as string[],
   syncedOwners: [] as string[],
   failSync: false,
+  /** Owners who have not consented to data processing. */
+  withoutConsent: new Set<string>(),
 }));
+
+// Consent is stored in PostgreSQL too: owners consent unless listed.
+vi.mock("../privacy-service", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("../privacy-service")>();
+  return {
+    ...actual,
+    getCandidateConsent: vi.fn<
+      (userId: string) => ReturnType<typeof actual.getCandidateConsent>
+    >(async (userId) => ({
+      userId,
+      dataProcessingConsent: !persistence.withoutConsent.has(userId),
+      aiAnalysisConsent: false,
+      autoApplyConsent: false,
+      hasChosen: true,
+      updatedAt: new Date().toISOString(),
+    })),
+  };
+});
 
 // Owner lookup and the durable write are the PostgreSQL boundary; replace
 // only those and keep the real resolution and scoping logic.
@@ -75,6 +95,7 @@ describe("durable ATS webhook processing (M1a)", () => {
     persistence.owners = [];
     persistence.syncedOwners = [];
     persistence.failSync = false;
+    persistence.withoutConsent.clear();
     process.env.DATABASE_URL = "postgres://mocked-for-webhook-tests";
   });
 
@@ -95,6 +116,36 @@ describe("durable ATS webhook processing (M1a)", () => {
     expect(result.handled).toBe(true);
     expect(persistence.syncedOwners).toEqual(["webhook-owner-a"]);
     expect(statusOf("webhook-owner-a", application.id)).toBe("Rejected");
+  });
+
+  it("leaves an owner who has not consented untouched", async () => {
+    const application = seedApplication("webhook-owner-a");
+    persistence.owners = ["webhook-owner-a"];
+    persistence.withoutConsent.add("webhook-owner-a");
+
+    const result = await processAtsWebhookEventDurably(
+      "lever",
+      rejectionWebhook,
+    );
+
+    expect(result.handled).toBe(false);
+    expect(persistence.syncedOwners).toEqual([]);
+    expect(statusOf("webhook-owner-a", application.id)).not.toBe("Rejected");
+  });
+
+  it("does not attribute to a consenting owner while a non-consenting one also matches", async () => {
+    const appA = seedApplication("webhook-owner-a");
+    seedApplication("webhook-owner-b");
+    persistence.owners = ["webhook-owner-a", "webhook-owner-b"];
+    persistence.withoutConsent.add("webhook-owner-b");
+
+    const result = await processAtsWebhookEventDurably(
+      "lever",
+      rejectionWebhook,
+    );
+
+    expect(result.handled).toBe(false);
+    expect(statusOf("webhook-owner-a", appA.id)).not.toBe("Rejected");
   });
 
   it("does nothing when two owners each have a matching application", async () => {

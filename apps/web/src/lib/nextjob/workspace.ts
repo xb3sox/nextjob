@@ -1,7 +1,7 @@
 import { cache } from "react";
 
 import {
-  loadWorkspaceStore,
+  loadConsentedWorkspaceStore,
   runInWorkspaceScope,
 } from "@workspace/api/nextjob";
 
@@ -9,9 +9,11 @@ import {
  * One hydrated NextJob workspace per user per server render: the dashboard
  * layout and the page share it instead of each loading it from PostgreSQL.
  * For reads only; mutations go through the API, which loads its own scope.
+ * Without data-processing consent it is an empty workspace: nothing stored
+ * is loaded, and the dashboard asks for the choice (ConsentStep).
  */
 const loadRequestWorkspace = cache((userId: string) =>
-  loadWorkspaceStore(userId),
+  loadConsentedWorkspaceStore(userId),
 );
 
 /** Runs NextJob service reads for `userId` against this render's workspace. */

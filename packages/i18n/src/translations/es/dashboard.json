@@ -999,7 +999,10 @@
       "aiAnalysisHint": "Envía las partes relevantes de tu CV y de la oferta a nuestro proveedor de IA para escribir borradores. Sin esto, NextJob usa sus reglas integradas.",
       "changeLater": "Puedes cambiar estas opciones en cualquier momento en Ajustes.",
       "save": "Guardar mis opciones",
-      "saveFailed": "No se pudieron guardar tus opciones. Inténtalo de nuevo."
+      "saveFailed": "No se pudieron guardar tus opciones. Inténtalo de nuevo.",
+      "declinedTitle": "El procesamiento de datos está desactivado",
+      "declinedDescription": "NextJob no puede guardar ni analizar tus datos profesionales hasta que lo permitas.",
+      "declinedAction": "Cambiar en Ajustes"
     }
   }
 }
