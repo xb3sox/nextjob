@@ -171,6 +171,11 @@ describe("nextjob router guards (M0.1)", () => {
   });
 });
 
+/** Streaming request bodies need duplex: "half", which TypeScript's DOM types omit. */
+interface StreamingRequestInit extends RequestInit {
+  duplex: "half";
+}
+
 const createLimitedApp = (maxSize?: number) =>
   new Hono()
     .onError((err, c) => {
@@ -221,5 +226,63 @@ describe("global API body limit (M0.1)", () => {
 
     expect(res.status).toBe(200);
     expect(((await res.json()) as { size: number }).size).toBe(512);
+  });
+
+  it("serves a DELETE with an empty body stream from a foreign Request object", async () => {
+    // Next.js hands route handlers its own request object, which the
+    // platform Request constructor cannot copy ("Failed to parse URL from
+    // [object Request]"), and sends DELETE with an empty body stream and no
+    // Content-Length. A proxy reproduces both.
+    const deleteInit: StreamingRequestInit = {
+      method: "DELETE",
+      body: new ReadableStream({
+        start(controller) {
+          controller.close();
+        },
+      }),
+      duplex: "half",
+    };
+    const native = new Request("http://localhost/items/1", deleteInit);
+    const foreign = new Proxy(native, {
+      get(target, property) {
+        const value: unknown = Reflect.get(target, property, target);
+        return typeof value === "function" ? value.bind(target) : value;
+      },
+    });
+    expect(() => new Request(foreign)).toThrow(/parse URL|Invalid URL/i);
+
+    const app = createLimitedApp(1024).delete("/items/:id", (c) =>
+      c.json({ deleted: c.req.param("id") }),
+    );
+    const res = await app.fetch(foreign);
+
+    expect(res.status).toBe(200);
+    expect(await res.json()).toEqual({ deleted: "1" });
+  });
+
+  it("keeps a chunked body readable by parsers and by the raw request", async () => {
+    const app = createLimitedApp(1024).post("/both", async (c) => {
+      // A signature check reads a copy of the raw body; the route then
+      // parses the same body.
+      const raw = await c.req.raw.clone().text();
+      const parsed: unknown = await c.req.json();
+      return c.json({ parsed, raw });
+    });
+    const chunkedInit: StreamingRequestInit = {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: new ReadableStream({
+        start(controller) {
+          controller.enqueue(new TextEncoder().encode('{"a":'));
+          controller.enqueue(new TextEncoder().encode("1}"));
+          controller.close();
+        },
+      }),
+      duplex: "half",
+    };
+    const res = await app.request("/both", chunkedInit);
+
+    expect(res.status).toBe(200);
+    expect(await res.json()).toEqual({ parsed: { a: 1 }, raw: '{"a":1}' });
   });
 });
