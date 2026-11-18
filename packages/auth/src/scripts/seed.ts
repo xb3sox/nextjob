@@ -10,9 +10,11 @@ import { MemberRole, UserRole } from "../types";
 
 const context = await auth.$context;
 
-if (!env.SEED_PASSWORD) {
+const MIN_SEED_PASSWORD_LENGTH = 12;
+
+if (!env.SEED_PASSWORD || env.SEED_PASSWORD.length < MIN_SEED_PASSWORD_LENGTH) {
   throw new Error(
-    "SEED_PASSWORD is not set. Choose a password of at least 12 characters for the seeded accounts.",
+    `SEED_PASSWORD must be set to at least ${MIN_SEED_PASSWORD_LENGTH} characters for the seeded accounts.`,
   );
 }
 

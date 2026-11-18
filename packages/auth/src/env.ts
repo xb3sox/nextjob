@@ -20,7 +20,9 @@ export const preset = {
 
     SEED_EMAIL: z.email().optional().default("me@turbostarter.dev"),
     // No default: a known password on seeded accounts is a login for anyone.
-    SEED_PASSWORD: z.string().min(12).optional(),
+    // Length is checked by the seed script, not here: this schema loads in
+    // every app, and an old short value must not break builds or boot.
+    SEED_PASSWORD: z.string().optional(),
   },
 } as const satisfies Preset;
 
