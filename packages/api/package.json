@@ -31,6 +31,7 @@
     "@workspace/shared": "workspace:*",
     "@workspace/storage": "workspace:*",
     "ai": "7.0.57",
+    "docx": "9.15.1",
     "envin": "catalog:",
     "hono": "4.13.16",
     "hono-status-monitor": "1.0.8",
@@ -39,6 +40,7 @@
   "devDependencies": {
     "@workspace/tsconfig": "workspace:*",
     "@workspace/vitest-config": "workspace:*",
+    "fflate": "0.4.9",
     "typescript": "catalog:",
     "vitest": "catalog:"
   }

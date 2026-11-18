@@ -243,6 +243,32 @@ interface ApplicationsWorkspaceProps {
   readonly initialDocuments: TailoredDocumentItem[];
 }
 
+/**
+ * Prints an HTML document through a hidden iframe. The sandbox allows the
+ * page to call print() (same origin) and the print dialog (modals), but no
+ * script inside the document can run.
+ */
+const printHtmlDocument = (html: string): Promise<void> =>
+  new Promise((resolve) => {
+    const frame = document.createElement("iframe");
+    frame.setAttribute("sandbox", "allow-same-origin allow-modals");
+    frame.setAttribute("aria-hidden", "true");
+    frame.style.cssText =
+      "position:fixed;inset-inline-end:0;bottom:0;width:0;height:0;border:0;";
+    frame.addEventListener("load", () => {
+      frame.contentWindow?.focus();
+      // print() returns when the dialog closes in Chromium; Firefox and
+      // Safari return at once, so the frame is removed a little later.
+      frame.contentWindow?.print();
+      setTimeout(() => {
+        frame.remove();
+        resolve();
+      }, 1000);
+    });
+    frame.srcdoc = html;
+    document.body.append(frame);
+  });
+
 export const ApplicationsWorkspace = ({
   initialApplications,
   initialDocuments,
@@ -370,9 +396,21 @@ export const ApplicationsWorkspace = ({
       const data = (await res.json()) as {
         fileName: string;
         mimeType: string;
+        contentEncoding?: "utf8" | "base64";
         content: string;
       };
-      const blob = new Blob([data.content], { type: data.mimeType });
+      if (format === "pdf_html") {
+        // The browser's print dialog saves a real PDF and shapes Arabic
+        // correctly, which server-side PDF libraries do not.
+        await printHtmlDocument(data.content);
+        track("document_exported", { format, includeAiDisclosure });
+        return;
+      }
+      const body =
+        data.contentEncoding === "base64"
+          ? Uint8Array.from(atob(data.content), (char) => char.charCodeAt(0))
+          : data.content;
+      const blob = new Blob([body], { type: data.mimeType });
       const url = URL.createObjectURL(blob);
       const link = document.createElement("a");
       link.href = url;

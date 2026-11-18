@@ -1,3 +1,5 @@
+import { Document, HeadingLevel, Packer, Paragraph, TextRun } from "docx";
+
 import { HttpStatusCode } from "@workspace/shared/constants";
 import { HttpException } from "@workspace/shared/utils";
 
@@ -530,19 +532,76 @@ const AI_DISCLOSURE_TEXT: Record<"en" | "ar" | "es", string> = {
   es: "Declaración de uso de IA: Este documento se redactó con asistencia de IA a partir de las afirmaciones verificadas del propio candidato. Las afirmaciones quedan sujetas a la revisión y aprobación explícita del candidato antes de cualquier envío.",
 };
 
-export const exportTailoredDocument = (
-  userId: string,
-  documentId: string,
-  format: "docx" | "pdf_html" | "json",
-  includeAiDisclosure = false,
-): {
+/** Localized section headings shared by the print and Word exports. */
+const SECTION_HEADINGS: Record<
+  TailoredDocumentItem["language"],
+  Record<
+    "experience" | "skills" | "projects" | "education" | "coverLetter",
+    string
+  >
+> = {
+  en: {
+    experience: "Professional Experience",
+    skills: "Verified Skills",
+    projects: "Key Projects",
+    education: "Education",
+    coverLetter: "Cover Letter",
+  },
+  es: {
+    experience: "Experiencia profesional",
+    skills: "Habilidades verificadas",
+    projects: "Proyectos destacados",
+    education: "Educación",
+    coverLetter: "Carta de presentación",
+  },
+  ar: {
+    experience: "الخبرات المهنية",
+    skills: "المهارات التقنية الموثقة",
+    projects: "المشاريع",
+    education: "التعليم",
+    coverLetter: "خطاب التغطية",
+  },
+};
+
+/**
+ * Headings for a document's language. The stored language is validated on
+ * write, but an export must not trust it: an unknown value (a legacy or
+ * tampered row) falls back to English instead of failing.
+ */
+const sectionHeadingsFor = (
+  language: string,
+): (typeof SECTION_HEADINGS)[TailoredDocumentItem["language"]] =>
+  language === "ar" || language === "es"
+    ? SECTION_HEADINGS[language]
+    : SECTION_HEADINGS.en;
+
+const RESUME_SECTIONS = [
+  "experience",
+  "skills",
+  "projects",
+  "education",
+] as const satisfies readonly TailoredStatement["section"][];
+
+const DOCX_MIME_TYPE =
+  "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
+
+export interface TailoredDocumentExport {
   documentId: string;
   format: "docx" | "pdf_html" | "json";
   fileName: string;
   mimeType: string;
   direction: "rtl" | "ltr";
+  /** "base64" for binary formats (docx); text formats are plain UTF-8. */
+  contentEncoding: "utf8" | "base64";
   content: string;
-} => {
+}
+
+export const exportTailoredDocument = async (
+  userId: string,
+  documentId: string,
+  format: "docx" | "pdf_html" | "json",
+  includeAiDisclosure = false,
+): Promise<TailoredDocumentExport> => {
   const store = getUserStore(userId);
   const doc = store.tailoredDocuments.find((d) => d.id === documentId);
 
@@ -610,53 +669,78 @@ export const exportTailoredDocument = (
       fileName: `${safeBaseName}.json`,
       mimeType: "application/json",
       direction,
+      contentEncoding: "utf8",
       content: jsonPayload,
     };
   }
 
   if (format === "docx") {
-    const bidiTag = direction === "rtl" ? "<w:bidi/>" : "";
-    const paragraphs = (
-      doc.documentType === "cover_letter"
-        ? [
-            escapeXml(doc.title),
-            escapeXml(`Target Role: ${doc.targetRole} at ${doc.targetCompany}`),
-            ...activeStatements.map((s) => escapeXml(s.proposedText)),
-          ]
-        : [
-            escapeXml(doc.title),
-            escapeXml(`Target Role: ${doc.targetRole} at ${doc.targetCompany}`),
-            escapeXml(`Summary: ${doc.summary}`),
-            ...activeStatements.map((s) =>
-              escapeXml(`[${s.section.toUpperCase()}] ${s.proposedText}`),
-            ),
-            ...(doc.coverLetter
-              ? [escapeXml(`Cover Letter:\n${doc.coverLetter}`)]
-              : []),
-            ...(aiDisclosureText ? [escapeXml(aiDisclosureText)] : []),
-          ]
-    )
-      .map(
-        (text) =>
-          `<w:p><w:pPr>${bidiTag}</w:pPr><w:r><w:t>${text}</w:t></w:r></w:p>`,
-      )
-      .join("");
+    // A real Office Open XML document (.docx), which ATS parsers accept.
+    // Right-to-left documents set the paragraph direction and run order,
+    // so Word lays out and shapes Arabic natively.
+    const isRtl = direction === "rtl";
+    const headings = sectionHeadingsFor(doc.language);
+    const paragraph = (
+      text: string,
+      options: {
+        heading?: (typeof HeadingLevel)[keyof typeof HeadingLevel];
+        bullet?: boolean;
+      } = {},
+    ) =>
+      new Paragraph({
+        bidirectional: isRtl,
+        ...(options.heading ? { heading: options.heading } : {}),
+        ...(options.bullet ? { bullet: { level: 0 } } : {}),
+        children: [new TextRun({ text, rightToLeft: isRtl })],
+      });
 
-    const wordXml = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
-<?mso-application progid="Word.Document"?>
-<w:wordDocument xmlns:w="http://schemas.microsoft.com/office/word/2003/wordml">
-  <w:body>
-    ${paragraphs}
-  </w:body>
-</w:wordDocument>`;
+    const children: Paragraph[] = [
+      paragraph(`${doc.targetRole} — ${doc.targetCompany}`, {
+        heading: HeadingLevel.HEADING_1,
+      }),
+    ];
+    if (doc.documentType === "cover_letter") {
+      const body =
+        activeStatements.length > 0
+          ? activeStatements.map((statement) => statement.proposedText)
+          : doc.coverLetter
+            ? doc.coverLetter.split(/\n{2,}/)
+            : [];
+      children.push(...body.map((text) => paragraph(text)));
+    } else {
+      if (doc.summary) children.push(paragraph(doc.summary));
+      for (const section of RESUME_SECTIONS) {
+        const items = activeStatements.filter((s) => s.section === section);
+        if (items.length === 0) continue;
+        children.push(
+          paragraph(headings[section], { heading: HeadingLevel.HEADING_2 }),
+          ...items.map((item) =>
+            paragraph(item.proposedText, { bullet: true }),
+          ),
+        );
+      }
+      if (doc.coverLetter) {
+        children.push(
+          paragraph(headings.coverLetter, { heading: HeadingLevel.HEADING_2 }),
+          ...doc.coverLetter.split(/\n{2,}/).map((text) => paragraph(text)),
+        );
+      }
+    }
+    if (aiDisclosureText) children.push(paragraph(aiDisclosureText));
+
+    const document = new Document({
+      title: doc.title,
+      sections: [{ children }],
+    });
 
     return {
       documentId: doc.id,
       format: "docx",
-      fileName: `${safeBaseName}.doc`,
-      mimeType: "application/msword",
+      fileName: `${safeBaseName}.docx`,
+      mimeType: DOCX_MIME_TYPE,
       direction,
-      content: wordXml,
+      contentEncoding: "base64",
+      content: await Packer.toBase64String(document),
     };
   }
 
@@ -675,12 +759,7 @@ export const exportTailoredDocument = (
     </section>`;
   };
 
-  const coverLetterHeading =
-    doc.language === "ar"
-      ? "خطاب التغطية"
-      : doc.language === "es"
-        ? "Carta de presentación"
-        : "Cover Letter";
+  const coverLetterHeading = sectionHeadingsFor(doc.language).coverLetter;
 
   const coverLetterSection =
     doc.documentType === "cover_letter"
@@ -732,10 +811,7 @@ export const exportTailoredDocument = (
     doc.documentType === "cover_letter"
       ? coverLetterSection
       : `<p style="line-height: 1.6; font-size: 11pt;">${escapeXml(doc.summary)}</p>
-  ${renderSection(doc.language === "ar" ? "الخبرات المهنية" : doc.language === "es" ? "Experiencia profesional" : "Professional Experience", "experience")}
-  ${renderSection(doc.language === "ar" ? "المهارات التقنية الموثقة" : doc.language === "es" ? "Habilidades verificadas" : "Verified Skills", "skills")}
-  ${renderSection(doc.language === "ar" ? "المشاريع" : doc.language === "es" ? "Proyectos destacados" : "Key Projects", "projects")}
-  ${renderSection(doc.language === "ar" ? "التعليم" : doc.language === "es" ? "Educación" : "Education", "education")}
+  ${RESUME_SECTIONS.map((section) => renderSection(sectionHeadingsFor(doc.language)[section], section)).join("\n  ")}
   ${coverLetterSection}`
   }
   ${
@@ -752,6 +828,7 @@ export const exportTailoredDocument = (
     fileName: `${safeBaseName}.html`,
     mimeType: "text/html",
     direction,
+    contentEncoding: "utf8",
     content: htmlContent,
   };
 };
