@@ -7,6 +7,7 @@ import { captureException } from "@workspace/monitoring-web";
 import { Button, buttonVariants } from "@workspace/ui-web/button";
 
 import { pathsConfig } from "~/config/paths";
+import { visibleErrorDetails } from "~/lib/error-details";
 import { TurboLink } from "~/modules/common/turbo-link";
 
 export default function Error({
@@ -22,6 +23,11 @@ export default function Error({
     captureException(error);
   }, [error]);
 
+  const details = visibleErrorDetails(
+    error,
+    process.env.NODE_ENV === "development",
+  );
+
   return (
     <main className="mx-auto flex max-w-xl flex-1 flex-col items-center justify-center gap-8 px-6">
       <div className="flex flex-col items-center justify-center gap-4">
@@ -29,11 +35,11 @@ export default function Error({
           {t("error.general")}
         </h1>
         <p className="text-muted-foreground max-w-md text-center">
-          {error.message || t("error.apologies")}
+          {details.message ?? t("error.apologies")}
         </p>
-        {error.message && (
+        {details.digest && (
           <code className="bg-muted text-muted-foreground inline-block rounded-sm px-1.5 py-0.5 text-center text-sm leading-tight text-pretty">
-            {error.digest}
+            {details.digest}
           </code>
         )}
       </div>

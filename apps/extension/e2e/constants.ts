@@ -10,8 +10,7 @@ const email =
 
 export const e2eUser = {
   email,
-  password:
-    process.env.E2E_USER_PASSWORD ?? process.env.SEED_PASSWORD ?? "Pa$$w0rd",
+  password: process.env.E2E_USER_PASSWORD ?? process.env.SEED_PASSWORD ?? "",
   name: email.split("@")[0]?.trim() ?? "Anonymous",
 };
 

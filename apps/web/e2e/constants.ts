@@ -9,8 +9,7 @@ export const e2eUser = {
   email:
     process.env.E2E_USER_EMAIL ??
     `${localPart}+user@${domain ?? "turbostarter.dev"}`,
-  password:
-    process.env.E2E_USER_PASSWORD ?? process.env.SEED_PASSWORD ?? "Pa$$w0rd",
+  password: process.env.E2E_USER_PASSWORD ?? process.env.SEED_PASSWORD ?? "",
 };
 
 export const authStatePath = path.resolve(
