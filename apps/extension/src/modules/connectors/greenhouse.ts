@@ -1,3 +1,4 @@
+import { findCustomAnswer, toAnswerKey } from "./custom-answers";
 import {
   applyFieldValue,
   detectFields,
@@ -247,20 +248,19 @@ const resolveFieldMappings = (
       continue;
     }
 
-    const combinedCustom = { ...profile.customAnswers, ...customAnswers };
-    for (const [qKey, qVal] of Object.entries(combinedCustom)) {
-      if (
-        fieldDesc.includes(qKey.toLowerCase()) ||
-        labelText.includes(qKey.toLowerCase())
-      ) {
-        mappings.push({
-          element: el,
-          key: `custom:${qKey}`,
-          name: el.name || el.id,
-          value: qVal,
-        });
-        break;
-      }
+    // Exact category match on the field's name, id or label (see
+    // custom-answers.ts); never a substring of a longer question.
+    const customValue = findCustomAnswer([name, id, labelText], {
+      ...profile.customAnswers,
+      ...customAnswers,
+    });
+    if (customValue) {
+      mappings.push({
+        element: el,
+        key: `custom:${toAnswerKey(labelText || name || id)}`,
+        name: el.name || el.id,
+        value: customValue,
+      });
     }
   }
 

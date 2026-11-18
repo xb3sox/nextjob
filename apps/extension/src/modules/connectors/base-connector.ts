@@ -1,3 +1,4 @@
+import { findCustomAnswer } from "./custom-answers";
 import { detectFields, fillField, isFillExcludedField } from "./detector";
 import {
   clearSubmissionRecords,
@@ -93,15 +94,8 @@ const resolveProfileFieldValue = (
           ? "1"
           : "0"
         : "";
-    default: {
-      const loweredName = fieldName.toLowerCase();
-      for (const [qKey, qVal] of Object.entries(combinedCustom)) {
-        if (loweredName.includes(qKey.toLowerCase())) {
-          return qVal;
-        }
-      }
-      return "";
-    }
+    default:
+      return findCustomAnswer([fieldName], combinedCustom);
   }
 };
 

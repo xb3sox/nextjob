@@ -1,3 +1,5 @@
+import { findCustomAnswer } from "./custom-answers";
+
 import type {
   AtsPlatform,
   CandidateProfile,
@@ -363,7 +365,7 @@ export const runSyntheticAtsFill = (
         break;
       case "custom":
       case "resume":
-        valueToFill = profile.customAnswers?.[field.name] ?? "";
+        valueToFill = findCustomAnswer([field.name], profile.customAnswers);
         break;
     }
 
