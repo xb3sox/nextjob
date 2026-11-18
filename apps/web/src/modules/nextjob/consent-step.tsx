@@ -106,7 +106,7 @@ export const ConsentStep = () => {
 
   if (isDeclined) {
     return (
-      <Alert className="mx-4 mb-4 w-auto">
+      <Alert className="w-full">
         <Icons.Info />
         <AlertTitle>{t(`${PREFIX}.declinedTitle`)}</AlertTitle>
         <AlertDescription>

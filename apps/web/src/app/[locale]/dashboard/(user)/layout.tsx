@@ -100,8 +100,11 @@ export default function DashboardLayout({
       </Suspense>
       <SidebarInset>
         <DashboardActionBar menu={menu} />
-        <DashboardInset>{children}</DashboardInset>
-        <ConsentStep />
+        <DashboardInset>
+          {/* First, so a "processing is off" notice sits above the page. */}
+          <ConsentStep />
+          {children}
+        </DashboardInset>
       </SidebarInset>
     </SidebarProvider>
   );
