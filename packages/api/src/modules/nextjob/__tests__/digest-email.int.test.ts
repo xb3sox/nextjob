@@ -10,6 +10,8 @@ import {
   vi,
 } from "vitest";
 
+import { toSafeEmailError } from "@workspace/email/deliver";
+
 import {
   approveApplicationForSubmission,
   createOrPrepareApplication,
@@ -44,6 +46,48 @@ const isSentEmail = (value: unknown): value is SentEmail =>
   value !== null &&
   "to" in value &&
   typeof value.to === "string";
+
+/** The last check the digest passes to the email package, if any. */
+const readBeforeSend = (input: unknown): (() => Promise<boolean>) | null => {
+  if (typeof input !== "object" || input === null || !("beforeSend" in input)) {
+    return null;
+  }
+  const { beforeSend } = input;
+  return typeof beforeSend === "function"
+    ? async () => Boolean(await Reflect.apply(beforeSend, input, []))
+    : null;
+};
+
+/** Changes saved while the email is being built, before it goes out. */
+const LATE_CHANGES = {
+  "turned the email off": async (userId: string) => {
+    const { db } = await import("@workspace/db/server");
+    const { notificationState } = await import("@workspace/db/schema");
+    const { eq } = await import("@workspace/db");
+    await db
+      .update(notificationState)
+      .set({ emailEnabled: false })
+      .where(eq(notificationState.userId, userId));
+  },
+  "withdrew processing consent": async (userId: string) => {
+    const { db } = await import("@workspace/db/server");
+    const { privacyConsent } = await import("@workspace/db/schema");
+    const { eq } = await import("@workspace/db");
+    await db
+      .update(privacyConsent)
+      .set({ dataProcessingConsent: false })
+      .where(eq(privacyConsent.userId, userId));
+  },
+  "changed the account address": async (userId: string) => {
+    const { db } = await import("@workspace/db/server");
+    const { user } = await import("@workspace/db/schema");
+    const { eq } = await import("@workspace/db");
+    await db
+      .update(user)
+      .set({ email: `moved-${userId}@example.test` })
+      .where(eq(user.id, userId));
+  },
+} as const;
 
 const lastDigestSentAt = async (userId: string): Promise<Date | null> => {
   const { db } = await import("@workspace/db/server");
@@ -208,6 +252,56 @@ describe.skipIf(!TEST_DATABASE_URL)("digest by email (M3f)", () => {
     resetStoreForTesting();
     await runDailyDigest();
     expect(emailsTo(email)).toHaveLength(1);
+  });
+
+  it.each(Object.entries(LATE_CHANGES))(
+    "cancels the email when the candidate %s while it was being built",
+    async (_change, applyChange) => {
+      const { userId, email } = await createCandidate();
+      const transported: unknown[] = [];
+      sendEmail.mockImplementation(async (input) => {
+        await applyChange(userId);
+        const beforeSend = readBeforeSend(input);
+        if (beforeSend && !(await beforeSend())) {
+          return { status: "cancelled" };
+        }
+        transported.push(input);
+        return { status: "sent" };
+      });
+
+      await runDailyDigest();
+      expect(emailsTo(email)).toHaveLength(1);
+      expect(transported).toEqual([]);
+      // Not sent: the claim is given back.
+      expect(await lastDigestSentAt(userId)).toBeNull();
+    },
+  );
+
+  it("sends when nothing changed before the last check", async () => {
+    const { userId } = await createCandidate();
+    const transported: unknown[] = [];
+    sendEmail.mockImplementation(async (input) => {
+      const beforeSend = readBeforeSend(input);
+      if (beforeSend && !(await beforeSend())) {
+        return { status: "cancelled" };
+      }
+      transported.push(input);
+      return { status: "sent" };
+    });
+    await runDailyDigest();
+    expect(
+      transported.filter(isSentEmail).map(({ template }) => template),
+    ).toContain("daily-digest");
+    expect(await lastDigestSentAt(userId)).not.toBeNull();
+  });
+
+  it("gives the claim back when the email failed before reaching the provider", async () => {
+    const { userId } = await createCandidate();
+    sendEmail.mockRejectedValue(
+      toSafeEmailError("daily-digest", "render", new Error("template bug")),
+    );
+    await runDailyDigest();
+    expect(await lastDigestSentAt(userId)).toBeNull();
   });
 
   it("reads only a verified address of a real account", async () => {
