@@ -50,13 +50,13 @@ export const Proof = async () => {
       <BlurFade inView className="w-full">
         <div className="hidden md:grid md:grid-cols-[64px_240px_1fr_220px] md:gap-6">
           <span />
-          <span className="text-muted-foreground pb-3 font-mono text-[10.5px] tracking-[0.12em] uppercase">
+          <span className="text-muted-foreground text-2xs pb-3 font-mono tracking-[0.12em] uppercase">
             {t("proof.colGuarantee")}
           </span>
-          <span className="text-muted-foreground pb-3 font-mono text-[10.5px] tracking-[0.12em] uppercase">
+          <span className="text-muted-foreground text-2xs pb-3 font-mono tracking-[0.12em] uppercase">
             {t("proof.colMechanism")}
           </span>
-          <span className="text-muted-foreground pb-3 font-mono text-[10.5px] tracking-[0.12em] uppercase">
+          <span className="text-muted-foreground text-2xs pb-3 font-mono tracking-[0.12em] uppercase">
             {t("proof.colWhere")}
           </span>
         </div>
@@ -91,7 +91,7 @@ export const Proof = async () => {
               key={stat.key}
               className="flex min-w-0 flex-col gap-1 px-6 py-5 lg:px-7 lg:py-6"
             >
-              <span className="text-muted-foreground font-mono text-[10.5px] tracking-[0.1em] uppercase">
+              <span className="text-muted-foreground text-2xs font-mono tracking-[0.1em] uppercase">
                 {t(stat.label)}
               </span>
               <span className="flex flex-wrap items-baseline gap-x-2 gap-y-1">

@@ -83,7 +83,7 @@ export function CircularProgress({
       {showLabel && (
         <div
           className={cn(
-            "text-foreground absolute inset-0 flex items-center justify-center text-[11px] font-semibold tabular-nums",
+            "text-foreground text-2xs absolute inset-0 flex items-center justify-center font-semibold tabular-nums",
             labelClassName,
           )}
         >

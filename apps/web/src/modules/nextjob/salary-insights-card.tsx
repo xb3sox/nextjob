@@ -133,7 +133,7 @@ export const SalaryInsightsCard = ({ className }: { className?: string }) => {
                     key={key}
                     className="border-border rounded-lg border px-3 py-2"
                   >
-                    <p className="text-muted-foreground text-[10px] tracking-wide uppercase">
+                    <p className="text-muted-foreground text-2xs tracking-wide uppercase">
                       {t(`nextjob.findJobs.salaryInsights.${key}` as const)}
                     </p>
                     <p className="mt-0.5 text-sm font-semibold tabular-nums">

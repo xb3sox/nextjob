@@ -186,7 +186,7 @@ export const Hero = async () => {
                 </span>
                 <span
                   dir="ltr"
-                  className="text-muted-foreground font-mono text-[11px]"
+                  className="text-muted-foreground text-2xs font-mono"
                 >
                   {t("hero.receipt.digest")}
                 </span>

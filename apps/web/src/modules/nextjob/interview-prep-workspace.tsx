@@ -323,7 +323,7 @@ const StoryCard = ({
             <CardTitle className="line-clamp-2 text-sm">
               {story.title}
             </CardTitle>
-            <CardDescription className="text-[11px] tabular-nums">
+            <CardDescription className="text-2xs tabular-nums">
               {formatDateTime(story.updatedAt, locale)}
             </CardDescription>
           </div>
@@ -1029,7 +1029,7 @@ export const InterviewPrepWorkspace = ({
                     <span className="truncate text-xs font-medium">
                       {suggestion.title}
                     </span>
-                    <span className="text-muted-foreground line-clamp-2 text-[11px]">
+                    <span className="text-muted-foreground text-2xs line-clamp-2">
                       {suggestion.result}
                     </span>
                   </div>
@@ -1136,7 +1136,7 @@ export const InterviewPrepWorkspace = ({
                       className="gap-1.5 text-xs"
                     >
                       <span>{t(QUESTION_CATEGORY_KEYS[category])}</span>
-                      <span className="font-mono text-[10px] tabular-nums opacity-75">
+                      <span className="text-2xs font-mono tabular-nums opacity-75">
                         {categoryCounts[category]}
                       </span>
                     </TabsTrigger>
@@ -1198,7 +1198,7 @@ export const InterviewPrepWorkspace = ({
                       </label>
                       <Badge
                         variant={getDifficultyBadgeVariant(question.difficulty)}
-                        className="shrink-0 text-[10px]"
+                        className="text-2xs shrink-0"
                       >
                         {t(QUESTION_DIFFICULTY_KEYS[question.difficulty])}
                       </Badge>
@@ -1262,7 +1262,7 @@ export const InterviewPrepWorkspace = ({
                               variant={getDifficultyBadgeVariant(
                                 question.difficulty,
                               )}
-                              className="shrink-0 text-[10px]"
+                              className="text-2xs shrink-0"
                             >
                               {t(QUESTION_DIFFICULTY_KEYS[question.difficulty])}
                             </Badge>
@@ -1366,7 +1366,7 @@ export const InterviewPrepWorkspace = ({
                               : t("nextjob.interview.mock.mic")}
                           </span>
                         </Button>
-                        <span aria-live="polite" className="text-[11px]">
+                        <span aria-live="polite" className="text-2xs">
                           {isListening
                             ? `${t("nextjob.interview.mock.listening")}${interimTranscript ? ` ${interimTranscript}` : ""}`
                             : ""}
@@ -1419,7 +1419,7 @@ export const InterviewPrepWorkspace = ({
                           <Icons.Brain />
                         </TraceIcon>
                         <TraceTitle className="overflow-visible text-xs whitespace-normal">
-                          <span className="text-muted-foreground me-1.5 text-[11px] font-semibold uppercase">
+                          <span className="text-muted-foreground text-2xs me-1.5 font-semibold uppercase">
                             {t("nextjob.interview.mock.aiFeedbackHeading")}
                           </span>
                           {activeMock.lastFeedback.aiFeedback}
@@ -1507,7 +1507,7 @@ export const InterviewPrepWorkspace = ({
           ) : (
             <Card>
               <CardContent className="pt-6">
-                <div className="text-muted-foreground hidden gap-4 px-4 pb-1 text-[11px] font-medium sm:grid sm:grid-cols-[minmax(0,2fr)_minmax(0,2fr)_auto_auto]">
+                <div className="text-muted-foreground text-2xs hidden gap-4 px-4 pb-1 font-medium sm:grid sm:grid-cols-[minmax(0,2fr)_minmax(0,2fr)_auto_auto]">
                   <span>{t("nextjob.interview.history.date")}</span>
                   <span>{t("nextjob.interview.history.role")}</span>
                   <span className="text-center">
@@ -1538,7 +1538,7 @@ export const InterviewPrepWorkspace = ({
                               {session.completedAt === null && (
                                 <Badge
                                   variant="outline"
-                                  className="shrink-0 text-[10px]"
+                                  className="text-2xs shrink-0"
                                 >
                                   {t("nextjob.interview.history.inProgress")}
                                 </Badge>

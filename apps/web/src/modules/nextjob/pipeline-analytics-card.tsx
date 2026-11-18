@@ -161,7 +161,7 @@ export const PipelineAnalyticsCard = ({
 
             <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
               <div className="border-border rounded-lg border px-3 py-2.5">
-                <p className="text-muted-foreground text-[11px] tracking-wide uppercase">
+                <p className="text-muted-foreground text-2xs tracking-wide uppercase">
                   {t("nextjob.applications.analytics.avgResponse")}
                 </p>
                 <p className="mt-1 text-lg font-semibold tabular-nums">
@@ -176,7 +176,7 @@ export const PipelineAnalyticsCard = ({
                 </p>
               </div>
               <div className="border-border rounded-lg border px-3 py-2.5">
-                <p className="text-muted-foreground text-[11px] tracking-wide uppercase">
+                <p className="text-muted-foreground text-2xs tracking-wide uppercase">
                   {t("nextjob.applications.analytics.replies")}
                 </p>
                 <p className="mt-1 text-lg font-semibold tabular-nums">
@@ -184,7 +184,7 @@ export const PipelineAnalyticsCard = ({
                 </p>
               </div>
               <div className="border-border rounded-lg border px-3 py-2.5">
-                <p className="text-muted-foreground text-[11px] tracking-wide uppercase">
+                <p className="text-muted-foreground text-2xs tracking-wide uppercase">
                   {t("nextjob.applications.analytics.ghostRate")}
                 </p>
                 <p className="text-destructive mt-1 text-lg font-semibold tabular-nums">

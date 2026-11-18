@@ -25,7 +25,7 @@ export const LedgerMini = ({ head, count, rows }: LedgerMiniProps) => (
     aria-hidden
     className="bg-card overflow-hidden rounded-xl border shadow-xs"
   >
-    <div className="text-muted-foreground flex items-center justify-between gap-4 border-b px-4.5 py-3 font-mono text-[11px]">
+    <div className="text-muted-foreground text-2xs flex items-center justify-between gap-4 border-b px-4.5 py-3 font-mono">
       <span>{head}</span>
       <span className="opacity-80">{count}</span>
     </div>
@@ -39,14 +39,14 @@ export const LedgerMini = ({ head, count, rows }: LedgerMiniProps) => (
         </span>
         <div className="min-w-0">
           <p className="leading-snug">{row.claim}</p>
-          <p className="text-muted-foreground mt-0.5 font-mono text-[10px] tracking-[0.04em]">
+          <p className="text-muted-foreground text-2xs mt-0.5 font-mono tracking-[0.04em]">
             {row.source}
           </p>
         </div>
         {row.delta ? (
           <span
             className={cn(
-              "ms-auto shrink-0 rounded-full border px-2 py-0.5 font-mono text-[11px]",
+              "text-2xs ms-auto shrink-0 rounded-full border px-2 py-0.5 font-mono",
               BRASS,
             )}
           >
@@ -67,7 +67,7 @@ export const ReceiptMini = ({ lines, verify }: ReceiptMiniProps) => (
   // Deliberately unboxed: it sits inside a bento card, so adding its own
   // border/background would read as a nested card (banned by DESIGN.md).
   <div aria-hidden className="relative px-1 py-2">
-    <div className="text-muted-foreground flex flex-col gap-0.5 font-mono text-[10.5px]">
+    <div className="text-muted-foreground text-2xs flex flex-col gap-0.5 font-mono">
       {lines.map((line) => (
         <p key={line.label} className="flex justify-between gap-4 py-0.5">
           <span>{line.label}</span>
@@ -88,7 +88,7 @@ export const ReceiptMini = ({ lines, verify }: ReceiptMiniProps) => (
       <span className="border-success text-success grid size-5 place-items-center rounded-full border-[1.5px]">
         <Icons.Check className="size-2.5" strokeWidth={3} />
       </span>
-      <span className="text-success font-mono text-[10px]">{verify}</span>
+      <span className="text-success text-2xs font-mono">{verify}</span>
     </div>
   </div>
 );
@@ -106,7 +106,7 @@ export const TailorMini = ({ segments, stamp }: TailorMiniProps) => (
           <span
             key={segment.text}
             className={cn(
-              "mx-0.5 rounded-sm border-b px-1 py-px font-mono text-[11px]",
+              "text-2xs mx-0.5 rounded-sm border-b px-1 py-px font-mono",
               "border-brass dark:border-brass-bright text-brass dark:text-brass-bright bg-brass/15 dark:bg-brass-bright/15",
             )}
           >
@@ -117,7 +117,7 @@ export const TailorMini = ({ segments, stamp }: TailorMiniProps) => (
         ),
       )}
     </p>
-    <span className="border-success/40 text-success mt-3 inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 font-mono text-[10.5px]">
+    <span className="border-success/40 text-success text-2xs mt-3 inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 font-mono">
       <Icons.Check className="size-2.5" strokeWidth={3} />
       {stamp}
     </span>
@@ -188,7 +188,7 @@ export const FitMini = ({ score, chips }: FitMiniProps) => {
           <span
             key={chip.text}
             className={cn(
-              "bg-background rounded-full border px-2.5 py-0.5 font-mono text-[10.5px]",
+              "bg-background text-2xs rounded-full border px-2.5 py-0.5 font-mono",
               chip.tone === "plus"
                 ? "border-success/40 text-success"
                 : "border-brass/35 dark:border-brass-bright/35 text-brass dark:text-brass-bright",
@@ -257,7 +257,7 @@ export const LanguagesMini = ({ langs, note }: LanguagesMiniProps) => (
       <path d="m16 21 4-4-4-4" />
       <path d="M20 17H4" />
     </svg>
-    <span className="text-muted-foreground bg-background rounded-full border px-2.5 py-0.5 font-mono text-[10.5px]">
+    <span className="text-muted-foreground bg-background text-2xs rounded-full border px-2.5 py-0.5 font-mono">
       {note}
     </span>
   </div>
@@ -265,7 +265,7 @@ export const LanguagesMini = ({ langs, note }: LanguagesMiniProps) => (
 
 /** The tiny "Fig. 02" catalogue label that ties every mockup to the ledger. */
 export const FigLabel = ({ children }: { children: React.ReactNode }) => (
-  <p className="text-muted-foreground font-mono text-[10.5px] tracking-[0.12em] uppercase">
+  <p className="text-muted-foreground text-2xs font-mono tracking-[0.12em] uppercase">
     {children}
   </p>
 );

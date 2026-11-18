@@ -753,7 +753,7 @@ export const ApplicationsWorkspace = ({
               <div className="text-foreground truncate text-xs font-medium">
                 {app.roleTitle}
               </div>
-              <div className="text-muted-foreground truncate text-[11px]">
+              <div className="text-muted-foreground text-2xs truncate">
                 {app.company}
               </div>
             </button>
@@ -877,7 +877,7 @@ export const ApplicationsWorkspace = ({
                 <span>
                   {t(`nextjob.applications.workspace.groups.${group.id}`)}
                 </span>
-                <span className="font-mono text-[10px] tabular-nums opacity-75">
+                <span className="text-2xs font-mono tabular-nums opacity-75">
                   {count}
                 </span>
               </ToggleGroupItem>
@@ -1013,14 +1013,14 @@ export const ApplicationsWorkspace = ({
                                 </span>
                                 <Badge
                                   variant={getStatusBadgeVariant(app.uiStatus)}
-                                  className="shrink-0 text-[10px]"
+                                  className="text-2xs shrink-0"
                                 >
                                   {t(
                                     `nextjob.applications.workspace.statuses.${STATUS_LABEL_KEYS[app.uiStatus]}`,
                                   )}
                                 </Badge>
                               </div>
-                              <span className="text-muted-foreground truncate text-[11px]">
+                              <span className="text-muted-foreground text-2xs truncate">
                                 {app.company}
                               </span>
                             </button>
@@ -1295,7 +1295,7 @@ export const ApplicationsWorkspace = ({
                       >
                         SHA-256: {selectedApp.receipt.receiptHash.slice(0, 16)}…
                       </TooltipTrigger>
-                      <TooltipContent className="max-w-xs font-mono text-[11px] break-all">
+                      <TooltipContent className="text-2xs max-w-xs font-mono break-all">
                         {t(
                           "nextjob.applications.workspace.receiptTooltipLabel",
                         )}
@@ -1338,7 +1338,7 @@ export const ApplicationsWorkspace = ({
                               </span>
                             </Badge>
                             {activeReceiptVerification.receiptHash && (
-                              <span className="text-muted-foreground font-mono text-[11px] break-all">
+                              <span className="text-muted-foreground text-2xs font-mono break-all">
                                 {t(
                                   "nextjob.applications.workspace.receiptHashLabel",
                                 )}
@@ -1347,7 +1347,7 @@ export const ApplicationsWorkspace = ({
                             )}
                             {activeReceiptVerification.integrity ===
                               "legacy_unkeyed" && (
-                              <span className="text-muted-foreground text-[11px]">
+                              <span className="text-muted-foreground text-2xs">
                                 {t(
                                   "nextjob.applications.workspace.receiptLegacy",
                                 )}
@@ -1369,7 +1369,7 @@ export const ApplicationsWorkspace = ({
                                   )}
                                 </span>
                               </Badge>
-                              <span className="text-muted-foreground text-[11px]">
+                              <span className="text-muted-foreground text-2xs">
                                 {t(
                                   "nextjob.applications.workspace.receiptLegacyUnproven",
                                 )}
@@ -1392,14 +1392,14 @@ export const ApplicationsWorkspace = ({
                               </Badge>
                               {activeReceiptVerification.integrity ===
                                 "unknown_key" && (
-                                <span className="text-muted-foreground text-[11px]">
+                                <span className="text-muted-foreground text-2xs">
                                   {t(
                                     "nextjob.applications.workspace.receiptUnknownKey",
                                   )}
                                 </span>
                               )}
                               {activeReceiptVerification.detail && (
-                                <span className="text-muted-foreground text-[11px]">
+                                <span className="text-muted-foreground text-2xs">
                                   {activeReceiptVerification.detail}
                                 </span>
                               )}
@@ -1407,7 +1407,7 @@ export const ApplicationsWorkspace = ({
                           )}
 
                         {activeReceiptVerification.hasError && (
-                          <span className="text-destructive text-[11px]">
+                          <span className="text-destructive text-2xs">
                             {t(
                               "nextjob.applications.workspace.receiptVerifyFailed",
                             )}
@@ -1513,7 +1513,7 @@ export const ApplicationsWorkspace = ({
                           missingKeywords.length > 0) && (
                           <div className="flex flex-wrap items-center gap-1.5 pt-1">
                             {matchedKeywords.length > 0 && (
-                              <span className="text-muted-foreground text-[11px]">
+                              <span className="text-muted-foreground text-2xs">
                                 {t(
                                   "nextjob.applications.workspace.matchedKeywordsLabel",
                                 )}
@@ -1524,14 +1524,14 @@ export const ApplicationsWorkspace = ({
                               <Badge
                                 key={kw}
                                 variant="secondary"
-                                className="text-[11px]"
+                                className="text-2xs"
                               >
                                 {kw}
                               </Badge>
                             ))}
                             {missingKeywords.length > 0 && (
                               <>
-                                <span className="text-muted-foreground ms-1 text-[11px]">
+                                <span className="text-muted-foreground text-2xs ms-1">
                                   {t(
                                     "nextjob.applications.workspace.missingKeywordsLabel",
                                   )}
@@ -1541,7 +1541,7 @@ export const ApplicationsWorkspace = ({
                                   <Badge
                                     key={kw}
                                     variant="outline"
-                                    className="text-[11px]"
+                                    className="text-2xs"
                                   >
                                     {kw}
                                   </Badge>
