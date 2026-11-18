@@ -582,6 +582,9 @@ const RESUME_SECTIONS = [
   "education",
 ] as const satisfies readonly TailoredStatement["section"][];
 
+/** Upper bound on the text one export packs (title, summary, statements). */
+export const MAX_EXPORT_TEXT_CHARS = 200_000;
+
 const DOCX_MIME_TYPE =
   "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
 
@@ -617,6 +620,19 @@ export const exportTailoredDocument = async (
   const activeStatements = doc.statements.filter(
     (s) => s.status !== "rejected",
   );
+  // Bound what an export materializes: a multi-page resume is well under
+  // this, and the client holds the file (base64, then bytes) in memory.
+  const exportChars =
+    doc.title.length +
+    doc.summary.length +
+    (doc.coverLetter?.length ?? 0) +
+    activeStatements.reduce((sum, s) => sum + s.proposedText.length, 0);
+  if (exportChars > MAX_EXPORT_TEXT_CHARS) {
+    throw new HttpException(HttpStatusCode.PAYLOAD_TOO_LARGE, {
+      code: "error.exportTooLarge",
+      message: "This document is too long to export. Shorten it and try again.",
+    });
+  }
   // §3 P2-10: only claim disclosure when the document actually was
   // AI-refined; the toggle alone never fabricates provenance.
   const aiDisclosureText =

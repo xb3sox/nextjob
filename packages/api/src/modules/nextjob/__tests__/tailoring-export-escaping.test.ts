@@ -1,9 +1,14 @@
 import { beforeEach, describe, expect, it } from "vitest";
 
+import {
+  MAX_TAILORED_STATEMENT_CHARS,
+  updateTailoredStatementPayloadSchema,
+} from "../../../schema/nextjob";
 import { getUserStore, resetStoreForTesting } from "../store";
 import {
   exportTailoredDocument,
   generateTailoredDocumentForJob,
+  MAX_EXPORT_TEXT_CHARS,
   updateTailoredStatement,
 } from "../tailoring-service";
 import { wordDocumentXml } from "./docx-test-helpers";
@@ -92,5 +97,40 @@ describe("tailored document export escaping (#314)", () => {
 
     expect(content).not.toContain(`onload="alert(1)"`);
     expect(content).toContain(`lang="en&quot; onload=&quot;alert(1)"`);
+  });
+});
+
+describe("tailored document export size", () => {
+  beforeEach(() => {
+    resetStoreForTesting();
+  });
+
+  it("refuses an export larger than the bound instead of building it", async () => {
+    const userId = "export-too-large";
+    const doc = generateTailoredDocumentForJob(userId, {
+      jobId: "job-remotive-101",
+      language: "en",
+      includeCoverLetter: false,
+    });
+    const stored = getUserStore(userId).tailoredDocuments.find(
+      (d) => d.id === doc.id,
+    );
+    if (!stored) throw new Error("test document missing");
+    stored.summary = "x".repeat(MAX_EXPORT_TEXT_CHARS + 1);
+
+    await expect(
+      exportTailoredDocument(userId, doc.id, "docx"),
+    ).rejects.toThrow(/too long to export/i);
+  });
+
+  it("bounds a single edited statement", () => {
+    expect(
+      updateTailoredStatementPayloadSchema.safeParse({
+        documentId: "doc",
+        statementId: "st",
+        action: "edit",
+        editedText: "x".repeat(MAX_TAILORED_STATEMENT_CHARS + 1),
+      }).success,
+    ).toBe(false);
   });
 });

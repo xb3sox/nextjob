@@ -418,11 +418,14 @@ export const generateTailoredDocumentPayloadSchema = z.object({
   documentType: z.enum(["resume", "cover_letter"]).optional(),
 });
 
+/** Longest single statement a candidate can write when editing a document. */
+export const MAX_TAILORED_STATEMENT_CHARS = 4000;
+
 export const updateTailoredStatementPayloadSchema = z.object({
   documentId: z.string().min(1),
   statementId: z.string().min(1),
   action: z.enum(["accept", "edit", "reject"]),
-  editedText: z.string().optional(),
+  editedText: z.string().max(MAX_TAILORED_STATEMENT_CHARS).optional(),
 });
 
 export const submissionReceiptSchema = z.object({
