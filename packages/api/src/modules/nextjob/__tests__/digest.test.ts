@@ -126,6 +126,8 @@ describe("Digest: daily run", () => {
       userId: USER_A,
       expoToken: "ExponentPushToken[test-token-000000000000]",
       platform: "ios",
+      timeZone: null,
+      locale: null,
       lastSeenAt: new Date().toISOString(),
     });
 

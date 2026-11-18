@@ -1,15 +1,15 @@
-import { beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import {
   registerPushDevicePayloadSchema,
   updateNotificationPreferencesPayloadSchema,
 } from "../../../schema/nextjob";
 import {
+  devicesOutsideQuietHours,
   digestPushText,
-  effectiveNotificationLocale,
-  effectiveNotificationZone,
   formatHmInZone,
   isWithinQuietHours,
+  sendDigestPushes,
 } from "../digest-service";
 import {
   registerPushDevice,
@@ -17,13 +17,28 @@ import {
 } from "../network-service";
 import { getUserStore, resetStoreForTesting } from "../store";
 
+import type { DigestDevice } from "../digest-service";
+
 // 2026-01-15 20:30 UTC: 00:30 next day in Dubai, 15:30 in New York.
 const WINTER = new Date("2026-01-15T20:30:00Z");
 // 2026-07-15 20:30 UTC: New York is on daylight time (16:30).
 const SUMMER = new Date("2026-07-15T20:30:00Z");
 
-describe("quiet hours in the candidate's time zone", () => {
-  it("reads the wall clock in the candidate's zone", () => {
+const QUIET = { quietHoursStart: "22:00", quietHoursEnd: "07:00" };
+
+const DUBAI_AR: DigestDevice = {
+  token: "ExponentPushToken[dubai]",
+  timeZone: "Asia/Dubai",
+  locale: "ar",
+};
+const NEW_YORK_EN: DigestDevice = {
+  token: "ExponentPushToken[new-york]",
+  timeZone: "America/New_York",
+  locale: "en",
+};
+
+describe("quiet hours in the device's time zone", () => {
+  it("reads the wall clock in a zone", () => {
     expect(formatHmInZone(WINTER, "Asia/Dubai")).toBe("00:30");
     expect(formatHmInZone(WINTER, "America/New_York")).toBe("15:30");
     expect(formatHmInZone(SUMMER, "America/New_York")).toBe("16:30");
@@ -32,21 +47,30 @@ describe("quiet hours in the candidate's time zone", () => {
   it("uses UTC when the zone is missing or unknown", () => {
     expect(formatHmInZone(WINTER, null)).toBe("20:30");
     expect(formatHmInZone(WINTER, "Mars/Olympus_Mons")).toBe("20:30");
-  });
-
-  it("keeps a Dubai candidate's night quiet that UTC would not", () => {
-    // 22:00 to 07:00 quiet hours: 20:30 UTC is outside them, but it is
-    // 00:30 in Dubai, inside them.
     expect(
       isWithinQuietHours(formatHmInZone(WINTER, null), "22:00", "07:00"),
     ).toBe(false);
+  });
+
+  it("judges each phone on its own clock", () => {
+    // 00:30 in Dubai is quiet; 15:30 in New York is not.
     expect(
-      isWithinQuietHours(
-        formatHmInZone(WINTER, "Asia/Dubai"),
-        "22:00",
-        "07:00",
+      devicesOutsideQuietHours(
+        [DUBAI_AR, NEW_YORK_EN],
+        { timeZone: null, locale: null, ...QUIET },
+        WINTER,
       ),
-    ).toBe(true);
+    ).toEqual([NEW_YORK_EN]);
+  });
+
+  it("applies the zone chosen in settings to every phone", () => {
+    expect(
+      devicesOutsideQuietHours(
+        [DUBAI_AR, NEW_YORK_EN],
+        { timeZone: "Asia/Dubai", locale: null, ...QUIET },
+        WINTER,
+      ),
+    ).toEqual([]);
   });
 });
 
@@ -78,12 +102,66 @@ describe("digest push copy", () => {
   });
 });
 
-describe("notification preferences", () => {
+describe("sending the digest to several phones", () => {
+  const sent: { to: string; title: string }[] = [];
+
+  beforeEach(() => {
+    sent.length = 0;
+    vi.stubGlobal(
+      "fetch",
+      vi.fn<typeof fetch>(async (_url, init) => {
+        const messages = JSON.parse(
+          typeof init?.body === "string" ? init.body : "[]",
+        ) as {
+          to: string;
+          title: string;
+        }[];
+        sent.push(...messages.map(({ to, title }) => ({ to, title })));
+        return Response.json({ data: messages.map(() => ({ status: "ok" })) });
+      }),
+    );
+  });
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  const digest = { newMatches: [1], followUpsDue: [] };
+
+  it("writes each phone's push in that phone's language", async () => {
+    expect(await sendDigestPushes([DUBAI_AR, NEW_YORK_EN], null, digest)).toBe(
+      2,
+    );
+    expect(sent).toEqual([
+      { to: DUBAI_AR.token, title: "مطابقات جديدة على NextJob" },
+      { to: NEW_YORK_EN.token, title: "New matches on NextJob" },
+    ]);
+  });
+
+  it("uses the language chosen in settings for every phone", async () => {
+    await sendDigestPushes([DUBAI_AR, NEW_YORK_EN], "es", digest);
+    expect(new Set(sent.map((message) => message.title))).toEqual(
+      new Set(["Nuevas coincidencias en NextJob"]),
+    );
+  });
+});
+
+const registerSwitcher = (timeZone: string, locale: "en" | "ar") =>
+  registerPushDevice(
+    "switcher",
+    registerPushDevicePayloadSchema.parse({
+      expoToken: "ExponentPushToken[switcher]",
+      timeZone,
+      locale,
+    }),
+  );
+
+describe("notification preferences and devices", () => {
   beforeEach(() => {
     resetStoreForTesting();
   });
 
-  it("stores the time zone and language the candidate's device reports", () => {
+  it("stores the zone and language chosen in settings", () => {
     updateNotificationPreferences(
       "prefs-user",
       updateNotificationPreferencesPayloadSchema.parse({
@@ -96,49 +174,17 @@ describe("notification preferences", () => {
     expect(state.locale).toBe("ar");
   });
 
-  it.each([["Mars/Olympus_Mons"], ["x".repeat(65)]])(
-    "rejects the time zone %j",
-    (timeZone) => {
-      expect(
-        updateNotificationPreferencesPayloadSchema.safeParse({ timeZone })
-          .success,
-      ).toBe(false);
-    },
-  );
-
-  it("takes the zone and language of the device the digest goes to", () => {
-    registerPushDevice(
-      "device-user",
-      registerPushDevicePayloadSchema.parse({
-        expoToken: "ExponentPushToken[device-user-1]",
-        platform: "ios",
-        timeZone: "Europe/Madrid",
-        locale: "es",
-      }),
-    );
-    const state = getUserStore("device-user").notificationState;
-    expect(state.deviceTimeZone).toBe("Europe/Madrid");
-    expect(state.deviceLocale).toBe("es");
-    // Not a choice the candidate made: settings stay unset.
-    expect(state.timeZone).toBeNull();
-    expect(effectiveNotificationZone(state)).toBe("Europe/Madrid");
-    expect(effectiveNotificationLocale(state)).toBe("es");
-  });
-
-  it("never lets a device override what the candidate chose in settings", () => {
+  it("keeps what each phone reports on that phone, never in settings", () => {
     updateNotificationPreferences(
-      "explicit-user",
-      updateNotificationPreferencesPayloadSchema.parse({
-        timeZone: "Asia/Dubai",
-        locale: "ar",
-      }),
+      "two-phones",
+      updateNotificationPreferencesPayloadSchema.parse({ locale: "ar" }),
     );
     for (const [token, timeZone, locale] of [
-      ["ExponentPushToken[explicit-1]", "America/New_York", "en"],
-      ["ExponentPushToken[explicit-2]", "Europe/Madrid", "es"],
+      ["ExponentPushToken[phone-1]", "America/New_York", "en"],
+      ["ExponentPushToken[phone-2]", "Europe/Madrid", "es"],
     ] as const) {
       registerPushDevice(
-        "explicit-user",
+        "two-phones",
         registerPushDevicePayloadSchema.parse({
           expoToken: token,
           timeZone,
@@ -146,19 +192,40 @@ describe("notification preferences", () => {
         }),
       );
     }
-    const state = getUserStore("explicit-user").notificationState;
-    expect(effectiveNotificationZone(state)).toBe("Asia/Dubai");
-    expect(effectiveNotificationLocale(state)).toBe("ar");
+    const store = getUserStore("two-phones");
+    expect(store.notificationState.timeZone).toBeNull();
+    expect(store.notificationState.locale).toBe("ar");
+    expect(
+      store.pushDevices.map(({ timeZone, locale }) => [timeZone, locale]),
+    ).toEqual([
+      ["America/New_York", "en"],
+      ["Europe/Madrid", "es"],
+    ]);
   });
 
-  it("uses UTC and English when neither settings nor a device said", () => {
-    const state = getUserStore("silent-user").notificationState;
-    expect(effectiveNotificationZone(state)).toBeNull();
-    expect(effectiveNotificationLocale(state)).toBeNull();
-    expect(formatHmInZone(WINTER, effectiveNotificationZone(state))).toBe(
-      "20:30",
-    );
+  it("updates a phone when it reports a new zone or language", () => {
+    registerSwitcher("America/New_York", "en");
+    registerSwitcher("Asia/Dubai", "ar");
+    expect(getUserStore("switcher").pushDevices).toMatchObject([
+      { timeZone: "Asia/Dubai", locale: "ar" },
+    ]);
   });
+
+  it.each([["Mars/Olympus_Mons"], ["x".repeat(65)]])(
+    "rejects the time zone %j",
+    (timeZone) => {
+      expect(
+        updateNotificationPreferencesPayloadSchema.safeParse({ timeZone })
+          .success,
+      ).toBe(false);
+      expect(
+        registerPushDevicePayloadSchema.safeParse({
+          expoToken: "ExponentPushToken[x]",
+          timeZone,
+        }).success,
+      ).toBe(false);
+    },
+  );
 
   it("rejects a language notifications are not written in", () => {
     expect(

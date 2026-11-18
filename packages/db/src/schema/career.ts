@@ -791,6 +791,12 @@ export const pushDevice = pgTable(
       .references(() => user.id, { onDelete: "cascade" }),
     expoToken: text("expo_token").notNull().unique(),
     platform: text().notNull().default("mobile"),
+    /**
+     * Zone and language this phone last reported. The digest uses them for
+     * this device when the candidate made no choice in settings.
+     */
+    timeZone: text("time_zone"),
+    locale: text(),
     lastSeenAt: timestamp("last_seen_at").notNull().defaultNow(),
     createdAt: timestamp("created_at").notNull().defaultNow(),
   },
@@ -809,13 +815,6 @@ export const notificationState = pgTable("notification_state", {
   timeZone: text("time_zone"),
   /** Notification language chosen in settings (en, ar, es); NULL if never. */
   locale: text(),
-  /**
-   * Zone and language the candidate's phone last reported when it
-   * registered for pushes. Used only when no choice was made in settings,
-   * so a device never overrides an explicit preference.
-   */
-  deviceTimeZone: text("device_time_zone"),
-  deviceLocale: text("device_locale"),
   lastDigestSentAt: timestamp("last_digest_sent_at"),
   updatedAt: timestamp("updated_at")
     .notNull()

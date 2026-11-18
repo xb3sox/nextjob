@@ -10,7 +10,32 @@ import { logger } from "@workspace/shared/logger";
 import { useNotificationsPermissions } from "~/modules/common/hooks/notifications/use-notifications-permissions";
 import { isAndroid } from "~/utils/device";
 
-const registeredTokens = new Set<string>();
+import { createRegistrationQueue } from "./registration-queue";
+
+// Registrations per token run in order and send the newest zone and
+// language (see registration-queue.ts).
+const registrations = createRegistrationQueue(async (token, report) => {
+  try {
+    const { api } = await import("~/lib/api");
+    const res = await api.nextjob.notifications.register.$post({
+      json: {
+        expoToken: token,
+        platform: Platform.OS,
+        // Quiet hours and the digest language follow this device.
+        timeZone: report.timeZone,
+        locale: NOTIFICATION_LOCALES.find((locale) => locale === report.locale),
+      },
+    });
+    if (!res.ok) {
+      throw new Error(`Push token registration failed: ${res.status}`);
+    }
+    return true;
+  } catch (error) {
+    // Not acknowledged: the next schedule (or app start) tries again.
+    logger.warn("Push token registration failed:", error);
+    return false;
+  }
+});
 
 const fetchPushToken = async () => {
   if (isAndroid) {
@@ -65,39 +90,16 @@ export const usePushToken = () => {
         const data = await fetchPushToken();
         if (!cancelled) {
           setToken(data);
-          // Register with the NextJob digest loop (fire-and-forget; one
-          // attempt per token per app session).
-          // Re-register when the zone or language changes, not only for a
-          // new token, so the digest follows an in-app language switch.
-          const timeZone = new Intl.DateTimeFormat().resolvedOptions().timeZone;
-          const locale = NOTIFICATION_LOCALES.find(
-            (candidate) => candidate === language.slice(0, 2),
-          );
-          const fingerprint = `${data}|${timeZone}|${locale ?? ""}`;
-          if (data && !registeredTokens.has(fingerprint)) {
-            registeredTokens.add(fingerprint);
-            void (async () => {
-              try {
-                const { api } = await import("~/lib/api");
-                const res = await api.nextjob.notifications.register.$post({
-                  json: {
-                    expoToken: data,
-                    platform: Platform.OS,
-                    // Quiet hours and the digest language follow this device.
-                    timeZone,
-                    locale,
-                  },
-                });
-                if (!res.ok) {
-                  throw new Error(
-                    `Push token registration failed: ${res.status}`,
-                  );
-                }
-              } catch (error) {
-                logger.warn("Push token registration failed:", error);
-                registeredTokens.delete(fingerprint);
-              }
-            })();
+          // Register with the NextJob digest loop: again whenever the
+          // zone or language changes, so the digest follows an in-app
+          // language switch.
+          if (data) {
+            void registrations.schedule(data, {
+              timeZone: new Intl.DateTimeFormat().resolvedOptions().timeZone,
+              locale: NOTIFICATION_LOCALES.find(
+                (candidate) => candidate === language.slice(0, 2),
+              ),
+            });
           }
         }
       } catch (error) {

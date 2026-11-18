@@ -102,7 +102,7 @@ describe.skipIf(!TEST_DATABASE_URL)(
       );
       expect(cold.timeZone).toBe("Asia/Dubai");
       expect(cold.locale).toBe("ar");
-      // Device-reported values persist separately.
+      // What the phone reports persists on the device, apart from settings.
       await runWithWorkspace(userId, () =>
         commitWorkspaceChange(userId, () =>
           registerPushDevice(userId, {
@@ -118,8 +118,13 @@ describe.skipIf(!TEST_DATABASE_URL)(
         () => getUserStore(userId).notificationState,
       );
       expect(afterDevice.timeZone).toBe("Asia/Dubai");
-      expect(afterDevice.deviceTimeZone).toBe("Europe/Madrid");
-      expect(afterDevice.deviceLocale).toBe("es");
+      const devices = await readCold(
+        userId,
+        () => getUserStore(userId).pushDevices,
+      );
+      expect(devices).toMatchObject([
+        { timeZone: "Europe/Madrid", locale: "es" },
+      ]);
     });
 
     it("keeps the contact details, and clears one that is removed (M3b)", async () => {

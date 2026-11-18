@@ -1,6 +1,9 @@
 import { logger } from "@workspace/shared/logger";
 
-import { isValidTimeZone } from "../../schema/nextjob";
+import {
+  isValidTimeZone,
+  NOTIFICATION_LOCALES as NOTIFICATION_LOCALE_LIST,
+} from "../../schema/nextjob";
 import { followUpStageOf } from "./applications-service";
 import { listJobsWithFitForUser } from "./jobs-service";
 import { getDigestDashboardUrl } from "./network-service";
@@ -61,17 +64,67 @@ const DIGEST_PUSH_COPY: Record<
   },
 };
 
-/**
- * The zone and language the digest uses: the candidate's choice in
- * settings, else what their phone reported, else UTC and English.
- */
-export const effectiveNotificationZone = (
-  state: Pick<NotificationState, "timeZone" | "deviceTimeZone"> | undefined,
-): string | null => state?.timeZone ?? state?.deviceTimeZone ?? null;
+/** A phone the digest can go to, with what it last reported. */
+export interface DigestDevice {
+  token: string;
+  timeZone: string | null;
+  locale: NotificationLocale | null;
+}
 
-export const effectiveNotificationLocale = (
-  state: Pick<NotificationState, "locale" | "deviceLocale"> | undefined,
-): NotificationLocale | null => state?.locale ?? state?.deviceLocale ?? null;
+type DigestSettings = Pick<
+  NotificationState,
+  "timeZone" | "locale" | "quietHoursStart" | "quietHoursEnd"
+>;
+
+/**
+ * The devices outside quiet hours right now. Each device is judged on its
+ * own wall clock: the zone the candidate chose in settings, else the zone
+ * that phone reported, else UTC. A phone in another zone is never woken
+ * by a sibling's daytime.
+ */
+export const devicesOutsideQuietHours = (
+  devices: readonly DigestDevice[],
+  settings: DigestSettings,
+  now: Date,
+): DigestDevice[] =>
+  devices.filter(
+    (device) =>
+      !isWithinQuietHours(
+        formatHmInZone(now, settings.timeZone ?? device.timeZone),
+        settings.quietHoursStart,
+        settings.quietHoursEnd,
+      ),
+  );
+
+/**
+ * Sends the digest to each device in its language: the one chosen in
+ * settings, else the one the phone reported, else English. One request per
+ * language. Returns how many devices it was delivered to.
+ */
+/** @internal Exported for tests. */
+export const sendDigestPushes = async (
+  devices: readonly DigestDevice[],
+  settingsLocale: NotificationLocale | null,
+  digest: { newMatches: readonly unknown[]; followUpsDue: readonly unknown[] },
+): Promise<number> => {
+  const tokensByLocale = new Map<NotificationLocale, string[]>();
+  for (const device of devices) {
+    const locale = settingsLocale ?? device.locale ?? "en";
+    tokensByLocale.set(locale, [
+      ...(tokensByLocale.get(locale) ?? []),
+      device.token,
+    ]);
+  }
+  let delivered = 0;
+  for (const [locale, tokens] of tokensByLocale) {
+    const text = digestPushText(locale, digest);
+    const push = await sendExpoPush(tokens, text.title, text.body, {
+      channelId: "default",
+    });
+    delivered += push.delivered;
+  }
+  return delivered;
+};
 
 /** The digest push in the candidate's language (English when unknown). */
 export const digestPushText = (
@@ -477,8 +530,19 @@ export const sendDigestEmail = async (
  */
 interface DigestCandidate {
   userId: string;
-  devices: string[];
+  devices: DigestDevice[];
 }
+
+const toDigestDevice = (row: {
+  expoToken: string;
+  timeZone: string | null;
+  locale: string | null;
+}): DigestDevice => ({
+  token: row.expoToken,
+  timeZone: row.timeZone && isValidTimeZone(row.timeZone) ? row.timeZone : null,
+  locale:
+    NOTIFICATION_LOCALE_LIST.find((locale) => locale === row.locale) ?? null,
+});
 
 /** Materializes a user store without throwing on an unauthenticated id. */
 const storeFor = (userId: string): UserCareerStore | undefined => {
@@ -500,7 +564,12 @@ const listDigestCandidatesFromDatabase = async (): Promise<
   // One join for every opted-in candidate's devices: no query per
   // candidate, and no parameter list that grows with the user count.
   const rows = await db
-    .select({ userId: pushDevice.userId, expoToken: pushDevice.expoToken })
+    .select({
+      userId: pushDevice.userId,
+      expoToken: pushDevice.expoToken,
+      timeZone: pushDevice.timeZone,
+      locale: pushDevice.locale,
+    })
     .from(notificationState)
     .innerJoin(pushDevice, eq(pushDevice.userId, notificationState.userId))
     .where(
@@ -510,13 +579,14 @@ const listDigestCandidatesFromDatabase = async (): Promise<
       ),
     );
 
-  const tokensByUser = new Map<string, string[]>();
+  const devicesByUser = new Map<string, DigestDevice[]>();
   for (const row of rows) {
-    const tokens = tokensByUser.get(row.userId) ?? [];
-    tokens.push(row.expoToken);
-    tokensByUser.set(row.userId, tokens);
+    devicesByUser.set(row.userId, [
+      ...(devicesByUser.get(row.userId) ?? []),
+      toDigestDevice(row),
+    ]);
   }
-  return [...tokensByUser].map(([userId, devices]) => ({ userId, devices }));
+  return [...devicesByUser].map(([userId, devices]) => ({ userId, devices }));
 };
 
 /**
@@ -606,13 +676,14 @@ export const isDigestStillWanted = async (userId: string): Promise<boolean> => {
 };
 
 /**
- * The candidate's push tokens as they are now. Read after the claim, so a
- * device the user removed meanwhile is not sent to.
+ * The candidate's devices as they are now, with what each last reported.
+ * Read after the claim, so a device the user removed meanwhile is not sent
+ * to and a zone or language reported meanwhile is used.
  */
-const loadCurrentDeviceTokens = async (
+const loadCurrentDevices = async (
   userId: string,
-  fallback: string[],
-): Promise<string[]> => {
+  fallback: DigestDevice[],
+): Promise<DigestDevice[]> => {
   if (!process.env.DATABASE_URL) {
     return fallback;
   }
@@ -620,10 +691,14 @@ const loadCurrentDeviceTokens = async (
   const { pushDevice } = await import("@workspace/db/schema");
   const { eq } = await import("@workspace/db");
   const rows = await db
-    .select({ token: pushDevice.expoToken })
+    .select({
+      expoToken: pushDevice.expoToken,
+      timeZone: pushDevice.timeZone,
+      locale: pushDevice.locale,
+    })
     .from(pushDevice)
     .where(eq(pushDevice.userId, userId));
-  return rows.map((row) => row.token);
+  return rows.map(toDigestDevice);
 };
 
 /**
@@ -686,15 +761,14 @@ const sendDurableCandidateDigest = async (
 
   const now = new Date();
   const notification = store?.notificationState;
-  const quietStart = notification?.quietHoursStart ?? "22:00";
-  const quietEnd = notification?.quietHoursEnd ?? "07:00";
-  if (
-    isWithinQuietHours(
-      formatHmInZone(now, effectiveNotificationZone(notification)),
-      quietStart,
-      quietEnd,
-    )
-  ) {
+  const settings: DigestSettings = {
+    timeZone: notification?.timeZone ?? null,
+    locale: notification?.locale ?? null,
+    quietHoursStart: notification?.quietHoursStart ?? "22:00",
+    quietHoursEnd: notification?.quietHoursEnd ?? "07:00",
+  };
+  // Skip early when every device is in its quiet hours.
+  if (devicesOutsideQuietHours(candidate.devices, settings, now).length === 0) {
     result.skipped += 1;
     return;
   }
@@ -722,9 +796,10 @@ const sendDurableCandidateDigest = async (
     previous,
     claimedAt,
     async () => {
-      const current = await loadCurrentDeviceTokens(
-        candidate.userId,
-        candidate.devices,
+      const current = devicesOutsideQuietHours(
+        await loadCurrentDevices(candidate.userId, candidate.devices),
+        settings,
+        now,
       );
       return current.length > 0 && (await isDigestStillWanted(candidate.userId))
         ? current
@@ -737,15 +812,9 @@ const sendDurableCandidateDigest = async (
     return;
   }
 
-  const text = digestPushText(
-    effectiveNotificationLocale(notification),
-    digest,
-  );
-  const push = await sendExpoPush(devices, text.title, text.body, {
-    channelId: "default",
-  });
+  const delivered = await sendDigestPushes(devices, settings.locale, digest);
 
-  if (push.delivered === 0) {
+  if (delivered === 0) {
     await releaseDigestClaim(candidate.userId, previous, claimedAt);
     result.errors += 1;
     return;
@@ -825,13 +894,16 @@ const runDailyDigestInner = async (
     }
 
     const now = new Date();
-    if (
-      isWithinQuietHours(
-        formatHmInZone(now, effectiveNotificationZone(notificationState)),
-        notificationState.quietHoursStart,
-        notificationState.quietHoursEnd,
-      )
-    ) {
+    const awake = devicesOutsideQuietHours(
+      pushDevices.map((device) => ({
+        token: device.expoToken,
+        timeZone: device.timeZone,
+        locale: device.locale,
+      })),
+      notificationState,
+      now,
+    );
+    if (awake.length === 0) {
       result.skipped += 1;
       continue;
     }
@@ -842,18 +914,13 @@ const runDailyDigestInner = async (
       continue;
     }
 
-    const text = digestPushText(
-      effectiveNotificationLocale(notificationState),
+    const delivered = await sendDigestPushes(
+      awake,
+      notificationState.locale,
       digest,
     );
-    const push = await sendExpoPush(
-      pushDevices.map((device) => device.expoToken),
-      text.title,
-      text.body,
-      { channelId: "default" },
-    );
 
-    if (push.delivered > 0) {
+    if (delivered > 0) {
       result.sent += 1;
       store.notificationState.lastDigestSentAt = now.toISOString();
     } else {

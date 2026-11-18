@@ -789,9 +789,6 @@ export const notificationStateSchema = z.object({
   timeZone: z.string().nullable(),
   /** Language chosen in settings; null if never chosen. */
   locale: z.enum(NOTIFICATION_LOCALES).nullable(),
-  /** Reported by the phone at push registration; used only as a fallback. */
-  deviceTimeZone: z.string().nullable(),
-  deviceLocale: z.enum(NOTIFICATION_LOCALES).nullable(),
   lastDigestSentAt: z.string().nullable(),
 });
 
@@ -831,6 +828,9 @@ export const pushDeviceItemSchema = z.object({
   userId: z.string(),
   expoToken: z.string(),
   platform: z.string(),
+  /** Zone and language this phone last reported; null if never. */
+  timeZone: z.string().nullable(),
+  locale: z.enum(NOTIFICATION_LOCALES).nullable(),
   lastSeenAt: z.string(),
 });
 

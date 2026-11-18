@@ -500,18 +500,6 @@ export const registerPushDevice = (
   const store = getUserStore(userId);
   const now = new Date().toISOString();
 
-  // What the phone reports is kept apart from what the candidate chose in
-  // settings: it is only a fallback, so registering a device (or a second
-  // one, or traveling) never overrides an explicit preference.
-  if (payload.timeZone) {
-    store.notificationState.deviceTimeZone = payload.timeZone;
-    store.notificationStateDirty = true;
-  }
-  if (payload.locale) {
-    store.notificationState.deviceLocale = payload.locale;
-    store.notificationStateDirty = true;
-  }
-
   const existing = store.pushDevices.find(
     (device) => device.expoToken === payload.expoToken,
   );
@@ -530,8 +518,12 @@ export const registerPushDevice = (
       message: "This push token is already registered to another account.",
     });
   }
+  // What the phone reports stays on that device: it never changes what
+  // the candidate chose in settings, nor another device's zone or language.
   if (existing) {
     existing.platform = payload.platform ?? "mobile";
+    existing.timeZone = payload.timeZone ?? existing.timeZone;
+    existing.locale = payload.locale ?? existing.locale;
     existing.lastSeenAt = now;
     return existing;
   }
@@ -541,6 +533,8 @@ export const registerPushDevice = (
     userId,
     expoToken: payload.expoToken,
     platform: payload.platform ?? "mobile",
+    timeZone: payload.timeZone ?? null,
+    locale: payload.locale ?? null,
     lastSeenAt: now,
   };
   store.pushDevices.push(device);

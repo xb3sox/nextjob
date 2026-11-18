@@ -789,12 +789,16 @@ export const syncUserWorkspaceWithPostgres = async (
             userId,
             expoToken: device.expoToken,
             platform: device.platform,
+            timeZone: device.timeZone,
+            locale: device.locale,
             lastSeenAt: new Date(device.lastSeenAt),
           })
           .onConflictDoUpdate({
             target: pushDevice.expoToken,
             set: {
               platform: device.platform,
+              timeZone: device.timeZone,
+              locale: device.locale,
               lastSeenAt: new Date(device.lastSeenAt),
             },
             setWhere: eq(pushDevice.userId, userId),
@@ -880,8 +884,6 @@ export const syncUserWorkspaceWithPostgres = async (
           quietHoursEnd: store.notificationState.quietHoursEnd,
           timeZone: store.notificationState.timeZone,
           locale: store.notificationState.locale,
-          deviceTimeZone: store.notificationState.deviceTimeZone,
-          deviceLocale: store.notificationState.deviceLocale,
           lastDigestSentAt: store.notificationState.lastDigestSentAt
             ? new Date(store.notificationState.lastDigestSentAt)
             : undefined,
@@ -895,8 +897,6 @@ export const syncUserWorkspaceWithPostgres = async (
             quietHoursEnd: store.notificationState.quietHoursEnd,
             timeZone: store.notificationState.timeZone,
             locale: store.notificationState.locale,
-            deviceTimeZone: store.notificationState.deviceTimeZone,
-            deviceLocale: store.notificationState.deviceLocale,
             // Never move the digest timestamp backwards: the digest cron
             // claims it directly in the row (outside the workspace version),
             // so a writer whose snapshot predates that claim must not undo it.
@@ -1602,6 +1602,8 @@ export const hydrateWorkspaceFromPostgres = async (
         userId,
         expoToken: row.expoToken,
         platform: row.platform,
+        timeZone: readTimeZone(row.timeZone),
+        locale: readNotificationLocale(row.locale),
         lastSeenAt: row.lastSeenAt.toISOString(),
       });
     }
@@ -1621,8 +1623,6 @@ export const hydrateWorkspaceFromPostgres = async (
           // Unknown stored values fall back to UTC and English.
           timeZone: readTimeZone(dbNotif.timeZone),
           locale: readNotificationLocale(dbNotif.locale),
-          deviceTimeZone: readTimeZone(dbNotif.deviceTimeZone),
-          deviceLocale: readNotificationLocale(dbNotif.deviceLocale),
           lastDigestSentAt: dbNotif.lastDigestSentAt
             ? dbNotif.lastDigestSentAt.toISOString()
             : null,

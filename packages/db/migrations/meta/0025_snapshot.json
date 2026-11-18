@@ -1,5 +1,5 @@
 {
-  "id": "c1877470-f5a0-4f3f-b995-b46f08319284",
+  "id": "0064d845-2e59-443d-9bc9-f8fe2cc16a51",
   "prevId": "1f0c54f6-cd14-4dd8-b008-27cf90f1a08a",
   "version": "7",
   "dialect": "postgresql",
@@ -3424,18 +3424,6 @@
           "primaryKey": false,
           "notNull": false
         },
-        "device_time_zone": {
-          "name": "device_time_zone",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "device_locale": {
-          "name": "device_locale",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
         "last_digest_sent_at": {
           "name": "last_digest_sent_at",
           "type": "timestamp",
@@ -3553,6 +3541,18 @@
           "primaryKey": false,
           "notNull": true,
           "default": "'mobile'"
+        },
+        "time_zone": {
+          "name": "time_zone",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "locale": {
+          "name": "locale",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
         },
         "last_seen_at": {
           "name": "last_seen_at",
