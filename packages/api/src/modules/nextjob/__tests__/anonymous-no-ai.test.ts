@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { captureJobFromPage } from "../jobs-service";
-import { canUseAiAnalysis } from "../privacy-service";
+import { canUseAiAnalysis, updateCandidateConsent } from "../privacy-service";
 import {
   createFreshUserStore,
   resetStoreForTesting,
@@ -40,8 +40,16 @@ const inScope = <T>(
   );
 
 describe("anonymous guests and AI", () => {
-  beforeEach(() => {
+  beforeEach(async () => {
     resetStoreForTesting();
+    await updateCandidateConsent("anon-user", {
+      dataProcessingConsent: true,
+      aiAnalysisConsent: true,
+    });
+    await updateCandidateConsent("member-user", {
+      dataProcessingConsent: true,
+      aiAnalysisConsent: true,
+    });
     process.env.OPENAI_API_KEY = "test-key";
     vi.mocked(generateText).mockClear();
   });

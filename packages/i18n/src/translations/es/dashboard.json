@@ -989,6 +989,17 @@
         "placeholder": "Pregunta lo que quieras sobre tu carrera…",
         "cta": "Enviar"
       }
+    },
+    "consentStep": {
+      "title": "Antes de que NextJob trabaje con tus datos",
+      "description": "NextJob necesita tu permiso para guardar y analizar los datos profesionales que añadas. Elige qué permites.",
+      "dataProcessingLabel": "Guardar y procesar mis datos profesionales",
+      "dataProcessingHint": "Necesario para guardar tu perfil, encontrar ofertas adecuadas y preparar candidaturas. Sin esto, esas funciones quedan desactivadas.",
+      "aiAnalysisLabel": "Usar IA para redactar y mejorar (opcional)",
+      "aiAnalysisHint": "Envía las partes relevantes de tu CV y de la oferta a nuestro proveedor de IA para escribir borradores. Sin esto, NextJob usa sus reglas integradas.",
+      "changeLater": "Puedes cambiar estas opciones en cualquier momento en Ajustes.",
+      "save": "Guardar mis opciones",
+      "saveFailed": "No se pudieron guardar tus opciones. Inténtalo de nuevo."
     }
   }
 }

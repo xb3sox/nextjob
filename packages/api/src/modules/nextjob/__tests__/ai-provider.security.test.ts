@@ -106,6 +106,11 @@ describe("ai-provider security (AI-01, AI-02)", () => {
 
   describe("importCareerDocumentWithAi prompt injection guardrails", () => {
     it("wraps candidate CV in XML tags and includes strict boundary instructions", async () => {
+      await updateCandidateConsent("user-1", {
+        dataProcessingConsent: true,
+        aiAnalysisConsent: true,
+      });
+
       const input = {
         format: "text" as const,
         fileName: "resume.txt",

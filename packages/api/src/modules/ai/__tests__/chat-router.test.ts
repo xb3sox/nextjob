@@ -75,7 +75,11 @@ const textMessage = (id: string, text = "Hello there") => ({
 });
 
 describe("AI chat route abuse limits", () => {
-  beforeEach(() => {
+  beforeEach(async () => {
+    await updateCandidateConsent("user-chat-test", {
+      dataProcessingConsent: true,
+      aiAnalysisConsent: true,
+    });
     process.env.OPENAI_API_KEY = "test-key";
   });
 
@@ -225,6 +229,10 @@ describe("AI chat route model bounds and consent (M0.1)", () => {
   });
 
   it("sends the server system prompt and bounded call settings", async () => {
+    await updateCandidateConsent("user-chat-test", {
+      dataProcessingConsent: true,
+      aiAnalysisConsent: true,
+    });
     const res = await createStatusApp().request(
       "/chat",
       chatRequest([textMessage("m1")]),
@@ -241,6 +249,10 @@ describe("AI chat route model bounds and consent (M0.1)", () => {
   });
 
   it("logs stream failures through the logger without the conversation", async () => {
+    await updateCandidateConsent("user-chat-test", {
+      dataProcessingConsent: true,
+      aiAnalysisConsent: true,
+    });
     await createStatusApp().request("/chat", chatRequest([textMessage("m1")]));
 
     const options = vi.mocked((await import("ai")).streamText).mock

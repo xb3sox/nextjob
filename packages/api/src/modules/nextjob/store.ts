@@ -143,6 +143,11 @@ export interface ConsentRecord {
   dataProcessingConsent: boolean;
   aiAnalysisConsent: boolean;
   autoApplyConsent: boolean;
+  /**
+   * The user has made a choice (a stored record exists). Until then every
+   * consent is off and the app asks once.
+   */
+  hasChosen: boolean;
   updatedAt: string;
 }
 

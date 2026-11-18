@@ -85,6 +85,10 @@ describe("LLM call bounds (M0.1)", () => {
   });
 
   it("bounds the career import extraction call", async () => {
+    await updateCandidateConsent("bounds-import", {
+      dataProcessingConsent: true,
+      aiAnalysisConsent: true,
+    });
     await importCareerDocumentWithAi("bounds-import", {
       format: "text",
       content:
@@ -96,6 +100,10 @@ describe("LLM call bounds (M0.1)", () => {
   });
 
   it("bounds the tailored document refinement call", async () => {
+    await updateCandidateConsent("bounds-tailoring", {
+      dataProcessingConsent: true,
+      aiAnalysisConsent: true,
+    });
     await generateTailoredDocumentWithAi(
       "bounds-tailoring",
       { jobId: "job-remotive-101", language: "en", includeCoverLetter: false },
@@ -139,6 +147,10 @@ describe("LLM call bounds (M0.1)", () => {
   });
 
   it("bounds the job capture refinement call", async () => {
+    await updateCandidateConsent("bounds-capture", {
+      dataProcessingConsent: true,
+      aiAnalysisConsent: true,
+    });
     await captureJobFromPage("bounds-capture", capturePayload("bounded"));
     const options6 = await lastCallOptions();
     expect(options6).toMatchObject(BOUNDED_CALL);
@@ -146,6 +158,10 @@ describe("LLM call bounds (M0.1)", () => {
   });
 
   it("logs AI failures without the error message, which can quote CV text", async () => {
+    await updateCandidateConsent("bounds-failure", {
+      dataProcessingConsent: true,
+      aiAnalysisConsent: true,
+    });
     const mock = await generateTextMock();
     mock.mockRejectedValueOnce(
       Object.assign(new Error("model echoed SECRET-CV-LINE"), {

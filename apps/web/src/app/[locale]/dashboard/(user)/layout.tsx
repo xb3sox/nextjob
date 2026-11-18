@@ -13,6 +13,7 @@ import { DashboardActionBar } from "~/modules/common/layout/dashboard/action-bar
 import { DashboardInset } from "~/modules/common/layout/dashboard/inset";
 import { DashboardSidebar } from "~/modules/common/layout/dashboard/sidebar/index";
 import { DashboardSidebarSkeleton } from "~/modules/common/layout/dashboard/sidebar/skeleton";
+import { ConsentStep } from "~/modules/nextjob/consent-step";
 
 import type {
   Menu,
@@ -100,6 +101,7 @@ export default function DashboardLayout({
       <SidebarInset>
         <DashboardActionBar menu={menu} />
         <DashboardInset>{children}</DashboardInset>
+        <ConsentStep />
       </SidebarInset>
     </SidebarProvider>
   );
