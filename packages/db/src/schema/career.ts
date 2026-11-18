@@ -805,10 +805,17 @@ export const notificationState = pgTable("notification_state", {
   pushEnabled: boolean("push_enabled").notNull().default(true),
   quietHoursStart: text("quiet_hours_start").notNull().default("22:00"),
   quietHoursEnd: text("quiet_hours_end").notNull().default("07:00"),
-  /** IANA zone the quiet hours are in; NULL means UTC (rows before it). */
+  /** Zone the candidate chose for quiet hours in settings; NULL if never. */
   timeZone: text("time_zone"),
-  /** Language for notifications (en, ar, es); NULL means English. */
+  /** Notification language chosen in settings (en, ar, es); NULL if never. */
   locale: text(),
+  /**
+   * Zone and language the candidate's phone last reported when it
+   * registered for pushes. Used only when no choice was made in settings,
+   * so a device never overrides an explicit preference.
+   */
+  deviceTimeZone: text("device_time_zone"),
+  deviceLocale: text("device_locale"),
   lastDigestSentAt: timestamp("last_digest_sent_at"),
   updatedAt: timestamp("updated_at")
     .notNull()

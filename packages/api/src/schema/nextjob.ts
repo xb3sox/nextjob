@@ -785,9 +785,13 @@ export const notificationStateSchema = z.object({
   pushEnabled: z.boolean(),
   quietHoursStart: z.string(),
   quietHoursEnd: z.string(),
-  /** IANA zone the quiet hours are in; null means UTC. */
+  /** Zone chosen in settings; null if never chosen. */
   timeZone: z.string().nullable(),
+  /** Language chosen in settings; null if never chosen. */
   locale: z.enum(NOTIFICATION_LOCALES).nullable(),
+  /** Reported by the phone at push registration; used only as a fallback. */
+  deviceTimeZone: z.string().nullable(),
+  deviceLocale: z.enum(NOTIFICATION_LOCALES).nullable(),
   lastDigestSentAt: z.string().nullable(),
 });
 

@@ -15,7 +15,7 @@ import type {
   NOTIFICATION_LOCALES,
   upcomingInterviewItemSchema,
 } from "../../schema/nextjob";
-import type { UserCareerStore } from "./store";
+import type { NotificationState, UserCareerStore } from "./store";
 import type * as z from "zod";
 
 /**
@@ -60,6 +60,18 @@ const DIGEST_PUSH_COPY: Record<
       `Coincidencias fuertes nuevas: ${matches} · Seguimientos pendientes: ${followUps}`,
   },
 };
+
+/**
+ * The zone and language the digest uses: the candidate's choice in
+ * settings, else what their phone reported, else UTC and English.
+ */
+export const effectiveNotificationZone = (
+  state: Pick<NotificationState, "timeZone" | "deviceTimeZone"> | undefined,
+): string | null => state?.timeZone ?? state?.deviceTimeZone ?? null;
+
+export const effectiveNotificationLocale = (
+  state: Pick<NotificationState, "locale" | "deviceLocale"> | undefined,
+): NotificationLocale | null => state?.locale ?? state?.deviceLocale ?? null;
 
 /** The digest push in the candidate's language (English when unknown). */
 export const digestPushText = (
@@ -483,44 +495,28 @@ const listDigestCandidatesFromDatabase = async (): Promise<
   const { db } = await import("@workspace/db/server");
   const { notificationState, pushDevice } =
     await import("@workspace/db/schema");
-  const { and, eq, inArray } = await import("@workspace/db");
+  const { and, eq } = await import("@workspace/db");
 
-  const states = await db
-    .select({ userId: notificationState.userId })
+  // One join for every opted-in candidate's devices: no query per
+  // candidate, and no parameter list that grows with the user count.
+  const rows = await db
+    .select({ userId: pushDevice.userId, expoToken: pushDevice.expoToken })
     .from(notificationState)
+    .innerJoin(pushDevice, eq(pushDevice.userId, notificationState.userId))
     .where(
       and(
         eq(notificationState.digestEnabled, true),
         eq(notificationState.pushEnabled, true),
       ),
     );
-  if (states.length === 0) {
-    return [];
-  }
 
-  // One query for every candidate's devices, not one per candidate.
-  const devices = await db
-    .select({ userId: pushDevice.userId, expoToken: pushDevice.expoToken })
-    .from(pushDevice)
-    .where(
-      inArray(
-        pushDevice.userId,
-        states.map((state) => state.userId),
-      ),
-    );
   const tokensByUser = new Map<string, string[]>();
-  for (const device of devices) {
-    const tokens = tokensByUser.get(device.userId) ?? [];
-    tokens.push(device.expoToken);
-    tokensByUser.set(device.userId, tokens);
+  for (const row of rows) {
+    const tokens = tokensByUser.get(row.userId) ?? [];
+    tokens.push(row.expoToken);
+    tokensByUser.set(row.userId, tokens);
   }
-
-  return states.flatMap((state) => {
-    const tokens = tokensByUser.get(state.userId);
-    return tokens && tokens.length > 0
-      ? [{ userId: state.userId, devices: tokens }]
-      : [];
-  });
+  return [...tokensByUser].map(([userId, devices]) => ({ userId, devices }));
 };
 
 /**
@@ -694,7 +690,7 @@ const sendDurableCandidateDigest = async (
   const quietEnd = notification?.quietHoursEnd ?? "07:00";
   if (
     isWithinQuietHours(
-      formatHmInZone(now, notification?.timeZone),
+      formatHmInZone(now, effectiveNotificationZone(notification)),
       quietStart,
       quietEnd,
     )
@@ -741,7 +737,10 @@ const sendDurableCandidateDigest = async (
     return;
   }
 
-  const text = digestPushText(notification?.locale, digest);
+  const text = digestPushText(
+    effectiveNotificationLocale(notification),
+    digest,
+  );
   const push = await sendExpoPush(devices, text.title, text.body, {
     channelId: "default",
   });
@@ -828,7 +827,7 @@ const runDailyDigestInner = async (
     const now = new Date();
     if (
       isWithinQuietHours(
-        formatHmInZone(now, notificationState.timeZone),
+        formatHmInZone(now, effectiveNotificationZone(notificationState)),
         notificationState.quietHoursStart,
         notificationState.quietHoursEnd,
       )
@@ -843,7 +842,10 @@ const runDailyDigestInner = async (
       continue;
     }
 
-    const text = digestPushText(notificationState.locale, digest);
+    const text = digestPushText(
+      effectiveNotificationLocale(notificationState),
+      digest,
+    );
     const push = await sendExpoPush(
       pushDevices.map((device) => device.expoToken),
       text.title,

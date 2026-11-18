@@ -67,8 +67,15 @@ export const usePushToken = () => {
           setToken(data);
           // Register with the NextJob digest loop (fire-and-forget; one
           // attempt per token per app session).
-          if (data && !registeredTokens.has(data)) {
-            registeredTokens.add(data);
+          // Re-register when the zone or language changes, not only for a
+          // new token, so the digest follows an in-app language switch.
+          const timeZone = new Intl.DateTimeFormat().resolvedOptions().timeZone;
+          const locale = NOTIFICATION_LOCALES.find(
+            (candidate) => candidate === language.slice(0, 2),
+          );
+          const fingerprint = `${data}|${timeZone}|${locale ?? ""}`;
+          if (data && !registeredTokens.has(fingerprint)) {
+            registeredTokens.add(fingerprint);
             void (async () => {
               try {
                 const { api } = await import("~/lib/api");
@@ -77,11 +84,8 @@ export const usePushToken = () => {
                     expoToken: data,
                     platform: Platform.OS,
                     // Quiet hours and the digest language follow this device.
-                    timeZone: new Intl.DateTimeFormat().resolvedOptions()
-                      .timeZone,
-                    locale: NOTIFICATION_LOCALES.find(
-                      (locale) => locale === language.slice(0, 2),
-                    ),
+                    timeZone,
+                    locale,
                   },
                 });
                 if (!res.ok) {
@@ -91,7 +95,7 @@ export const usePushToken = () => {
                 }
               } catch (error) {
                 logger.warn("Push token registration failed:", error);
-                registeredTokens.delete(data);
+                registeredTokens.delete(fingerprint);
               }
             })();
           }

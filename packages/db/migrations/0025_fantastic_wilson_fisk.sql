@@ -4,8 +4,10 @@
 -- queueing behind a long transaction and blocking the table; if it times
 -- out, nothing changed and db:migrate can be run again. One ALTER takes the
 -- lock once. Existing rows keep NULL: quiet hours stay in UTC and
--- notifications in English until the candidate saves their preferences.
+-- notifications in English until settings or a device report otherwise.
 SET LOCAL lock_timeout = '5s';--> statement-breakpoint
 ALTER TABLE "notification_state"
   ADD COLUMN IF NOT EXISTS "time_zone" text,
-  ADD COLUMN IF NOT EXISTS "locale" text;
+  ADD COLUMN IF NOT EXISTS "locale" text,
+  ADD COLUMN IF NOT EXISTS "device_time_zone" text,
+  ADD COLUMN IF NOT EXISTS "device_locale" text;

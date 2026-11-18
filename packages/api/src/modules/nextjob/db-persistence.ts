@@ -78,6 +78,10 @@ const contactColumns = (contact: CandidateContact) => ({
   portfolioUrl: contact.portfolioUrl || null,
 });
 
+/** A stored time zone, or null for anything this runtime does not know. */
+const readTimeZone = (value: string | null): string | null =>
+  value && isValidTimeZone(value) ? value : null;
+
 /** A stored notification language, or null for anything unknown. */
 const readNotificationLocale = (
   value: string | null,
@@ -876,6 +880,8 @@ export const syncUserWorkspaceWithPostgres = async (
           quietHoursEnd: store.notificationState.quietHoursEnd,
           timeZone: store.notificationState.timeZone,
           locale: store.notificationState.locale,
+          deviceTimeZone: store.notificationState.deviceTimeZone,
+          deviceLocale: store.notificationState.deviceLocale,
           lastDigestSentAt: store.notificationState.lastDigestSentAt
             ? new Date(store.notificationState.lastDigestSentAt)
             : undefined,
@@ -889,6 +895,8 @@ export const syncUserWorkspaceWithPostgres = async (
             quietHoursEnd: store.notificationState.quietHoursEnd,
             timeZone: store.notificationState.timeZone,
             locale: store.notificationState.locale,
+            deviceTimeZone: store.notificationState.deviceTimeZone,
+            deviceLocale: store.notificationState.deviceLocale,
             // Never move the digest timestamp backwards: the digest cron
             // claims it directly in the row (outside the workspace version),
             // so a writer whose snapshot predates that claim must not undo it.
@@ -1611,11 +1619,10 @@ export const hydrateWorkspaceFromPostgres = async (
           quietHoursStart: dbNotif.quietHoursStart,
           quietHoursEnd: dbNotif.quietHoursEnd,
           // Unknown stored values fall back to UTC and English.
-          timeZone:
-            dbNotif.timeZone && isValidTimeZone(dbNotif.timeZone)
-              ? dbNotif.timeZone
-              : null,
+          timeZone: readTimeZone(dbNotif.timeZone),
           locale: readNotificationLocale(dbNotif.locale),
+          deviceTimeZone: readTimeZone(dbNotif.deviceTimeZone),
+          deviceLocale: readNotificationLocale(dbNotif.deviceLocale),
           lastDigestSentAt: dbNotif.lastDigestSentAt
             ? dbNotif.lastDigestSentAt.toISOString()
             : null,

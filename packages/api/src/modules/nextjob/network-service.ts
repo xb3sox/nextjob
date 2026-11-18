@@ -500,13 +500,15 @@ export const registerPushDevice = (
   const store = getUserStore(userId);
   const now = new Date().toISOString();
 
-  // The digest goes to this device, so its zone and language win.
+  // What the phone reports is kept apart from what the candidate chose in
+  // settings: it is only a fallback, so registering a device (or a second
+  // one, or traveling) never overrides an explicit preference.
   if (payload.timeZone) {
-    store.notificationState.timeZone = payload.timeZone;
+    store.notificationState.deviceTimeZone = payload.timeZone;
     store.notificationStateDirty = true;
   }
   if (payload.locale) {
-    store.notificationState.locale = payload.locale;
+    store.notificationState.deviceLocale = payload.locale;
     store.notificationStateDirty = true;
   }
 

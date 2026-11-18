@@ -6,6 +6,8 @@ import {
 } from "../../../schema/nextjob";
 import {
   digestPushText,
+  effectiveNotificationLocale,
+  effectiveNotificationZone,
   formatHmInZone,
   isWithinQuietHours,
 } from "../digest-service";
@@ -115,8 +117,47 @@ describe("notification preferences", () => {
       }),
     );
     const state = getUserStore("device-user").notificationState;
-    expect(state.timeZone).toBe("Europe/Madrid");
-    expect(state.locale).toBe("es");
+    expect(state.deviceTimeZone).toBe("Europe/Madrid");
+    expect(state.deviceLocale).toBe("es");
+    // Not a choice the candidate made: settings stay unset.
+    expect(state.timeZone).toBeNull();
+    expect(effectiveNotificationZone(state)).toBe("Europe/Madrid");
+    expect(effectiveNotificationLocale(state)).toBe("es");
+  });
+
+  it("never lets a device override what the candidate chose in settings", () => {
+    updateNotificationPreferences(
+      "explicit-user",
+      updateNotificationPreferencesPayloadSchema.parse({
+        timeZone: "Asia/Dubai",
+        locale: "ar",
+      }),
+    );
+    for (const [token, timeZone, locale] of [
+      ["ExponentPushToken[explicit-1]", "America/New_York", "en"],
+      ["ExponentPushToken[explicit-2]", "Europe/Madrid", "es"],
+    ] as const) {
+      registerPushDevice(
+        "explicit-user",
+        registerPushDevicePayloadSchema.parse({
+          expoToken: token,
+          timeZone,
+          locale,
+        }),
+      );
+    }
+    const state = getUserStore("explicit-user").notificationState;
+    expect(effectiveNotificationZone(state)).toBe("Asia/Dubai");
+    expect(effectiveNotificationLocale(state)).toBe("ar");
+  });
+
+  it("uses UTC and English when neither settings nor a device said", () => {
+    const state = getUserStore("silent-user").notificationState;
+    expect(effectiveNotificationZone(state)).toBeNull();
+    expect(effectiveNotificationLocale(state)).toBeNull();
+    expect(formatHmInZone(WINTER, effectiveNotificationZone(state))).toBe(
+      "20:30",
+    );
   });
 
   it("rejects a language notifications are not written in", () => {

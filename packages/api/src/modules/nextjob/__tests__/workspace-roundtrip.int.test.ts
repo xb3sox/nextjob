@@ -23,7 +23,10 @@ import {
   updateCareerPreferences,
   upsertReusableAnswer,
 } from "../career-service";
-import { updateNotificationPreferences } from "../network-service";
+import {
+  registerPushDevice,
+  updateNotificationPreferences,
+} from "../network-service";
 import { getUserStore, resetStoreForTesting } from "../store";
 import { commitWorkspaceChange, runWithWorkspace } from "../workspace-context";
 
@@ -99,6 +102,24 @@ describe.skipIf(!TEST_DATABASE_URL)(
       );
       expect(cold.timeZone).toBe("Asia/Dubai");
       expect(cold.locale).toBe("ar");
+      // Device-reported values persist separately.
+      await runWithWorkspace(userId, () =>
+        commitWorkspaceChange(userId, () =>
+          registerPushDevice(userId, {
+            expoToken: `ExponentPushToken[${userId}]`,
+            platform: "ios",
+            timeZone: "Europe/Madrid",
+            locale: "es",
+          }),
+        ),
+      );
+      const afterDevice = await readCold(
+        userId,
+        () => getUserStore(userId).notificationState,
+      );
+      expect(afterDevice.timeZone).toBe("Asia/Dubai");
+      expect(afterDevice.deviceTimeZone).toBe("Europe/Madrid");
+      expect(afterDevice.deviceLocale).toBe("es");
     });
 
     it("keeps the contact details, and clears one that is removed (M3b)", async () => {
