@@ -48,12 +48,14 @@ import {
   EmptyMedia,
   EmptyTitle,
 } from "@workspace/ui-web/empty";
+import { Field, FieldDescription, FieldLabel } from "@workspace/ui-web/field";
 import { Icons } from "@workspace/ui-web/icons";
 import { Progress } from "@workspace/ui-web/progress";
 import { Separator } from "@workspace/ui-web/separator";
 import { Skeleton } from "@workspace/ui-web/skeleton";
 import { Spinner } from "@workspace/ui-web/spinner";
 import { Tabs, TabsList, TabsTrigger } from "@workspace/ui-web/tabs";
+import { Textarea } from "@workspace/ui-web/textarea";
 import { ToggleGroup, ToggleGroupItem } from "@workspace/ui-web/toggle-group";
 import {
   Tooltip,
@@ -262,6 +264,14 @@ export const ApplicationsWorkspace = ({
   const [errorBanner, setErrorBanner] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(false);
   const [confirmApp, setConfirmApp] = useState<ApplicationItem | null>(null);
+  // What the employer sent back (code or message). Never invented: without
+  // it the submission is recorded as unverified.
+  const [confirmationEvidence, setConfirmationEvidence] = useState("");
+
+  const openConfirm = (app: ApplicationItem) => {
+    setConfirmationEvidence("");
+    setConfirmApp(app);
+  };
   const [isVerifyingReceipt, setIsVerifyingReceipt] = useState(false);
   const [isExporting, setIsExporting] = useState(false);
   const [includeAiDisclosure, setIncludeAiDisclosure] = useState(true);
@@ -379,8 +389,12 @@ export const ApplicationsWorkspace = ({
     }
   };
 
-  const handleConfirmSubmitted = async (app: ApplicationItem) => {
+  const handleConfirmSubmitted = async (
+    app: ApplicationItem,
+    evidence: string,
+  ) => {
     if (isLoading) return;
+    const confirmation = evidence.trim();
     setIsLoading(true);
     setStatusBanner(null);
     setErrorBanner(null);
@@ -391,8 +405,8 @@ export const ApplicationsWorkspace = ({
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           applicationId: app.id,
-          hasConfirmationSignal: true,
-          confirmationText: "Confirmed by candidate",
+          hasConfirmationSignal: confirmation.length > 0,
+          confirmationText: confirmation.length > 0 ? confirmation : undefined,
           submittedUrl: safeUrl ?? undefined,
         }),
       });
@@ -402,7 +416,11 @@ export const ApplicationsWorkspace = ({
         return;
       }
       setConfirmApp(null);
-      setStatusBanner(t("nextjob.applications.workspace.submittedBanner"));
+      setStatusBanner(
+        confirmation.length > 0
+          ? t("nextjob.applications.workspace.submittedBanner")
+          : t("nextjob.applications.workspace.submittedUnverifiedBanner"),
+      );
     } catch {
       setErrorBanner(t("nextjob.applications.workspace.submitNetworkError"));
     } finally {
@@ -1029,7 +1047,7 @@ export const ApplicationsWorkspace = ({
                     <Button
                       size="sm"
                       disabled={isLoading}
-                      onClick={() => setConfirmApp(selectedApp)}
+                      onClick={() => openConfirm(selectedApp)}
                     >
                       {isLoading ? (
                         <Spinner data-icon="inline-start" />
@@ -1160,7 +1178,7 @@ export const ApplicationsWorkspace = ({
                         next === "Confirmed" &&
                         selectedApp.uiStatus === "Ready"
                       ) {
-                        setConfirmApp(selectedApp);
+                        openConfirm(selectedApp);
                         return;
                       }
                       void handleTransitionStatus(
@@ -1565,6 +1583,22 @@ export const ApplicationsWorkspace = ({
               </DialogDescription>
             )}
           </DialogHeader>
+          <Field>
+            <FieldLabel htmlFor="submission-confirmation">
+              {t("nextjob.applications.workspace.confirmEvidenceLabel")}
+            </FieldLabel>
+            <Textarea
+              id="submission-confirmation"
+              value={confirmationEvidence}
+              maxLength={2000}
+              rows={3}
+              disabled={isLoading}
+              onChange={(event) => setConfirmationEvidence(event.target.value)}
+            />
+            <FieldDescription>
+              {t("nextjob.applications.workspace.confirmEvidenceHint")}
+            </FieldDescription>
+          </Field>
           <DialogFooter>
             <Button
               type="button"
@@ -1579,7 +1613,7 @@ export const ApplicationsWorkspace = ({
               disabled={isLoading || !confirmApp}
               onClick={() => {
                 if (confirmApp) {
-                  void handleConfirmSubmitted(confirmApp);
+                  void handleConfirmSubmitted(confirmApp, confirmationEvidence);
                 }
               }}
             >
