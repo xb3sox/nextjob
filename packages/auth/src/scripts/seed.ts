@@ -10,6 +10,12 @@ import { MemberRole, UserRole } from "../types";
 
 const context = await auth.$context;
 
+if (!env.SEED_PASSWORD) {
+  throw new Error(
+    "SEED_PASSWORD is not set. Choose a password of at least 12 characters for the seeded accounts.",
+  );
+}
+
 const SEED_PASSWORD_HASH = await context.password.hash(env.SEED_PASSWORD);
 
 const getEmail = (suffix: string | string[]) => {

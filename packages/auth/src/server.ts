@@ -26,10 +26,18 @@ import { logger } from "@workspace/shared/logger";
 
 import { env } from "./env";
 import { hooks } from "./hooks";
+import { assertUsableAuthSecret } from "./lib/secret-guard";
 import { syncSubscriptionSeats } from "./lib/server";
 import { getUrl, trustedOrigins } from "./lib/utils";
 import { ac, roles } from "./rbac";
 import { AuthProvider, SocialProvider, VerificationType } from "./types";
+
+// Refuse to serve in production with a short or publicly known secret:
+// anyone holding it can forge sessions. Skipped while `next build`
+// collects page data, so builds do not need the runtime secret.
+if (process.env.NEXT_PHASE !== "phase-production-build") {
+  assertUsableAuthSecret(env.BETTER_AUTH_SECRET, env.NODE_ENV);
+}
 
 export const auth = betterAuth({
   appName: "NextJob",

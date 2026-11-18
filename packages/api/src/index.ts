@@ -10,7 +10,7 @@ import { logger } from "@workspace/shared/logger";
 import { matchesPattern } from "@workspace/shared/utils";
 
 import { enforceApiBodyLimit } from "./body-limit";
-import { localize, delay } from "./middleware";
+import { delay, localize } from "./middleware";
 import { adminRouter } from "./modules/admin/router";
 import { aiRouter } from "./modules/ai/router";
 import { authRouter } from "./modules/auth/router";
@@ -19,6 +19,7 @@ import { nextjobRouter } from "./modules/nextjob/router";
 import { organizationRouter } from "./modules/organization/router";
 import { userRouter } from "./modules/user/router";
 import { monitor } from "./monitor";
+import { statusRouter } from "./status";
 import { onError } from "./utils/on-error";
 
 import type { Context } from "hono";
@@ -63,7 +64,7 @@ const appRouter = new Hono()
   .use(delay)
   .use(localize)
   .use(monitor.middleware)
-  .route("/status", monitor.routes)
+  .route("/status", statusRouter)
   .route("/admin", adminRouter)
   .route("/ai", aiRouter)
   .route("/auth", authRouter)

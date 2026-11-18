@@ -19,7 +19,8 @@ export const preset = {
     GITHUB_CLIENT_SECRET: z.string().optional().default(""),
 
     SEED_EMAIL: z.email().optional().default("me@turbostarter.dev"),
-    SEED_PASSWORD: z.string().optional().default("Pa$$w0rd"),
+    // No default: a known password on seeded accounts is a login for anyone.
+    SEED_PASSWORD: z.string().min(12).optional(),
   },
 } as const satisfies Preset;
 
