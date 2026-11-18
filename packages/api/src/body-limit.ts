@@ -16,19 +16,25 @@ const payloadTooLarge = () =>
     message: "Request body is too large.",
   });
 
+/** A Content-Length value as RFC 9110 allows it: digits only. */
+const CANONICAL_LENGTH = /^\d+$/;
+
 /**
  * Global request body ceiling. Rejects with 413 `error.payloadTooLarge`
  * through the app's error handler, so the response has the same JSON shape
  * as every other API error.
  *
- * Same contract as `hono/body-limit`, with one difference. When the length
- * is unknown (no `Content-Length`, or chunked), the body is read with an
- * early abort and the request is rebuilt from its URL string. Hono's
- * version rebuilds it with `new Request(c.req.raw, init)`, which throws
- * "Failed to parse URL from [object Request]" for the request object
- * Next.js hands to route handlers. Next.js sends every DELETE that way (an
- * empty body stream, no `Content-Length`), so all DELETE routes failed
- * with 500.
+ * - A declared `Content-Length` over the limit is rejected before reading.
+ * - Every accepted body is still counted as it is read, with an early abort,
+ *   so a missing, malformed or understated length cannot carry more than
+ *   the limit. Bodies here are at most 1 MiB of JSON, so reading them up
+ *   front costs little.
+ * - The request is rebuilt from its URL string. `hono/body-limit` rebuilds
+ *   it with `new Request(c.req.raw, init)`, which throws "Failed to parse
+ *   URL from [object Request]" for the request object Next.js hands to
+ *   route handlers; every DELETE (an empty body stream, no Content-Length)
+ *   failed with 500 that way. The raw body stays readable for the auth
+ *   handler and webhook signature checks.
  */
 export const enforceApiBodyLimit = (maxSize: number = MAX_API_BODY_BYTES) =>
   createMiddleware(async (c, next) => {
@@ -37,12 +43,13 @@ export const enforceApiBodyLimit = (maxSize: number = MAX_API_BODY_BYTES) =>
       return next();
     }
 
-    const contentLength = raw.headers.get("content-length");
-    if (contentLength !== null && !raw.headers.has("transfer-encoding")) {
-      if (Number.parseInt(contentLength, 10) > maxSize) {
-        throw payloadTooLarge();
-      }
-      return next();
+    const declared = raw.headers.get("content-length");
+    if (
+      declared !== null &&
+      CANONICAL_LENGTH.test(declared) &&
+      Number(declared) > maxSize
+    ) {
+      throw payloadTooLarge();
     }
 
     const reader = raw.body.getReader();
@@ -66,12 +73,18 @@ export const enforceApiBodyLimit = (maxSize: number = MAX_API_BODY_BYTES) =>
       offset += chunk.byteLength;
     }
 
-    // Rebuilt from the URL string, not from `raw`, so it works whatever
-    // Request implementation produced `raw`. Routes that read the raw body
-    // (the auth handler, webhook signature checks) still can.
+    // The measured body replaces the stream; Content-Length now states its
+    // real size whatever the client declared.
+    const headers = new Headers(raw.headers);
+    headers.delete("transfer-encoding");
+    if (size > 0) {
+      headers.set("content-length", String(size));
+    } else {
+      headers.delete("content-length");
+    }
     c.req.raw = new Request(c.req.url, {
       method: raw.method,
-      headers: raw.headers,
+      headers,
       body: size > 0 ? body : null,
       signal: raw.signal,
     });
