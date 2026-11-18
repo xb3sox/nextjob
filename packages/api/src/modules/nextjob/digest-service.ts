@@ -572,17 +572,25 @@ export const sendExpoPush = async (
 };
 
 /**
+ * What happened to a digest email. "not-sent": cancelled by the last check,
+ * or failed before reaching the provider. "unknown": failed while being
+ * handed to the provider, which may have taken it; an email sent twice is
+ * worse than one missed, so it is not sent again.
+ */
+export type DigestEmailOutcome = "sent" | "not-sent" | "unknown";
+
+/**
  * Sends the digest as an email through the shared email package
- * (`daily-digest` template). Never throws. A failure is reported as
- * "unknown", not "not sent": the provider may have taken the message before
- * the error, and an email sent twice is worse than one missed.
+ * (`daily-digest` template). `beforeSend` runs after the email is built and
+ * right before it goes to the provider. Never throws, and logs no address.
  */
 export const sendDigestEmail = async (
   input: SendDigestEmailInput,
-): Promise<"sent" | "unknown"> => {
+  beforeSend?: () => Promise<boolean>,
+): Promise<DigestEmailOutcome> => {
   try {
-    const { sendEmail } = await import("@workspace/email/server");
-    await sendEmail({
+    const { sendEmailChecked } = await import("@workspace/email/server");
+    const result = await sendEmailChecked({
       to: input.email,
       template: "daily-digest",
       locale: input.locale ?? "en",
@@ -592,14 +600,19 @@ export const sendDigestEmail = async (
         upcomingInterviews: input.digest.upcomingInterviews,
         dashboardUrl: getDigestDashboardUrl(),
       },
+      beforeSend,
     });
-    return "sent";
+    return result.status === "sent" ? "sent" : "not-sent";
   } catch (error) {
-    logger.error("Daily digest email send failed", {
+    const { isSafeEmailError } = await import("@workspace/email/deliver");
+    // Only the stage and code: provider errors can name the recipient.
+    const stage = isSafeEmailError(error) ? error.stage : "send";
+    logger.error("Daily digest email failed", {
       userId: input.userId,
-      error,
+      stage,
+      code: isSafeEmailError(error) ? error.code : "EMAIL_SEND_FAILED",
     });
-    return "unknown";
+    return stage === "send" ? "unknown" : "not-sent";
   }
 };
 
@@ -809,19 +822,32 @@ const sendDurableEmailDigest = async (
     ready.current.locale ??
     candidate.devices.find((device) => device.locale)?.locale ??
     "en";
-  const outcome = await sendDigestEmail({
-    userId: candidate.userId,
-    email: ready.email,
-    locale,
-    digest,
-  });
-  if (outcome === "unknown") {
-    logger.warn("Digest email outcome unknown; its claim is kept", {
-      userId: candidate.userId,
-    });
-    return "failed";
+  // Checked again once the email is built, right before it goes to the
+  // provider: an opt-out, withdrawn consent, quiet hours or a new address
+  // saved meanwhile cancels it. Only a change made while the provider is
+  // being called can race the send, and that cannot be recalled.
+  const stillAllowed = async (): Promise<boolean> => {
+    const current = await loadCurrentDigestSettings(candidate.userId, settings);
+    if (!current?.emailEnabled || isQuiet(current)) {
+      return false;
+    }
+    return (await loadDigestEmailAddress(candidate.userId)) === ready.email;
+  };
+  const outcome = await sendDigestEmail(
+    { userId: candidate.userId, email: ready.email, locale, digest },
+    stillAllowed,
+  );
+  if (outcome === "sent") {
+    return "delivered";
   }
-  return "delivered";
+  if (outcome === "not-sent") {
+    await releaseDigestClaim(candidate.userId, lastSentAt, claimedAt);
+    return "skipped";
+  }
+  logger.warn("Digest email outcome unknown; its claim is kept", {
+    userId: candidate.userId,
+  });
+  return "failed";
 };
 
 /**

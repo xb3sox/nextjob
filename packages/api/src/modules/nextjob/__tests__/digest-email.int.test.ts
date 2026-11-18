@@ -19,8 +19,10 @@ import { loadDigestEmailAddress, runDailyDigest } from "../digest-service";
 import { getUserStore, resetStoreForTesting } from "../store";
 import { commitWorkspaceChange, runWithWorkspace } from "../workspace-context";
 
-const sendEmail = vi.hoisted(() => vi.fn<(input: unknown) => Promise<void>>());
-vi.mock("@workspace/email/server", () => ({ sendEmail }));
+const sendEmail = vi.hoisted(() =>
+  vi.fn<(input: unknown) => Promise<{ status: "sent" | "cancelled" }>>(),
+);
+vi.mock("@workspace/email/server", () => ({ sendEmailChecked: sendEmail }));
 
 /**
  * The digest by email against a real PostgreSQL (M3f): opt-in, to the
@@ -141,7 +143,7 @@ describe.skipIf(!TEST_DATABASE_URL)("digest by email (M3f)", () => {
   beforeEach(() => {
     resetStoreForTesting();
     sendEmail.mockReset();
-    sendEmail.mockResolvedValue(undefined);
+    sendEmail.mockResolvedValue({ status: "sent" });
     // Other candidates in the shared test database may have phones: no
     // push leaves the test.
     vi.stubGlobal(
