@@ -12,8 +12,19 @@ import FirefoxStroke from "./svg/brand/stroke/firefox.svg";
 import Twitter from "./svg/brand/twitter.svg";
 import Spain from "./svg/flag/spain.svg";
 import UnitedKingdom from "./svg/flag/united-kingdom.svg";
-import LogoText from "./svg/logo-text.svg";
+import LogoTextSvg from "./svg/logo-text.svg";
 import Logo from "./svg/logo.svg";
+
+import type { FC, SVGProps } from "react";
+
+/**
+ * The wordmark is Latin text drawn from x=0. On right-to-left pages it would
+ * inherit rtl direction and be laid out off its canvas, and the SVG build
+ * (svgo) strips a direction attribute from the file, so it is set here.
+ */
+const LogoText: FC<SVGProps<SVGElement>> = ({ style, ...props }) => (
+  <LogoTextSvg {...props} style={{ direction: "ltr", ...style }} />
+);
 
 export const Icons = {
   Logo,
