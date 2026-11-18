@@ -28,19 +28,34 @@ import type {
 } from "./store";
 import type * as z from "zod";
 
-export const redactPII = (input: string): string => {
-  return input
+/** Counts the digits in any script (Latin, Arabic-Indic, Persian, …). */
+const countDigits = (text: string): number =>
+  (text.match(/\p{Nd}/gu) ?? []).length;
+
+/**
+ * Removes contact and payment details before text is stored. Works on any
+ * script: addresses with non-Latin letters, and phone numbers written with
+ * Arabic-Indic digits or in international formats (+34 612 345 678,
+ * 0044 20 7946 0958, (02) 9876 5432).
+ */
+export const redactPII = (input: string): string =>
+  input
     .replace(/\b\d{3}-\d{2}-\d{4}\b/g, "[REDACTED-SSN]")
     .replace(/\b(?:\d[ -]*?){13,16}\b/g, "[REDACTED-CARD]")
     .replace(
-      /\b[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Z|a-z]{2,}\b/g,
+      /[\p{L}\p{N}._%+-]+@[\p{L}\p{N}-]+(?:\.[\p{L}\p{N}-]+)*\.\p{L}{2,}/gu,
       "[REDACTED-EMAIL]",
     )
-    .replace(
-      /(?:\+?\d{1,3}[-.\s]?)?\(?\d{3}\)?[-.\s]?\d{3}[-.\s]?\d{4}\b/g,
-      "[REDACTED-PHONE]",
-    );
-};
+    // A run of digits with the separators phone numbers use. Nine digits or
+    // more, or seven with an international prefix: years and ranges such
+    // as "2019-2022" (eight digits) are kept.
+    .replace(/(?:\+|00)?\(?\p{Nd}[\p{Nd}\s().-]{5,}\p{Nd}/gu, (run) => {
+      const digits = countDigits(run);
+      const international = run.startsWith("+") || run.startsWith("00");
+      return digits >= 9 || (international && digits >= 7)
+        ? "[REDACTED-PHONE]"
+        : run;
+    });
 
 interface ExtractedCandidateFact {
   category: CareerClaimItem["category"];
@@ -798,9 +813,9 @@ export const proposeConversationalCareerUpdate = (
           ?.organization ?? null)
       : null);
 
-  const detectedSkills = [
-    ...new Set([...parsed.skills, ...extractSkillsFromText(message)]),
-  ];
+  // Only skills the candidate listed as learned: a skill merely named in
+  // a certification or a job title is not claimed for them.
+  const detectedSkills = parsed.category === "skill" ? parsed.skills : [];
   const evidenceId = createId("ev-conv");
 
   const evidenceRecord: CareerEvidenceItem = {
