@@ -1012,6 +1012,8 @@ const createDefaultNotificationState = (userId: string): NotificationState => ({
   pushEnabled: true,
   quietHoursStart: "22:00",
   quietHoursEnd: "07:00",
+  timeZone: null,
+  locale: null,
   lastDigestSentAt: null,
 });
 

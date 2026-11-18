@@ -500,6 +500,16 @@ export const registerPushDevice = (
   const store = getUserStore(userId);
   const now = new Date().toISOString();
 
+  // The digest goes to this device, so its zone and language win.
+  if (payload.timeZone) {
+    store.notificationState.timeZone = payload.timeZone;
+    store.notificationStateDirty = true;
+  }
+  if (payload.locale) {
+    store.notificationState.locale = payload.locale;
+    store.notificationStateDirty = true;
+  }
+
   const existing = store.pushDevices.find(
     (device) => device.expoToken === payload.expoToken,
   );
@@ -558,6 +568,12 @@ export const updateNotificationPreferences = (
   }
   if (payload.quietHoursEnd !== undefined) {
     state.quietHoursEnd = payload.quietHoursEnd;
+  }
+  if (payload.timeZone !== undefined) {
+    state.timeZone = payload.timeZone;
+  }
+  if (payload.locale !== undefined) {
+    state.locale = payload.locale;
   }
   store.notificationStateDirty = true;
   return state;

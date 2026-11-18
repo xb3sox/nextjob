@@ -34,6 +34,8 @@ import {
   applicationInternalStateSchema,
   applicationItemSchema,
   applicationUiStatusSchema,
+  isValidTimeZone,
+  NOTIFICATION_LOCALES,
   tailoredStatementSchema,
   workModeSchema,
 } from "../../schema/nextjob";
@@ -75,6 +77,12 @@ const contactColumns = (contact: CandidateContact) => ({
   githubUrl: contact.githubUrl || null,
   portfolioUrl: contact.portfolioUrl || null,
 });
+
+/** A stored notification language, or null for anything unknown. */
+const readNotificationLocale = (
+  value: string | null,
+): (typeof NOTIFICATION_LOCALES)[number] | null =>
+  NOTIFICATION_LOCALES.find((locale) => locale === value) ?? null;
 
 const readStringArray = (value: unknown): string[] =>
   Array.isArray(value)
@@ -866,6 +874,8 @@ export const syncUserWorkspaceWithPostgres = async (
           pushEnabled: store.notificationState.pushEnabled,
           quietHoursStart: store.notificationState.quietHoursStart,
           quietHoursEnd: store.notificationState.quietHoursEnd,
+          timeZone: store.notificationState.timeZone,
+          locale: store.notificationState.locale,
           lastDigestSentAt: store.notificationState.lastDigestSentAt
             ? new Date(store.notificationState.lastDigestSentAt)
             : undefined,
@@ -877,6 +887,8 @@ export const syncUserWorkspaceWithPostgres = async (
             pushEnabled: store.notificationState.pushEnabled,
             quietHoursStart: store.notificationState.quietHoursStart,
             quietHoursEnd: store.notificationState.quietHoursEnd,
+            timeZone: store.notificationState.timeZone,
+            locale: store.notificationState.locale,
             // Never move the digest timestamp backwards: the digest cron
             // claims it directly in the row (outside the workspace version),
             // so a writer whose snapshot predates that claim must not undo it.
@@ -1598,6 +1610,12 @@ export const hydrateWorkspaceFromPostgres = async (
           pushEnabled: dbNotif.pushEnabled,
           quietHoursStart: dbNotif.quietHoursStart,
           quietHoursEnd: dbNotif.quietHoursEnd,
+          // Unknown stored values fall back to UTC and English.
+          timeZone:
+            dbNotif.timeZone && isValidTimeZone(dbNotif.timeZone)
+              ? dbNotif.timeZone
+              : null,
+          locale: readNotificationLocale(dbNotif.locale),
           lastDigestSentAt: dbNotif.lastDigestSentAt
             ? dbNotif.lastDigestSentAt.toISOString()
             : null,

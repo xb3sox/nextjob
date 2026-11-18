@@ -805,6 +805,10 @@ export const notificationState = pgTable("notification_state", {
   pushEnabled: boolean("push_enabled").notNull().default(true),
   quietHoursStart: text("quiet_hours_start").notNull().default("22:00"),
   quietHoursEnd: text("quiet_hours_end").notNull().default("07:00"),
+  /** IANA zone the quiet hours are in; NULL means UTC (rows before it). */
+  timeZone: text("time_zone"),
+  /** Language for notifications (en, ar, es); NULL means English. */
+  locale: text(),
   lastDigestSentAt: timestamp("last_digest_sent_at"),
   updatedAt: timestamp("updated_at")
     .notNull()

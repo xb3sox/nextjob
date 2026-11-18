@@ -23,6 +23,7 @@ import {
   updateCareerPreferences,
   upsertReusableAnswer,
 } from "../career-service";
+import { updateNotificationPreferences } from "../network-service";
 import { getUserStore, resetStoreForTesting } from "../store";
 import { commitWorkspaceChange, runWithWorkspace } from "../workspace-context";
 
@@ -80,6 +81,24 @@ describe.skipIf(!TEST_DATABASE_URL)(
         await db.delete(user).where(inArray(user.id, userIds));
       }
       delete process.env.DATABASE_URL;
+    });
+
+    it("keeps the notification time zone and language (M3e)", async () => {
+      const userId = await createTestUser();
+      await runWithWorkspace(userId, () =>
+        commitWorkspaceChange(userId, () =>
+          updateNotificationPreferences(userId, {
+            timeZone: "Asia/Dubai",
+            locale: "ar",
+          }),
+        ),
+      );
+      const cold = await readCold(
+        userId,
+        () => getUserStore(userId).notificationState,
+      );
+      expect(cold.timeZone).toBe("Asia/Dubai");
+      expect(cold.locale).toBe("ar");
     });
 
     it("keeps the contact details, and clears one that is removed (M3b)", async () => {

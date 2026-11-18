@@ -763,12 +763,31 @@ export const generateOutreachDraftPayloadSchema = z.object({
 // Notifications (P1 wave)
 // ---------------------------------------------------------------------------
 
+/** Languages notifications are written in. */
+export const NOTIFICATION_LOCALES = ["en", "ar", "es"] as const;
+
+/** Whether `value` is an IANA time zone this runtime knows. */
+export const isValidTimeZone = (value: string): boolean => {
+  try {
+    // Throws RangeError for a zone the runtime does not know.
+    const { timeZone } = new Intl.DateTimeFormat("en-US", {
+      timeZone: value,
+    }).resolvedOptions();
+    return timeZone.length > 0;
+  } catch {
+    return false;
+  }
+};
+
 export const notificationStateSchema = z.object({
   userId: z.string(),
   digestEnabled: z.boolean(),
   pushEnabled: z.boolean(),
   quietHoursStart: z.string(),
   quietHoursEnd: z.string(),
+  /** IANA zone the quiet hours are in; null means UTC. */
+  timeZone: z.string().nullable(),
+  locale: z.enum(NOTIFICATION_LOCALES).nullable(),
   lastDigestSentAt: z.string().nullable(),
 });
 
@@ -783,11 +802,24 @@ export const updateNotificationPreferencesPayloadSchema = z.object({
     .string()
     .regex(/^([01]\d|2[0-3]):[0-5]\d$/)
     .optional(),
+  timeZone: z
+    .string()
+    .max(64)
+    .refine(isValidTimeZone, "Unknown time zone.")
+    .optional(),
+  locale: z.enum(NOTIFICATION_LOCALES).optional(),
 });
 
 export const registerPushDevicePayloadSchema = z.object({
   expoToken: z.string().min(10).max(160),
   platform: z.string().max(30).default("mobile"),
+  /** The device's zone and language: where and how the digest arrives. */
+  timeZone: z
+    .string()
+    .max(64)
+    .refine(isValidTimeZone, "Unknown time zone.")
+    .optional(),
+  locale: z.enum(NOTIFICATION_LOCALES).optional(),
 });
 
 export const pushDeviceItemSchema = z.object({

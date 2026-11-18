@@ -3,6 +3,8 @@ import * as Notifications from "expo-notifications";
 import { useCallback, useEffect, useState } from "react";
 import { Platform } from "react-native";
 
+import { NOTIFICATION_LOCALES } from "@workspace/api/schema";
+import { useTranslation } from "@workspace/i18n";
 import { logger } from "@workspace/shared/logger";
 
 import { useNotificationsPermissions } from "~/modules/common/hooks/notifications/use-notifications-permissions";
@@ -28,6 +30,8 @@ const fetchPushToken = async () => {
 };
 
 export const usePushToken = () => {
+  const { i18n } = useTranslation();
+  const language = i18n.language;
   const permissions = useNotificationsPermissions();
 
   const [token, setToken] = useState<string | null>(null);
@@ -72,6 +76,12 @@ export const usePushToken = () => {
                   json: {
                     expoToken: data,
                     platform: Platform.OS,
+                    // Quiet hours and the digest language follow this device.
+                    timeZone: new Intl.DateTimeFormat().resolvedOptions()
+                      .timeZone,
+                    locale: NOTIFICATION_LOCALES.find(
+                      (locale) => locale === language.slice(0, 2),
+                    ),
                   },
                 });
                 if (!res.ok) {
@@ -99,7 +109,7 @@ export const usePushToken = () => {
     return () => {
       cancelled = true;
     };
-  }, [permissions.isGranted]);
+  }, [permissions.isGranted, language]);
 
   return {
     token: permissions.isGranted ? token : null,

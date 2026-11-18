@@ -1,5 +1,6 @@
 import { logger } from "@workspace/shared/logger";
 
+import { isValidTimeZone } from "../../schema/nextjob";
 import { followUpStageOf } from "./applications-service";
 import { listJobsWithFitForUser } from "./jobs-service";
 import { getDigestDashboardUrl } from "./network-service";
@@ -11,6 +12,7 @@ import { getUserStore, listAllUserStores } from "./store";
 
 import type {
   followUpReminderItemSchema,
+  NOTIFICATION_LOCALES,
   upcomingInterviewItemSchema,
 } from "../../schema/nextjob";
 import type { UserCareerStore } from "./store";
@@ -35,7 +37,42 @@ const EXPO_PUSH_ENDPOINT = "https://exp.host/--/api/v2/push/send";
 /** Expo push API accepts at most 100 messages per HTTP request. */
 const EXPO_PUSH_BATCH_SIZE = 100;
 
-const DIGEST_PUSH_TITLE = "New matches on NextJob";
+type NotificationLocale = (typeof NOTIFICATION_LOCALES)[number];
+
+/** Push title and body per notification language. */
+const DIGEST_PUSH_COPY: Record<
+  NotificationLocale,
+  { title: string; body: (matches: number, followUps: number) => string }
+> = {
+  en: {
+    title: "New matches on NextJob",
+    body: (matches, followUps) =>
+      `New strong matches: ${matches} · Follow-ups due: ${followUps}`,
+  },
+  ar: {
+    title: "مطابقات جديدة على NextJob",
+    body: (matches, followUps) =>
+      `مطابقات قوية جديدة: ${matches} · متابعات مستحقة: ${followUps}`,
+  },
+  es: {
+    title: "Nuevas coincidencias en NextJob",
+    body: (matches, followUps) =>
+      `Coincidencias fuertes nuevas: ${matches} · Seguimientos pendientes: ${followUps}`,
+  },
+};
+
+/** The digest push in the candidate's language (English when unknown). */
+export const digestPushText = (
+  locale: NotificationLocale | null | undefined,
+  // Only the counts are written.
+  digest: { newMatches: readonly unknown[]; followUpsDue: readonly unknown[] },
+): { title: string; body: string } => {
+  const copy = DIGEST_PUSH_COPY[locale ?? "en"];
+  return {
+    title: copy.title,
+    body: copy.body(digest.newMatches.length, digest.followUpsDue.length),
+  };
+};
 
 export interface DigestNewMatch {
   jobId: string;
@@ -261,9 +298,23 @@ export const isWithinQuietHours = (
   return current >= startMinutes || current < endMinutes;
 };
 
-const formatUtcHm = (date: Date): string => {
-  const hours = String(date.getUTCHours()).padStart(2, "0");
-  const minutes = String(date.getUTCMinutes()).padStart(2, "0");
+/**
+ * "HH:MM" wall-clock time of `date` in `timeZone`, so quiet hours mean
+ * the candidate's night, not UTC's. A missing or unknown zone uses UTC.
+ */
+export const formatHmInZone = (
+  date: Date,
+  timeZone: string | null | undefined,
+): string => {
+  const zone = timeZone && isValidTimeZone(timeZone) ? timeZone : "UTC";
+  const parts = new Intl.DateTimeFormat("en-GB", {
+    timeZone: zone,
+    hour: "2-digit",
+    minute: "2-digit",
+    hourCycle: "h23",
+  }).formatToParts(date);
+  const hours = parts.find((part) => part.type === "hour")?.value ?? "00";
+  const minutes = parts.find((part) => part.type === "minute")?.value ?? "00";
   return `${hours}:${minutes}`;
 };
 
@@ -432,10 +483,10 @@ const listDigestCandidatesFromDatabase = async (): Promise<
   const { db } = await import("@workspace/db/server");
   const { notificationState, pushDevice } =
     await import("@workspace/db/schema");
-  const { and, eq } = await import("@workspace/db");
+  const { and, eq, inArray } = await import("@workspace/db");
 
   const states = await db
-    .select()
+    .select({ userId: notificationState.userId })
     .from(notificationState)
     .where(
       and(
@@ -443,22 +494,33 @@ const listDigestCandidatesFromDatabase = async (): Promise<
         eq(notificationState.pushEnabled, true),
       ),
     );
-
-  const candidates: DigestCandidate[] = [];
-  for (const state of states) {
-    const devices = await db
-      .select()
-      .from(pushDevice)
-      .where(eq(pushDevice.userId, state.userId));
-    if (devices.length === 0) {
-      continue;
-    }
-    candidates.push({
-      userId: state.userId,
-      devices: devices.map((device) => device.expoToken),
-    });
+  if (states.length === 0) {
+    return [];
   }
-  return candidates;
+
+  // One query for every candidate's devices, not one per candidate.
+  const devices = await db
+    .select({ userId: pushDevice.userId, expoToken: pushDevice.expoToken })
+    .from(pushDevice)
+    .where(
+      inArray(
+        pushDevice.userId,
+        states.map((state) => state.userId),
+      ),
+    );
+  const tokensByUser = new Map<string, string[]>();
+  for (const device of devices) {
+    const tokens = tokensByUser.get(device.userId) ?? [];
+    tokens.push(device.expoToken);
+    tokensByUser.set(device.userId, tokens);
+  }
+
+  return states.flatMap((state) => {
+    const tokens = tokensByUser.get(state.userId);
+    return tokens && tokens.length > 0
+      ? [{ userId: state.userId, devices: tokens }]
+      : [];
+  });
 };
 
 /**
@@ -630,7 +692,13 @@ const sendDurableCandidateDigest = async (
   const notification = store?.notificationState;
   const quietStart = notification?.quietHoursStart ?? "22:00";
   const quietEnd = notification?.quietHoursEnd ?? "07:00";
-  if (isWithinQuietHours(formatUtcHm(now), quietStart, quietEnd)) {
+  if (
+    isWithinQuietHours(
+      formatHmInZone(now, notification?.timeZone),
+      quietStart,
+      quietEnd,
+    )
+  ) {
     result.skipped += 1;
     return;
   }
@@ -673,8 +741,8 @@ const sendDurableCandidateDigest = async (
     return;
   }
 
-  const body = `${digest.newMatches.length} new strong matches, ${digest.followUpsDue.length} follow-ups due`;
-  const push = await sendExpoPush(devices, DIGEST_PUSH_TITLE, body, {
+  const text = digestPushText(notification?.locale, digest);
+  const push = await sendExpoPush(devices, text.title, text.body, {
     channelId: "default",
   });
 
@@ -760,7 +828,7 @@ const runDailyDigestInner = async (
     const now = new Date();
     if (
       isWithinQuietHours(
-        formatUtcHm(now),
+        formatHmInZone(now, notificationState.timeZone),
         notificationState.quietHoursStart,
         notificationState.quietHoursEnd,
       )
@@ -775,11 +843,11 @@ const runDailyDigestInner = async (
       continue;
     }
 
-    const body = `${digest.newMatches.length} new strong matches, ${digest.followUpsDue.length} follow-ups due`;
+    const text = digestPushText(notificationState.locale, digest);
     const push = await sendExpoPush(
       pushDevices.map((device) => device.expoToken),
-      DIGEST_PUSH_TITLE,
-      body,
+      text.title,
+      text.body,
       { channelId: "default" },
     );
 
