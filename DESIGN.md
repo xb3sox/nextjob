@@ -76,6 +76,14 @@ Each color means one thing:
 - **Destructive (red)**: it failed or blocks: rejected or failed applications, disputed claims, ineligible roles, flagged postings, errors.
 - **Outline (no color)**: in progress or neutral.
 
+Status values in the theme (OKLCH; every palette uses the same warning, the same light success and the same destructive values):
+
+| Token       | Light        | Dark              |
+| ----------- | ------------ | ----------------- |
+| success     | 0.48 0.1 157 | 0.696 0.17 162.48 |
+| warning     | 0.5 0.155 46 | 0.8 0.15 60       |
+| destructive | 0.5 0.2 27   | 0.72 0.18 22      |
+
 Status badges write their color as text on a tint of itself (10% in light mode, 20% in dark). Every palette must keep those at 4.5:1 or more over both the page background and cards; `apps/web/src/lib/test/status-contrast.test.ts` checks it.
 
 ## Typography
