@@ -321,7 +321,8 @@
         "receiptLegacyUnproven": "Legacy receipt from before receipts were signed. It cannot be proven authentic.",
         "confirmEvidenceLabel": "Confirmation from the employer (optional)",
         "confirmEvidenceHint": "Paste the confirmation code or message you received. Without it, the application is recorded as submitted but unverified.",
-        "submittedUnverifiedBanner": "Recorded as submitted, unverified. Add the employer's confirmation when you get it."
+        "submittedUnverifiedBanner": "Recorded as submitted, unverified. Add the employer's confirmation when you get it.",
+        "confirmEvidenceRequiredHint": "This application was recorded as submitted but unverified. Paste the confirmation code or message from the employer to mark it as confirmed."
       },
       "charts": {
         "pipelineTitle": "Pipeline",

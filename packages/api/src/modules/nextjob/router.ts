@@ -29,6 +29,7 @@ import {
   importCareerPayloadSchema,
   mockInterviewAnswerPayloadSchema,
   registerPushDevicePayloadSchema,
+  confirmSubmissionEvidencePayloadSchema,
   submitApplicationPayloadSchema,
   transitionApplicationPayloadSchema,
   transitionReferralPayloadSchema,
@@ -50,6 +51,7 @@ import {
   getApplicationAnalytics,
   getTodayDashboardForUser,
   listApplicationsForUser,
+  confirmSubmissionWithEvidence,
   recordApplicationSubmission,
   transitionApplicationStatus,
   verifySubmissionReceipt,
@@ -563,6 +565,16 @@ export const nextjobRouter = new Hono()
     async (c) => {
       const result = await commitWorkspaceChange(c.var.user.id, () =>
         recordApplicationSubmission(c.var.user.id, c.req.valid("json")),
+      );
+      return c.json(result);
+    },
+  )
+  .post(
+    "/applications/confirm-evidence",
+    validate("json", confirmSubmissionEvidencePayloadSchema),
+    async (c) => {
+      const result = await commitWorkspaceChange(c.var.user.id, () =>
+        confirmSubmissionWithEvidence(c.var.user.id, c.req.valid("json")),
       );
       return c.json(result);
     },

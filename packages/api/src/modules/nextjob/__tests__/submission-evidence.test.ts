@@ -3,8 +3,10 @@ import { beforeEach, describe, expect, it } from "vitest";
 import { submitApplicationPayloadSchema } from "../../../schema/nextjob";
 import {
   approveApplicationForSubmission,
+  confirmSubmissionWithEvidence,
   createOrPrepareApplication,
   recordApplicationSubmission,
+  transitionApplicationStatus,
 } from "../applications-service";
 import { resetStoreForTesting } from "../store";
 
@@ -58,6 +60,73 @@ describe("submission evidence", () => {
     expect(application.receipt?.confirmationText).toBe(
       "Your application REF-4471 was received.",
     );
+  });
+
+  it("never lets a plain transition mark an unverified submission confirmed", () => {
+    const applicationId = approvedApplicationId();
+    recordApplicationSubmission(USER, {
+      applicationId,
+      hasConfirmationSignal: false,
+    });
+
+    expect(() =>
+      transitionApplicationStatus(USER, {
+        applicationId,
+        targetUiStatus: "Confirmed",
+        reason: "User changed stage to Confirmed",
+      }),
+    ).toThrow(/employer/i);
+  });
+
+  it("confirms an unverified submission only with employer evidence", () => {
+    const applicationId = approvedApplicationId();
+    const submitted = recordApplicationSubmission(USER, {
+      applicationId,
+      hasConfirmationSignal: false,
+    });
+    const receiptId = submitted.receipt?.id;
+
+    expect(() =>
+      confirmSubmissionWithEvidence(USER, {
+        applicationId,
+        confirmationText: "   ",
+      }),
+    ).toThrow(/confirmation/i);
+
+    const confirmed = confirmSubmissionWithEvidence(USER, {
+      applicationId,
+      confirmationText: "Reference APP-90210 received.",
+    });
+    expect(confirmed.uiStatus).toBe("Confirmed");
+    expect(confirmed.internalState).toBe("SUBMITTED_VERIFIED");
+    // The same receipt, re-issued with the evidence.
+    expect(confirmed.receipt?.id).toBe(receiptId);
+    expect(confirmed.receipt?.verificationStatus).toBe("SUBMITTED_VERIFIED");
+    expect(confirmed.receipt?.confirmationText).toBe(
+      "Reference APP-90210 received.",
+    );
+  });
+
+  it("still lets a confirmed application move back from a later stage", () => {
+    const applicationId = approvedApplicationId();
+    recordApplicationSubmission(USER, {
+      applicationId,
+      hasConfirmationSignal: true,
+      confirmationCode: "CONF-1",
+    });
+    transitionApplicationStatus(USER, {
+      applicationId,
+      targetUiStatus: "Interview",
+      reason: "Interview scheduled",
+    });
+
+    expect(
+      transitionApplicationStatus(USER, {
+        applicationId,
+        targetUiStatus: "Confirmed",
+        reason: "Moved back",
+      }).uiStatus,
+    ).toBe("Confirmed");
   });
 
   it("bounds the free-text evidence fields", () => {

@@ -321,7 +321,8 @@
         "receiptLegacyUnproven": "Recibo antiguo, anterior a la firma de recibos. No se puede comprobar su autenticidad.",
         "confirmEvidenceLabel": "Confirmación del empleador (opcional)",
         "confirmEvidenceHint": "Pega el código o el mensaje de confirmación que recibiste. Sin él, la candidatura se registra como enviada pero sin verificar.",
-        "submittedUnverifiedBanner": "Registrada como enviada, sin verificar. Añade la confirmación del empleador cuando la recibas."
+        "submittedUnverifiedBanner": "Registrada como enviada, sin verificar. Añade la confirmación del empleador cuando la recibas.",
+        "confirmEvidenceRequiredHint": "Esta candidatura se registró como enviada pero sin verificar. Pega el código o el mensaje de confirmación del empleador para marcarla como confirmada."
       },
       "charts": {
         "pipelineTitle": "Flujo",

@@ -19,6 +19,7 @@ import type {
   applicationUiStatusSchema,
   approveApplicationPayloadSchema,
   createApplicationPayloadSchema,
+  confirmSubmissionEvidencePayloadSchema,
   submitApplicationPayloadSchema,
   transitionApplicationPayloadSchema,
 } from "../../schema/nextjob";
@@ -516,6 +517,89 @@ export const recordApplicationSubmission = (
   return app;
 };
 
+/**
+ * Confirms a submission recorded as unverified, with the evidence the
+ * employer sent afterwards. The receipt is re-issued (same id, signed
+ * again) as verified with that evidence; nothing else can move an
+ * unverified submission to Confirmed.
+ */
+export const confirmSubmissionWithEvidence = (
+  userId: string,
+  payload: z.infer<typeof confirmSubmissionEvidencePayloadSchema>,
+): ApplicationItem => {
+  const store = getUserStore(userId);
+  const app = store.applications.find((a) => a.id === payload.applicationId);
+  if (!app) {
+    throw new HttpException(HttpStatusCode.NOT_FOUND, {
+      code: "error.notFound",
+      message: "Application not found.",
+    });
+  }
+  assertResourceOwnership(userId, app.userId, "application");
+
+  const previous = app.receipt;
+  if (!previous) {
+    throw new HttpException(HttpStatusCode.CONFLICT, {
+      code: "error.invalid",
+      message: "There is no recorded submission to confirm.",
+    });
+  }
+  if (previous.verificationStatus === "SUBMITTED_VERIFIED") {
+    throw new HttpException(HttpStatusCode.CONFLICT, {
+      code: "error.invalid",
+      message: "Application has already been confirmed as submitted.",
+    });
+  }
+  const confirmationCode = payload.confirmationCode?.trim() || null;
+  const confirmationText = payload.confirmationText?.trim() || null;
+  if (!confirmationCode && !confirmationText) {
+    throw new HttpException(HttpStatusCode.UNPROCESSABLE_ENTITY, {
+      code: "error.evidenceRequired",
+      message: "Add the employer's confirmation code or message.",
+    });
+  }
+
+  const fields = {
+    applicationId: previous.applicationId,
+    userId: previous.userId,
+    jobId: previous.jobId,
+    tailoredDocumentId: previous.tailoredDocumentId,
+    verificationStatus: "SUBMITTED_VERIFIED" as const,
+    confirmationCode,
+    confirmationText,
+    submittedUrl: previous.submittedUrl,
+    payloadHash: previous.payloadHash,
+    submittedAt: previous.submittedAt,
+  };
+  const receipt: SubmissionReceiptItem = Object.freeze({
+    ...previous,
+    ...fields,
+    ...signReceipt(fields),
+  });
+  const now = new Date().toISOString();
+  const previousState = app.internalState;
+
+  store.receipts = store.receipts.map((item) =>
+    item.id === receipt.id ? receipt : item,
+  );
+  app.receipt = receipt;
+  app.uiStatus = "Confirmed";
+  app.internalState = "SUBMITTED_VERIFIED";
+  app.uncertaintyReason = null;
+  app.updatedAt = now;
+  app.events.unshift({
+    id: createId("evt"),
+    applicationId: app.id,
+    fromState: previousState,
+    toState: "SUBMITTED_VERIFIED",
+    actor: userId,
+    reason: `Confirmed with employer evidence; receipt ${receipt.id} re-issued.`,
+    createdAt: now,
+  });
+  scheduleFollowUpForStage(app);
+  return app;
+};
+
 export const transitionApplicationStatus = (
   userId: string,
   payload: z.infer<typeof transitionApplicationPayloadSchema>,
@@ -540,16 +624,18 @@ export const transitionApplicationStatus = (
     });
   }
 
+  // "Confirmed" means the employer confirmed it. A plain transition may
+  // only return to it when the receipt already carries that evidence (for
+  // example moving back from Interview); otherwise the evidence goes
+  // through confirmSubmissionWithEvidence.
   if (
     payload.targetUiStatus === "Confirmed" &&
-    !app.receipt &&
-    app.internalState !== "SUBMITTED_UNVERIFIED" &&
-    app.internalState !== "SUBMITTED_VERIFIED"
+    app.receipt?.verificationStatus !== "SUBMITTED_VERIFIED"
   ) {
     throw new HttpException(HttpStatusCode.FORBIDDEN, {
-      code: "error.forbidden",
+      code: "error.evidenceRequired",
       message:
-        "Cannot transition to Confirmed without a recorded submission or uncertain submission review.",
+        "Add the employer's confirmation code or message to mark this application as confirmed.",
     });
   }
 

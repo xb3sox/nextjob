@@ -395,21 +395,35 @@ export const ApplicationsWorkspace = ({
   ) => {
     if (isLoading) return;
     const confirmation = evidence.trim();
+    // Already recorded as submitted (unverified): this adds the employer's
+    // evidence to that submission instead of recording a new one.
+    const isAddingEvidence = app.receipt !== null;
+    if (isAddingEvidence && confirmation.length === 0) return;
     setIsLoading(true);
     setStatusBanner(null);
     setErrorBanner(null);
     const safeUrl = getSafeExternalUrl(app.sourceUrl);
     try {
-      const submitRes = await fetch("/api/nextjob/applications/submit", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          applicationId: app.id,
-          hasConfirmationSignal: confirmation.length > 0,
-          confirmationText: confirmation.length > 0 ? confirmation : undefined,
-          submittedUrl: safeUrl ?? undefined,
-        }),
-      });
+      const submitRes = isAddingEvidence
+        ? await fetch("/api/nextjob/applications/confirm-evidence", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              applicationId: app.id,
+              confirmationText: confirmation,
+            }),
+          })
+        : await fetch("/api/nextjob/applications/submit", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              applicationId: app.id,
+              hasConfirmationSignal: confirmation.length > 0,
+              confirmationText:
+                confirmation.length > 0 ? confirmation : undefined,
+              submittedUrl: safeUrl ?? undefined,
+            }),
+          });
       await refreshApplications();
       if (!submitRes.ok) {
         setErrorBanner(t("nextjob.applications.workspace.submitFailed"));
@@ -1174,9 +1188,12 @@ export const ApplicationsWorkspace = ({
                     onValueChange={(values) => {
                       const next = STAGE_OPTIONS.find((s) => s === values[0]);
                       if (!next || next === selectedApp.uiStatus) return;
+                      // Confirmed needs the employer's evidence unless the
+                      // receipt already has it (moving back from a later stage).
                       if (
                         next === "Confirmed" &&
-                        selectedApp.uiStatus === "Ready"
+                        selectedApp.receipt?.verificationStatus !==
+                          "SUBMITTED_VERIFIED"
                       ) {
                         openConfirm(selectedApp);
                         return;
@@ -1596,7 +1613,11 @@ export const ApplicationsWorkspace = ({
               onChange={(event) => setConfirmationEvidence(event.target.value)}
             />
             <FieldDescription>
-              {t("nextjob.applications.workspace.confirmEvidenceHint")}
+              {confirmApp?.receipt
+                ? t(
+                    "nextjob.applications.workspace.confirmEvidenceRequiredHint",
+                  )
+                : t("nextjob.applications.workspace.confirmEvidenceHint")}
             </FieldDescription>
           </Field>
           <DialogFooter>
@@ -1610,7 +1631,12 @@ export const ApplicationsWorkspace = ({
             </Button>
             <Button
               type="button"
-              disabled={isLoading || !confirmApp}
+              disabled={
+                isLoading ||
+                !confirmApp ||
+                (confirmApp.receipt !== null &&
+                  confirmationEvidence.trim().length === 0)
+              }
               onClick={() => {
                 if (confirmApp) {
                   void handleConfirmSubmitted(confirmApp, confirmationEvidence);
