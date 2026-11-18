@@ -622,8 +622,12 @@ export const exportTailoredDocument = async (
   );
   // Bound what an export materializes: a multi-page resume is well under
   // this, and the client holds the file (base64, then bytes) in memory.
+  // Every persisted text field an export writes counts, so a legacy or
+  // tampered row cannot slip a huge value in through a field left out.
   const exportChars =
     doc.title.length +
+    doc.targetRole.length +
+    doc.targetCompany.length +
     doc.summary.length +
     (doc.coverLetter?.length ?? 0) +
     activeStatements.reduce((sum, s) => sum + s.proposedText.length, 0);

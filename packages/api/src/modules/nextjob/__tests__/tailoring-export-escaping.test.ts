@@ -123,6 +123,28 @@ describe("tailored document export size", () => {
     ).rejects.toThrow(/too long to export/i);
   });
 
+  it.each(["targetRole", "targetCompany"] as const)(
+    "counts %s, which every export writes",
+    async (field) => {
+      const userId = `export-too-large-${field}`;
+      const doc = generateTailoredDocumentForJob(userId, {
+        jobId: "job-remotive-101",
+        language: "en",
+        includeCoverLetter: false,
+      });
+      const stored = getUserStore(userId).tailoredDocuments.find(
+        (d) => d.id === doc.id,
+      );
+      if (!stored) throw new Error("test document missing");
+      // A tampered or legacy row: short title, oversized target field.
+      stored[field] = "x".repeat(MAX_EXPORT_TEXT_CHARS + 1);
+
+      await expect(
+        exportTailoredDocument(userId, doc.id, "pdf_html"),
+      ).rejects.toThrow(/too long to export/i);
+    },
+  );
+
   it("bounds a single edited statement", () => {
     expect(
       updateTailoredStatementPayloadSchema.safeParse({
