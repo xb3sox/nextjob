@@ -33,6 +33,19 @@ const countDigits = (text: string): number =>
   (text.match(/\p{Nd}/gu) ?? []).length;
 
 /**
+ * An email address in any script. Letters may carry combining marks:
+ * decomposed accents (a + U+0301) and scripts whose vowels are marks
+ * (Devanagari, Bengali, …). The zero-width non-joiner and joiner (U+200C,
+ * U+200D), which Persian words and Indic conjuncts use, are allowed as
+ * alternatives rather than inside a character class.
+ */
+const JOIN = String.raw`\u200C|\u200D`;
+const EMAIL_ADDRESS = new RegExp(
+  String.raw`(?:[\p{L}\p{M}\p{N}._%+-]|${JOIN})+@(?:[\p{L}\p{M}\p{N}-]|${JOIN})+(?:\.(?:[\p{L}\p{M}\p{N}-]|${JOIN})+)*\.\p{L}(?:[\p{L}\p{M}]|${JOIN})+`,
+  "gu",
+);
+
+/**
  * Removes contact and payment details before text is stored. Works on any
  * script: addresses with non-Latin letters, and phone numbers written with
  * Arabic-Indic digits or in international formats (+34 612 345 678,
@@ -42,12 +55,7 @@ export const redactPII = (input: string): string =>
   input
     .replace(/\b\d{3}-\d{2}-\d{4}\b/g, "[REDACTED-SSN]")
     .replace(/\b(?:\d[ -]*?){13,16}\b/g, "[REDACTED-CARD]")
-    .replace(
-      // Letters with combining marks too: decomposed accents (a + U+0301)
-      // and scripts whose vowels are marks (Devanagari, Bengali, …).
-      /[\p{L}\p{M}\p{N}._%+-]+@[\p{L}\p{M}\p{N}-]+(?:\.[\p{L}\p{M}\p{N}-]+)*\.\p{L}[\p{L}\p{M}]+/gu,
-      "[REDACTED-EMAIL]",
-    )
+    .replace(EMAIL_ADDRESS, "[REDACTED-EMAIL]")
     // A run of digits with the separators phone numbers use. Nine digits or
     // more, or seven with an international prefix: years and ranges such
     // as "2019-2022" (eight digits) are kept.

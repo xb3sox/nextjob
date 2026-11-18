@@ -22,6 +22,13 @@ describe("redacting contact details before they are stored", () => {
     ["mail jose@café.com now", "mail [REDACTED-EMAIL] now"],
     // Devanagari vowel signs are combining marks, in every label.
     ["संपर्क उदाहरण@डाटा.भारत पर", "संपर्क [REDACTED-EMAIL] पर"],
+    // A Devanagari conjunct written with a zero-width joiner (U+200D).
+    ["लिखें user@क्\u200Dष.भारत अभी", "लिखें [REDACTED-EMAIL] अभी"],
+    // A Persian word with a zero-width non-joiner (U+200C), in both parts.
+    [
+      "ایمیل می\u200Cخواهم@نمونه\u200Cها.ایران است",
+      "ایمیل [REDACTED-EMAIL] است",
+    ],
   ])("removes the address in %j", (input, expected) => {
     expect(redactPII(input)).toBe(expected);
   });
