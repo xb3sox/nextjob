@@ -230,7 +230,7 @@ export const createManualClaimPayloadSchema = z.object({
 });
 
 export const conversationalUpdatePayloadSchema = z.object({
-  message: z.string().min(3),
+  message: z.string().trim().min(3).max(2000),
 });
 
 /** An http(s) link, or "" for none. */

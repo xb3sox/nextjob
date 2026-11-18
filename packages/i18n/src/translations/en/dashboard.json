@@ -384,6 +384,7 @@
         "minCharsError": "Enter at least 3 characters.",
         "addUpdateError": "Could not add profile update.",
         "addedNeedsReviewFallback": "Added under Needs Review below.",
+        "proposalCreated": "Proposed “{{title}}”. Review it under Needs Review; it counts only after you confirm it.",
         "emptyContentError": "Paste resume content or JSON Resume payload first.",
         "importFailedError": "Resume import failed. Check format and try again.",
         "importedSummary": "Imported {{count}} item(s) for review ({{conflicts}} conflict(s) detected).",

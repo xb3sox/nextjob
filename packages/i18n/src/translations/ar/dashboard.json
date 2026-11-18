@@ -384,6 +384,7 @@
         "minCharsError": "أدخل 3 أحرف على الأقل.",
         "addUpdateError": "تعذر إضافة التحديث إلى ملفك.",
         "addedNeedsReviewFallback": "تمت الإضافة تحت قائمة بانتظار المراجعة أدناه.",
+        "proposalCreated": "اقتُرح «{{title}}». راجعه في قائمة بانتظار المراجعة؛ لا يُعتمد إلا بعد أن تؤكده.",
         "emptyContentError": "الصق محتوى السيرة الذاتية أو JSON Resume أولاً.",
         "importFailedError": "تعذر استيراد السيرة. تحقق من الصيغة وحاول مجدداً.",
         "importedSummary": "تم استيراد {{items}} للمراجعة ({{conflicts}}).",

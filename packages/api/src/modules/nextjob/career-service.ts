@@ -1,6 +1,7 @@
 import { HttpStatusCode } from "@workspace/shared/constants";
 import { HttpException } from "@workspace/shared/utils";
 
+import { parseConversationalUpdate } from "./conversational-parser";
 import { defaultPolicyEvaluator } from "./policy-service";
 import {
   assertResourceOwnership,
@@ -784,51 +785,30 @@ export const proposeConversationalCareerUpdate = (
   const now = new Date().toISOString();
   const message = redactPII(payload.message.trim());
 
-  let category: CareerClaimItem["category"] = "experience";
-  let title = "Career Update";
-  let organization: string | null =
-    store.claims.find((c) => c.category === "experience")?.organization ??
-    "Current Organization";
+  // Only what the message says: nothing is invented for missing fields.
+  const parsed = parseConversationalUpdate(message);
+  const category: CareerClaimItem["category"] = parsed.category;
+  // Without a recognized role or certification, the candidate's own words.
+  const title = parsed.title ?? message.slice(0, 64);
+  // A promotion with no employer named is at the current one, when known.
+  const organization =
+    parsed.organization ??
+    (category === "experience" && parsed.title !== null
+      ? (store.claims.find((c) => c.category === "experience" && c.isCurrent)
+          ?.organization ?? null)
+      : null);
 
-  const promotionMatch =
-    /promoted\s+to\s+([A-Za-z0-9\s/&+-]+?)(?:\s+at\s+([A-Za-z0-9\s.&+-]+))?[.!]*$/i.exec(
-      message,
-    );
-  const certMatch =
-    /(?:earned|completed|certified\s+in)\s+([A-Za-z0-9\s/&+-]+)[.!]*$/i.exec(
-      message,
-    );
-  const skillMatch =
-    /(?:learned|added\s+skills?|proficient\s+in)\s+([A-Za-z0-9\s,+#.-]+)[.!]*$/i.exec(
-      message,
-    );
-
-  if (promotionMatch) {
-    category = "experience";
-    title = promotionMatch[1]?.trim() ?? "Information Manager";
-    if (promotionMatch[2]) {
-      organization = promotionMatch[2].trim();
-    }
-  } else if (certMatch) {
-    category = "certification";
-    title = certMatch[1]?.trim() ?? "Professional Certification";
-    organization = "Accredited Issuer";
-  } else if (skillMatch) {
-    category = "skill";
-    title = "Updated Technical Skills";
-    organization = null;
-  } else {
-    title = message.slice(0, 64);
-  }
-
-  const detectedSkills = extractSkillsFromText(message);
+  const detectedSkills = [
+    ...new Set([...parsed.skills, ...extractSkillsFromText(message)]),
+  ];
   const evidenceId = createId("ev-conv");
 
   const evidenceRecord: CareerEvidenceItem = {
     id: evidenceId,
     userId,
     type: "conversational_update",
-    title: `Conversational proposal: "${message.slice(0, 50)}"`,
+    // The candidate's words; the UI labels the source type.
+    title: message.slice(0, 120),
     fileName: null,
     contentHash: computeSha256(message),
     extractedFactCount: 1,
@@ -883,6 +863,11 @@ export const proposeConversationalCareerUpdate = (
   return {
     proposedClaim,
     requiresUserApproval: true,
+    /**
+     * @deprecated English only; kept for app builds that still show it.
+     * Clients write the confirmation from `proposedClaim` in the reader's
+     * language (`nextjob.career.import.proposalCreated`).
+     */
     assistantReply: `I created a proposed ${category} update for "${title}"${organization ? ` at ${organization}` : ""}. Please review and click Confirm in My Career to apply it to your authoritative profile.`,
   };
 };
