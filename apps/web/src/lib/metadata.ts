@@ -56,7 +56,9 @@ export const resolveMetadataBase = (rawUrl?: string): URL => {
 const DEFAULT_IMAGE = {
   // The NextJob card drawn by app/[locale]/opengraph-image.tsx; the static
   // /opengraph-image.png was TurboStarter's.
-  url: `${resolveMetadataBase(appConfig.url).origin}/${appConfig.locale}/opengraph-image`,
+  // Unprefixed: the default locale's routes are served without a prefix,
+  // so /<default>/opengraph-image only redirects here.
+  url: `${resolveMetadataBase(appConfig.url).origin}/opengraph-image`,
   width: 1200,
   height: 630,
   alt: appConfig.name,
