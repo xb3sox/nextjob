@@ -1,19 +1,47 @@
 /**
  * Noticing that the candidate submitted an application form NextJob filled.
  *
- * Only the form's `submit` event counts: the browser fires it once its own
- * validation passes, whereas a click on a submit button can happen on a
- * form that never submits. Pages that submit purely from script, without a
- * submit event, are not reported; recording a submission that did not
- * happen would be worse than missing one, which the candidate can still
- * record in the web app.
+ * A report marks an application as submitted, which cannot be undone
+ * automatically, so a submit counts only when all of these hold:
+ * - it is the form's `submit` event, which the browser fires after its own
+ *   validation (a click on a submit button of an invalid form is not one);
+ * - the event is trusted, so page script cannot fake it with dispatchEvent;
+ * - the page has transient user activation, so it followed the candidate's
+ *   own click or key press, not a script calling requestSubmit();
+ * - no handler cancelled it by the end of propagation, so the browser is
+ *   going ahead with the native submission.
+ * Pages that cancel the native submit and post from script are therefore
+ * not reported. Missing a submission, which the candidate can record in
+ * the web app, is better than recording one that did not happen.
  */
 
 const watchedForms = new WeakSet<HTMLFormElement>();
 
+export interface SubmitEvidence {
+  isTrusted: boolean;
+  hasUserActivation: boolean;
+  defaultPrevented: boolean;
+}
+
+/** Whether a submit event, once propagation ended, is a real submission. */
+export const isGenuineSubmission = ({
+  isTrusted,
+  hasUserActivation,
+  defaultPrevented,
+}: SubmitEvidence): boolean =>
+  isTrusted && hasUserActivation && !defaultPrevented;
+
+const hasTransientUserActivation = (): boolean => {
+  // Absent in engines without the User Activation API: then never.
+  const activation: UserActivation | undefined =
+    globalThis.navigator?.userActivation;
+  return activation?.isActive ?? false;
+};
+
 /**
- * Calls `onSubmit` the first time `form` is submitted. Watching the same
- * form again is a no-op, so repeated autofill clicks report once.
+ * Calls `onSubmit` the first time `form` is genuinely submitted (see
+ * above). Watching the same form again is a no-op, so repeated autofill
+ * clicks report once.
  */
 export const watchFormSubmission = (
   form: HTMLFormElement,
@@ -21,10 +49,30 @@ export const watchFormSubmission = (
 ): void => {
   if (watchedForms.has(form)) return;
   watchedForms.add(form);
-  form.addEventListener("submit", () => onSubmit(), {
-    once: true,
-    capture: true,
-  });
+  let reported = false;
+  form.addEventListener(
+    "submit",
+    (event) => {
+      if (reported) return;
+      // Read activation now: it can expire before the check below.
+      const hasUserActivation = hasTransientUserActivation();
+      // Decide after every handler has run, when a cancellation is final.
+      setTimeout(() => {
+        if (
+          !reported &&
+          isGenuineSubmission({
+            isTrusted: event.isTrusted,
+            hasUserActivation,
+            defaultPrevented: event.defaultPrevented,
+          })
+        ) {
+          reported = true;
+          onSubmit();
+        }
+      }, 0);
+    },
+    { capture: true },
+  );
 };
 
 /** What the server did with a reported submission. */

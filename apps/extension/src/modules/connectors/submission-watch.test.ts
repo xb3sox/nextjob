@@ -1,7 +1,11 @@
 // @vitest-environment jsdom
-import { describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import { readSubmissionOutcome, watchFormSubmission } from "./submission-watch";
+import {
+  isGenuineSubmission,
+  readSubmissionOutcome,
+  watchFormSubmission,
+} from "./submission-watch";
 
 const fillEmail = (form: HTMLFormElement) => {
   const email = form.querySelector<HTMLInputElement>('input[name="email"]');
@@ -10,51 +14,112 @@ const fillEmail = (form: HTMLFormElement) => {
 
 const makeForm = () => {
   document.body.innerHTML = `
-    <form id="apply"><input name="email" required />
+    <form id="apply" action="about:blank"><input name="email" required />
       <button type="submit">Submit application</button></form>`;
   const form = document.querySelector<HTMLFormElement>("#apply");
   if (!form) throw new Error("form missing");
-  // jsdom does not navigate on submit.
-  form.addEventListener("submit", (event) => event.preventDefault());
   return form;
 };
 
+/** Lets the watcher's end-of-propagation check run. */
+const settle = () => new Promise((resolve) => setTimeout(resolve, 0));
+
+const setUserActivation = (isActive: boolean) => {
+  Object.defineProperty(navigator, "userActivation", {
+    value: { isActive, hasBeenActive: isActive },
+    configurable: true,
+  });
+};
+
+describe("deciding whether a submit is genuine", () => {
+  it.each([
+    [
+      { isTrusted: true, hasUserActivation: true, defaultPrevented: false },
+      true,
+    ],
+    [
+      { isTrusted: false, hasUserActivation: true, defaultPrevented: false },
+      false,
+    ],
+    [
+      { isTrusted: true, hasUserActivation: false, defaultPrevented: false },
+      false,
+    ],
+    [
+      { isTrusted: true, hasUserActivation: true, defaultPrevented: true },
+      false,
+    ],
+  ])("%j → %s", (evidence, expected) => {
+    expect(isGenuineSubmission(evidence)).toBe(expected);
+  });
+});
+
 describe("watching the candidate submit a filled form", () => {
-  it("reports once, on the submit event", () => {
+  beforeEach(() => {
+    setUserActivation(true);
+  });
+
+  it("reports a trusted, user-initiated, uncancelled submit once", async () => {
+    const form = makeForm();
+    const onSubmit = vi.fn<() => void>();
+    watchFormSubmission(form, onSubmit);
+    watchFormSubmission(form, onSubmit);
+    fillEmail(form);
+
+    form.requestSubmit();
+    form.requestSubmit();
+    await settle();
+
+    expect(onSubmit).toHaveBeenCalledOnce();
+  });
+
+  it("ignores a submit event dispatched by page script", async () => {
+    const form = makeForm();
+    const onSubmit = vi.fn<() => void>();
+    watchFormSubmission(form, onSubmit);
+
+    form.dispatchEvent(new Event("submit", { cancelable: true }));
+    await settle();
+
+    expect(onSubmit).not.toHaveBeenCalled();
+  });
+
+  it("ignores a submit that a page handler cancels", async () => {
+    const form = makeForm();
+    form.addEventListener("submit", (event) => event.preventDefault());
+    const onSubmit = vi.fn<() => void>();
+    watchFormSubmission(form, onSubmit);
+    fillEmail(form);
+
+    form.requestSubmit();
+    await settle();
+
+    expect(onSubmit).not.toHaveBeenCalled();
+  });
+
+  it("ignores a submit without the candidate's own gesture", async () => {
+    setUserActivation(false);
     const form = makeForm();
     const onSubmit = vi.fn<() => void>();
     watchFormSubmission(form, onSubmit);
     fillEmail(form);
 
     form.requestSubmit();
-    form.requestSubmit();
+    await settle();
 
-    expect(onSubmit).toHaveBeenCalledOnce();
+    expect(onSubmit).not.toHaveBeenCalled();
   });
 
-  it("does not report a submit button click on a form that fails validation", () => {
+  it("does not report a submit button click on a form that fails validation", async () => {
     const form = makeForm();
     const onSubmit = vi.fn<() => void>();
     watchFormSubmission(form, onSubmit);
 
     // The required email is empty, so the browser never submits.
     form.querySelector("button")?.click();
+    await settle();
 
     expect(onSubmit).not.toHaveBeenCalled();
-  });
-
-  it("watches a form only once across repeated fills", () => {
-    const form = makeForm();
-    const first = vi.fn<() => void>();
-    const second = vi.fn<() => void>();
-    watchFormSubmission(form, first);
-    watchFormSubmission(form, second);
-    fillEmail(form);
-
-    form.requestSubmit();
-
-    expect(first).toHaveBeenCalledOnce();
-    expect(second).not.toHaveBeenCalled();
   });
 });
 

@@ -27,13 +27,31 @@ describe("matching an application page to a job", () => {
     [`${JOB_URL}/`, true],
     [`${JOB_URL}/apply`, true],
     [`${JOB_URL}/apply?lever-source=linkedin#form`, true],
-    ["https://JOBS.LEVER.CO/acme/1234-ABCD/apply", true],
+    ["https://JOBS.LEVER.CO/acme/1234-abcd/apply", true],
+    // Job ids can differ only by case.
+    ["https://jobs.lever.co/acme/1234-ABCD/apply", false],
     ["https://jobs.lever.co/acme/1234-abcdef", false],
     ["https://jobs.lever.co/acme", false],
     ["https://evil.example/acme/1234-abcd", false],
     ["not a url", false],
   ])("%s → %s", (pageUrl, expected) => {
     expect(isApplicationPageFor(pageUrl, JOB_URL)).toBe(expected);
+  });
+
+  it("requires the job's own query parameters, which can carry its id", () => {
+    const job = "https://careers.example.com/jobs/view?id=42&lang=en";
+    expect(
+      isApplicationPageFor(
+        "https://careers.example.com/jobs/view?lang=en&id=42&step=2",
+        job,
+      ),
+    ).toBe(true);
+    expect(
+      isApplicationPageFor("https://careers.example.com/jobs/view?id=43", job),
+    ).toBe(false);
+    expect(
+      isApplicationPageFor("https://careers.example.com/jobs/view", job),
+    ).toBe(false);
   });
 
   it("never matches a job posted at a site root", () => {

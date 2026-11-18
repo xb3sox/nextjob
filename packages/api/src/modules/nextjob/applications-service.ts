@@ -372,12 +372,17 @@ export const approveApplicationForSubmission = (
  * - When `hasConfirmationSignal` is true, records `Confirmed` (`SUBMITTED_VERIFIED`) and issues a cryptographic SHA-256 `SubmissionReceipt`.
  */
 /** Host and path of a URL for comparison; null when it does not parse. */
-const urlParts = (raw: string): { host: string; path: string } | null => {
+const urlParts = (
+  raw: string,
+): { host: string; path: string; params: URLSearchParams } | null => {
   try {
     const url = new URL(raw);
     return {
+      // Hosts are case-insensitive; paths are not (ATS job ids can differ
+      // only by case), so the path keeps its case.
       host: url.host.toLowerCase(),
-      path: url.pathname.replace(/\/+$/, "").toLowerCase(),
+      path: url.pathname.replace(/\/+$/, ""),
+      params: url.searchParams,
     };
   } catch {
     return null;
@@ -386,8 +391,12 @@ const urlParts = (raw: string): { host: string; path: string } | null => {
 
 /**
  * Whether `pageUrl` is the job posting at `jobUrl` or a page under it
- * (an ATS "/apply" step): same host, and the same path or a deeper one.
- * Query strings and fragments are ignored; a site root never matches.
+ * (an ATS "/apply" step): same host; the same path or a deeper one,
+ * compared case-sensitively; and every query parameter of the job URL
+ * present on the page with the same value, since some ATSs carry the job
+ * id in the query. Extra page parameters (tracking, steps) and fragments
+ * are ignored; a site root never matches. When in doubt this returns
+ * false, and nothing is recorded.
  */
 export const isApplicationPageFor = (
   pageUrl: string,
@@ -398,7 +407,13 @@ export const isApplicationPageFor = (
   if (!page || !job || job.path.length === 0 || page.host !== job.host) {
     return false;
   }
-  return page.path === job.path || page.path.startsWith(`${job.path}/`);
+  const samePage =
+    page.path === job.path || page.path.startsWith(`${job.path}/`);
+  if (!samePage) return false;
+  for (const [key, value] of job.params) {
+    if (!page.params.getAll(key).includes(value)) return false;
+  }
+  return true;
 };
 
 const EXTENSION_SUBMISSION_REASON =
