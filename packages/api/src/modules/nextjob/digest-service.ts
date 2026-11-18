@@ -814,8 +814,11 @@ const sendDurableEmailDigest = async (
     },
   );
   if (!ready) {
-    await releaseDigestClaim(candidate.userId, lastSentAt, claimedAt);
-    return "skipped";
+    return (await giveBackUnsentClaim(candidate.userId, () =>
+      releaseDigestClaim(candidate.userId, lastSentAt, claimedAt),
+    ))
+      ? "skipped"
+      : "failed";
   }
 
   const locale =
@@ -841,8 +844,11 @@ const sendDurableEmailDigest = async (
     return "delivered";
   }
   if (outcome === "not-sent") {
-    await releaseDigestClaim(candidate.userId, lastSentAt, claimedAt);
-    return "skipped";
+    return (await giveBackUnsentClaim(candidate.userId, () =>
+      releaseDigestClaim(candidate.userId, lastSentAt, claimedAt),
+    ))
+      ? "skipped"
+      : "failed";
   }
   logger.warn("Digest email outcome unknown; its claim is kept", {
     userId: candidate.userId,
@@ -907,9 +913,43 @@ export const releasingClaimOnFailure = async <T>(
   try {
     return await step();
   } catch (error) {
-    await releaseDigestClaim(userId, previous, claimedAt);
+    await giveBackUnsentClaim(userId, () =>
+      releaseDigestClaim(userId, previous, claimedAt),
+    );
     throw error;
   }
+};
+
+const RELEASE_ATTEMPTS = 3;
+const RELEASE_BACKOFF_MS = 100;
+
+/**
+ * Gives back the claim of a digest known not to have reached the provider,
+ * retrying a failed release with backoff. A claim left in place would make
+ * the run treat that digest as sent for a day, so a release that still
+ * fails is logged as an error and reported (false), never as a skip.
+ */
+/** @internal Exported for tests. */
+export const giveBackUnsentClaim = async (
+  userId: string,
+  release: () => Promise<boolean>,
+  backoffMs = RELEASE_BACKOFF_MS,
+): Promise<boolean> => {
+  for (let attempt = 0; attempt < RELEASE_ATTEMPTS; attempt += 1) {
+    if (await release()) {
+      return true;
+    }
+    if (attempt < RELEASE_ATTEMPTS - 1) {
+      await new Promise((resolve) => {
+        setTimeout(resolve, backoffMs * 2 ** attempt);
+      });
+    }
+  }
+  logger.error(
+    "Could not give back an unsent digest claim; this digest is missed",
+    { userId },
+  );
+  return false;
 };
 
 /**
@@ -1030,7 +1070,7 @@ export const releaseDeviceDigestClaim = async (
   token: string,
   previous: string | null,
   claimedAt: string,
-): Promise<void> => {
+): Promise<boolean> => {
   try {
     const { db } = await import("@workspace/db/server");
     const { pushDevice } = await import("@workspace/db/schema");
@@ -1045,11 +1085,13 @@ export const releaseDeviceDigestClaim = async (
           sql`date_trunc('milliseconds', ${pushDevice.lastDigestSentAt}) = ${claimedAt}::timestamp`,
         ),
       );
+    return true;
   } catch (error) {
     logger.error("Failed to release an unsent device digest claim", {
       userId,
       error,
     });
+    return false;
   }
 };
 
@@ -1085,7 +1127,9 @@ const sendDurableDeviceDigest = async (
     return "skipped";
   }
   const release = () =>
-    releaseDeviceDigestClaim(userId, device.token, previous, claimedAt);
+    giveBackUnsentClaim(userId, () =>
+      releaseDeviceDigestClaim(userId, device.token, previous, claimedAt),
+    );
 
   // Last check before an irreversible send. A change after this point
   // races the push provider itself and cannot be recalled.
@@ -1098,11 +1142,9 @@ const sendDurableDeviceDigest = async (
   }
   if (
     !current?.pushEnabled ||
-    !current ||
     devicesOutsideQuietHours([claimed], current, now).length === 0
   ) {
-    await release();
-    return "skipped";
+    return (await release()) ? "skipped" : "failed";
   }
 
   const push = await sendDevicePush(claimed, current.locale, digest);
@@ -1126,9 +1168,9 @@ export const releaseDigestClaim = async (
   userId: string,
   previous: string | null,
   claimedAt: string,
-): Promise<void> => {
+): Promise<boolean> => {
   if (!process.env.DATABASE_URL) {
-    return;
+    return true;
   }
   try {
     const { db } = await import("@workspace/db/server");
@@ -1146,11 +1188,13 @@ export const releaseDigestClaim = async (
           sql`date_trunc('milliseconds', ${notificationState.lastDigestSentAt}) = ${claimedAt}::timestamp`,
         ),
       );
+    return true;
   } catch (error) {
     logger.error("Failed to release an undelivered digest claim", {
       userId,
       error,
     });
+    return false;
   }
 };
 

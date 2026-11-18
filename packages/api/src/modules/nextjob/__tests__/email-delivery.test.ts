@@ -6,6 +6,8 @@ import {
   toSafeEmailError,
 } from "@workspace/email/deliver";
 
+import { giveBackUnsentClaim } from "../digest-service";
+
 const ADDRESS = "candidate@example.test";
 
 /** A provider error the way SMTP clients report a refused recipient. */
@@ -110,4 +112,28 @@ describe("delivering an email", () => {
       expect(String(error)).not.toContain(ADDRESS);
     },
   );
+});
+
+describe("giving back the claim of an unsent digest", () => {
+  it("gives it back on the first try when the database answers", async () => {
+    const release = vi.fn<() => Promise<boolean>>(async () => true);
+    expect(await giveBackUnsentClaim("user", release, 0)).toBe(true);
+    expect(release).toHaveBeenCalledOnce();
+  });
+
+  it("retries a failed release", async () => {
+    const release = vi
+      .fn<() => Promise<boolean>>()
+      .mockResolvedValueOnce(false)
+      .mockResolvedValueOnce(false)
+      .mockResolvedValueOnce(true);
+    expect(await giveBackUnsentClaim("user", release, 0)).toBe(true);
+    expect(release).toHaveBeenCalledTimes(3);
+  });
+
+  it("reports a release that keeps failing instead of treating it as done", async () => {
+    const release = vi.fn<() => Promise<boolean>>(async () => false);
+    expect(await giveBackUnsentClaim("user", release, 0)).toBe(false);
+    expect(release).toHaveBeenCalledTimes(3);
+  });
 });

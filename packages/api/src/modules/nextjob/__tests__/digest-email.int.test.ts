@@ -17,7 +17,13 @@ import {
   createOrPrepareApplication,
   recordApplicationSubmission,
 } from "../applications-service";
-import { loadDigestEmailAddress, runDailyDigest } from "../digest-service";
+import {
+  claimDigestSend,
+  giveBackUnsentClaim,
+  loadDigestEmailAddress,
+  releaseDigestClaim,
+  runDailyDigest,
+} from "../digest-service";
 import { getUserStore, resetStoreForTesting } from "../store";
 import { commitWorkspaceChange, runWithWorkspace } from "../workspace-context";
 
@@ -301,6 +307,25 @@ describe.skipIf(!TEST_DATABASE_URL)("digest by email (M3f)", () => {
       toSafeEmailError("daily-digest", "render", new Error("template bug")),
     );
     await runDailyDigest();
+    expect(await lastDigestSentAt(userId)).toBeNull();
+  });
+
+  it("gives an unsent email's claim back even when the first release fails", async () => {
+    const { userId } = await createCandidate();
+    const claimedAt = new Date().toISOString();
+    expect(await claimDigestSend(userId, null, claimedAt)).toBe(true);
+    expect(await lastDigestSentAt(userId)).not.toBeNull();
+
+    let attempts = 0;
+    const flakyRelease = async () => {
+      attempts += 1;
+      // The database is briefly unreachable on the first attempt.
+      return attempts === 1
+        ? false
+        : releaseDigestClaim(userId, null, claimedAt);
+    };
+    expect(await giveBackUnsentClaim(userId, flakyRelease, 0)).toBe(true);
+    expect(attempts).toBe(2);
     expect(await lastDigestSentAt(userId)).toBeNull();
   });
 
