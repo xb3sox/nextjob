@@ -103,9 +103,8 @@ export default async function Image({
             lineHeight: 1.15,
             margin: 0,
             letterSpacing: -1,
-            background: "linear-gradient(to right, #e9e8e4, #9a9fa6)",
-            backgroundClip: "text",
-            color: "transparent",
+            // Solid ink-on-night text: gradient text is banned (DESIGN.md).
+            color: "#e9e8e4",
           }}
         >
           {title}

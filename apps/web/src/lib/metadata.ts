@@ -54,7 +54,9 @@ export const resolveMetadataBase = (rawUrl?: string): URL => {
 };
 
 const DEFAULT_IMAGE = {
-  url: `${resolveMetadataBase(appConfig.url).origin}/opengraph-image.png`,
+  // The NextJob card drawn by app/[locale]/opengraph-image.tsx; the static
+  // /opengraph-image.png was TurboStarter's.
+  url: `${resolveMetadataBase(appConfig.url).origin}/${appConfig.locale}/opengraph-image`,
   width: 1200,
   height: 630,
   alt: appConfig.name,
@@ -144,7 +146,8 @@ export const DEFAULT_METADATA: Metadata = {
 
 export const DEFAULT_VIEWPORT: Viewport = {
   themeColor: [
-    { media: "(prefers-color-scheme: light)", color: "#ffffff" },
-    { media: "(prefers-color-scheme: dark)", color: "#030712" },
+    // The ink theme's paper (light) and night (dark) backgrounds.
+    { media: "(prefers-color-scheme: light)", color: "#f7f6f1" },
+    { media: "(prefers-color-scheme: dark)", color: "#0a1018" },
   ],
 };

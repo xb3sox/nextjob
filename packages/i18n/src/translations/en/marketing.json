@@ -67,12 +67,7 @@
   },
   "cta": {
     "button": "Start free",
-    "pricing": "See pricing",
-    "buy": {
-      "question": "Ready to let AI handle your job applications?",
-      "description": "Import your resume once. NextJob tailors it from your verified claims and only submits what you approve.",
-      "button": "Start free"
-    }
+    "pricing": "See pricing"
   },
   "editToReload": "Edit <code>{{file}}</code> and save to reload.",
   "workInProgress": {
