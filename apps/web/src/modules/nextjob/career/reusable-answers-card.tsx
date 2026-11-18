@@ -89,9 +89,10 @@ const EMPTY_DRAFT: AnswerDraft = {
 
 /**
  * Answers the candidate has written once for recurring application
- * questions. The extension fills an answer automatically only when it is
- * approved for reuse and its category is not sensitive; the badge on each
- * answer says which, using the same server-side policy.
+ * questions. The badge on each answer says how the extension may use it,
+ * from the server-side autofill policy: fill it, suggest it for the
+ * candidate to confirm (high-impact questions), or never (protected status,
+ * or not approved for reuse).
  */
 export function ReusableAnswersCard({
   answers,
@@ -443,11 +444,19 @@ function AnswerReuseBadge({ answer }: { readonly answer: ReusableAnswer }) {
       </Badge>
     );
   }
-  if (answer.autoFillEligible) {
+  if (answer.autoFillMode === "automatic") {
     return (
       <Badge variant="success" className="w-fit">
         <Icons.CheckCircle2 data-icon="inline-start" />
         {t(`${PREFIX}.badgeAutoFill`)}
+      </Badge>
+    );
+  }
+  if (answer.autoFillMode === "confirm") {
+    return (
+      <Badge variant="outline" className="w-fit">
+        <Icons.Eye data-icon="inline-start" />
+        {t(`${PREFIX}.badgeConfirm`)}
       </Badge>
     );
   }

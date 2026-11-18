@@ -166,12 +166,14 @@ export const reusableAnswerItemSchema = z.object({
   isApprovedForReuse: z.boolean(),
   updatedAt: z.string(),
   /**
-   * Whether the extension may fill this answer automatically: approved for
-   * reuse and in a category the autofill policy allows. Sensitive
-   * categories (disability, gender, demographics) are never auto-filled.
-   * Present on workspace responses only; not stored.
+   * How the extension may use this answer, from the autofill policy:
+   * `automatic` fills it; `confirm` suggests it for the candidate to
+   * confirm (high-impact questions such as salary or notice period);
+   * `never` leaves the question to the candidate (protected status:
+   * disability, gender, demographics) or the answer is not approved for
+   * reuse. Present on workspace responses only; not stored.
    */
-  autoFillEligible: z.boolean().optional(),
+  autoFillMode: z.enum(["automatic", "confirm", "never"]).optional(),
 });
 
 /**

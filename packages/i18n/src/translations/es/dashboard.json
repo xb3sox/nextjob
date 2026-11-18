@@ -411,7 +411,8 @@
         "useAiHint": "Funciona mejor con formatos poco habituales. Solo usa IA si permitiste el análisis con IA; cada dato sigue esperando tu revisión.",
         "aiUsedNotice": "La IA extrajo los datos; revisa cada uno antes de usarlo.",
         "aiNotUsedNotice": "No se usó IA (el análisis con IA está desactivado o no disponible), así que lo importó el analizador estándar.",
-        "rateLimitedError": "Demasiadas importaciones en poco tiempo. Espera un minuto e inténtalo de nuevo."
+        "rateLimitedError": "Demasiadas importaciones en poco tiempo. Espera un minuto e inténtalo de nuevo.",
+        "aiTooLongNotice": "El CV es demasiado largo para la extracción con IA, así que el analizador estándar lo importó completo."
       },
       "claims": {
         "categories": {
@@ -597,7 +598,8 @@
           "relocation": "Reubicación",
           "remotePreference": "Trabajo en remoto",
           "whyThisCompany": "Por qué esta empresa"
-        }
+        },
+        "badgeConfirm": "La confirmas cada vez"
       }
     },
     "onboarding": {

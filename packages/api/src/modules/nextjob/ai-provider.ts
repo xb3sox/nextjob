@@ -56,11 +56,20 @@ const aiTailoredRefinementSchema = z.object({
  * to extract structured career claims, and routes every extracted item through `importCareerDocument`
  * so all claims remain `pending_review` or `disputed` (never silently overwriting verified claims).
  */
+/**
+ * Longest CV text sent for AI extraction in one call. Longer documents use
+ * the deterministic parser on the whole text instead of losing their tail.
+ */
+export const MAX_AI_IMPORT_CHARS = 6000;
+
 export const importCareerDocumentWithAi = async (
   userId: string,
   input: ImportCareerDocumentInput,
 ): Promise<
-  ReturnType<typeof importCareerDocument> & { aiAssisted: boolean }
+  ReturnType<typeof importCareerDocument> & {
+    aiAssisted: boolean;
+    aiSkippedReason?: "too_long";
+  }
 > => {
   // Consent gate: without explicit AI analysis consent the CV is never sent
   // to an LLM; the deterministic parser handles the import instead.
@@ -78,12 +87,23 @@ export const importCareerDocumentWithAi = async (
     };
   }
 
+  // Extraction reads one bounded window; a longer CV would lose everything
+  // after it. Parse the whole document deterministically and say why.
+  if (input.content.length > MAX_AI_IMPORT_CHARS) {
+    return {
+      ...importCareerDocument(userId, input),
+      aiAssisted: false,
+      aiSkippedReason: "too_long",
+    };
+  }
+
   try {
     // Neutralize closing-tag escapes so CV text cannot break out of the
     // data region and read as top-level prompt instructions.
-    const cvText = input.content
-      .slice(0, 6000)
-      .replaceAll("</candidate_cv>", "<\\/candidate_cv>");
+    const cvText = input.content.replaceAll(
+      "</candidate_cv>",
+      "<\\/candidate_cv>",
+    );
     const { text } = await generateText({
       model: openai("gpt-4.1-mini"),
       ...boundedAiCall(4000, 45_000),
@@ -111,10 +131,11 @@ export const importCareerDocumentWithAi = async (
           .join("\n");
 
         return {
-          ...importCareerDocument(userId, {
-            ...input,
-            content: structuredLines,
-          }),
+          ...importCareerDocument(
+            userId,
+            { ...input, content: structuredLines },
+            { sourceContent: input.content },
+          ),
           aiAssisted: true,
         };
       }

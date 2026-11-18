@@ -152,6 +152,7 @@ export function CareerImportDialog({
         conflictCount?: number;
         importedClaims?: unknown[];
         aiAssisted?: boolean;
+        aiSkippedReason?: "too_long";
       };
       const importedCount = Array.isArray(result.importedClaims)
         ? result.importedClaims.length
@@ -174,7 +175,9 @@ export function CareerImportDialog({
           ? `${summary} ${
               result.aiAssisted
                 ? t(`${IMPORT_PREFIX}.aiUsedNotice`)
-                : t(`${IMPORT_PREFIX}.aiNotUsedNotice`)
+                : result.aiSkippedReason === "too_long"
+                  ? t(`${IMPORT_PREFIX}.aiTooLongNotice`)
+                  : t(`${IMPORT_PREFIX}.aiNotUsedNotice`)
             }`
           : summary,
       );

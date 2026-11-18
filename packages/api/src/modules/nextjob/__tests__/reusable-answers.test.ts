@@ -5,6 +5,7 @@ import {
   upsertReusableAnswerPayloadSchema,
 } from "../../../schema/nextjob";
 import {
+  answerAutoFillMode,
   deleteReusableAnswer,
   getCareerWorkspace,
   isAnswerAutoFillEligible,
@@ -60,11 +61,22 @@ describe("reusable answers", () => {
     );
   });
 
-  it("marks only approved, non-sensitive answers as auto-fill eligible", () => {
+  it("reports how autofill may use each answer", () => {
+    upsertReusableAnswer(
+      OWNER,
+      answer({
+        questionCategory: "Relocation",
+        questionPattern: "Are you open to moving?",
+        verifiedAnswer: "Yes, within the EU.",
+      }),
+    );
     upsertReusableAnswer(OWNER, answer());
     upsertReusableAnswer(
       OWNER,
-      answer({ questionCategory: "Salary Notes", isApprovedForReuse: false }),
+      answer({
+        questionCategory: "Relocation notes",
+        isApprovedForReuse: false,
+      }),
     );
     upsertReusableAnswer(
       OWNER,
@@ -78,30 +90,54 @@ describe("reusable answers", () => {
     const byCategory = Object.fromEntries(
       getCareerWorkspace(OWNER).reusableAnswers.map((item) => [
         item.questionCategory,
-        item.autoFillEligible,
+        item.autoFillMode,
       ]),
     );
     expect(byCategory).toEqual({
-      "Disability Status": false,
-      "Salary Notes": false,
-      "Notice Period": true,
+      Relocation: "automatic",
+      // High-impact: suggested for the candidate to confirm.
+      "Notice Period": "confirm",
+      "Relocation notes": "never",
+      "Disability Status": "never",
     });
-    // The flag is computed for responses and never stored.
+    // The mode is computed for responses and never stored.
     expect(
       getUserStore(OWNER).reusableAnswers.some(
-        (item) => "autoFillEligible" in item,
+        (item) => "autoFillMode" in item,
       ),
     ).toBe(false);
   });
 
+  it.each([
+    ["Optional self-identification", "Please tell us how you identify."],
+    ["EEO survey", "Voluntary information"],
+    ["Pronouns", "What are your pronouns?"],
+    ["Veteran status", "Have you served?"],
+    ["Religious holidays", "Which do you observe?"],
+    ["Date of birth", "When were you born?"],
+    ["Workplace accommodation", "Do you need any?"],
+    ["Background", "Do you have a criminal conviction?"],
+  ])(
+    "never fills %j automatically, however it is worded",
+    (questionCategory, questionPattern) => {
+      expect(
+        answerAutoFillMode({
+          isApprovedForReuse: true,
+          questionCategory,
+          questionPattern,
+        }),
+      ).not.toBe("automatic");
+    },
+  );
+
   it("agrees with the policy used for the extension bundle", () => {
-    expect(
-      isAnswerAutoFillEligible({
-        isApprovedForReuse: true,
-        questionCategory: "Gender",
-        questionPattern: "What is your gender?",
-      }),
-    ).toBe(false);
+    const gender = {
+      isApprovedForReuse: true,
+      questionCategory: "Gender",
+      questionPattern: "What is your gender?",
+    };
+    expect(answerAutoFillMode(gender)).toBe("never");
+    expect(isAnswerAutoFillEligible(gender)).toBe(false);
   });
 
   it("bounds and trims the answer fields", () => {

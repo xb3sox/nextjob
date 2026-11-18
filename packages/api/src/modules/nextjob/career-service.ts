@@ -415,7 +415,7 @@ export const getCareerWorkspace = (userId: string) => {
     preferences: store.preferences,
     reusableAnswers: store.reusableAnswers.map((answer) => ({
       ...answer,
-      autoFillEligible: isAnswerAutoFillEligible(answer),
+      autoFillMode: answerAutoFillMode(answer),
     })),
   };
 };
@@ -427,14 +427,14 @@ export const getCareerWorkspace = (userId: string) => {
  * `user_only_input` and are excluded. The extension autofill bundle and the
  * My Career workspace both use this rule.
  */
-export const isAnswerAutoFillEligible = (
+export const answerAutoFillMode = (
   answer: Pick<
     ReusableAnswerItem,
     "isApprovedForReuse" | "questionCategory" | "questionPattern"
   >,
-): boolean => {
+): "automatic" | "confirm" | "never" => {
   if (!answer.isApprovedForReuse) {
-    return false;
+    return "never";
   }
   const classification = defaultPolicyEvaluator.evaluateField({
     key: answer.questionCategory.toLowerCase(),
@@ -442,8 +442,16 @@ export const isAnswerAutoFillEligible = (
     category: answer.questionCategory.toLowerCase(),
     contextQuestion: answer.questionPattern,
   }).effectiveClassification;
-  return classification.action === "auto_fill" && classification.canAutoFill;
+  if (classification.action === "auto_fill" && classification.canAutoFill) {
+    return "automatic";
+  }
+  return classification.action === "suggest_and_review" ? "confirm" : "never";
 };
+
+/** Whether the extension may fill the answer without asking. */
+export const isAnswerAutoFillEligible = (
+  answer: Parameters<typeof answerAutoFillMode>[0],
+): boolean => answerAutoFillMode(answer) === "automatic";
 
 /**
  * Section 10 Acceptance Scenario #1 & #2:
@@ -453,10 +461,18 @@ export const isAnswerAutoFillEligible = (
 export const importCareerDocument = (
   userId: string,
   payload: z.infer<typeof importCareerPayloadSchema>,
+  options: {
+    /**
+     * The document the candidate supplied, when `payload.content` is
+     * derived from it (AI extraction). The evidence hash identifies the
+     * original, so the record can be traced back to the uploaded CV.
+     */
+    sourceContent?: string;
+  } = {},
 ) => {
   const store = getUserStore(userId);
   const now = new Date().toISOString();
-  const contentHash = computeSha256(payload.content);
+  const contentHash = computeSha256(options.sourceContent ?? payload.content);
 
   let extractedFacts: ExtractedCandidateFact[] = [];
   if (payload.format === "json_resume") {

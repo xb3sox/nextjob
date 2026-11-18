@@ -411,7 +411,8 @@
         "useAiHint": "Better at unusual layouts. Uses AI only if you allowed AI analysis; every fact still waits for your review.",
         "aiUsedNotice": "AI extracted the facts; review each one before using it.",
         "aiNotUsedNotice": "AI was not used (AI analysis is off or unavailable), so the standard parser imported it.",
-        "rateLimitedError": "Too many imports in a short time. Wait a minute and try again."
+        "rateLimitedError": "Too many imports in a short time. Wait a minute and try again.",
+        "aiTooLongNotice": "The CV is too long for AI extraction, so the standard parser imported all of it."
       },
       "claims": {
         "categories": {
@@ -597,7 +598,8 @@
           "relocation": "Relocation",
           "remotePreference": "Remote work",
           "whyThisCompany": "Why this company"
-        }
+        },
+        "badgeConfirm": "You confirm each time"
       }
     },
     "onboarding": {
