@@ -228,6 +228,26 @@ describe("global API body limit (M0.1)", () => {
     expect(((await res.json()) as { size: number }).size).toBe(512);
   });
 
+  it.each(["10", "1junk", " 10", "-1"])(
+    "counts the real bytes when Content-Length says %j",
+    async (declared) => {
+      const init: StreamingRequestInit = {
+        method: "POST",
+        headers: { "Content-Length": declared },
+        body: new ReadableStream({
+          start(controller) {
+            controller.enqueue(new TextEncoder().encode("x".repeat(2048)));
+            controller.close();
+          },
+        }),
+        duplex: "half",
+      };
+      const res = await createLimitedApp(1024).request("/echo", init);
+
+      expect(res.status).toBe(HttpStatusCode.PAYLOAD_TOO_LARGE);
+    },
+  );
+
   it("serves a DELETE with an empty body stream from a foreign Request object", async () => {
     // Next.js hands route handlers its own request object, which the
     // platform Request constructor cannot copy ("Failed to parse URL from
