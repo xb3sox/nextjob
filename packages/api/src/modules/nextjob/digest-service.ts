@@ -31,6 +31,28 @@ const DIGEST_MAX_NEW_MATCHES = 5;
 
 /** Default lookback for first-run digests (no prior `lastDigestSentAt`). */
 const DIGEST_LOOKBACK_MS = 24 * 60 * 60 * 1000;
+/** Matches older than this are stale even when no digest reached the user. */
+const DIGEST_MAX_CATCH_UP_MS = 14 * 24 * 60 * 60 * 1000;
+
+/**
+ * Where a digest's new matches start: the last delivered digest, however
+ * long ago (bounded by DIGEST_MAX_CATCH_UP_MS). A run that delivered
+ * nothing releases its claim and leaves lastDigestSentAt where it was, so
+ * the matches it held are offered again instead of aging out of a fixed
+ * window. The first digest looks back DIGEST_LOOKBACK_MS.
+ */
+export const digestWindowStartMs = (
+  lastDigestSentAt: string | null,
+  nowMs: number,
+): number => {
+  const lastMs = lastDigestSentAt
+    ? new Date(lastDigestSentAt).getTime()
+    : Number.NaN;
+  if (!Number.isFinite(lastMs)) {
+    return nowMs - DIGEST_LOOKBACK_MS;
+  }
+  return Math.max(lastMs, nowMs - DIGEST_MAX_CATCH_UP_MS);
+};
 
 /** Interviews starting within the next 7 days are included in the digest. */
 const DIGEST_INTERVIEW_WINDOW_MS = 7 * 24 * 60 * 60 * 1000;
@@ -184,13 +206,10 @@ export interface SendDigestEmailInput {
 export const buildDigestForUser = (userId: string): UserDigest => {
   const store = getUserStore(userId);
   const nowMs = Date.now();
-  const parsedDigestMs = store.notificationState.lastDigestSentAt
-    ? new Date(store.notificationState.lastDigestSentAt).getTime()
-    : Number.NaN;
-  const lastDigestMs = Number.isFinite(parsedDigestMs)
-    ? parsedDigestMs
-    : Number.NEGATIVE_INFINITY;
-  const windowStartMs = Math.max(lastDigestMs, nowMs - DIGEST_LOOKBACK_MS);
+  const windowStartMs = digestWindowStartMs(
+    store.notificationState.lastDigestSentAt,
+    nowMs,
+  );
 
   const newMatches = listJobsWithFitForUser(userId)
     .filter(
@@ -653,10 +672,19 @@ export const releasingClaimOnFailure = async <T>(
  * and data-processing consent granted, read straight from PostgreSQL
  * (bypassing the request cache).
  */
-/** @internal Exported for the concurrency integration test. */
-export const isDigestStillWanted = async (userId: string): Promise<boolean> => {
+/**
+ * The candidate's digest settings as they are now, or null when the digest
+ * is no longer wanted (opted out, or processing consent withdrawn). Read
+ * after the claim, so quiet hours, zone and language saved while the run
+ * was working are the ones the send uses. Without a database the run's own
+ * settings stand.
+ */
+export const loadCurrentDigestSettings = async (
+  userId: string,
+  fallback: DigestSettings,
+): Promise<DigestSettings | null> => {
   if (!process.env.DATABASE_URL) {
-    return true;
+    return fallback;
   }
   const { db } = await import("@workspace/db/server");
   const { notificationState } = await import("@workspace/db/schema");
@@ -665,15 +693,39 @@ export const isDigestStillWanted = async (userId: string): Promise<boolean> => {
     .select({
       digestEnabled: notificationState.digestEnabled,
       pushEnabled: notificationState.pushEnabled,
+      quietHoursStart: notificationState.quietHoursStart,
+      quietHoursEnd: notificationState.quietHoursEnd,
+      timeZone: notificationState.timeZone,
+      locale: notificationState.locale,
     })
     .from(notificationState)
     .where(eq(notificationState.userId, userId))
     .limit(1);
   if (!state?.digestEnabled || !state.pushEnabled) {
-    return false;
+    return null;
   }
-  return (await readCandidateConsentNow(userId)).dataProcessingConsent;
+  if (!(await readCandidateConsentNow(userId)).dataProcessingConsent) {
+    return null;
+  }
+  return {
+    quietHoursStart: state.quietHoursStart,
+    quietHoursEnd: state.quietHoursEnd,
+    timeZone:
+      state.timeZone && isValidTimeZone(state.timeZone) ? state.timeZone : null,
+    locale:
+      NOTIFICATION_LOCALE_LIST.find((locale) => locale === state.locale) ??
+      null,
+  };
 };
+
+/** @internal Exported for the concurrency integration test. */
+export const isDigestStillWanted = async (userId: string): Promise<boolean> =>
+  (await loadCurrentDigestSettings(userId, {
+    quietHoursStart: "22:00",
+    quietHoursEnd: "07:00",
+    timeZone: null,
+    locale: null,
+  })) !== null;
 
 /**
  * The candidate's devices as they are now, with what each last reported.
@@ -788,22 +840,27 @@ const sendDurableCandidateDigest = async (
     return;
   }
 
-  // Last check before an irreversible send: device tokens, opt-ins and
-  // consent as they are now, not as the run read them. A change after this
-  // point races the push provider itself and cannot be recalled.
-  const devices = await releasingClaimOnFailure(
+  // Last check before an irreversible send: settings, opt-ins, consent and
+  // devices as they are now, not as the run read them. Quiet hours and the
+  // language come from these fresh settings. A change after this point
+  // races the push provider itself and cannot be recalled.
+  const { devices, current } = await releasingClaimOnFailure(
     candidate.userId,
     previous,
     claimedAt,
     async () => {
-      const current = devicesOutsideQuietHours(
-        await loadCurrentDevices(candidate.userId, candidate.devices),
-        settings,
-        now,
-      );
-      return current.length > 0 && (await isDigestStillWanted(candidate.userId))
-        ? current
-        : [];
+      const fresh = await loadCurrentDigestSettings(candidate.userId, settings);
+      if (!fresh) {
+        return { devices: [], current: settings };
+      }
+      return {
+        devices: devicesOutsideQuietHours(
+          await loadCurrentDevices(candidate.userId, candidate.devices),
+          fresh,
+          now,
+        ),
+        current: fresh,
+      };
     },
   );
   if (devices.length === 0) {
@@ -812,7 +869,7 @@ const sendDurableCandidateDigest = async (
     return;
   }
 
-  const delivered = await sendDigestPushes(devices, settings.locale, digest);
+  const delivered = await sendDigestPushes(devices, current.locale, digest);
 
   if (delivered === 0) {
     await releaseDigestClaim(candidate.userId, previous, claimedAt);

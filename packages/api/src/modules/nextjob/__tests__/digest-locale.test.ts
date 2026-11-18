@@ -6,6 +6,7 @@ import {
 } from "../../../schema/nextjob";
 import {
   devicesOutsideQuietHours,
+  digestWindowStartMs,
   digestPushText,
   formatHmInZone,
   isWithinQuietHours,
@@ -71,6 +72,27 @@ describe("quiet hours in the device's time zone", () => {
         WINTER,
       ),
     ).toEqual([]);
+  });
+});
+
+describe("new-match window", () => {
+  const DAY = 24 * 60 * 60 * 1000;
+  const now = WINTER.getTime();
+
+  it("looks back one day for the first digest", () => {
+    expect(digestWindowStartMs(null, now)).toBe(now - DAY);
+  });
+
+  it("starts at the last delivered digest, so undelivered matches come back", () => {
+    // A run three days ago delivered nothing and released its claim: the
+    // last delivery is four days back, and the window still covers it.
+    const lastDelivered = new Date(now - 4 * DAY).toISOString();
+    expect(digestWindowStartMs(lastDelivered, now)).toBe(now - 4 * DAY);
+  });
+
+  it("never reaches back more than two weeks", () => {
+    const longAgo = new Date(now - 60 * DAY).toISOString();
+    expect(digestWindowStartMs(longAgo, now)).toBe(now - 14 * DAY);
   });
 });
 

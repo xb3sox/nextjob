@@ -5,6 +5,7 @@ import { WORKSPACE_CONFLICT_CODE, requireDurableSync } from "../db-persistence";
 import {
   claimDigestSend,
   isDigestStillWanted,
+  loadCurrentDigestSettings,
   releaseDigestClaim,
   releasingClaimOnFailure,
 } from "../digest-service";
@@ -294,6 +295,60 @@ describe.skipIf(!TEST_DATABASE_URL)(
         .set({ dataProcessingConsent: false })
         .where(eq(privacyConsent.userId, userId));
       expect(await isDigestStillWanted(userId)).toBe(false);
+    });
+
+    it("sends with the quiet hours, zone and language saved after the claim", async () => {
+      const userId = await createTestUser();
+      const { db } = await import("@workspace/db/server");
+      const { notificationState, privacyConsent } =
+        await import("@workspace/db/schema");
+      const { eq } = await import("@workspace/db");
+      await db.insert(notificationState).values({
+        userId,
+        digestEnabled: true,
+        pushEnabled: true,
+      });
+      await db.insert(privacyConsent).values({
+        userId,
+        dataProcessingConsent: true,
+        aiAnalysisConsent: false,
+        autoApplyConsent: false,
+      });
+      const runSettings = {
+        quietHoursStart: "22:00",
+        quietHoursEnd: "07:00",
+        timeZone: null,
+        locale: null,
+      };
+      expect(
+        await claimDigestSend(userId, null, new Date().toISOString()),
+      ).toBe(true);
+
+      // Saved in settings while the run was working.
+      await db
+        .update(notificationState)
+        .set({
+          quietHoursStart: "08:00",
+          quietHoursEnd: "18:00",
+          timeZone: "Asia/Dubai",
+          locale: "ar",
+        })
+        .where(eq(notificationState.userId, userId));
+      expect(await loadCurrentDigestSettings(userId, runSettings)).toEqual({
+        quietHoursStart: "08:00",
+        quietHoursEnd: "18:00",
+        timeZone: "Asia/Dubai",
+        locale: "ar",
+      });
+
+      // A stored value this runtime does not know falls back.
+      await db
+        .update(notificationState)
+        .set({ timeZone: "Mars/Olympus_Mons", locale: "fr" })
+        .where(eq(notificationState.userId, userId));
+      expect(
+        await loadCurrentDigestSettings(userId, runSettings),
+      ).toMatchObject({ timeZone: null, locale: null });
     });
 
     it("gives the digest claim back when a pre-send read fails", async () => {
