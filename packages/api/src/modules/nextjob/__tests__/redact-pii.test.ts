@@ -17,6 +17,11 @@ describe("redacting contact details before they are stored", () => {
     ["write to ana.lópez@correo.es", "write to [REDACTED-EMAIL]"],
     ["راسلني على سارة@مثال.السعودية", "راسلني على [REDACTED-EMAIL]"],
     ["dev+jobs@example.co.uk please", "[REDACTED-EMAIL] please"],
+    // A decomposed accent: "a" followed by U+0301.
+    ["mail aná@example.com now", "mail [REDACTED-EMAIL] now"],
+    ["mail jose@café.com now", "mail [REDACTED-EMAIL] now"],
+    // Devanagari vowel signs are combining marks, in every label.
+    ["संपर्क उदाहरण@डाटा.भारत पर", "संपर्क [REDACTED-EMAIL] पर"],
   ])("removes the address in %j", (input, expected) => {
     expect(redactPII(input)).toBe(expected);
   });

@@ -43,7 +43,9 @@ export const redactPII = (input: string): string =>
     .replace(/\b\d{3}-\d{2}-\d{4}\b/g, "[REDACTED-SSN]")
     .replace(/\b(?:\d[ -]*?){13,16}\b/g, "[REDACTED-CARD]")
     .replace(
-      /[\p{L}\p{N}._%+-]+@[\p{L}\p{N}-]+(?:\.[\p{L}\p{N}-]+)*\.\p{L}{2,}/gu,
+      // Letters with combining marks too: decomposed accents (a + U+0301)
+      // and scripts whose vowels are marks (Devanagari, Bengali, …).
+      /[\p{L}\p{M}\p{N}._%+-]+@[\p{L}\p{M}\p{N}-]+(?:\.[\p{L}\p{M}\p{N}-]+)*\.\p{L}[\p{L}\p{M}]+/gu,
       "[REDACTED-EMAIL]",
     )
     // A run of digits with the separators phone numbers use. Nine digits or
