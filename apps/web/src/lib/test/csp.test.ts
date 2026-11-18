@@ -1,0 +1,105 @@
+import { describe, expect, it } from "vitest";
+
+import {
+  buildContentSecurityPolicy,
+  contentSecurityPolicyHeaderName,
+  createNonce,
+  isDynamicRoute,
+} from "../csp";
+
+const LOCALES = ["en", "es", "ar"] as const;
+
+const directive = (policy: string, name: string) =>
+  policy
+    .split("; ")
+    .find((item) => item.startsWith(`${name} `))
+    ?.slice(name.length + 1)
+    .split(" ") ?? [];
+
+describe("content security policy", () => {
+  it("allows only nonce-bearing scripts in the dynamic areas", () => {
+    const policy = buildContentSecurityPolicy({
+      nonce: "abc123",
+      isDevelopment: false,
+    });
+    const scripts = directive(policy, "script-src");
+
+    expect(scripts).toContain("'nonce-abc123'");
+    expect(scripts).toContain("'strict-dynamic'");
+    expect(scripts).not.toContain("'unsafe-inline'");
+    expect(scripts).not.toContain("'unsafe-eval'");
+  });
+
+  it("keeps prerendered pages working without a nonce", () => {
+    const policy = buildContentSecurityPolicy({ isDevelopment: false });
+    const scripts = directive(policy, "script-src");
+
+    expect(scripts).toContain("'unsafe-inline'");
+    expect(scripts).not.toContain("'strict-dynamic'");
+    expect(scripts.some((source) => source.startsWith("'nonce-"))).toBe(false);
+  });
+
+  it("locks down framing, plugins, base URI and form targets", () => {
+    const policy = buildContentSecurityPolicy({ isDevelopment: false });
+
+    expect(directive(policy, "frame-ancestors")).toEqual(["'none'"]);
+    expect(directive(policy, "object-src")).toEqual(["'none'"]);
+    expect(directive(policy, "base-uri")).toEqual(["'self'"]);
+    expect(directive(policy, "form-action")).toEqual(["'self'"]);
+    expect(policy).toContain("upgrade-insecure-requests");
+  });
+
+  it("adds eval and hot-reload sockets in development only", () => {
+    const policy = buildContentSecurityPolicy({
+      nonce: "abc123",
+      isDevelopment: true,
+    });
+
+    expect(directive(policy, "script-src")).toContain("'unsafe-eval'");
+    expect(directive(policy, "connect-src")).toContain("ws://localhost:*");
+    expect(policy).not.toContain("upgrade-insecure-requests");
+  });
+
+  it("tells the dynamic areas apart from prerendered pages, with or without a locale", () => {
+    for (const path of [
+      "/dashboard",
+      "/dashboard/jobs",
+      "/ar/dashboard/applications",
+      "/admin/users",
+      "/es/auth/login",
+      "/auth/register",
+    ]) {
+      expect({ path, dynamic: isDynamicRoute(path, LOCALES) }).toEqual({
+        path,
+        dynamic: true,
+      });
+    }
+    for (const path of [
+      "/",
+      "/ar",
+      "/pricing",
+      "/blog/post",
+      "/en/legal/terms",
+    ]) {
+      expect({ path, dynamic: isDynamicRoute(path, LOCALES) }).toEqual({
+        path,
+        dynamic: false,
+      });
+    }
+  });
+
+  it("creates a different, unguessable-length nonce per call", () => {
+    const first = createNonce();
+    expect(first).not.toBe(createNonce());
+    expect(atob(first)).toHaveLength(16);
+  });
+
+  it("can fall back to report-only", () => {
+    expect(contentSecurityPolicyHeaderName(false)).toBe(
+      "Content-Security-Policy",
+    );
+    expect(contentSecurityPolicyHeaderName(true)).toBe(
+      "Content-Security-Policy-Report-Only",
+    );
+  });
+});
