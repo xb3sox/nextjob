@@ -60,6 +60,7 @@ export const RegisterForm = memo<RegisterFormProps>(
           </motion.div>
         ) : (
           <motion.form
+            method="post"
             id="register-form"
             onSubmit={onPromise(
               form.handleSubmit((data) =>
