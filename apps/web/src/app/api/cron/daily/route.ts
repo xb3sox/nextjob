@@ -11,8 +11,10 @@ import { logger } from "@workspace/shared/logger";
 import envConfig from "../../../../../env.config";
 
 /**
- * Daily digest tick (Vercel cron, see vercel.json). Bearer-guarded by
- * CRON_SECRET; runs the push-channel digest for every materialized user.
+ * Digest tick, run every hour by the `digest` schedule in vercel.json.
+ * Bearer-guarded by CRON_SECRET. Each run sends the digest to the
+ * candidates who are due (at most one a day each) to their phones outside
+ * quiet hours, so every time zone gets it in its own daytime.
  */
 export async function GET(request: Request) {
   const { CRON_SECRET } = envConfig;

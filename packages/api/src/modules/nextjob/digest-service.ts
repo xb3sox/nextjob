@@ -31,6 +31,25 @@ const DIGEST_MAX_NEW_MATCHES = 5;
 
 /** Default lookback for first-run digests (no prior `lastDigestSentAt`). */
 const DIGEST_LOOKBACK_MS = 24 * 60 * 60 * 1000;
+/**
+ * The digest job runs every hour so each phone can get it in its first hour
+ * outside quiet hours; this spacing keeps it to one digest a day per
+ * candidate (shorter than a day so the send time can move with the hourly
+ * run's jitter without skipping a day).
+ */
+const DIGEST_MIN_INTERVAL_MS = 20 * 60 * 60 * 1000;
+
+/** Whether the candidate's next digest may go out at `nowMs`. */
+export const isDigestDue = (
+  lastDigestSentAt: string | null,
+  nowMs: number,
+): boolean => {
+  const lastMs = lastDigestSentAt
+    ? new Date(lastDigestSentAt).getTime()
+    : Number.NaN;
+  return !Number.isFinite(lastMs) || nowMs - lastMs >= DIGEST_MIN_INTERVAL_MS;
+};
+
 /** Matches older than this are stale even when no digest reached the user. */
 const DIGEST_MAX_CATCH_UP_MS = 14 * 24 * 60 * 60 * 1000;
 
@@ -523,7 +542,7 @@ export const sendDigestEmail = async (
 };
 
 // ---------------------------------------------------------------------------
-// Daily cron (push channel)
+// Digest run (push channel, hourly schedule, one digest a day each)
 // ---------------------------------------------------------------------------
 
 /**
@@ -813,6 +832,10 @@ const sendDurableCandidateDigest = async (
 
   const now = new Date();
   const notification = store?.notificationState;
+  if (!isDigestDue(notification?.lastDigestSentAt ?? null, now.getTime())) {
+    result.skipped += 1;
+    return;
+  }
   const settings: DigestSettings = {
     timeZone: notification?.timeZone ?? null,
     locale: notification?.locale ?? null,
@@ -951,6 +974,10 @@ const runDailyDigestInner = async (
     }
 
     const now = new Date();
+    if (!isDigestDue(notificationState.lastDigestSentAt, now.getTime())) {
+      result.skipped += 1;
+      continue;
+    }
     const awake = devicesOutsideQuietHours(
       pushDevices.map((device) => ({
         token: device.expoToken,

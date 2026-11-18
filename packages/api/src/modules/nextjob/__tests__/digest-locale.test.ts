@@ -7,6 +7,7 @@ import {
 import {
   devicesOutsideQuietHours,
   digestWindowStartMs,
+  isDigestDue,
   digestPushText,
   formatHmInZone,
   isWithinQuietHours,
@@ -72,6 +73,54 @@ describe("quiet hours in the device's time zone", () => {
         WINTER,
       ),
     ).toEqual([]);
+  });
+});
+
+describe("one digest a day from an hourly job", () => {
+  const HOUR = 60 * 60 * 1000;
+  const now = WINTER.getTime();
+
+  it("is due when none was ever sent", () => {
+    expect(isDigestDue(null, now)).toBe(true);
+  });
+
+  it("is not due again within the same day", () => {
+    expect(isDigestDue(new Date(now - 1 * HOUR).toISOString(), now)).toBe(
+      false,
+    );
+    expect(isDigestDue(new Date(now - 19 * HOUR).toISOString(), now)).toBe(
+      false,
+    );
+  });
+
+  it("is due the next day, even when the run starts a little earlier", () => {
+    expect(isDigestDue(new Date(now - 23 * HOUR).toISOString(), now)).toBe(
+      true,
+    );
+  });
+
+  it("is due when the stored time is unreadable", () => {
+    expect(isDigestDue("not a date", now)).toBe(true);
+  });
+
+  it("reaches each zone in its daytime at some hour of the day", () => {
+    // Every phone has an hour outside 22:00-07:00, whatever its zone.
+    for (const timeZone of [
+      "America/Los_Angeles",
+      "Asia/Tokyo",
+      "Asia/Dubai",
+      "Pacific/Auckland",
+    ]) {
+      const device = { token: timeZone, timeZone, locale: null };
+      const awakeHours = Array.from({ length: 24 }, (_, hour) =>
+        devicesOutsideQuietHours(
+          [device],
+          { timeZone: null, locale: null, ...QUIET },
+          new Date(now + hour * HOUR),
+        ),
+      ).filter((devices) => devices.length > 0);
+      expect(awakeHours.length).toBeGreaterThan(0);
+    }
   });
 });
 
