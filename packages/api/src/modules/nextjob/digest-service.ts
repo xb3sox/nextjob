@@ -1075,17 +1075,28 @@ export const releaseDeviceDigestClaim = async (
     const { db } = await import("@workspace/db/server");
     const { pushDevice } = await import("@workspace/db/schema");
     const { and, eq, sql } = await import("@workspace/db");
-    await db
+    const ours = and(
+      eq(pushDevice.userId, userId),
+      eq(pushDevice.expoToken, token),
+      sql`date_trunc('milliseconds', ${pushDevice.lastDigestSentAt}) = ${claimedAt}::timestamp`,
+    );
+    const released = await db
       .update(pushDevice)
       .set({ lastDigestSentAt: previous === null ? null : new Date(previous) })
-      .where(
-        and(
-          eq(pushDevice.userId, userId),
-          eq(pushDevice.expoToken, token),
-          sql`date_trunc('milliseconds', ${pushDevice.lastDigestSentAt}) = ${claimedAt}::timestamp`,
-        ),
-      );
-    return true;
+      .where(ours)
+      .returning({ id: pushDevice.id });
+    if (released.length > 0) {
+      return true;
+    }
+    // Nothing matched: done only if no claim of ours is left (the phone
+    // was removed, or a later run holds it). If ours is still there, the
+    // release did not take: report it so it is retried.
+    const [left] = await db
+      .select({ id: pushDevice.id })
+      .from(pushDevice)
+      .where(ours)
+      .limit(1);
+    return left === undefined;
   } catch (error) {
     logger.error("Failed to release an unsent device digest claim", {
       userId,
@@ -1176,19 +1187,30 @@ export const releaseDigestClaim = async (
     const { db } = await import("@workspace/db/server");
     const { notificationState } = await import("@workspace/db/schema");
     const { and, eq, sql } = await import("@workspace/db");
-    await db
+    const ours = and(
+      eq(notificationState.userId, userId),
+      sql`date_trunc('milliseconds', ${notificationState.lastDigestSentAt}) = ${claimedAt}::timestamp`,
+    );
+    const released = await db
       .update(notificationState)
       .set({
         lastDigestSentAt: previous === null ? null : new Date(previous),
         updatedAt: new Date(),
       })
-      .where(
-        and(
-          eq(notificationState.userId, userId),
-          sql`date_trunc('milliseconds', ${notificationState.lastDigestSentAt}) = ${claimedAt}::timestamp`,
-        ),
-      );
-    return true;
+      .where(ours)
+      .returning({ userId: notificationState.userId });
+    if (released.length > 0) {
+      return true;
+    }
+    // Nothing matched: done only if no claim of ours is left (the account
+    // was deleted, or a later run holds it). If ours is still there, the
+    // release did not take: report it so it is retried.
+    const [left] = await db
+      .select({ userId: notificationState.userId })
+      .from(notificationState)
+      .where(ours)
+      .limit(1);
+    return left === undefined;
   } catch (error) {
     logger.error("Failed to release an undelivered digest claim", {
       userId,
