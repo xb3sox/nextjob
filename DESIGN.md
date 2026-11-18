@@ -76,7 +76,7 @@ Each color means one thing:
 - **Destructive (red)**: it failed or blocks: rejected or failed applications, disputed claims, ineligible roles, flagged postings, errors.
 - **Outline (no color)**: in progress or neutral.
 
-Status values in the theme (OKLCH; every palette uses the same warning, the same light success and the same destructive values):
+Status values in the `ink` theme (OKLCH). Every palette shares the warning, light-mode success and destructive values; dark-mode success differs per palette (see its file):
 
 | Token       | Light        | Dark              |
 | ----------- | ------------ | ----------------- |
