@@ -34,12 +34,47 @@ export interface ContentSecurityPolicyOptions {
   /** Present for the dynamic areas; absent for prerendered pages. */
   nonce?: string;
   isDevelopment: boolean;
+  /**
+   * Origins of services this deployment configured (a self-hosted PostHog,
+   * a hosted c15t backend, Sentry). The browser calls them; PostHog also
+   * serves scripts. See `originsFromUrls`.
+   */
+  configuredOrigins?: {
+    connect?: readonly string[];
+    script?: readonly string[];
+  };
 }
+
+/**
+ * The origins of the given URLs: http(s) only, malformed or empty values
+ * dropped, duplicates removed. Sentry DSNs carry credentials before the
+ * host; only the origin is kept.
+ */
+export const originsFromUrls = (
+  values: readonly (string | undefined)[],
+): string[] => {
+  const origins = new Set<string>();
+  for (const value of values) {
+    if (!value) continue;
+    try {
+      const url = new URL(value);
+      if (url.protocol === "https:" || url.protocol === "http:") {
+        origins.add(url.origin);
+      }
+    } catch {
+      // Not a URL: contributes nothing.
+    }
+  }
+  return [...origins];
+};
 
 export const buildContentSecurityPolicy = ({
   nonce,
   isDevelopment,
+  configuredOrigins = {},
 }: ContentSecurityPolicyOptions): string => {
+  const configuredConnect = configuredOrigins.connect ?? [];
+  const configuredScript = configuredOrigins.script ?? [];
   const scriptSources = nonce
     ? // Host sources are ignored where 'strict-dynamic' is understood and
       // only serve as a fallback for older browsers.
@@ -54,6 +89,7 @@ export const buildContentSecurityPolicy = ({
     "'self'",
     ...ANALYTICS_ORIGINS,
     GOOGLE_SIGN_IN_ORIGIN,
+    ...configuredConnect,
   ];
   if (isDevelopment) {
     // Hot reloading.
@@ -62,7 +98,7 @@ export const buildContentSecurityPolicy = ({
 
   const directives = [
     "default-src 'self'",
-    `script-src ${[...scriptSources, ...ANALYTICS_ORIGINS, GOOGLE_SIGN_IN_ORIGIN].join(" ")}`,
+    `script-src ${[...scriptSources, ...ANALYTICS_ORIGINS, GOOGLE_SIGN_IN_ORIGIN, ...configuredScript].join(" ")}`,
     `style-src 'self' 'unsafe-inline' ${GOOGLE_SIGN_IN_ORIGIN}`,
     "img-src 'self' data: blob: https:",
     "font-src 'self' data:",

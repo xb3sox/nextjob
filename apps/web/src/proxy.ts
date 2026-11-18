@@ -10,6 +10,7 @@ import {
   contentSecurityPolicyHeaderName,
   createNonce,
   isDynamicRoute,
+  originsFromUrls,
 } from "~/lib/csp";
 
 import env from "../env.config";
@@ -27,7 +28,24 @@ export const proxy = (request: NextRequest) => {
   const nonce = isDynamicRoute(request.nextUrl.pathname, i18nConfig.locales)
     ? createNonce()
     : undefined;
-  const policy = buildContentSecurityPolicy({ nonce, isDevelopment });
+  // Hosts this deployment configured for browser-side services.
+  const posthogOrigins = originsFromUrls([
+    process.env.NEXT_PUBLIC_POSTHOG_HOST,
+  ]);
+  const policy = buildContentSecurityPolicy({
+    nonce,
+    isDevelopment,
+    configuredOrigins: {
+      connect: [
+        ...posthogOrigins,
+        ...originsFromUrls([
+          process.env.NEXT_PUBLIC_C15T_BACKEND_URL,
+          process.env.NEXT_PUBLIC_SENTRY_DSN,
+        ]),
+      ],
+      script: posthogOrigins,
+    },
+  });
 
   const requestHeaders = new Headers(request.headers);
   if (nonce) {

@@ -5,6 +5,7 @@ import {
   contentSecurityPolicyHeaderName,
   createNonce,
   isDynamicRoute,
+  originsFromUrls,
 } from "../csp";
 
 const LOCALES = ["en", "es", "ar"] as const;
@@ -92,6 +93,40 @@ describe("content security policy", () => {
     const first = createNonce();
     expect(first).not.toBe(createNonce());
     expect(atob(first)).toHaveLength(16);
+  });
+
+  it("allows the services this deployment configured", () => {
+    const origins = originsFromUrls([
+      "https://analytics.example.org/ingest",
+      "https://consent.example.app",
+      "https://key@o123.ingest.sentry.io/456",
+      "javascript:alert(1)",
+      "not a url",
+      undefined,
+      "",
+    ]);
+    expect(origins).toEqual([
+      "https://analytics.example.org",
+      "https://consent.example.app",
+      "https://o123.ingest.sentry.io",
+    ]);
+
+    const policy = buildContentSecurityPolicy({
+      nonce: "abc123",
+      isDevelopment: false,
+      configuredOrigins: {
+        connect: origins,
+        script: ["https://analytics.example.org"],
+      },
+    });
+    expect(directive(policy, "connect-src")).toEqual(
+      expect.arrayContaining(origins),
+    );
+    expect(directive(policy, "script-src")).toContain(
+      "https://analytics.example.org",
+    );
+    // Credentials in a DSN never reach the header.
+    expect(policy).not.toContain("key@");
   });
 
   it("can fall back to report-only", () => {
