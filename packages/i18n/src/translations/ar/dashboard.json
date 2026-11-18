@@ -1128,6 +1128,54 @@
             "blocked": "لا تُؤتمت أبدًا"
           }
         }
+      },
+      "options": {
+        "title": "إعدادات الملء التلقائي في NextJob",
+        "description": "تبقى حالة الاتصال والإيقاف متزامنة مع تطبيق NextJob على الويب.",
+        "connection": "الاتصال",
+        "status": {
+          "connected": "متصل",
+          "signed-out": "لم يتم تسجيل الدخول",
+          "offline": "غير متصل"
+        },
+        "pause": "إيقاف الملء التلقائي",
+        "refresh": "تحديث الحالة",
+        "platforms": "مواقع التقديم المدعومة",
+        "openWebApp": "فتح NextJob",
+        "pauseFailed": "تعذّر إيقاف الملء التلقائي. حاول مرة أخرى.",
+        "resumeFailed": "تعذّر استئناف الملء التلقائي. حاول مرة أخرى.",
+        "networkError": "تعذّر الوصول إلى NextJob. تحقق من اتصالك وحاول مرة أخرى."
+      },
+      "sidepanel": {
+        "title": "NextJob",
+        "subtitle": "مساعد التقديم",
+        "sync": {
+          "live": "محدّث",
+          "loading": "جارٍ المزامنة",
+          "offline": "غير متصل"
+        },
+        "refresh": "تحديث",
+        "pause": "إيقاف الملء التلقائي",
+        "pauseHint": "الإرسال ينتظر نقرتك دائمًا.",
+        "autofillPaused": "الملء التلقائي متوقف",
+        "autofilling": "جارٍ ملء النموذج…",
+        "autofilled": "تم الملء. راجع النموذج قبل الإرسال.",
+        "autofill": "املأ هذا الطلب",
+        "tabs": {
+          "fields": "الحقول",
+          "answers": "الإجابات",
+          "receipts": "الإيصالات"
+        },
+        "signInHint": "سجّل الدخول إلى تطبيق NextJob على الويب لتحميل ملفك وطريقة التعامل مع كل حقل.",
+        "summary": "ملخصك الموثّق",
+        "copy": "نسخ",
+        "copied": "تم النسخ",
+        "queueMode": "الوضع",
+        "queueAssisted": "قائمة مساعدة، تتطلب الموافقة",
+        "queueReviewFirst": "المراجعة أولًا",
+        "finalSubmit": "الإرسال النهائي",
+        "finalSubmitValue": "دائمًا بيدك",
+        "openApplications": "فتح الطلبات والإيصالات"
       }
     }
   }
