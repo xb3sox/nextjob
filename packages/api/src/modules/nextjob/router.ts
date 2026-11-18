@@ -228,8 +228,20 @@ const requireProcessingConsent = createMiddleware<{
   await next();
 });
 
+/**
+ * Routes that never read the workspace: making the consent choice, and
+ * erasure. Loading it would process the data of someone who may just have
+ * said no.
+ */
+const WORKSPACE_FREE_ROUTES = ["/privacy/consent", "/privacy/delete"] as const;
+
 const withWorkspace = createMiddleware<{ Variables: { user: User } }>(
   async (c, next) => {
+    const path = c.req.path;
+    if (WORKSPACE_FREE_ROUTES.some((route) => path.endsWith(route))) {
+      await next();
+      return;
+    }
     await runWithWorkspace(c.var.user.id, () => next(), {
       isAnonymous: c.var.user.isAnonymous === true,
     });

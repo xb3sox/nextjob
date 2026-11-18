@@ -711,6 +711,14 @@ const runDailyDigestInner = async (
     const { runWithWorkspace } = await import("./workspace-context");
     for (const candidate of candidates) {
       try {
+        // Never load the workspace of someone who has not allowed
+        // processing (#326); the digest is built from it.
+        if (
+          !(await getCandidateConsent(candidate.userId)).dataProcessingConsent
+        ) {
+          result.skipped += 1;
+          continue;
+        }
         // Each candidate is evaluated in a workspace hydrated from
         // PostgreSQL for this run, so a cold serverless invocation sees the
         // same jobs and applications as the instance that wrote them.

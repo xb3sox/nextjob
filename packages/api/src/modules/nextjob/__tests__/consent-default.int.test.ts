@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 
+import { runDailyDigest } from "../digest-service";
 import {
   getCandidateConsent,
   updateCandidateConsent,
@@ -88,6 +89,32 @@ describe.skipIf(!TEST_DATABASE_URL)(
         dataProcessingConsent: false,
         hasChosen: true,
       });
+    });
+
+    it("never runs the digest for a user who has not allowed processing", async () => {
+      const userId = await createTestUser();
+      const { db } = await import("@workspace/db/server");
+      const { notificationState, pushDevice } =
+        await import("@workspace/db/schema");
+      const { eq } = await import("@workspace/db");
+      await db.insert(notificationState).values({
+        userId,
+        digestEnabled: true,
+        pushEnabled: true,
+      });
+      await db.insert(pushDevice).values({
+        userId,
+        expoToken: `ExponentPushToken[consent-${randomUUID()}]`,
+      });
+
+      await runDailyDigest();
+
+      // Skipped before its workspace is loaded: no digest claimed.
+      const [state] = await db
+        .select({ sentAt: notificationState.lastDigestSentAt })
+        .from(notificationState)
+        .where(eq(notificationState.userId, userId));
+      expect(state?.sentAt).toBeNull();
     });
   },
 );
