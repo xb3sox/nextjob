@@ -123,6 +123,31 @@ describe("tailored document export size", () => {
     ).rejects.toThrow(/too long to export/i);
   });
 
+  it("counts payloadHash and sourceClaimIds, which the JSON export writes", async () => {
+    const userId = "export-too-large-json";
+    const doc = generateTailoredDocumentForJob(userId, {
+      jobId: "job-remotive-101",
+      language: "en",
+      includeCoverLetter: false,
+    });
+    const stored = getUserStore(userId).tailoredDocuments.find(
+      (d) => d.id === doc.id,
+    );
+    if (!stored) throw new Error("test document missing");
+    stored.payloadHash = "h".repeat(MAX_EXPORT_TEXT_CHARS);
+    stored.sourceClaimIds = ["c".repeat(10)];
+
+    await expect(
+      exportTailoredDocument(userId, doc.id, "json"),
+    ).rejects.toThrow(/too long to export/i);
+
+    stored.payloadHash = "h".repeat(64);
+    stored.sourceClaimIds = Array.from({ length: 2000 }, () => "c".repeat(200));
+    await expect(
+      exportTailoredDocument(userId, doc.id, "json"),
+    ).rejects.toThrow(/too long to export/i);
+  });
+
   it.each(["targetRole", "targetCompany"] as const)(
     "counts %s, which every export writes",
     async (field) => {

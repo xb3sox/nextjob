@@ -599,11 +599,42 @@ export interface TailoredDocumentExport {
   content: string;
 }
 
+/**
+ * Largest export response, measured on the finished content. The text
+ * bound above stops oversized documents before anything is built; this
+ * catches anything a format adds that the text bound does not count.
+ */
+export const MAX_EXPORT_OUTPUT_CHARS = 2_000_000;
+
+const exportTooLarge = () =>
+  new HttpException(HttpStatusCode.PAYLOAD_TOO_LARGE, {
+    code: "error.exportTooLarge",
+    message: "This document is too long to export. Shorten it and try again.",
+  });
+
 export const exportTailoredDocument = async (
   userId: string,
   documentId: string,
   format: "docx" | "pdf_html" | "json",
   includeAiDisclosure = false,
+): Promise<TailoredDocumentExport> => {
+  const exported = await buildTailoredDocumentExport(
+    userId,
+    documentId,
+    format,
+    includeAiDisclosure,
+  );
+  if (exported.content.length > MAX_EXPORT_OUTPUT_CHARS) {
+    throw exportTooLarge();
+  }
+  return exported;
+};
+
+const buildTailoredDocumentExport = async (
+  userId: string,
+  documentId: string,
+  format: "docx" | "pdf_html" | "json",
+  includeAiDisclosure: boolean,
 ): Promise<TailoredDocumentExport> => {
   const store = getUserStore(userId);
   const doc = store.tailoredDocuments.find((d) => d.id === documentId);
@@ -628,14 +659,13 @@ export const exportTailoredDocument = async (
     doc.title.length +
     doc.targetRole.length +
     doc.targetCompany.length +
+    doc.payloadHash.length +
+    doc.sourceClaimIds.reduce((sum, id) => sum + id.length, 0) +
     doc.summary.length +
     (doc.coverLetter?.length ?? 0) +
     activeStatements.reduce((sum, s) => sum + s.proposedText.length, 0);
   if (exportChars > MAX_EXPORT_TEXT_CHARS) {
-    throw new HttpException(HttpStatusCode.PAYLOAD_TOO_LARGE, {
-      code: "error.exportTooLarge",
-      message: "This document is too long to export. Shorten it and try again.",
-    });
+    throw exportTooLarge();
   }
   // §3 P2-10: only claim disclosure when the document actually was
   // AI-refined; the toggle alone never fabricates provenance.
