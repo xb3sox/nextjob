@@ -14,6 +14,7 @@ import {
   AttachmentTitle,
 } from "@workspace/ui-web/attachment";
 import { Button } from "@workspace/ui-web/button";
+import { Checkbox } from "@workspace/ui-web/checkbox";
 import {
   Dialog,
   DialogContent,
@@ -22,7 +23,13 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@workspace/ui-web/dialog";
-import { Field, FieldGroup, FieldLabel } from "@workspace/ui-web/field";
+import {
+  Field,
+  FieldContent,
+  FieldDescription,
+  FieldGroup,
+  FieldLabel,
+} from "@workspace/ui-web/field";
 import { Icons } from "@workspace/ui-web/icons";
 import { Input } from "@workspace/ui-web/input";
 import { Spinner } from "@workspace/ui-web/spinner";
@@ -78,6 +85,9 @@ export function CareerImportDialog({
   );
   const [content, setContent] = useState("");
   const [isImporting, setIsImporting] = useState(false);
+  // AI extraction applies to free text; a JSON Resume is already structured.
+  const [useAi, setUseAi] = useState(false);
+  const isAiImport = useAi && format === "text";
   const [dialogError, setDialogError] = useState<string | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
@@ -117,7 +127,10 @@ export function CareerImportDialog({
 
     setIsImporting(true);
     try {
-      const response = await fetch("/api/nextjob/career/import", {
+      const endpoint = isAiImport
+        ? "/api/nextjob/career/import-ai"
+        : "/api/nextjob/career/import";
+      const response = await fetch(endpoint, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -128,12 +141,17 @@ export function CareerImportDialog({
       });
 
       if (!response.ok) {
-        throw new Error(t(`${IMPORT_PREFIX}.importFailedError`));
+        throw new Error(
+          response.status === 429
+            ? t(`${IMPORT_PREFIX}.rateLimitedError`)
+            : t(`${IMPORT_PREFIX}.importFailedError`),
+        );
       }
 
       const result = (await response.json()) as {
         conflictCount?: number;
         importedClaims?: unknown[];
+        aiAssisted?: boolean;
       };
       const importedCount = Array.isArray(result.importedClaims)
         ? result.importedClaims.length
@@ -148,7 +166,18 @@ export function CareerImportDialog({
       if (fileInputRef.current) {
         fileInputRef.current.value = "";
       }
-      onSuccessMessage(buildImportedSummary(importedCount, conflicts));
+      const summary = buildImportedSummary(importedCount, conflicts);
+      // The server falls back to the standard parser without AI consent,
+      // without a configured model, or when extraction fails; say so.
+      onSuccessMessage(
+        isAiImport
+          ? `${summary} ${
+              result.aiAssisted
+                ? t(`${IMPORT_PREFIX}.aiUsedNotice`)
+                : t(`${IMPORT_PREFIX}.aiNotUsedNotice`)
+            }`
+          : summary,
+      );
     } catch (error) {
       const message =
         error instanceof Error
@@ -308,6 +337,25 @@ export function CareerImportDialog({
                 placeholder={t(`${IMPORT_PREFIX}.contentPlaceholder`)}
               />
             </Field>
+
+            {format === "text" ? (
+              <Field orientation="horizontal">
+                <Checkbox
+                  id="import-use-ai"
+                  checked={useAi}
+                  onCheckedChange={setUseAi}
+                  disabled={isImporting}
+                />
+                <FieldContent>
+                  <FieldLabel htmlFor="import-use-ai">
+                    {t(`${IMPORT_PREFIX}.useAiLabel`)}
+                  </FieldLabel>
+                  <FieldDescription>
+                    {t(`${IMPORT_PREFIX}.useAiHint`)}
+                  </FieldDescription>
+                </FieldContent>
+              </Field>
+            ) : null}
           </FieldGroup>
 
           <DialogFooter className="bg-background sticky bottom-0">

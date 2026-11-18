@@ -165,6 +165,13 @@ export const reusableAnswerItemSchema = z.object({
   verifiedAnswer: z.string(),
   isApprovedForReuse: z.boolean(),
   updatedAt: z.string(),
+  /**
+   * Whether the extension may fill this answer automatically: approved for
+   * reuse and in a category the autofill policy allows. Sensitive
+   * categories (disability, gender, demographics) are never auto-filled.
+   * Present on workspace responses only; not stored.
+   */
+  autoFillEligible: z.boolean().optional(),
 });
 
 /**
@@ -224,11 +231,30 @@ export const conversationalUpdatePayloadSchema = z.object({
   message: z.string().min(3),
 });
 
+/** Bounds for one reusable application answer. */
+export const REUSABLE_ANSWER_LIMITS = {
+  questionCategory: 80,
+  questionPattern: 500,
+  verifiedAnswer: 4000,
+} as const;
+
 export const upsertReusableAnswerPayloadSchema = z.object({
-  id: z.string().optional(),
-  questionCategory: z.string().min(1),
-  questionPattern: z.string().min(1),
-  verifiedAnswer: z.string().min(1),
+  id: z.string().max(120).optional(),
+  questionCategory: z
+    .string()
+    .trim()
+    .min(1)
+    .max(REUSABLE_ANSWER_LIMITS.questionCategory),
+  questionPattern: z
+    .string()
+    .trim()
+    .min(1)
+    .max(REUSABLE_ANSWER_LIMITS.questionPattern),
+  verifiedAnswer: z
+    .string()
+    .trim()
+    .min(1)
+    .max(REUSABLE_ANSWER_LIMITS.verifiedAnswer),
   isApprovedForReuse: z.boolean().default(true),
 });
 

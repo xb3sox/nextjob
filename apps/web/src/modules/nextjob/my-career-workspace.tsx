@@ -20,6 +20,7 @@ import {
 
 import { CareerImportPanel } from "./career/career-import-panel";
 import { ClaimsLedger } from "./career/claims-ledger";
+import { ReusableAnswersCard } from "./career/reusable-answers-card";
 import { WorkPreferencesForm } from "./career/work-preferences-form";
 import { ClaimsChart } from "./charts/claims-chart";
 
@@ -490,6 +491,10 @@ export function MyCareerWorkspace({ initialData }: MyCareerWorkspaceProps) {
             preferences={data.preferences}
             onSavePreferences={handleSavePreferences}
             onResetPreferences={handleResetPreferences}
+          />
+          <ReusableAnswersCard
+            answers={data.reusableAnswers}
+            onChanged={refreshWorkspace}
           />
         </aside>
       </div>

@@ -1,6 +1,7 @@
 import { HttpStatusCode } from "@workspace/shared/constants";
 import { HttpException } from "@workspace/shared/utils";
 
+import { defaultPolicyEvaluator } from "./policy-service";
 import {
   assertResourceOwnership,
   computeSha256,
@@ -412,8 +413,36 @@ export const getCareerWorkspace = (userId: string) => {
     evidence: store.evidence,
     revisions: store.revisions,
     preferences: store.preferences,
-    reusableAnswers: store.reusableAnswers,
+    reusableAnswers: store.reusableAnswers.map((answer) => ({
+      ...answer,
+      autoFillEligible: isAnswerAutoFillEligible(answer),
+    })),
   };
+};
+
+/**
+ * Server-side policy (FR-03): an answer is offered for automatic filling
+ * only when the candidate approved it for reuse and the policy evaluator
+ * classifies its category as `auto_fill`. Sensitive categories classify as
+ * `user_only_input` and are excluded. The extension autofill bundle and the
+ * My Career workspace both use this rule.
+ */
+export const isAnswerAutoFillEligible = (
+  answer: Pick<
+    ReusableAnswerItem,
+    "isApprovedForReuse" | "questionCategory" | "questionPattern"
+  >,
+): boolean => {
+  if (!answer.isApprovedForReuse) {
+    return false;
+  }
+  const classification = defaultPolicyEvaluator.evaluateField({
+    key: answer.questionCategory.toLowerCase(),
+    label: answer.questionCategory,
+    category: answer.questionCategory.toLowerCase(),
+    contextQuestion: answer.questionPattern,
+  }).effectiveClassification;
+  return classification.action === "auto_fill" && classification.canAutoFill;
 };
 
 /**
@@ -928,6 +957,25 @@ export const upsertReusableAnswer = (
   };
   store.reusableAnswers.unshift(created);
   return created;
+};
+
+/** Removes one of the candidate's reusable answers. */
+export const deleteReusableAnswer = (
+  userId: string,
+  answerId: string,
+): { deletedId: string } => {
+  const store = getUserStore(userId);
+  const index = store.reusableAnswers.findIndex((a) => a.id === answerId);
+  const existing = store.reusableAnswers[index];
+  if (!existing) {
+    throw new HttpException(HttpStatusCode.NOT_FOUND, {
+      code: "error.notFound",
+      message: "Reusable answer not found.",
+    });
+  }
+  assertResourceOwnership(userId, existing.userId, "reusable answer");
+  store.reusableAnswers.splice(index, 1);
+  return { deletedId: answerId };
 };
 
 export const exportProfileAsJsonResume = (userId: string) => {

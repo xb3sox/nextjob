@@ -65,6 +65,8 @@ import {
   proposeConversationalCareerUpdate,
   resetCareerPreferences,
   updateCareerPreferences,
+  deleteReusableAnswer,
+  isAnswerAutoFillEligible,
   upsertReusableAnswer,
   verifyOrUpdateCareerClaim,
 } from "./career-service";
@@ -360,6 +362,17 @@ export const nextjobRouter = new Hono()
     async (c) => {
       const result = await commitWorkspaceChange(c.var.user.id, () =>
         upsertReusableAnswer(c.var.user.id, c.req.valid("json")),
+      );
+      return c.json(result);
+    },
+  )
+  .delete(
+    "/career/answers/:id",
+    validate("param", z.object({ id: z.string().min(1).max(120) })),
+    async (c) => {
+      const { id } = c.req.valid("param");
+      const result = await commitWorkspaceChange(c.var.user.id, () =>
+        deleteReusableAnswer(c.var.user.id, id),
       );
       return c.json(result);
     },
@@ -726,18 +739,7 @@ export const nextjobRouter = new Hono()
     // legal_safety authority and are excluded from the bundle.
     const customAnswers = Object.fromEntries(
       store.reusableAnswers
-        .filter((a) => a.isApprovedForReuse)
-        .filter((a) => {
-          const classification = defaultPolicyEvaluator.evaluateField({
-            key: a.questionCategory.toLowerCase(),
-            label: a.questionCategory,
-            category: a.questionCategory.toLowerCase(),
-            contextQuestion: a.questionPattern,
-          }).effectiveClassification;
-          return (
-            classification.action === "auto_fill" && classification.canAutoFill
-          );
-        })
+        .filter((a) => isAnswerAutoFillEligible(a))
         .map((a) => [a.questionCategory.toLowerCase(), a.verifiedAnswer]),
     );
 

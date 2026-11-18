@@ -406,7 +406,12 @@
         "cancel": "Cancel",
         "importing": "Importing...",
         "importSubmit": "Import Resume",
-        "importedHint": "Your imported items are waiting for review in My Career."
+        "importedHint": "Your imported items are waiting for review in My Career.",
+        "useAiLabel": "Extract facts with AI",
+        "useAiHint": "Better at unusual layouts. Uses AI only if you allowed AI analysis; every fact still waits for your review.",
+        "aiUsedNotice": "AI extracted the facts; review each one before using it.",
+        "aiNotUsedNotice": "AI was not used (AI analysis is off or unavailable), so the standard parser imported it.",
+        "rateLimitedError": "Too many imports in a short time. Wait a minute and try again."
       },
       "claims": {
         "categories": {
@@ -551,6 +556,48 @@
         "claimsAria": "Claims by verification status and profile completeness",
         "claimsEmpty": "No claims yet.",
         "completeness": "{{value}}% profile complete"
+      },
+      "answers": {
+        "title": "Reusable answers",
+        "description": "Write an answer once for questions applications keep asking. Approved answers can fill forms for you.",
+        "add": "Add answer",
+        "emptyTitle": "No saved answers yet",
+        "emptyDesc": "Add answers to common questions, such as your notice period or work authorization.",
+        "addTitle": "Add a reusable answer",
+        "editTitle": "Edit reusable answer",
+        "dialogDesc": "Only true statements. You can change or delete this answer at any time.",
+        "categoryLabel": "Category",
+        "categoryHint": "A short label, such as Notice period. Answers in sensitive categories, like disability or gender, are never filled automatically.",
+        "questionLabel": "Question it answers",
+        "questionPlaceholder": "When could you start?",
+        "answerLabel": "Your answer",
+        "answerHint": "Identity numbers are removed before saving.",
+        "approvedLabel": "Approved for reuse",
+        "approvedHint": "When off, the answer is kept for your reference and never filled automatically.",
+        "save": "Save answer",
+        "cancel": "Cancel",
+        "saved": "Answer saved.",
+        "saveFailed": "The answer could not be saved. Try again.",
+        "deleted": "Answer deleted.",
+        "deleteFailed": "The answer could not be deleted. Try again.",
+        "networkError": "Can't reach the server. Check your connection and try again.",
+        "requiredError": "Fill in the category, the question and your answer.",
+        "editAria": "Edit the {{category}} answer",
+        "deleteAria": "Delete the {{category}} answer",
+        "deleteTitle": "Delete this answer?",
+        "deleteDesc": "Your {{category}} answer will no longer be suggested or filled in applications.",
+        "confirmDelete": "Delete answer",
+        "badgeAutoFill": "Fills automatically",
+        "badgeSensitive": "Sensitive: you answer each time",
+        "badgeNotApproved": "Not approved for reuse",
+        "suggestions": {
+          "workAuthorization": "Work authorization",
+          "noticePeriod": "Notice period",
+          "salaryExpectations": "Salary expectations",
+          "relocation": "Relocation",
+          "remotePreference": "Remote work",
+          "whyThisCompany": "Why this company"
+        }
       }
     },
     "onboarding": {
