@@ -3,9 +3,11 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 
 import { WORKSPACE_CONFLICT_CODE, requireDurableSync } from "../db-persistence";
 import {
+  claimDeviceDigest,
   claimDigestSend,
   isDigestStillWanted,
   loadCurrentDigestSettings,
+  releaseDeviceDigestClaim,
   releaseDigestClaim,
   releasingClaimOnFailure,
 } from "../digest-service";
@@ -295,6 +297,71 @@ describe.skipIf(!TEST_DATABASE_URL)(
         .set({ dataProcessingConsent: false })
         .where(eq(privacyConsent.userId, userId));
       expect(await isDigestStillWanted(userId)).toBe(false);
+    });
+
+    it("lets only one instance claim a phone's digest, and reads the phone back", async () => {
+      const userId = await createTestUser();
+      const { db } = await import("@workspace/db/server");
+      const { pushDevice } = await import("@workspace/db/schema");
+      const { eq } = await import("@workspace/db");
+      const token = `ExponentPushToken[claim-${randomUUID()}]`;
+      await db.insert(pushDevice).values({ userId, expoToken: token });
+      // Reported after the run read the device list.
+      await db
+        .update(pushDevice)
+        .set({ timeZone: "Asia/Dubai", locale: "ar" })
+        .where(eq(pushDevice.expoToken, token));
+
+      const claimedAt = new Date().toISOString();
+      const [first, second] = await Promise.all([
+        claimDeviceDigest(userId, token, null, claimedAt),
+        claimDeviceDigest(userId, token, null, claimedAt),
+      ]);
+      const winners = [first, second].filter((device) => device !== null);
+      expect(winners).toHaveLength(1);
+      expect(winners[0]).toMatchObject({
+        timeZone: "Asia/Dubai",
+        locale: "ar",
+        lastDigestSentAt: claimedAt,
+      });
+
+      // Another user cannot claim this phone.
+      const otherUser = await createTestUser();
+      expect(
+        await claimDeviceDigest(otherUser, token, claimedAt, claimedAt),
+      ).toBeNull();
+
+      // Given back after a refused push: due again, and claimable.
+      await releaseDeviceDigestClaim(userId, token, null, claimedAt);
+      const [row] = await db
+        .select({ sentAt: pushDevice.lastDigestSentAt })
+        .from(pushDevice)
+        .where(eq(pushDevice.expoToken, token));
+      expect(row?.sentAt).toBeNull();
+    });
+
+    it("keeps a newer claim when an older run releases", async () => {
+      const userId = await createTestUser();
+      const { db } = await import("@workspace/db/server");
+      const { pushDevice } = await import("@workspace/db/schema");
+      const { eq } = await import("@workspace/db");
+      const token = `ExponentPushToken[release-${randomUUID()}]`;
+      const newer = new Date();
+      await db
+        .insert(pushDevice)
+        .values({ userId, expoToken: token, lastDigestSentAt: newer });
+
+      await releaseDeviceDigestClaim(
+        userId,
+        token,
+        null,
+        new Date(newer.getTime() - 60_000).toISOString(),
+      );
+      const [row] = await db
+        .select({ sentAt: pushDevice.lastDigestSentAt })
+        .from(pushDevice)
+        .where(eq(pushDevice.expoToken, token));
+      expect(row?.sentAt?.toISOString()).toBe(newer.toISOString());
     });
 
     it("sends with the quiet hours, zone and language saved after the claim", async () => {

@@ -1,5 +1,5 @@
 {
-  "id": "0064d845-2e59-443d-9bc9-f8fe2cc16a51",
+  "id": "f3a1e111-669a-4eed-9311-0b14c2184b50",
   "prevId": "1f0c54f6-cd14-4dd8-b008-27cf90f1a08a",
   "version": "7",
   "dialect": "postgresql",
@@ -3551,6 +3551,12 @@
         "locale": {
           "name": "locale",
           "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "last_digest_sent_at": {
+          "name": "last_digest_sent_at",
+          "type": "timestamp",
           "primaryKey": false,
           "notNull": false
         },

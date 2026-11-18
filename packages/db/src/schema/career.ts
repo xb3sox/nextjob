@@ -797,6 +797,12 @@ export const pushDevice = pgTable(
      */
     timeZone: text("time_zone"),
     locale: text(),
+    /**
+     * When this phone last got a digest (or one whose delivery is unknown).
+     * Written only by the digest run, one claim per phone, so phones in
+     * different zones each get theirs outside their own quiet hours.
+     */
+    lastDigestSentAt: timestamp("last_digest_sent_at"),
     lastSeenAt: timestamp("last_seen_at").notNull().defaultNow(),
     createdAt: timestamp("created_at").notNull().defaultNow(),
   },

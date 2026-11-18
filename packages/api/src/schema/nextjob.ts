@@ -831,6 +831,8 @@ export const pushDeviceItemSchema = z.object({
   /** Zone and language this phone last reported; null if never. */
   timeZone: z.string().nullable(),
   locale: z.enum(NOTIFICATION_LOCALES).nullable(),
+  /** When this phone last got a digest; written only by the digest run. */
+  lastDigestSentAt: z.string().nullable(),
   lastSeenAt: z.string(),
 });
 

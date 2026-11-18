@@ -535,6 +535,7 @@ export const registerPushDevice = (
     platform: payload.platform ?? "mobile",
     timeZone: payload.timeZone ?? null,
     locale: payload.locale ?? null,
+    lastDigestSentAt: null,
     lastSeenAt: now,
   };
   store.pushDevices.push(device);

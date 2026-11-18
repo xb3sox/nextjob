@@ -11,13 +11,19 @@ import {
   digestPushText,
   formatHmInZone,
   isWithinQuietHours,
-  sendDigestPushes,
+  runDailyDigest,
+  sendDevicePush,
 } from "../digest-service";
 import {
   registerPushDevice,
   updateNotificationPreferences,
 } from "../network-service";
-import { getUserStore, resetStoreForTesting } from "../store";
+import { updateCandidateConsent } from "../privacy-service";
+import {
+  getGlobalJobCatalog,
+  getUserStore,
+  resetStoreForTesting,
+} from "../store";
 
 import type { DigestDevice } from "../digest-service";
 
@@ -32,11 +38,13 @@ const DUBAI_AR: DigestDevice = {
   token: "ExponentPushToken[dubai]",
   timeZone: "Asia/Dubai",
   locale: "ar",
+  lastDigestSentAt: null,
 };
 const NEW_YORK_EN: DigestDevice = {
   token: "ExponentPushToken[new-york]",
   timeZone: "America/New_York",
   locale: "en",
+  lastDigestSentAt: null,
 };
 
 describe("quiet hours in the device's time zone", () => {
@@ -111,7 +119,12 @@ describe("one digest a day from an hourly job", () => {
       "Asia/Dubai",
       "Pacific/Auckland",
     ]) {
-      const device = { token: timeZone, timeZone, locale: null };
+      const device = {
+        token: timeZone,
+        timeZone,
+        locale: null,
+        lastDigestSentAt: null,
+      };
       const awakeHours = Array.from({ length: 24 }, (_, hour) =>
         devicesOutsideQuietHours(
           [device],
@@ -173,47 +186,193 @@ describe("digest push copy", () => {
   });
 });
 
-describe("sending the digest to several phones", () => {
+type FetchReply = () => Promise<Response>;
+
+/** Replaces fetch; records each push message and answers with `reply`. */
+const stubPushApi = (
+  sent: { to: string; title: string }[],
+  reply?: FetchReply,
+) =>
+  vi.stubGlobal(
+    "fetch",
+    vi.fn<typeof fetch>(async (_url, init) => {
+      const messages = JSON.parse(
+        typeof init?.body === "string" ? init.body : "[]",
+      ) as { to: string; title: string }[];
+      sent.push(...messages.map(({ to, title }) => ({ to, title })));
+      return reply
+        ? reply()
+        : Response.json({ data: messages.map(() => ({ status: "ok" })) });
+    }),
+  );
+
+const digest = { newMatches: [1], followUpsDue: [] };
+
+describe("sending one phone its digest", () => {
   const sent: { to: string; title: string }[] = [];
 
   beforeEach(() => {
     sent.length = 0;
-    vi.stubGlobal(
-      "fetch",
-      vi.fn<typeof fetch>(async (_url, init) => {
-        const messages = JSON.parse(
-          typeof init?.body === "string" ? init.body : "[]",
-        ) as {
-          to: string;
-          title: string;
-        }[];
-        sent.push(...messages.map(({ to, title }) => ({ to, title })));
-        return Response.json({ data: messages.map(() => ({ status: "ok" })) });
-      }),
-    );
   });
 
   afterEach(() => {
     vi.unstubAllGlobals();
   });
 
-  const digest = { newMatches: [1], followUpsDue: [] };
-
-  it("writes each phone's push in that phone's language", async () => {
-    expect(await sendDigestPushes([DUBAI_AR, NEW_YORK_EN], null, digest)).toBe(
-      2,
-    );
+  it("writes it in that phone's language, or the settings language", async () => {
+    stubPushApi(sent);
+    await sendDevicePush(DUBAI_AR, null, digest);
+    await sendDevicePush(NEW_YORK_EN, null, digest);
+    await sendDevicePush(DUBAI_AR, "es", digest);
     expect(sent).toEqual([
       { to: DUBAI_AR.token, title: "مطابقات جديدة على NextJob" },
       { to: NEW_YORK_EN.token, title: "New matches on NextJob" },
+      { to: DUBAI_AR.token, title: "Nuevas coincidencias en NextJob" },
     ]);
   });
 
-  it("uses the language chosen in settings for every phone", async () => {
-    await sendDigestPushes([DUBAI_AR, NEW_YORK_EN], "es", digest);
-    expect(new Set(sent.map((message) => message.title))).toEqual(
-      new Set(["Nuevas coincidencias en NextJob"]),
+  it.each([
+    [
+      "an ok ticket",
+      () => Promise.resolve(Response.json({ data: [{ status: "ok" }] })),
+      { delivered: 1, rejected: 0, unknown: 0 },
+    ],
+    [
+      "an error ticket",
+      () => Promise.resolve(Response.json({ data: [{ status: "error" }] })),
+      { delivered: 0, rejected: 1, unknown: 0 },
+    ],
+    [
+      "a refused request",
+      () => Promise.resolve(new Response("bad", { status: 400 })),
+      { delivered: 0, rejected: 1, unknown: 0 },
+    ],
+    [
+      "a gateway timeout",
+      () => Promise.resolve(new Response("timeout", { status: 504 })),
+      { delivered: 0, rejected: 0, unknown: 1 },
+    ],
+    [
+      "an accepted request with an unreadable reply",
+      () => Promise.resolve(new Response("<html>", { status: 200 })),
+      { delivered: 0, rejected: 0, unknown: 1 },
+    ],
+    [
+      "a connection that never opened",
+      () =>
+        Promise.reject(
+          new TypeError("fetch failed", { cause: { code: "ECONNREFUSED" } }),
+        ),
+      { delivered: 0, rejected: 1, unknown: 0 },
+    ],
+    [
+      "a connection lost mid-request",
+      () =>
+        Promise.reject(
+          new TypeError("fetch failed", { cause: { code: "ECONNRESET" } }),
+        ),
+      { delivered: 0, rejected: 0, unknown: 1 },
+    ],
+  ] as const)("counts %s", async (_case, reply, expected) => {
+    stubPushApi(sent, reply);
+    expect(await sendDevicePush(DUBAI_AR, null, digest)).toEqual({
+      ...expected,
+      total: 1,
+    });
+  });
+});
+
+describe("hourly runs across phones in different zones", () => {
+  const sent: { to: string; title: string }[] = [];
+  const USER = "two-zones";
+  const HOUR = 60 * 60 * 1000;
+  const LOS_ANGELES = "ExponentPushToken[los-angeles]";
+  const DUBAI = "ExponentPushToken[dubai]";
+
+  beforeEach(async () => {
+    resetStoreForTesting();
+    sent.length = 0;
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(WINTER);
+    await updateCandidateConsent(USER, { dataProcessingConsent: true });
+    const store = getUserStore(USER);
+    const job = getGlobalJobCatalog()[0]!;
+    // A follow-up that is due gives the digest content.
+    store.applications.push({
+      id: "app-follow-up",
+      userId: USER,
+      jobId: job.id,
+      tailoredDocumentId: null,
+      company: job.company,
+      roleTitle: job.title,
+      sourceUrl: job.sourceUrl,
+      uiStatus: "Confirmed",
+      internalState: "SUBMITTED_VERIFIED",
+      approvedPayloadHash: null,
+      approvedAt: null,
+      approvedByUserId: null,
+      submittedAt: new Date(WINTER.getTime() - 6 * 24 * HOUR).toISOString(),
+      uncertaintyReason: null,
+      followUpDueAt: new Date(WINTER.getTime() - HOUR).toISOString(),
+      interviewScheduledAt: null,
+      offerDetails: null,
+      notes: null,
+      receipt: null,
+      events: [],
+      updatedAt: WINTER.toISOString(),
+    });
+    for (const [token, timeZone] of [
+      [LOS_ANGELES, "America/Los_Angeles"],
+      [DUBAI, "Asia/Dubai"],
+    ] as const) {
+      registerPushDevice(
+        USER,
+        registerPushDevicePayloadSchema.parse({ expoToken: token, timeZone }),
+      );
+    }
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
+  });
+
+  it("gives each phone its own digest in its own daytime", async () => {
+    stubPushApi(sent);
+    // 20:30 UTC: 12:30 in Los Angeles, 00:30 in Dubai.
+    await runDailyDigest();
+    expect(sent.map(({ to }) => to)).toEqual([LOS_ANGELES]);
+
+    // 10 hours later: 22:30 in Los Angeles (quiet), 10:30 in Dubai. The
+    // phone that already had one does not stop the other.
+    vi.setSystemTime(new Date(WINTER.getTime() + 10 * HOUR));
+    await runDailyDigest();
+    expect(sent.map(({ to }) => to)).toEqual([LOS_ANGELES, DUBAI]);
+
+    // Later the same day: both had theirs.
+    vi.setSystemTime(new Date(WINTER.getTime() + 12 * HOUR));
+    await runDailyDigest();
+    expect(sent).toHaveLength(2);
+  });
+
+  it("does not send again after a push whose outcome is unknown", async () => {
+    stubPushApi(sent, () =>
+      Promise.resolve(new Response("timeout", { status: 504 })),
     );
+    await runDailyDigest();
+    vi.setSystemTime(new Date(WINTER.getTime() + HOUR));
+    await runDailyDigest();
+    expect(sent.map(({ to }) => to)).toEqual([LOS_ANGELES]);
+  });
+
+  it("tries again after a push that was refused", async () => {
+    stubPushApi(sent, () =>
+      Promise.resolve(new Response("bad", { status: 400 })),
+    );
+    await runDailyDigest();
+    vi.setSystemTime(new Date(WINTER.getTime() + HOUR));
+    await runDailyDigest();
+    expect(sent.map(({ to }) => to)).toEqual([LOS_ANGELES, LOS_ANGELES]);
   });
 });
 

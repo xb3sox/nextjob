@@ -780,7 +780,9 @@ export const syncUserWorkspaceWithPostgres = async (
       // 12. Upsert push devices (upsert by unique expoToken keeps one row
       // per physical device even when the local id regenerates).
       // Scope the conflict update to matching userId so a stale or racing
-      // write can never reassign another account's token.
+      // write can never reassign another account's token. last_digest_sent_at
+      // is never written here: only the digest run's per-phone claim moves
+      // it, so a stale workspace cannot undo a claim.
       for (const device of store.pushDevices) {
         await tx
           .insert(pushDevice)
@@ -1604,6 +1606,7 @@ export const hydrateWorkspaceFromPostgres = async (
         platform: row.platform,
         timeZone: readTimeZone(row.timeZone),
         locale: readNotificationLocale(row.locale),
+        lastDigestSentAt: row.lastDigestSentAt?.toISOString() ?? null,
         lastSeenAt: row.lastSeenAt.toISOString(),
       });
     }
