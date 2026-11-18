@@ -1081,6 +1081,42 @@
       "declinedTitle": "El procesamiento de datos está desactivado",
       "declinedDescription": "NextJob no puede guardar ni analizar tus datos profesionales hasta que lo permitas.",
       "declinedAction": "Cambiar en Ajustes"
+    },
+    "extension": {
+      "popup": {
+        "title": "Asistente de NextJob",
+        "subtitle": "Rellena solicitudes de empleo con tu perfil profesional verificado. Tú siempre envías.",
+        "active": "Activo",
+        "paused": "En pausa",
+        "sync": {
+          "syncing": "Cargando tu perfil…",
+          "synced": "Perfil actualizado.",
+          "signed-out": "Inicia sesión en NextJob para usar el autorrelleno.",
+          "offline": "No se puede conectar con NextJob. Comprueba tu conexión e inténtalo de nuevo."
+        },
+        "signIn": "Iniciar sesión en NextJob",
+        "refresh": "Actualizar",
+        "pause": "Pausar autorrelleno",
+        "resume": "Reanudar autorrelleno",
+        "pauseFailed": "No se pudo pausar el autorrelleno. Inténtalo de nuevo.",
+        "resumeFailed": "No se pudo reanudar el autorrelleno. Inténtalo de nuevo.",
+        "networkError": "No se puede conectar con NextJob. Comprueba tu conexión e inténtalo de nuevo.",
+        "policyHeading": "Cómo se tratan los campos",
+        "policy": {
+          "fields": {
+            "contact": "Nombre, correo, teléfono, enlaces",
+            "compensation": "Salario, fecha de inicio",
+            "protected": "Discapacidad, género, datos demográficos",
+            "verification": "CAPTCHA, códigos de verificación"
+          },
+          "actions": {
+            "autoFill": "Se rellena por ti",
+            "approval": "Lo confirmas tú",
+            "userOnly": "Lo respondes tú",
+            "blocked": "Nunca se automatiza"
+          }
+        }
+      }
     }
   }
 }
