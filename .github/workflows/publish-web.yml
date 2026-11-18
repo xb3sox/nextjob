@@ -3,6 +3,9 @@ name: CI / Publish / Web
 on:
   workflow_dispatch:
 
+permissions:
+  contents: read
+
 jobs:
   tests:
     name: 🧪 Tests
