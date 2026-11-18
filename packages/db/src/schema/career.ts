@@ -65,6 +65,12 @@ export const careerProfile = pgTable(
       .default([]),
     needsSponsorship: boolean("needs_sponsorship").notNull().default(false),
     securityClearance: text("security_clearance"),
+    // Contact details the extension fills into application forms. Nullable:
+    // a candidate shares only what they choose.
+    phone: text(),
+    linkedinUrl: text("linkedin_url"),
+    githubUrl: text("github_url"),
+    portfolioUrl: text("portfolio_url"),
     automationMode: text("automation_mode")
       .$type<"assist" | "approve_and_apply" | "bounded_autopilot">()
       .notNull()

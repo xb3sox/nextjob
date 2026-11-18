@@ -37,6 +37,7 @@ import {
   updateTailoredStatementPayloadSchema,
   upsertInterviewStoryPayloadSchema,
   upsertNetworkContactPayloadSchema,
+  candidateContactSchema,
   upsertReusableAnswerPayloadSchema,
   verifyClaimPayloadSchema,
 } from "../../schema/nextjob";
@@ -66,6 +67,7 @@ import {
   resetCareerPreferences,
   updateCareerPreferences,
   deleteReusableAnswer,
+  updateCandidateContact,
   isAnswerAutoFillEligible,
   upsertReusableAnswer,
   verifyOrUpdateCareerClaim,
@@ -362,6 +364,16 @@ export const nextjobRouter = new Hono()
     async (c) => {
       const result = await commitWorkspaceChange(c.var.user.id, () =>
         upsertReusableAnswer(c.var.user.id, c.req.valid("json")),
+      );
+      return c.json(result);
+    },
+  )
+  .put(
+    "/career/contact",
+    validate("json", candidateContactSchema),
+    async (c) => {
+      const result = await commitWorkspaceChange(c.var.user.id, () =>
+        updateCandidateContact(c.var.user.id, c.req.valid("json")),
       );
       return c.json(result);
     },
@@ -749,11 +761,12 @@ export const nextjobRouter = new Hono()
         lastName,
         fullName: userDisplayName,
         email: c.var.user.email || "",
-        phone: "", // No mock phone number
+        // What the candidate entered in My Career; "" fills nothing.
+        phone: store.profile.contact.phone,
         location: store.profile.location,
-        linkedinUrl: "", // No mock linkedin
-        githubUrl: "", // No mock github
-        portfolioUrl: "", // No mock portfolio
+        linkedinUrl: store.profile.contact.linkedinUrl,
+        githubUrl: store.profile.contact.githubUrl,
+        portfolioUrl: store.profile.contact.portfolioUrl,
         currentCompany: latestExp?.organization ?? "",
         currentTitle: latestExp?.title ?? store.profile.headline,
         summary: store.profile.summary,

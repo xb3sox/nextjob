@@ -169,6 +169,13 @@
       "when": 1794959670427,
       "tag": "0023_parallel_roland_deschain",
       "breakpoints": true
+    },
+    {
+      "idx": 24,
+      "version": "7",
+      "when": 1795000698603,
+      "tag": "0024_nice_silver_sable",
+      "breakpoints": true
     }
   ]
 }

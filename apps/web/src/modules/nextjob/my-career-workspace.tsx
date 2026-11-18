@@ -20,6 +20,7 @@ import {
 
 import { CareerImportPanel } from "./career/career-import-panel";
 import { ClaimsLedger } from "./career/claims-ledger";
+import { ContactDetailsCard } from "./career/contact-details-card";
 import { ReusableAnswersCard } from "./career/reusable-answers-card";
 import { WorkPreferencesForm } from "./career/work-preferences-form";
 import { ClaimsChart } from "./charts/claims-chart";
@@ -493,6 +494,10 @@ export function MyCareerWorkspace({ initialData }: MyCareerWorkspaceProps) {
             preferences={data.preferences}
             onSavePreferences={handleSavePreferences}
             onResetPreferences={handleResetPreferences}
+          />
+          <ContactDetailsCard
+            contact={data.profile.contact}
+            onChanged={refreshWorkspace}
           />
           <ReusableAnswersCard
             answers={data.reusableAnswers}
