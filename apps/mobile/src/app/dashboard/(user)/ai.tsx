@@ -1,5 +1,4 @@
-import { useLocalSearchParams } from "expo-router";
-import { useState } from "react";
+import { router, useLocalSearchParams } from "expo-router";
 
 import { useTranslation } from "@workspace/i18n";
 import {
@@ -38,25 +37,20 @@ const TAB_TITLE_KEYS: Record<
 export default function AI() {
   const { t } = useTranslation("dashboard");
   const { tab } = useLocalSearchParams<{ tab?: string }>();
-  const requestedTab = CAREER_TAB_VALUES.find((value) => value === tab);
-  const [activeTab, setActiveTab] = useState<CareerTabValue>(
-    requestedTab ?? "copilot",
-  );
-
-  // The Today queue opens a tab here (?tab=claims). The tab screen stays
-  // mounted, so follow the parameter when it changes (adjusting state
-  // during render, not in an effect).
-  const [seenTab, setSeenTab] = useState(tab);
-  if (tab !== seenTab) {
-    setSeenTab(tab);
-    if (requestedTab) setActiveTab(requestedTab);
-  }
+  // The route parameter is the selected tab, so links (the Today queue
+  // opens ?tab=claims) and taps on the tabs always agree, even when the
+  // same link is followed again after switching tabs.
+  const activeTab: CareerTabValue =
+    CAREER_TAB_VALUES.find((value) => value === tab) ?? "copilot";
 
   return (
     <TabSafeAreaView className="flex-1" edges={{ bottom: true }}>
       <Tabs
         value={activeTab}
-        onValueChange={(v) => setActiveTab(v as CareerTabValue)}
+        onValueChange={(value) => {
+          const next = CAREER_TAB_VALUES.find((item) => item === value);
+          if (next) router.setParams({ tab: next });
+        }}
         className="flex-1 px-4 pt-2 pb-4"
       >
         <TabsList className="w-full flex-row">
