@@ -38,15 +38,15 @@ const sourceFiles = (dir: string): string[] =>
   });
 
 /**
- * Importing or re-exporting a `memo` binding from any module (aliased or
- * not), or reading `.memo` on an object (`React.memo(…)`, `const k =
- * R.memo`). A source scan, not binding analysis: a tripwire with the reason
- * attached.
+ * The word `memo` anywhere in the code, apart from the React Compiler's
+ * "use no memo" directive. Every route to React's memo spells it once:
+ * imports and re-exports (aliased or not, after a default import too),
+ * `React.memo`, `React["memo"]`, `{ memo: keep } = React`. Only deliberate
+ * obfuscation (building the name from parts) gets past a source scan; this
+ * is a tripwire with the reason attached, not binding analysis.
  */
 const usesMemo = (source: string): boolean =>
-  /(?:import|export)\s*(?:type\s+)?\{[^}]*\bmemo\b[^}]*\}\s*from\s*["'][^"']+["']/.test(
-    source,
-  ) || /\.\s*memo\b/.test(source);
+  /\bmemo\b/.test(source.replaceAll(/["']use no memo["']/g, ""));
 
 describe("components", () => {
   const modules = ROOTS.flatMap(sourceFiles).filter((file) => file !== SELF);
@@ -71,8 +71,11 @@ describe("components", () => {
     expect(usesMemo("const C = R.memo<Props>(() => null);")).toBe(true);
     expect(usesMemo('import { memo as keep } from "~/lib/react";')).toBe(true);
     expect(usesMemo("const keep = React.memo;")).toBe(true);
-    // A shim renaming it: caught where it re-exports from React.
+    // A shim renaming it: caught where it takes it from React.
     expect(usesMemo('export { memo as keep } from "react";')).toBe(true);
+    expect(usesMemo('import React, { memo } from "react";')).toBe(true);
+    expect(usesMemo('const keep = React["memo"];')).toBe(true);
+    expect(usesMemo("const { memo: keep } = React;")).toBe(true);
     expect(usesMemo('  "use no memo";')).toBe(false);
     expect(usesMemo('import { useMemo } from "react";')).toBe(false);
   });
