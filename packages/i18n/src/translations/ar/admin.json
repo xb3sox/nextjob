@@ -1,113 +1,113 @@
 {
   "home": {
     "header": {
-      "title": "Super Admin",
-      "description": "See your SaaS at glance and manage all your resources in one place."
+      "title": "المشرف العام",
+      "description": "اطّلع على نظرة عامة على منتجك وأدر جميع مواردك في مكان واحد."
     },
     "summary": {
-      "users": "The number of personal accounts that have been created.",
-      "organizations": "The number of organizations that have been created.",
-      "customers": "The number of customers for your SaaS."
+      "users": "عدد الحسابات الشخصية التي تم إنشاؤها.",
+      "organizations": "عدد المؤسسات التي تم إنشاؤها.",
+      "customers": "عدد العملاء لمنتجك."
     }
   },
   "users": {
     "header": {
-      "title": "Users",
-      "description": "Manage your users and their roles."
+      "title": "المستخدمون",
+      "description": "أدر مستخدميك وأدوارهم."
     },
     "user": {
       "details": {
         "role": {
-          "update": { "success": "User's role updated successfully!" }
+          "update": { "success": "تم تحديث دور المستخدم بنجاح!" }
         },
         "name": {
-          "update": { "success": "User's name updated successfully!" }
+          "update": { "success": "تم تحديث اسم المستخدم بنجاح!" }
         }
       },
       "ban": {
-        "description": "Ban this user from the platform. You can specify a reason and an optional expiration date for the ban.",
-        "success": "User banned successfully!",
+        "description": "احظر هذا المستخدم من المنصة. يمكنك تحديد سبب وتاريخ انتهاء اختياري للحظر.",
+        "success": "تم حظر المستخدم بنجاح!",
         "form": {
-          "reason": { "info": "Enter the reason for banning the user." },
+          "reason": { "info": "أدخل سبب حظر المستخدم." },
           "expiresIn": {
-            "info": "Enter the expiration date for the ban or leave it blank for no expiration."
+            "info": "أدخل تاريخ انتهاء الحظر أو اتركه فارغًا لحظر دائم."
           }
         }
       },
-      "unban": { "success": "User unbanned successfully!" },
+      "unban": { "success": "تم إلغاء حظر المستخدم بنجاح!" },
       "delete": {
-        "title": "Delete {{name}}",
-        "disclaimer": "You are about to delete this user. \n\nAfter deleting it, all user data (including sessions and permissions) will be permanently deleted and cannot be recovered. \n\nDo you want to continue?",
-        "success": "User deleted successfully!"
+        "title": "حذف {{name}}",
+        "disclaimer": "أنت على وشك حذف هذا المستخدم.\n\nبعد حذفه، ستُحذف جميع بيانات المستخدم (بما في ذلك الجلسات والصلاحيات) نهائيًا ولا يمكن استرجاعها.\n\nهل تريد المتابعة؟",
+        "success": "تم حذف المستخدم بنجاح!"
       },
       "accounts": {
-        "delete": { "success": "Account deleted successfully!" },
+        "delete": { "success": "تم حذف الحساب بنجاح!" },
         "password": {
           "update": {
-            "title": "Update {{name}}'s password",
-            "description": "Make sure to choose a strong password that meets the security requirements. This action will immediately update the user's login credentials.",
-            "success": "Account password updated successfully!",
-            "info": "Enter the new password for the account."
+            "title": "تحديث كلمة مرور {{name}}",
+            "description": "احرص على اختيار كلمة مرور قوية تستوفي متطلبات الأمان. سيؤدي هذا الإجراء إلى تحديث بيانات تسجيل دخول المستخدم فورًا.",
+            "success": "تم تحديث كلمة مرور الحساب بنجاح!",
+            "info": "أدخل كلمة المرور الجديدة للحساب."
           }
         }
       },
       "sessions": {
-        "revokeAll": { "success": "All sessions revoked successfully!" }
+        "revokeAll": { "success": "تم إنهاء جميع الجلسات بنجاح!" }
       }
     }
   },
   "organizations": {
     "header": {
-      "title": "Organizations",
-      "description": "Manage your organizations and their members."
+      "title": "المؤسسات",
+      "description": "أدر مؤسساتك وأعضاءها."
     },
     "organization": {
       "delete": {
-        "title": "Delete {{name}}",
-        "disclaimer": "You are about to delete this organization. \n\nAfter deleting it, all organization data (including members and teams) will be permanently deleted and cannot be recovered. \n\nDo you want to continue?",
-        "success": "Organization deleted successfully!"
+        "title": "حذف {{name}}",
+        "disclaimer": "أنت على وشك حذف هذه المؤسسة.\n\nبعد حذفها، ستُحذف جميع بيانات المؤسسة (بما في ذلك الأعضاء والفرق) نهائيًا ولا يمكن استرجاعها.\n\nهل تريد المتابعة؟",
+        "success": "تم حذف المؤسسة بنجاح!"
       },
       "details": {
         "name": {
-          "update": { "success": "Organization name updated successfully!" }
+          "update": { "success": "تم تحديث اسم المؤسسة بنجاح!" }
         },
         "slug": {
-          "update": { "success": "Organization slug updated successfully!" }
+          "update": { "success": "تم تحديث معرّف المؤسسة بنجاح!" }
         }
       }
     }
   },
   "customers": {
     "header": {
-      "title": "Customers",
-      "description": "Manage your customers and their subscriptions."
+      "title": "العملاء",
+      "description": "أدر عملاءك واشتراكاتهم."
     },
     "customer": {
-      "delete": { "success": "Customer deleted successfully!" },
+      "delete": { "success": "تم حذف العميل بنجاح!" },
       "updatePlan": {
-        "title": "Update {{name}}'s plan",
-        "description": "Pick a plan and a status for the customer. This action will immediately update the customer's plan and status.",
+        "title": "تحديث خطة {{name}}",
+        "description": "اختر خطة وحالة للعميل. سيؤدي هذا الإجراء إلى تحديث خطة العميل وحالته فورًا.",
         "plan": {
-          "info": "The plan determines the features and pricing for the customer."
+          "info": "تحدد الخطة الميزات والأسعار للعميل."
         },
         "status": {
-          "info": "The status determines the subscription status for the customer."
+          "info": "تحدد الحالة حالة اشتراك العميل."
         },
-        "success": "Customer plan updated successfully!"
+        "success": "تم تحديث خطة العميل بنجاح!"
       }
     }
   },
   "error": {
-    "cannotCreateUsers": "You cannot create users.",
-    "cannotListUsers": "You cannot list users.",
-    "cannotUpdateUsers": "You cannot update users.",
-    "cannotDeleteUsers": "You cannot delete users.",
-    "cannotListUsersSessions": "You cannot list users sessions.",
-    "cannotBanUsers": "You cannot ban users.",
-    "cannotImpersonateUsers": "You cannot impersonate users.",
-    "cannotRevokeUsersSessions": "You cannot revoke users sessions.",
-    "cannotSetUsersPassword": "You cannot set users password.",
-    "cannotSetUsersEmail": "You cannot set users email.",
-    "cannotUpdateUsersPassword": "You cannot update a user's password via update user."
+    "cannotCreateUsers": "لا يمكنك إنشاء مستخدمين.",
+    "cannotListUsers": "لا يمكنك عرض قائمة المستخدمين.",
+    "cannotUpdateUsers": "لا يمكنك تحديث المستخدمين.",
+    "cannotDeleteUsers": "لا يمكنك حذف المستخدمين.",
+    "cannotListUsersSessions": "لا يمكنك عرض جلسات المستخدمين.",
+    "cannotBanUsers": "لا يمكنك حظر المستخدمين.",
+    "cannotImpersonateUsers": "لا يمكنك انتحال هوية المستخدمين.",
+    "cannotRevokeUsersSessions": "لا يمكنك إنهاء جلسات المستخدمين.",
+    "cannotSetUsersPassword": "لا يمكنك تعيين كلمة مرور المستخدمين.",
+    "cannotSetUsersEmail": "لا يمكنك تعيين البريد الإلكتروني للمستخدمين.",
+    "cannotUpdateUsersPassword": "لا يمكنك تحديث كلمة مرور المستخدم عبر تحديث المستخدم."
   }
 }

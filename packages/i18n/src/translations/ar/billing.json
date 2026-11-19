@@ -7,54 +7,54 @@
   },
   "settings": {
     "subscriptions": {
-      "description": "Your active plans and access."
+      "description": "خططك النشطة وصلاحيات وصولك."
     },
     "orders": {
-      "description": "Your purchases and invoices."
+      "description": "مشترياتك وفواتيرك."
     },
     "yourPlan": {
-      "title": "Your plan",
-      "description": "Below are the details of your current plan."
+      "title": "خطتك",
+      "description": "فيما يلي تفاصيل خطتك الحالية."
     },
     "information": {
-      "title": "Billing information",
-      "description": "Visit the link below to manage your billing details. There, you can update your payment method, cancel your subscription, download invoices, and more.",
-      "visitPortal": "Visit Billing Portal",
-      "reviewInStore": "Review in store"
+      "title": "معلومات الفوترة",
+      "description": "زر الرابط أدناه لإدارة تفاصيل الفوترة. يمكنك من هناك تحديث طريقة الدفع وإلغاء اشتراكك وتنزيل الفواتير وغير ذلك.",
+      "visitPortal": "زيارة بوابة الفوترة",
+      "reviewInStore": "المراجعة في المتجر"
     }
   },
-  "additionalUsage": "Additional {{unit}}",
-  "forFirst": "for the first {{upTo}} {{unit}}",
-  "forNext": "for next {{upTo}} {{unit}}",
-  "upToIncluded": "Up to {{upTo}} {{unit}} included",
+  "additionalUsage": "{{unit}} إضافي",
+  "forFirst": "لأول {{upTo}} {{unit}}",
+  "forNext": "للـ {{upTo}} {{unit}} التالية",
+  "upToIncluded": "حتى {{upTo}} {{unit}} مشمولة",
   "featureIncluded": "مشمولة",
   "featureNotIncluded": "غير مشمولة",
-  "infiniteUsage": "above {{threshold}} {{unit}}",
-  "currentBillingCycle": "Current billing cycle",
-  "subscribe": "Subscribe now",
-  "updatePlan": "Update plan",
-  "getLifetimeAccess": "Get lifetime access",
+  "infiniteUsage": "فوق {{threshold}} {{unit}}",
+  "currentBillingCycle": "دورة الفوترة الحالية",
+  "subscribe": "اشترك الآن",
+  "updatePlan": "تحديث الخطة",
+  "getLifetimeAccess": "احصل على وصول مدى الحياة",
   "trial": {
-    "label": "Free trial",
-    "cta": "Start for free",
-    "period": "Try with {{period}}-days trial"
+    "label": "تجربة مجانية",
+    "cta": "ابدأ مجاناً",
+    "period": "جرّب بفترة تجريبية مدتها {{period}} يومًا"
   },
   "discount": {
-    "specialOffer": "SPECIAL OFFER: <bold>-{{discount}} off</bold>"
+    "specialOffer": "عرض خاص: <bold>خصم {{discount}}</bold>"
   },
   "plan": {
     "free": {
-      "name": "Free",
-      "description": "For small projects just getting started"
+      "name": "المجانية",
+      "description": "للمشاريع الصغيرة في بدايتها"
     },
     "premium": {
-      "name": "Premium",
-      "description": "Unlock advanced features for professional growth",
-      "badge": "Bestseller"
+      "name": "المميزة",
+      "description": "افتح الميزات المتقدمة للنمو المهني",
+      "badge": "الأكثر مبيعًا"
     },
     "enterprise": {
-      "name": "Enterprise",
-      "description": "Designed for organizations and big teams"
+      "name": "المؤسسات",
+      "description": "مصممة للمؤسسات والفرق الكبيرة"
     },
     "starter": {
       "name": "المبتدئة",
@@ -76,90 +76,90 @@
     "priorityTailoring": "أولوية في تخصيص السيرة الذاتية الموثقة بالأدلة",
     "reviewDiff": "فاحص بصري للفروقات سطراً بسطر",
     "autonomousBoundedAutopilot": "قائمة تقديم كبيرة مع بوابات موافقة إلزامية",
-    "sync": "Seamless sync across devices",
-    "basicSupport": "Basic email support",
-    "limitedStorage": "Limited cloud storage",
-    "emailNotifications": "Email alert notifications",
-    "basicReports": "Basic usage reports",
-    "advancedSync": "Advanced real-time sync",
-    "prioritySupport": "Priority customer support",
-    "moreStorage": "More cloud storage space",
-    "teamCollaboration": "Team collaboration tools",
-    "smsNotifications": "SMS alert notifications",
-    "advancedReports": "Advanced analytics reports",
-    "unlimitedStorage": "Unlimited cloud storage",
-    "customBranding": "Custom branding options",
-    "dedicatedSupport": "Dedicated account support",
-    "apiAccess": "Full API access",
-    "userRoles": "Full user roles management",
-    "auditLogs": "Compliance audit logs",
-    "singleSignOn": "Enterprise single sign-on",
-    "advancedAnalytics": "Advanced usage analytics"
+    "sync": "مزامنة سلسة عبر الأجهزة",
+    "basicSupport": "دعم أساسي عبر البريد الإلكتروني",
+    "limitedStorage": "مساحة تخزين سحابي محدودة",
+    "emailNotifications": "تنبيهات عبر البريد الإلكتروني",
+    "basicReports": "تقارير استخدام أساسية",
+    "advancedSync": "مزامنة متقدمة في الوقت الفعلي",
+    "prioritySupport": "دعم عملاء ذو أولوية",
+    "moreStorage": "مساحة تخزين سحابي أكبر",
+    "teamCollaboration": "أدوات التعاون الجماعي",
+    "smsNotifications": "تنبيهات عبر الرسائل النصية",
+    "advancedReports": "تقارير تحليلية متقدمة",
+    "unlimitedStorage": "تخزين سحابي غير محدود",
+    "customBranding": "خيارات علامة تجارية مخصصة",
+    "dedicatedSupport": "دعم مخصص للحساب",
+    "apiAccess": "وصول كامل إلى واجهة البرمجة",
+    "userRoles": "إدارة كاملة لأدوار المستخدمين",
+    "auditLogs": "سجلات تدقيق الامتثال",
+    "singleSignOn": "تسجيل دخول موحد للمؤسسات",
+    "advancedAnalytics": "تحليلات استخدام متقدمة"
   },
   "error": {
-    "checkout": "An error occurred while checking out.",
-    "checkoutRetrieve": "An error occurred while retrieving the checkout session.",
-    "portal": "An error occurred while getting the portal URL.",
-    "invalidProvider": "Invalid billing provider!",
-    "lemonSqueezy": "Lemon Squeezy API internal error!",
-    "variantNotFound": "Variant not found!",
-    "priceNotFound": "Price not found!",
-    "customerNotFound": "Customer not found!",
-    "orderNotFound": "Order not found!",
-    "subscriptionNotFound": "Subscription not found!",
+    "checkout": "حدث خطأ أثناء إتمام الدفع.",
+    "checkoutRetrieve": "حدث خطأ أثناء استرجاع جلسة الدفع.",
+    "portal": "حدث خطأ أثناء الحصول على رابط البوابة.",
+    "invalidProvider": "مزوّد الفوترة غير صالح!",
+    "lemonSqueezy": "خطأ داخلي في واجهة Lemon Squeezy البرمجية!",
+    "variantNotFound": "لم يتم العثور على الخيار!",
+    "priceNotFound": "لم يتم العثور على السعر!",
+    "customerNotFound": "لم يتم العثور على العميل!",
+    "orderNotFound": "لم يتم العثور على الطلب!",
+    "subscriptionNotFound": "لم يتم العثور على الاشتراك!",
     "webhook": {
-      "signatureNotFound": "Webhook signature not found!",
-      "signatureInvalid": "Invalid webhook signature.",
-      "metaInvalid": "Invalid webhook meta.",
-      "dataInvalid": "Invalid webhook data.",
-      "unsupportedEvent": "Unsupported webhook event.",
-      "unhandledEvent": "Unhandled webhook event.",
-      "userIdNotFound": "User ID not found in webhook event.",
-      "productIdNotFound": "Product ID not found in webhook event."
+      "signatureNotFound": "لم يتم العثور على توقيع الويب هوك!",
+      "signatureInvalid": "توقيع الويب هوك غير صالح.",
+      "metaInvalid": "البيانات الوصفية للويب هوك غير صالحة.",
+      "dataInvalid": "بيانات الويب هوك غير صالحة.",
+      "unsupportedEvent": "حدث الويب هوك غير مدعوم.",
+      "unhandledEvent": "حدث الويب هوك غير معالج.",
+      "userIdNotFound": "لم يتم العثور على معرّف المستخدم في حدث الويب هوك.",
+      "productIdNotFound": "لم يتم العثور على معرّف المنتج في حدث الويب هوك."
     },
-    "customerCreation": "Customer creation failed.",
-    "promotionCodeRetrieve": "Could not retrieve promotion code.",
-    "usageRetrieve": "Could not retrieve usage from billing provider.",
-    "subscriptionItemNotFound": "No subscription item was found for this subscription.",
-    "subscriptionUpdate": "Unable to update the subscription in the billing provider."
+    "customerCreation": "فشل إنشاء العميل.",
+    "promotionCodeRetrieve": "تعذّر استرجاع رمز الترويج.",
+    "usageRetrieve": "تعذّر استرجاع الاستخدام من مزوّد الفوترة.",
+    "subscriptionItemNotFound": "لم يتم العثور على أي عنصر اشتراك لهذا الاشتراك.",
+    "subscriptionUpdate": "تعذّر تحديث الاشتراك لدى مزوّد الفوترة."
   },
   "subscription": {
     "status": {
-      "active": "Active",
-      "canceled": "Canceled",
-      "incomplete": "Incomplete",
-      "incompleteExpired": "Incomplete expired",
-      "pastDue": "Past due",
-      "paused": "Paused",
-      "trialing": "Trialing",
-      "unpaid": "Unpaid"
+      "active": "نشط",
+      "canceled": "ملغى",
+      "incomplete": "غير مكتمل",
+      "incompleteExpired": "غير مكتمل ومنتهي",
+      "pastDue": "متأخر السداد",
+      "paused": "متوقف مؤقتًا",
+      "trialing": "في الفترة التجريبية",
+      "unpaid": "غير مدفوع"
     }
   },
   "order": {
-    "cta": "See details",
+    "cta": "عرض التفاصيل",
     "status": {
-      "succeeded": "Succeeded",
-      "failed": "Failed",
-      "pending": "Pending"
+      "succeeded": "ناجح",
+      "failed": "فاشل",
+      "pending": "قيد الانتظار"
     }
   },
   "paywall": {
     "result": {
-      "idle": "Idle",
-      "purchased": "Purchased",
-      "restored": "Restored",
-      "dismissed": "Dismissed",
-      "skipped": "Skipped",
-      "error": "Error"
+      "idle": "في وضع الخمول",
+      "purchased": "تم الشراء",
+      "restored": "تمت الاستعادة",
+      "dismissed": "تم التجاهل",
+      "skipped": "تم التخطي",
+      "error": "خطأ"
     }
   },
   "type": {
-    "flat": "Flat",
-    "per-seat": "Per seat",
-    "metered": "Metered"
+    "flat": "ثابت",
+    "per-seat": "لكل مقعد",
+    "metered": "حسب الاستخدام"
   },
   "model": {
-    "one-time": "One-time",
-    "recurring": "Recurring"
+    "one-time": "دفعة واحدة",
+    "recurring": "متكرر"
   }
 }

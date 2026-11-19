@@ -548,6 +548,7 @@
         "capDecreaseAria": "Reducir el límite diario de solicitudes",
         "capIncreaseAria": "Aumentar el límite diario de solicitudes",
         "dailyCapLabel_one": "Límite diario de solicitudes: {{count}}",
+        "dailyCapLabel_many": "Límite diario de solicitudes: {{count}}",
         "dailyCapLabel_other": "Límite diario de solicitudes: {{count}}"
       },
       "tabs": {
@@ -792,6 +793,7 @@
         "practicedProgress": "{{count}} de {{total}} practicadas",
         "practicedAria": "Progreso de práctica",
         "practicedProgress_one": "{{count}} de {{total}} practicada",
+        "practicedProgress_many": "{{count}} de {{total}} practicadas",
         "practicedProgress_other": "{{count}} de {{total}} practicadas"
       },
       "mock": {
@@ -826,6 +828,7 @@
         "answersRecorded": "{{count}} respuestas registradas",
         "scoreAria": "{{label}}: {{value}} de 100",
         "answersRecorded_one": "{{count}} respuesta registrada",
+        "answersRecorded_many": "{{count}} respuestas registradas",
         "answersRecorded_other": "{{count}} respuestas registradas",
         "micDenied": "Se denegó el acceso al micrófono. Escribe tu respuesta o permite el micrófono e inténtalo de nuevo."
       },
@@ -901,6 +904,7 @@
         "searchAria": "Buscar contactos",
         "searchPlaceholder": "Buscar por nombre, empresa o rol",
         "referralsCount_one": "{{count}} recomendación",
+        "referralsCount_many": "{{count}} recomendaciones",
         "referralsCount_other": "{{count}} recomendaciones"
       },
       "detail": {
@@ -1020,6 +1024,7 @@
         "followUpsHeading": "Seguimientos pendientes ({{count}})",
         "waitingDays": "Esperando {{count}} días desde el envío.",
         "waitingDays_one": "Esperando {{count}} día desde el envío.",
+        "waitingDays_many": "Esperando {{count}} días desde el envío.",
         "waitingDays_other": "Esperando {{count}} días desde el envío.",
         "followUpFallback": "Tienes un seguimiento pendiente en tu postulación.",
         "interviewsHeading": "Próximas entrevistas ({{count}})",
