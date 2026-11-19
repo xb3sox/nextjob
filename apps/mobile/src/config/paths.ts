@@ -32,6 +32,8 @@ const pathsConfig = {
       jobs: `${DASHBOARD_PREFIX}/jobs`,
       applications: `${DASHBOARD_PREFIX}/applications`,
       ai: `${DASHBOARD_PREFIX}/ai`,
+      interview: `${DASHBOARD_PREFIX}/ai/interview`,
+      network: `${DASHBOARD_PREFIX}/ai/network`,
       settings: {
         index: `${DASHBOARD_PREFIX}/settings`,
         general: {
