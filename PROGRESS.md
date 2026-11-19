@@ -258,7 +258,7 @@ Plan: M0–M8 (data integrity, security, product completeness, design system, UX
 
 ### Owner decisions and follow-ups
 
-- Merge the stack bottom-up; run `db:migrate` in production for migrations 0024–0026 (all additive).
+- Merge the stack bottom-up; run `db:migrate` in production for migrations 0019–0026 (added by this stack; additive, each reviewed in its PR).
 - Deploy check: `vercel.json` now uses an hourly Vercel Schedule for the digest (M3e). If the project rejects schedules, restore the `crons` entry.
 - Set `RECEIPT_HMAC_SECRET`, `CRON_SECRET` and, for ATS status webhooks, `GREENHOUSE_WEBHOOK_SECRET` / `LEVER_WEBHOOK_SECRET` (see `apps/web/.env.example`).
 - Open issues: #355 (dashboard remount loses inline status), #361 (extension content-script i18n), #365 (mobile parity), #366 (Workday multi-step and LinkedIn iframe connectors), #351 (Arabic auth pages), #349 (mobile consent step), #341 (stored sample listings), #335 (legal text).
