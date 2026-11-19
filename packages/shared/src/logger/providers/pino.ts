@@ -39,8 +39,10 @@ export const resolveLogLevel = (
   nodeEnv: string | undefined,
 ): string => {
   const fallback = nodeEnv === "production" ? "info" : "debug";
-  const level = configured?.trim().toLowerCase();
-  if (!level) return fallback;
+  // Not set: the default, silently. Set but blank is a configuration
+  // mistake and warns like any other unknown value.
+  if (configured === undefined) return fallback;
+  const level = configured.trim().toLowerCase();
   if (LEVELS.has(level)) return level;
   console.warn(
     `LOG_LEVEL "${configured}" is not a log level (${[...LEVELS].join(", ")}); using "${fallback}".`,
