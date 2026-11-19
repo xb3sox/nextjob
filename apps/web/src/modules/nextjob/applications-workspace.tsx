@@ -314,6 +314,13 @@ export const ApplicationsWorkspace = ({
   // one shown by default, until the candidate closes it.
   const isCompact = useBreakpoint("lg", "max");
   const [dismissedSheetId, setDismissedSheetId] = useState<string | null>(null);
+  // A dismissal lasts while ?id stays the same: any navigation that changes
+  // it (a pick, back/forward, a deep link) shows the sheet again.
+  const [prevSelectedAppId, setPrevSelectedAppId] = useState(selectedAppId);
+  if (selectedAppId !== prevSelectedAppId) {
+    setPrevSelectedAppId(selectedAppId);
+    setDismissedSheetId(null);
+  }
   const [statusBanner, setStatusBanner] = useState<string | null>(null);
   const [errorBanner, setErrorBanner] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(false);
