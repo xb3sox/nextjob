@@ -24,24 +24,49 @@ const quickAdd = (page: Page) => {
 };
 
 /**
- * Resolves once the router.refresh() a save triggers has been applied: its
- * RSC response has arrived and React has had time to commit it.
+ * Claims awaiting review, from the sidebar's My Career badge. The sidebar
+ * is server-rendered, so the count changes only once the router.refresh()
+ * a save triggers has been applied: a deterministic "refresh committed"
+ * signal.
  */
-const afterRefresh = (page: Page) => {
-  const response = page.waitForResponse(
-    (r) => r.request().method() === "GET" && Boolean(r.request().headers().rsc),
-  );
-  return async () => {
-    await response;
-    await page.waitForTimeout(1500);
-  };
-};
+const pendingClaimsBadge = (page: Page) =>
+  page.evaluate(() => {
+    const link = [
+      ...document.querySelectorAll<HTMLAnchorElement>(
+        'a[data-sidebar="menu-button"][href$="/dashboard/career"]',
+      ),
+    ].find((a) => !a.closest("[inert]"));
+    const badge = link
+      ?.closest('[data-sidebar="menu-item"]')
+      ?.querySelector('[data-sidebar="menu-badge"]');
+    return Number(badge?.textContent ?? 0);
+  });
 
-const isShellKept = (page: Page) =>
-  page.evaluate(
-    () =>
-      (window as unknown as { __shell?: Element | null }).__shell?.isConnected,
+type Probe = Window & { __kept?: Record<string, Element | null> };
+
+/** Remembers elements so a later check can tell updated from remounted. */
+const remember = (page: Page, selectors: Record<string, string>) =>
+  page.evaluate((entries) => {
+    (window as Probe).__kept = Object.fromEntries(
+      Object.entries(entries).map(([name, selector]) => [
+        name,
+        document.querySelector(selector),
+      ]),
+    );
+  }, selectors);
+
+/** Names of remembered elements that are no longer in the page. */
+const replaced = (page: Page) =>
+  page.evaluate(() =>
+    Object.entries((window as Probe).__kept ?? {})
+      .filter(([, element]) => !element?.isConnected)
+      .map(([name]) => name),
   );
+
+const SHELL = {
+  shell: '[data-slot="sidebar-wrapper"]',
+  main: "main",
+};
 
 test("a career detail added in My Career survives a reload, and dismissing it does too", async ({
   page,
@@ -49,19 +74,16 @@ test("a career detail added in My Career survives a reload, and dismissing it do
   const detail = `Led the accessibility audit of the checkout flow ${runId}`;
 
   await page.goto(pathsConfig.dashboard.user.career);
-  await page.evaluate(() => {
-    (window as unknown as { __shell?: Element | null }).__shell =
-      document.querySelector('[data-slot="sidebar-wrapper"]');
-  });
+  const before = await pendingClaimsBadge(page);
+  await remember(page, SHELL);
   const { input, submit } = quickAdd(page);
   await input.fill(detail);
-  const added = afterRefresh(page);
   await submit.click();
   await expect(page.getByText(detail).first()).toBeVisible();
-  // After the refresh that follows the save, the dashboard shell must still
-  // be the same element: updated, not remounted (#355).
-  await added();
-  expect(await isShellKept(page)).toBe(true);
+  // Once the refresh after the save is applied (the badge counts the new
+  // claim), the page around it was updated, not remounted (#355).
+  await expect.poll(() => pendingClaimsBadge(page)).toBe(before + 1);
+  expect(await replaced(page)).toEqual([]);
 
   await page.reload();
   const pending = page.getByText(detail).first();
@@ -74,14 +96,26 @@ test("a career detail added in My Career survives a reload, and dismissing it do
     .last();
   await review.getByRole("button", { name: "Dismiss" }).click();
   const confirm = page.getByRole("dialog", { name: "Dismiss this item?" });
-  const dismissed = afterRefresh(page);
+  await remember(page, SHELL);
   await confirm.getByRole("button", { name: "Dismiss" }).click();
   await expect(confirm).toBeHidden();
-  // Its confirmation survives the refresh that follows the save (#355).
-  await dismissed();
-  await expect(
-    page.getByRole("status").filter({ hasText: "Profile updated." }),
-  ).toBeVisible();
+
+  // The confirmation shown before the refresh is the same element after it.
+  const status = page
+    .getByRole("status")
+    .filter({ hasText: "Profile updated." });
+  await expect(status).toBeVisible();
+  await page.evaluate(() => {
+    const kept = (window as Probe).__kept ?? {};
+    kept.status =
+      [...document.querySelectorAll('[role="status"]')].find((el) =>
+        el.textContent?.includes("Profile updated."),
+      ) ?? null;
+    (window as Probe).__kept = kept;
+  });
+  await expect.poll(() => pendingClaimsBadge(page)).toBe(before);
+  expect(await replaced(page)).toEqual([]);
+  await expect(status).toBeVisible();
   await expect(page.getByText(detail)).toHaveCount(0);
 
   await page.reload();

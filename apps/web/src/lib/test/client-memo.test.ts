@@ -33,8 +33,15 @@ const sourceFiles = (dir: string): string[] =>
 const isClientModule = (source: string): boolean =>
   /^\s*["']use client["']/.test(source);
 
-/** `memo(…)`, `memo<…>(…)` and `React.memo(…)` calls. */
-const MEMO_CALL = /(?:\bReact\.)?\bmemo\s*(?:<[^>]*>)?\s*\(/;
+/**
+ * Any way of reaching React's memo: importing it from "react" (aliased or
+ * not), or calling it as a member (`React.memo`, `R.memo`), with or without
+ * type arguments. A bare `memo(…)` call needs one of those first.
+ */
+const usesMemo = (source: string): boolean =>
+  /import\s*(?:type\s+)?\{[^}]*\bmemo\b[^}]*\}\s*from\s*["']react["']/.test(
+    source,
+  ) || /\.\s*memo\s*(?:<[^>]*>)?\s*\(/.test(source);
 
 describe("client components", () => {
   const clientModules = ROOTS.flatMap(sourceFiles).filter((file) =>
@@ -47,16 +54,19 @@ describe("client components", () => {
 
   it("are not wrapped in memo", () => {
     const offenders = clientModules
-      .filter((file) => MEMO_CALL.test(readFileSync(file, "utf8")))
+      .filter((file) => usesMemo(readFileSync(file, "utf8")))
       .map((file) => relative(REPO, file).replaceAll("\\", "/"));
     expect(offenders).toEqual([]);
   });
 
   it("would catch a memo-wrapped component", () => {
-    expect(
-      MEMO_CALL.test("export const A = memo<Props>(({ children }) => null);"),
-    ).toBe(true);
-    expect(MEMO_CALL.test("const B = React.memo(() => null);")).toBe(true);
-    expect(MEMO_CALL.test('  "use no memo";')).toBe(false);
+    expect(usesMemo('import { memo } from "react";')).toBe(true);
+    expect(usesMemo('import { useState, memo as keep } from "react";')).toBe(
+      true,
+    );
+    expect(usesMemo("const B = React.memo(() => null);")).toBe(true);
+    expect(usesMemo("const C = R.memo<Props>(() => null);")).toBe(true);
+    expect(usesMemo('  "use no memo";')).toBe(false);
+    expect(usesMemo('import { useMemo } from "react";')).toBe(false);
   });
 });
