@@ -10,7 +10,12 @@ import type { MiddlewareHandler } from "hono";
 const { getSession, hasPermission, listMembers } = vi.hoisted(() => ({
   getSession: vi.fn<() => Promise<unknown>>(),
   hasPermission: vi.fn<(input: unknown) => Promise<{ success: boolean }>>(),
-  listMembers: vi.fn<() => Promise<{ members: unknown[] }>>(),
+  listMembers:
+    vi.fn<
+      (input: {
+        query: { organizationId: string; filterValue: string };
+      }) => Promise<{ members: unknown[] }>
+    >(),
 }));
 
 // The guards only call these; the real auth server needs runtime env.
@@ -99,6 +104,23 @@ describe("enforceAdmin", () => {
 });
 
 describe("permission guards", () => {
+  it("allows a user with the permission, asking for exactly that permission", async () => {
+    getSession.mockResolvedValue({ user: userWith("user") });
+    hasPermission.mockResolvedValue({ success: true });
+    const app = guarded(
+      enforceAuth,
+      enforceUserPermission({ permissions: { member: ["create"] } }),
+    );
+    expect((await app.request("/")).status).toBe(200);
+    expect(hasPermission).toHaveBeenCalledOnce();
+    expect(hasPermission).toHaveBeenCalledWith(
+      expect.objectContaining({
+        body: { permissions: { member: ["create"] } },
+        headers: expect.any(Headers),
+      }),
+    );
+  });
+
   it("refuses when the user lacks the permission", async () => {
     getSession.mockResolvedValue({ user: userWith("user") });
     hasPermission.mockResolvedValue({ success: false });
@@ -141,19 +163,58 @@ describe("enforceMembership", () => {
     expect((await membership(undefined).request("/")).status).toBe(403);
   });
 
-  it("refuses a member below the required role", async () => {
-    listMembers.mockResolvedValue({
-      members: [{ userId: "user-1", role: MemberRole.MEMBER }],
-    });
-    expect((await membership(MemberRole.ADMIN).request("/")).status).toBe(403);
+  /** Members of each organization; the lookup answers for the one asked. */
+  const MEMBERS: Record<string, { userId: string; role: MemberRole }[]> = {};
+  const answerFor = () =>
+    listMembers.mockImplementation(async ({ query }) => ({
+      members: (MEMBERS[query.organizationId] ?? []).filter(
+        (member) => member.userId === query.filterValue,
+      ),
+    }));
+
+  it("looks up this user's membership in the organization asked", async () => {
+    MEMBERS["org-1"] = [{ userId: "user-1", role: MemberRole.MEMBER }];
+    answerFor();
+    expect((await membership(undefined).request("/")).status).toBe(200);
+    expect(listMembers).toHaveBeenCalledOnce();
+    expect(listMembers).toHaveBeenCalledWith(
+      expect.objectContaining({
+        query: expect.objectContaining({
+          organizationId: "org-1",
+          filterField: "userId",
+          filterValue: "user-1",
+        }),
+      }),
+    );
   });
 
-  it("lets a member at or above the required role through", async () => {
-    listMembers.mockResolvedValue({
-      members: [{ userId: "user-1", role: MemberRole.OWNER }],
-    });
-    expect((await membership(MemberRole.ADMIN).request("/")).status).toBe(200);
+  it("does not let a membership in another organization through", async () => {
+    MEMBERS["org-1"] = [];
+    MEMBERS["org-2"] = [{ userId: "user-1", role: MemberRole.OWNER }];
+    answerFor();
+    expect((await membership(MemberRole.MEMBER).request("/")).status).toBe(403);
   });
+
+  const RANK = [MemberRole.MEMBER, MemberRole.ADMIN, MemberRole.OWNER];
+  const BOUNDARIES = RANK.flatMap((required) =>
+    RANK.map(
+      (held) =>
+        [
+          held,
+          required,
+          RANK.indexOf(held) >= RANK.indexOf(required) ? 200 : 403,
+        ] as const,
+    ),
+  );
+
+  it.each(BOUNDARIES)(
+    "a %s, where %s is required, gets %i",
+    async (held, required, status) => {
+      MEMBERS["org-1"] = [{ userId: "user-1", role: held }];
+      answerFor();
+      expect((await membership(required).request("/")).status).toBe(status);
+    },
+  );
 
   it("ignores other users' memberships", async () => {
     listMembers.mockResolvedValue({
