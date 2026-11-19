@@ -51,6 +51,9 @@ export function ConsentStep() {
   });
 
   const isOpen = needsConsentChoice(consent) && !save.isSuccess;
+  // While a choice is being saved (and once saved), nothing can change it:
+  // the screen must show exactly what the server stores.
+  const isLocked = save.isPending || save.isSuccess;
 
   return (
     <Modal
@@ -86,10 +89,14 @@ export function ConsentStep() {
                 aria-label={t(`${PREFIX}.dataProcessingLabel`)}
                 checked={dataProcessing}
                 onCheckedChange={setDataProcessing}
-                disabled={save.isPending}
+                disabled={isLocked}
               />
               <View className="flex-1 gap-1">
-                <FieldLabel onPress={() => setDataProcessing(!dataProcessing)}>
+                <FieldLabel
+                  onPress={() => {
+                    if (!isLocked) setDataProcessing((value) => !value);
+                  }}
+                >
                   {t(`${PREFIX}.dataProcessingLabel`)}
                 </FieldLabel>
                 <Text className="text-muted-foreground text-xs">
@@ -104,12 +111,14 @@ export function ConsentStep() {
                 aria-label={t(`${PREFIX}.aiAnalysisLabel`)}
                 checked={dataProcessing && aiAnalysis}
                 onCheckedChange={setAiAnalysis}
-                disabled={save.isPending || !dataProcessing}
+                disabled={isLocked || !dataProcessing}
               />
               <View className="flex-1 gap-1">
                 <FieldLabel
                   onPress={() => {
-                    if (dataProcessing) setAiAnalysis(!aiAnalysis);
+                    if (!isLocked && dataProcessing) {
+                      setAiAnalysis((value) => !value);
+                    }
                   }}
                 >
                   {t(`${PREFIX}.aiAnalysisLabel`)}
