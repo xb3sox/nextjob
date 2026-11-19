@@ -27,7 +27,7 @@ export class PopupPage {
 
     await expect(main).toBeVisible();
     await expect(main.getByText("NextJob assistant")).toBeVisible();
-    // Settles once the background has asked the server about the session.
+    // Settles once the popup has asked the server about the session.
     await expect(this.status()).not.toHaveText("Loading your profile…", {
       timeout: 15_000,
     });
