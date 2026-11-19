@@ -23,10 +23,10 @@
       "reviewInStore": "المراجعة في المتجر"
     }
   },
-  "additionalUsage": "{{unit}} إضافي",
+  "additionalUsage": "استخدام إضافي ({{unit}})",
   "forFirst": "لأول {{upTo}} {{unit}}",
-  "forNext": "للـ {{upTo}} {{unit}} التالية",
-  "upToIncluded": "حتى {{upTo}} {{unit}} مشمولة",
+  "forNext": "للدفعة التالية حتى {{upTo}} {{unit}}",
+  "upToIncluded": "حتى {{upTo}} {{unit}} ضمن الخطة",
   "featureIncluded": "مشمولة",
   "featureNotIncluded": "غير مشمولة",
   "infiniteUsage": "فوق {{threshold}} {{unit}}",
