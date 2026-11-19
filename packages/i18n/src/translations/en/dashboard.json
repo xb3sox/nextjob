@@ -160,6 +160,7 @@
         "emptyDesc": "Try adjusting your search keywords or clearing filters.",
         "yrsSuffix": "{{years}}+ yrs",
         "matchScoreAria": "Match score {{score}}%",
+        "fitLabel": "{{score}}% fit",
         "whyThisFits": "Why this fits",
         "saveAria": "Save role",
         "unsaveAria": "Unsave role",

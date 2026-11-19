@@ -160,6 +160,7 @@
         "emptyDesc": "جرّب تعديل كلمات البحث أو إزالة الفلاتر.",
         "yrsSuffix": "{{years}}+ سنوات",
         "matchScoreAria": "نسبة التطابق {{score}}%",
+        "fitLabel": "ملاءمة {{score}}%",
         "whyThisFits": "لماذا تناسبك؟",
         "saveAria": "حفظ الوظيفة",
         "unsaveAria": "إلغاء حفظ الوظيفة",
