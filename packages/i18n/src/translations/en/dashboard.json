@@ -1195,6 +1195,8 @@
         "requiredFields_one": "{{count}} required field needs manual input",
         "requiredFields_other": "{{count}} required fields need manual input",
         "noFieldsFilled": "No matching fields were filled.",
+        "noFormDetected": "No application form was found on this page.",
+        "duplicateBlocked": "This application was already submitted from this page.",
         "autofillFailed": "Autofill failed on this page.",
         "jobAlreadySaved": "This job is already saved to NextJob in this session.",
         "savingJob": "Saving the job to NextJob…",

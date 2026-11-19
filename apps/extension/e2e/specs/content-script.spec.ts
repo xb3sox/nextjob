@@ -75,5 +75,12 @@ test("the in-page panel follows the extension's language: Arabic, right to left"
   ).toBeVisible();
   await expect(page.locator('[dir="rtl"]', { has: save })).toBeVisible();
   await expect(page.getByText("Save to NextJob")).toHaveCount(0);
+
+  // Status lines are translated too: signed out, autofill cannot load a
+  // profile and says so in Arabic.
+  await page.getByRole("button", { name: /^تعبئة تلقائية بـ NextJob/ }).click();
+  await expect(page.getByRole("status")).toHaveText(
+    "تعذر تحميل ملفك. يرجى تسجيل الدخول.",
+  );
   await page.close();
 });

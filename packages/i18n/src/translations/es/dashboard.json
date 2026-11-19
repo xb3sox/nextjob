@@ -1206,6 +1206,8 @@
         "requiredFields_many": "{{count}} campos obligatorios requieren entrada manual",
         "requiredFields_other": "{{count}} campos obligatorios requieren entrada manual",
         "noFieldsFilled": "No se completó ningún campo coincidente.",
+        "noFormDetected": "No se encontró ningún formulario de postulación en esta página.",
+        "duplicateBlocked": "Esta postulación ya se envió desde esta página.",
         "autofillFailed": "El autocompletado falló en esta página.",
         "jobAlreadySaved": "Este empleo ya se guardó en NextJob en esta sesión.",
         "savingJob": "Guardando el empleo en NextJob…",

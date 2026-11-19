@@ -1239,6 +1239,8 @@
         "requiredFields_many": "{{count}} حقلًا إلزاميًا تحتاج إلى إدخال يدوي",
         "requiredFields_other": "{{count}} حقل إلزامي تحتاج إلى إدخال يدوي",
         "noFieldsFilled": "لم تُعبَّأ أي حقول مطابقة.",
+        "noFormDetected": "لم يُعثر على نموذج تقديم في هذه الصفحة.",
+        "duplicateBlocked": "سبق إرسال هذا الطلب من هذه الصفحة.",
         "autofillFailed": "فشلت التعبئة التلقائية في هذه الصفحة.",
         "jobAlreadySaved": "هذه الوظيفة محفوظة بالفعل في NextJob خلال هذه الجلسة.",
         "savingJob": "جارٍ حفظ الوظيفة في NextJob…",

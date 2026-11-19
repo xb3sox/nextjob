@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { createPanelText } from "./panel-text";
+import { createPanelText, loadPanelText } from "./panel-text";
 
 const strings = {
   saveJob: "Save to NextJob",
@@ -49,5 +49,39 @@ describe("createPanelText", () => {
 
   it("returns the key itself when the copy is missing", () => {
     expect(t("missing.key")).toBe("missing.key");
+  });
+});
+
+describe("loadPanelText", () => {
+  const arabicCopy = {
+    locale: "ar",
+    dir: "rtl" as const,
+    strings: { saveJob: "حفظ في NextJob" },
+  };
+
+  it("returns the localized copy when it arrives", async () => {
+    const text = await loadPanelText(() => Promise.resolve(arabicCopy), 50);
+    expect(text?.t("saveJob")).toBe("حفظ في NextJob");
+    expect(text?.dir).toBe("rtl");
+  });
+
+  it("gives up after the timeout when the background never answers", async () => {
+    const never = () => new Promise<typeof arabicCopy>(() => undefined);
+    expect(await loadPanelText(never, 20)).toBeNull();
+  });
+
+  it("returns null for an empty answer, so English stays", async () => {
+    expect(
+      await loadPanelText(
+        () => Promise.resolve({ ...arabicCopy, strings: {} }),
+        50,
+      ),
+    ).toBeNull();
+  });
+
+  it("rejects when the request fails, for the caller to log", async () => {
+    await expect(
+      loadPanelText(() => Promise.reject(new Error("no receiver")), 50),
+    ).rejects.toThrow("no receiver");
   });
 });

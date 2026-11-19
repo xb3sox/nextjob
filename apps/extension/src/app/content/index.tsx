@@ -4,10 +4,12 @@ import { browser } from "wxt/browser";
 import { createShadowRootUi } from "wxt/utils/content-script-ui/shadow-root";
 import { defineContentScript } from "wxt/utils/define-content-script";
 
+import englishDashboard from "@workspace/i18n/translations/en/dashboard.json";
 import { logger } from "@workspace/shared/logger";
-import { Button } from "@workspace/ui-web/button";
 
 import "~/assets/styles/globals.css";
+import { Button } from "@workspace/ui-web/button";
+
 import { appConfig, getApiBaseUrl } from "~/config/app";
 import { Message, sendMessage } from "~/lib/messaging";
 import {
@@ -25,7 +27,7 @@ import {
   watchFormSubmission,
 } from "~/modules/connectors";
 
-import { createPanelText } from "./panel-text";
+import { createPanelText, loadPanelText } from "./panel-text";
 
 import type { PanelText } from "./panel-text";
 import type { ApiFetchResponse } from "~/lib/messaging";
@@ -91,14 +93,13 @@ const reportSubmission = async (
   }
 };
 
-// Until the background answers (or if it cannot), keys are shown as is;
-// the panel itself waits for the copy before it renders.
+// English is bundled so the panel is usable at once, and stays usable if
+// the background is slow, restarting or unreachable.
 const FALLBACK_TEXT = createPanelText({
   locale: "en",
   dir: "ltr",
-  strings: {},
+  strings: englishDashboard.nextjob.extension.content,
 });
-
 interface ContentScriptUIProps {
   readonly platform: AtsPlatform;
   readonly detectedCount: number;
@@ -113,18 +114,18 @@ const ContentScriptUI = ({ platform, detectedCount }: ContentScriptUIProps) => {
   const [isSavingJob, setIsSavingJob] = useState(false);
   const capturedUrlsRef = useRef<Set<string>>(new Set());
   // The panel's copy comes from the background, in the extension's language.
-  const [text, setText] = useState<PanelText | null>(null);
+  const [text, setText] = useState<PanelText>(FALLBACK_TEXT);
   const textRef = useRef<PanelText>(FALLBACK_TEXT);
   useEffect(() => {
     let isCurrent = true;
     const load = async () => {
-      let next = FALLBACK_TEXT;
+      let next: PanelText | null = null;
       try {
-        next = createPanelText(await sendMessage(Message.CONTENT_STRINGS));
+        next = await loadPanelText(() => sendMessage(Message.CONTENT_STRINGS));
       } catch (error) {
         logger.warn("Failed to load the panel's copy", error);
       }
-      if (!isCurrent) return;
+      if (!isCurrent || !next) return;
       textRef.current = next;
       setText(next);
     };
@@ -221,7 +222,18 @@ const ContentScriptUI = ({ platform, detectedCount }: ContentScriptUIProps) => {
             );
           }
         } else {
-          messages.push(result.error ?? t("noFieldsFilled"));
+          // Connector errors are English internals: say why in the panel's
+          // language, log the detail.
+          if (result.error) logger.info("Autofill did not fill", result.error);
+          messages.push(
+            t(
+              !result.detected
+                ? "noFormDetected"
+                : result.isDuplicate
+                  ? "duplicateBlocked"
+                  : "noFieldsFilled",
+            ),
+          );
         }
         if (fileNotice) {
           messages.push(fileNotice);
@@ -350,8 +362,6 @@ const ContentScriptUI = ({ platform, detectedCount }: ContentScriptUIProps) => {
       browser.runtime.onMessage.removeListener(listener);
     };
   }, []);
-
-  if (!text) return null;
 
   return (
     <div

@@ -46,3 +46,31 @@ export const createPanelText = ({
   };
   return { t, dir };
 };
+
+/**
+ * The localized copy from the background, or null when it does not arrive
+ * within timeoutMs or carries no strings (the caller keeps English). A
+ * rejected request rejects, for the caller to log.
+ */
+export const loadPanelText = async (
+  request: () => Promise<ContentStrings>,
+  timeoutMs = 3000,
+): Promise<PanelText | null> => {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const timeout = new Promise<null>((resolve) => {
+    timer = setTimeout(() => resolve(null), timeoutMs);
+  });
+  try {
+    const response = await Promise.race([request(), timeout]);
+    if (
+      !response ||
+      !isRecord(response.strings) ||
+      Object.keys(response.strings).length === 0
+    ) {
+      return null;
+    }
+    return createPanelText(response);
+  } finally {
+    clearTimeout(timer);
+  }
+};
