@@ -10,7 +10,10 @@ import { describe, expect, it } from "vitest";
 const TRANSLATIONS = fileURLToPath(
   new URL("../../../../../packages/i18n/src/translations", import.meta.url),
 );
-const LEAKED_KEY = /"[\w.-]+"\s*:/;
+// A JSON fragment: a quoted key (any script), a colon, then a JSON value.
+// Quoted prose followed by a colon and words ("Select "Features": then")
+// is copy and does not match.
+const LEAKED_KEY = /"[^"\\\n]+"\s*:\s*(?:"|[{[]|-?\d|true\b|false\b|null\b)/u;
 
 type Messages = { [key: string]: string | Messages };
 
@@ -41,6 +44,10 @@ describe("translation values", () => {
 
   it("would catch one", () => {
     expect(LEAKED_KEY.test('"label": "Entry 06: Questions"')).toBe(true);
+    expect(LEAKED_KEY.test('"عنوان": "السجل 06"')).toBe(true);
+    expect(LEAKED_KEY.test('{"count": 3}')).toBe(true);
     expect(LEAKED_KEY.test("Entry 06: Questions")).toBe(false);
+    expect(LEAKED_KEY.test('Select "Features": then pick a plan')).toBe(false);
+    expect(LEAKED_KEY.test("Open “Settings”: Privacy")).toBe(false);
   });
 });
