@@ -91,38 +91,60 @@ beforeEach(() => {
   checkoutStatusChangeHandler.mockReset();
 });
 
-describe("Stripe billing webhook", () => {
-  it("refuses a delivery without a signature", async () => {
-    expect(await refusal(deliver(SUBSCRIPTION))).toEqual({
-      status: 400,
-      code: "billing:error.webhook.signatureNotFound",
-    });
-  });
+const CHECKOUT = event("checkout.session.completed", { id: "cs_1" });
 
-  it.each([
-    ["signed with another secret", sign(SUBSCRIPTION, "whsec_someone_else")],
-    [
-      "signed for a different body",
-      sign(
-        event("customer.subscription.deleted", {
-          id: "sub_1",
-          customer: "cus_1",
-        }),
-      ),
-    ],
+/** Each event that changes billing state, and a different body to sign. */
+const PAYLOADS = [
+  [
+    "subscription change",
+    SUBSCRIPTION,
+    event("customer.subscription.deleted", { id: "sub_1", customer: "cus_1" }),
+  ],
+  [
+    "completed checkout",
+    CHECKOUT,
+    event("checkout.session.completed", { id: "cs_other" }),
+  ],
+] as const;
+
+/** Forged signatures for a payload: every one must be refused. */
+const FORGERIES = PAYLOADS.flatMap(([name, payload, other]) =>
+  [
+    ["signed with another secret", sign(payload, "whsec_someone_else")],
+    ["signed for a different body", sign(other)],
     [
       "signed too long ago (replayed)",
-      sign(SUBSCRIPTION, SECRET, Date.now() - 60 * 60 * 1000),
+      sign(payload, SECRET, Date.now() - 60 * 60 * 1000),
     ],
     ["with a malformed header", "t=1,v1=not-hex"],
-  ])(
-    "refuses a delivery %s, without acting on it",
-    async (_case, signature) => {
-      expect(await refusal(deliver(SUBSCRIPTION, signature))).toEqual({
+  ].map(([forgery, signature]) => [name, forgery, payload, signature] as const),
+);
+
+const expectNothingChanged = () => {
+  expect(subscriptionStatusChangeHandler).not.toHaveBeenCalled();
+  expect(checkoutStatusChangeHandler).not.toHaveBeenCalled();
+};
+
+describe("Stripe billing webhook", () => {
+  it.each(PAYLOADS)(
+    "refuses a %s without a signature, changing nothing",
+    async (_name, payload) => {
+      expect(await refusal(deliver(payload))).toEqual({
+        status: 400,
+        code: "billing:error.webhook.signatureNotFound",
+      });
+      expectNothingChanged();
+    },
+  );
+
+  it.each(FORGERIES)(
+    "refuses a %s %s, changing nothing",
+    async (_name, _forgery, payload, signature) => {
+      expect(await refusal(deliver(payload, signature))).toEqual({
         status: 400,
         code: "billing:error.webhook.signatureInvalid",
       });
-      expect(subscriptionStatusChangeHandler).not.toHaveBeenCalled();
+      expectNothingChanged();
     },
   );
 
@@ -136,8 +158,7 @@ describe("Stripe billing webhook", () => {
   });
 
   it("acts on a correctly signed completed checkout", async () => {
-    const checkout = event("checkout.session.completed", { id: "cs_1" });
-    expect((await deliver(checkout, sign(checkout))).status).toBe(200);
+    expect((await deliver(CHECKOUT, sign(CHECKOUT))).status).toBe(200);
     expect(checkoutStatusChangeHandler).toHaveBeenCalledWith({ id: "cs_1" });
   });
 
