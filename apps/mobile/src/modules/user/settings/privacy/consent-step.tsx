@@ -44,16 +44,20 @@ export function ConsentStep() {
         json: consentChoice(dataProcessing, aiAnalysis),
       });
       if (!res.ok) throw new Error("save failed");
-      return res.json();
+      // Done only when the server reads the choice back as stored; until
+      // then the step stays open and says the save failed.
+      await queryClient.invalidateQueries({ queryKey: CONSENT_QUERY_KEY });
+      if (needsConsentChoice(queryClient.getQueryData(CONSENT_QUERY_KEY))) {
+        throw new Error("choice not confirmed");
+      }
     },
-    onSuccess: () =>
-      queryClient.invalidateQueries({ queryKey: CONSENT_QUERY_KEY }),
   });
 
-  const isOpen = needsConsentChoice(consent) && !save.isSuccess;
-  // While a choice is being saved (and once saved), nothing can change it:
-  // the screen must show exactly what the server stores.
-  const isLocked = save.isPending || save.isSuccess;
+  // Open exactly while the server has no stored choice.
+  const isOpen = needsConsentChoice(consent);
+  // While a choice is being saved, nothing can change it: the screen must
+  // show exactly what is being stored.
+  const isLocked = save.isPending;
 
   return (
     <Modal
