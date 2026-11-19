@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 
 import {
   fetchNoticingConsent,
+  isConsentFresh,
   isConsentRequiredBody,
   useConsentRequiredStore,
 } from "./consent-required";
@@ -48,8 +49,14 @@ describe("noticing a consent-required refusal", () => {
   it("keeps the flag until the notice clears it", () => {
     const store = useConsentRequiredStore;
     store.getState().report();
-    expect(store.getState().isRequired).toBe(true);
+    expect(store.getState().refusedAt).not.toBeNull();
     store.getState().clear();
-    expect(store.getState().isRequired).toBe(false);
+    expect(store.getState().refusedAt).toBeNull();
+  });
+
+  it("decides only on a consent read after the refusal", () => {
+    expect(isConsentFresh(1000, 999)).toBe(false);
+    expect(isConsentFresh(1000, 1000)).toBe(true);
+    expect(isConsentFresh(null, 5000)).toBe(false);
   });
 });

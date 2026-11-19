@@ -8,7 +8,10 @@ import { Button } from "@workspace/ui-mobile/button";
 import { Text } from "@workspace/ui-mobile/text";
 
 import { pathsConfig } from "~/config/paths";
-import { useConsentRequiredStore } from "~/lib/api/consent-required";
+import {
+  isConsentFresh,
+  useConsentRequiredStore,
+} from "~/lib/api/consent-required";
 
 import { consentRefusalView } from "./consent-choice";
 import { CONSENT_QUERY_KEY, consentQueryOptions } from "./consent-step";
@@ -23,18 +26,23 @@ const PREFIX = "nextjob.consentRefused";
 export function ConsentRefusedNotice() {
   const { t } = useTranslation("dashboard");
   const queryClient = useQueryClient();
-  const isRefused = useConsentRequiredStore((state) => state.isRequired);
+  const refusedAt = useConsentRequiredStore((state) => state.refusedAt);
   const clear = useConsentRequiredStore((state) => state.clear);
-  const { data: consent } = useQuery(consentQueryOptions);
-  const view = consentRefusalView(isRefused, consent);
+  const { data: consent, dataUpdatedAt } = useQuery(consentQueryOptions);
+  // Decide only on a copy read after the refusal: an older one may predate
+  // a change made elsewhere.
+  const view = consentRefusalView(
+    isConsentFresh(refusedAt, dataUpdatedAt),
+    consent,
+  );
 
   // A refusal means the stored choice may have changed elsewhere: read it
   // again so the step or this notice reflects the server.
   useEffect(() => {
-    if (isRefused) {
+    if (refusedAt !== null) {
       void queryClient.invalidateQueries({ queryKey: CONSENT_QUERY_KEY });
     }
-  }, [isRefused, queryClient]);
+  }, [refusedAt, queryClient]);
 
   // Processing is allowed now, or the step is asking: nothing to explain.
   useEffect(() => {

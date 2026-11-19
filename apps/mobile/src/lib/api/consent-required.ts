@@ -18,18 +18,29 @@ export const isConsentRequiredBody = (body: unknown): boolean =>
   body.code === CONSENT_REQUIRED_CODE;
 
 interface ConsentRequiredState {
-  isRequired: boolean;
+  /** When the last refusal came (ms), or null when there is none. */
+  refusedAt: number | null;
   report: () => void;
   clear: () => void;
 }
 
 export const useConsentRequiredStore = create<ConsentRequiredState>()(
   (set) => ({
-    isRequired: false,
-    report: () => set({ isRequired: true }),
-    clear: () => set({ isRequired: false }),
+    refusedAt: null,
+    report: () => set({ refusedAt: Date.now() }),
+    clear: () => set({ refusedAt: null }),
   }),
 );
+
+/**
+ * Whether the consent read at `consentReadAt` (ms) is newer than the
+ * refusal, so it can decide what the refusal leads to. An older copy may
+ * predate a change made elsewhere.
+ */
+export const isConsentFresh = (
+  refusedAt: number | null,
+  consentReadAt: number,
+): boolean => refusedAt !== null && consentReadAt >= refusedAt;
 
 /**
  * Wraps fetch so a consent-required refusal is flagged. The response is
