@@ -67,7 +67,7 @@ export const Hero = async () => {
         {/* Editorial copy column */}
         <div className="flex flex-col items-start">
           <BlurFade delay={0.02}>
-            <p className="text-brass dark:text-brass-bright flex items-center gap-2.5 font-mono text-xs tracking-[0.02em]">
+            <p className="text-brass-ink dark:text-brass-bright flex items-center gap-2.5 font-mono text-xs tracking-[0.02em]">
               <span aria-hidden className="h-px w-7 bg-current opacity-70" />
               {t("hero.kicker")}
             </p>
@@ -76,7 +76,7 @@ export const Hero = async () => {
           <BlurFade delay={0.08}>
             <h1 className="mt-5 text-[32px] leading-[1.12] font-semibold tracking-tighter text-pretty sm:text-5xl sm:leading-[1.08] md:text-[50px]">
               {t("hero.headline.lead")}{" "}
-              <span className="text-brass dark:text-brass-bright">
+              <span className="text-brass-ink dark:text-brass-bright">
                 {t("hero.headline.accent")}
               </span>
             </h1>
@@ -150,7 +150,7 @@ export const Hero = async () => {
               <CardContent className="flex flex-col gap-4">
                 {/* Sample diff */}
                 <div className="border-border flex flex-col gap-0.5 border-s-2 ps-3.5">
-                  <p className="text-destructive/75 decoration-destructive/40 text-[12.5px] leading-[1.75] line-through">
+                  <p className="text-destructive decoration-destructive/40 text-[12.5px] leading-[1.75] line-through">
                     {t("hero.receipt.removed")}
                   </p>
                   <p className="text-success text-[12.5px] leading-[1.75]">

@@ -50,7 +50,7 @@ export const Personas = async () => {
             delay={index * 0.06}
             className="md:border-s md:px-8 md:first:border-s-0 md:first:ps-0 md:last:pe-0"
           >
-            <p className="text-brass dark:text-brass-bright text-2xs font-mono tracking-[0.12em] uppercase">
+            <p className="text-brass-ink dark:text-brass-bright text-2xs font-mono tracking-[0.12em] uppercase">
               {t(persona.tag)}
             </p>
             <p

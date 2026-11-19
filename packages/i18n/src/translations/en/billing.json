@@ -27,6 +27,8 @@
   "forFirst": "for the first {{upTo}} {{unit}}",
   "forNext": "for next {{upTo}} {{unit}}",
   "upToIncluded": "Up to {{upTo}} {{unit}} included",
+  "featureIncluded": "Included",
+  "featureNotIncluded": "Not included",
   "infiniteUsage": "above {{threshold}} {{unit}}",
   "currentBillingCycle": "Current billing cycle",
   "subscribe": "Subscribe now",
