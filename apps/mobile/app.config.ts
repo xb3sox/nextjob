@@ -50,7 +50,12 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
   },
   android: {
     package: "com.nextjob.app",
-    googleServicesFile: "./google-services.json",
+    // Firebase (push) config for com.nextjob.app: a path from the
+    // environment (an EAS file secret, or a local file). Without one the
+    // app builds and runs with Android push off.
+    ...(process.env.GOOGLE_SERVICES_JSON
+      ? { googleServicesFile: process.env.GOOGLE_SERVICES_JSON }
+      : {}),
     adaptiveIcon: {
       monochromeImage: "./public/images/icon/android/monochrome.png",
       foregroundImage: "./public/images/icon/android/adaptive.png",
