@@ -16,6 +16,8 @@ import { Text } from "@workspace/ui-mobile/text";
 import { api } from "~/lib/api";
 import { ScrollView } from "~/modules/common/styled";
 
+import { ContactDetailsCard } from "./contact-details-card";
+
 import type { z } from "zod";
 
 type Preferences = z.infer<typeof careerPreferencesSchema>;
@@ -309,6 +311,8 @@ export function PreferencesTab() {
           </Button>
         </CardContent>
       </Card>
+
+      <ContactDetailsCard />
     </ScrollView>
   );
 }
