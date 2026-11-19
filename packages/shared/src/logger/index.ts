@@ -1,1 +1,1 @@
-export * from "./providers/console";
+export * from "./providers/pino";
