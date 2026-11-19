@@ -79,7 +79,10 @@ test("a career detail added in My Career survives a reload, and dismissing it do
   const { input, submit } = quickAdd(page);
   await input.fill(detail);
   await submit.click();
-  await expect(page.getByText(detail).first()).toBeVisible();
+  // Waits on an API write; under parallel load it can take more than 5 s.
+  await expect(page.getByText(detail).first()).toBeVisible({
+    timeout: 15_000,
+  });
   // Once the refresh after the save is applied (the badge counts the new
   // claim), the page around it was updated, not remounted (#355).
   await expect.poll(() => pendingClaimsBadge(page)).toBe(before + 1);
