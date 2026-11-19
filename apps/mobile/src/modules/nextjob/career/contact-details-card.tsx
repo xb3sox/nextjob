@@ -68,7 +68,10 @@ export function ContactDetailsCard() {
       const res = await api.nextjob.career.contact.$put({ json: contact });
       if (!res.ok) throw new Error("save failed");
     },
-    onSuccess: async () => {
+    onSuccess: async (_result, contact) => {
+      // Show what was stored straight away; the refetch then confirms it,
+      // and a failed refetch cannot bring the old values back.
+      queryClient.setQueryData<CandidateContact>(CONTACT_QUERY_KEY, contact);
       setDraft(null);
       await queryClient.invalidateQueries({ queryKey: CONTACT_QUERY_KEY });
       await queryClient.invalidateQueries({
