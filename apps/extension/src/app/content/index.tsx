@@ -27,9 +27,14 @@ import {
   watchFormSubmission,
 } from "~/modules/connectors";
 
-import { createPanelText, loadPanelText } from "./panel-text";
+import {
+  createPanelText,
+  formatStatus,
+  loadPanelText,
+  statusPart,
+} from "./panel-text";
 
-import type { PanelText } from "./panel-text";
+import type { PanelText, StatusPart } from "./panel-text";
 import type { ApiFetchResponse } from "~/lib/messaging";
 import type {
   AtsPlatform,
@@ -110,12 +115,16 @@ const isSupportedAtsPlatform = (
 ): platform is keyof typeof ATS_CONNECTORS => platform in ATS_CONNECTORS;
 
 const ContentScriptUI = ({ platform, detectedCount }: ContentScriptUIProps) => {
-  const [statusText, setStatusText] = useState<string | null>(null);
+  const [statusParts, setStatusParts] = useState<readonly StatusPart[] | null>(
+    null,
+  );
+  const setStatusText = (parts: StatusPart | readonly StatusPart[]) => {
+    setStatusParts("key" in parts ? [parts] : parts);
+  };
   const [isSavingJob, setIsSavingJob] = useState(false);
   const capturedUrlsRef = useRef<Set<string>>(new Set());
   // The panel's copy comes from the background, in the extension's language.
   const [text, setText] = useState<PanelText>(FALLBACK_TEXT);
-  const textRef = useRef<PanelText>(FALLBACK_TEXT);
   useEffect(() => {
     let isCurrent = true;
     const load = async () => {
@@ -126,7 +135,6 @@ const ContentScriptUI = ({ platform, detectedCount }: ContentScriptUIProps) => {
         logger.warn("Failed to load the panel's copy", error);
       }
       if (!isCurrent || !next) return;
-      textRef.current = next;
       setText(next);
     };
     void load();
@@ -136,7 +144,7 @@ const ContentScriptUI = ({ platform, detectedCount }: ContentScriptUIProps) => {
   }, []);
 
   const handleAutofill = async () => {
-    const { t } = textRef.current;
+    const t = statusPart;
     setStatusText(t("fetchingProfile"));
     let profile: CandidateProfile | null = null;
     try {
@@ -208,7 +216,7 @@ const ContentScriptUI = ({ platform, detectedCount }: ContentScriptUIProps) => {
       };
       try {
         const result = await connector.fill(document, payload);
-        const messages: string[] = [];
+        const messages: StatusPart[] = [];
         if (result.success) {
           messages.push(
             t("filled", {
@@ -238,14 +246,14 @@ const ContentScriptUI = ({ platform, detectedCount }: ContentScriptUIProps) => {
         if (fileNotice) {
           messages.push(fileNotice);
         }
-        setStatusText(messages.join(" — "));
+        setStatusText(messages);
 
         // After a fill, report the candidate's own submit of this form.
         const form = connector.detect(document).formElement;
         if (result.success && form) {
           watchFormSubmission(form, (pageUrl) => {
             void reportSubmission(pageUrl).then((outcome) =>
-              setStatusText(textRef.current.t(SUBMISSION_STATUS_KEY[outcome])),
+              setStatusText(statusPart(SUBMISSION_STATUS_KEY[outcome])),
             );
           });
         }
@@ -266,16 +274,14 @@ const ContentScriptUI = ({ platform, detectedCount }: ContentScriptUIProps) => {
       } catch (e) {
         logger.error("Autofill failed", e);
         setStatusText(
-          fileNotice
-            ? [t("autofillFailed"), fileNotice].join(" — ")
-            : t("autofillFailed"),
+          fileNotice ? [t("autofillFailed"), fileNotice] : t("autofillFailed"),
         );
       }
       return;
     }
 
     const report = runSyntheticAtsFill(document, profile);
-    const genericMessages: string[] = [
+    const genericMessages: StatusPart[] = [
       t("filledOf", {
         filled: report.filledCount,
         count: report.detectedCount,
@@ -290,11 +296,11 @@ const ContentScriptUI = ({ platform, detectedCount }: ContentScriptUIProps) => {
     if (fileNotice) {
       genericMessages.push(fileNotice);
     }
-    setStatusText(genericMessages.join(" — "));
+    setStatusText(genericMessages);
   };
 
   const handleSaveJob = async () => {
-    const { t } = textRef.current;
+    const t = statusPart;
     const pageUrl = window.location.href;
     if (capturedUrlsRef.current.has(pageUrl)) {
       setStatusText(t("jobAlreadySaved"));
@@ -368,13 +374,13 @@ const ContentScriptUI = ({ platform, detectedCount }: ContentScriptUIProps) => {
       dir={text.dir}
       className="fixed end-4 bottom-4 z-50 flex flex-col items-end gap-1.5"
     >
-      {statusText && (
+      {statusParts && (
         <div
           role="status"
           aria-live="polite"
           className="bg-background text-foreground rounded-md border px-2.5 py-1 text-xs shadow-md"
         >
-          {statusText}
+          {formatStatus(statusParts, text)}
         </div>
       )}
       <div className="flex items-center gap-2">

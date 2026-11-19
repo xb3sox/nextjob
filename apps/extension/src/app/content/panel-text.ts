@@ -1,6 +1,6 @@
 import type { ContentStrings } from "~/lib/messaging";
 
-type Values = Readonly<Record<string, string | number>>;
+export type Values = Readonly<Record<string, string | number>>;
 
 export interface PanelText {
   readonly t: (key: string, values?: Values) => string;
@@ -74,3 +74,23 @@ export const loadPanelText = async (
     clearTimeout(timer);
   }
 };
+
+/**
+ * A status line kept as keys, not text, so it is worded with the copy in
+ * use when it renders: a status set before the localized copy arrived is
+ * shown in the page's language once it does.
+ */
+export interface StatusPart {
+  readonly key: string;
+  readonly values?: Values;
+}
+
+export const statusPart = (key: string, values?: Values): StatusPart => ({
+  key,
+  values,
+});
+
+export const formatStatus = (
+  parts: readonly StatusPart[],
+  text: PanelText,
+): string => parts.map(({ key, values }) => text.t(key, values)).join(" — ");

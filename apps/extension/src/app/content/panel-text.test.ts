@@ -1,6 +1,11 @@
 import { describe, expect, it } from "vitest";
 
-import { createPanelText, loadPanelText } from "./panel-text";
+import {
+  createPanelText,
+  formatStatus,
+  loadPanelText,
+  statusPart,
+} from "./panel-text";
 
 const strings = {
   saveJob: "Save to NextJob",
@@ -83,5 +88,27 @@ describe("loadPanelText", () => {
     await expect(
       loadPanelText(() => Promise.reject(new Error("no receiver")), 50),
     ).rejects.toThrow("no receiver");
+  });
+});
+
+describe("formatStatus", () => {
+  it("words a stored status with the copy in use when it renders", () => {
+    // Set while only English was available, shown after Arabic arrived.
+    const parts = [
+      statusPart("autofillFailed"),
+      statusPart("fields", { count: 2 }),
+    ];
+    const english = createPanelText({
+      locale: "en",
+      dir: "ltr",
+      strings: { autofillFailed: "Autofill failed.", ...strings },
+    });
+    const arabicText = createPanelText({
+      locale: "ar",
+      dir: "rtl",
+      strings: { autofillFailed: "فشلت التعبئة.", ...arabic },
+    });
+    expect(formatStatus(parts, english)).toBe("Autofill failed. — 2 fields");
+    expect(formatStatus(parts, arabicText)).toBe("فشلت التعبئة. — حقلان");
   });
 });
