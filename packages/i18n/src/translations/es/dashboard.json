@@ -1105,8 +1105,8 @@
       "declinedAction": "Cambiar en Ajustes"
     },
     "consentRefused": {
-      "title": "El procesamiento está desactivado",
-      "description": "Elegiste que NextJob no procese tus datos profesionales, así que esta acción no puede ejecutarse. Puedes cambiarlo en la configuración de privacidad.",
+      "title": "Se necesita tu consentimiento",
+      "description": "Esta acción necesita un consentimiento que está desactivado en tus opciones de privacidad. Puedes cambiarlo en la configuración de privacidad.",
       "action": "Abrir configuración de privacidad",
       "dismiss": "Ahora no"
     },

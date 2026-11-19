@@ -26,14 +26,19 @@ export const needsConsentChoice = (consent: unknown): boolean =>
   consent.hasChosen === false;
 
 /**
- * What to show after the server refused processing for want of consent:
+ * What to show after the server refused an action for want of consent.
+ * The same refusal comes from processing endpoints (data processing off)
+ * and from AI chat (data processing or AI analysis off):
  * - "step": no choice is stored yet, so the one-time step asks;
- * - "notice": the candidate declined processing, so a notice explains and
- *   leads to the privacy settings;
- * - "resolved": processing is allowed now, so the refusal is stale;
+ * - "notice": a consent is off, so a notice explains and leads to the
+ *   privacy settings;
+ * - "resolved": both are allowed now, so the refusal is stale;
  * - "hidden": nothing was refused, or the consent is not known yet.
  */
 export type ConsentRefusalView = "step" | "notice" | "resolved" | "hidden";
+
+const isAllowed = (consent: object, key: string): boolean =>
+  key in consent && (consent as Record<string, unknown>)[key] === true;
 
 export const consentRefusalView = (
   isRefused: boolean,
@@ -43,8 +48,8 @@ export const consentRefusalView = (
     return "hidden";
   }
   if (needsConsentChoice(consent)) return "step";
-  return "dataProcessingConsent" in consent &&
-    consent.dataProcessingConsent === true
+  return isAllowed(consent, "dataProcessingConsent") &&
+    isAllowed(consent, "aiAnalysisConsent")
     ? "resolved"
     : "notice";
 };

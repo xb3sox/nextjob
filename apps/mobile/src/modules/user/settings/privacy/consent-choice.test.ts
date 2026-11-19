@@ -47,17 +47,27 @@ describe("consentRefusalView", () => {
     expect(consentRefusalView(true, { hasChosen: false })).toBe("step");
   });
 
-  it("explains when processing was declined, and drops a stale refusal", () => {
+  it("explains when a consent is off, and drops a stale refusal", () => {
     expect(
       consentRefusalView(true, {
         hasChosen: true,
         dataProcessingConsent: false,
+        aiAnalysisConsent: false,
+      }),
+    ).toBe("notice");
+    // AI chat refuses when AI analysis is off, even with processing on.
+    expect(
+      consentRefusalView(true, {
+        hasChosen: true,
+        dataProcessingConsent: true,
+        aiAnalysisConsent: false,
       }),
     ).toBe("notice");
     expect(
       consentRefusalView(true, {
         hasChosen: true,
         dataProcessingConsent: true,
+        aiAnalysisConsent: true,
       }),
     ).toBe("resolved");
   });
