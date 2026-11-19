@@ -51,7 +51,6 @@ export function ContactDetailsCard() {
   const {
     data: saved,
     isPending,
-    isError,
     refetch,
   } = useQuery({
     queryKey: CONTACT_QUERY_KEY,
@@ -88,7 +87,9 @@ export function ContactDetailsCard() {
     );
   }
 
-  if (isError) {
+  // Block the card only when there is nothing to show. A failed refresh
+  // after a save keeps the saved values on screen.
+  if (!saved) {
     return (
       <Card>
         <CardContent className="items-start gap-3 pt-6">
