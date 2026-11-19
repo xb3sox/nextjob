@@ -99,10 +99,13 @@ export const waitForFormGone = (
 };
 
 // What the final button of a multi-step application says, in the
-// languages these sites are used in. Next, Continue and Review do not.
-const FINAL_SUBMIT_CUE = /\bsubmit\b|\benviar\b|إرسال|تقديم/i;
+// languages these sites are most used in (en, es/pt, ar, fr, de). Next,
+// Continue and Review do not. A label in another language is not final,
+// so that submission goes unreported and the candidate records it.
+const FINAL_SUBMIT_CUE =
+  /\b(submit|enviar|soumettre|envoyer|postuler|absenden|einreichen|abschicken)\b|إرسال|تقديم/i;
 const STEP_SUBMIT_CUE =
-  /\b(next|continue|review|siguiente|continuar|revisar)\b|التالي|متابعة|مراجعة/i;
+  /\b(next|continue|review|siguiente|continuar|revisar|suivant|continuer|vérifier|weiter|überprüfen)\b|التالي|متابعة|مراجعة/i;
 
 /**
  * Whether the button that submitted a multi-step application's form is

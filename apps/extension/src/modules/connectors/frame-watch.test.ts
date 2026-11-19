@@ -288,6 +288,22 @@ describe("isFinalStepSubmit", () => {
     ).toBe(true);
   });
 
+  it("knows the final button in French, German and Portuguese too", () => {
+    for (const label of [
+      "Postuler",
+      "Soumettre la candidature",
+      "Bewerbung absenden",
+      "Enviar candidatura",
+    ]) {
+      expect(isFinalStepSubmit(button(`<button>${label}</button>`))).toBe(true);
+    }
+    for (const label of ["Suivant", "Weiter", "Continuar"]) {
+      expect(isFinalStepSubmit(button(`<button>${label}</button>`))).toBe(
+        false,
+      );
+    }
+  });
+
   it("is not final for Next, Review or an unlabelled or missing button", () => {
     expect(isFinalStepSubmit(button("<button>Next</button>"))).toBe(false);
     expect(
