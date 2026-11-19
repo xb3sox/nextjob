@@ -1,4 +1,5 @@
 {
+  "nav": { "features": "Features", "howItWorks": "How it works" },
   "home": {
     "seo": {
       "title": "NextJob: AI job-search assistant with verifiable submissions"
@@ -265,7 +266,7 @@
     }
   },
   "faq": {
-    "label": "\"label\": \"Entry 06: Questions\"",
+    "label": "Entry 06: Questions",
     "title": "Frequently asked questions",
     "description": "How NextJob protects your data, prevents fabrication, and keeps you in control.",
     "cta": "Contact us",

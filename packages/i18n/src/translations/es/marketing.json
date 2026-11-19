@@ -1,4 +1,5 @@
 {
+  "nav": { "features": "Funciones", "howItWorks": "Cómo funciona" },
   "home": {
     "seo": {
       "title": "NextJob: asistente de búsqueda de empleo con IA y envíos verificables"
@@ -265,7 +266,7 @@
     }
   },
   "faq": {
-    "label": "\"label\": \"Asiento 06: Preguntas\"",
+    "label": "Asiento 06: Preguntas",
     "title": "Preguntas frecuentes",
     "description": "Cómo NextJob protege tus datos, evita invenciones y te mantiene al mando.",
     "cta": "Contáctanos",
