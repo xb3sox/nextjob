@@ -2,43 +2,45 @@ import { expect, test } from "@playwright/test";
 
 import { pathsConfig } from "~/config/paths";
 
-test("user can navigate across Find Jobs, Applications, and My Career workspaces", async ({
-  page,
-}) => {
+const pageHeading = (page: import("@playwright/test").Page, name: string) =>
+  page.getByRole("main").getByRole("heading", { level: 1, name });
+
+test("the dashboard opens on Today", async ({ page }) => {
   await page.goto(pathsConfig.dashboard.user.index);
-  await expect(page).toHaveURL(/\/dashboard\/jobs/);
-
-  await page.goto(pathsConfig.dashboard.user.applications);
-  await expect(page).toHaveURL(/\/dashboard\/applications/);
-  await expect(
-    page.getByRole("heading", { name: "Applications" }),
-  ).toBeVisible();
-
-  await page.goto(pathsConfig.dashboard.user.career);
-  await expect(page).toHaveURL(/\/dashboard\/career/);
+  await expect(pageHeading(page, "Today")).toBeVisible();
 });
 
-test("Find Jobs workspace renders primary job feed and filters", async ({
-  page,
-}) => {
-  await page.goto(pathsConfig.dashboard.user.jobs);
-  await expect(page.getByRole("heading", { name: "Find Jobs" })).toBeVisible();
-});
+test.describe("each workspace renders its page", () => {
+  const WORKSPACES = [
+    [pathsConfig.dashboard.user.jobs, "Find Jobs"],
+    [pathsConfig.dashboard.user.applications, "Applications"],
+    [pathsConfig.dashboard.user.career, "My Career"],
+    [pathsConfig.dashboard.user.interview, "Interview Prep"],
+    [pathsConfig.dashboard.user.network, "Network"],
+  ] as const;
 
-test("Privacy data export endpoint responds with valid JSON bundle", async ({
-  request,
-}) => {
-  const response = await request.get("/api/nextjob/privacy/export");
-  if (response.status() === 200) {
-    const data = await response.json();
-    expect(data).toHaveProperty("exportMetadata");
-    expect(data.exportMetadata).toHaveProperty("sha256Checksum");
+  for (const [path, title] of WORKSPACES) {
+    test(title, async ({ page }) => {
+      await page.goto(path);
+      await expect(pageHeading(page, title)).toBeVisible();
+    });
   }
 });
 
-test("Arabic locale renders RTL layout direction on dashboard", async ({
+test("the privacy export returns a checksummed bundle", async ({ request }) => {
+  const response = await request.get("/api/nextjob/privacy/export");
+  expect(response.status()).toBe(200);
+  const data: unknown = await response.json();
+  expect(data).toMatchObject({
+    exportMetadata: { sha256Checksum: expect.stringMatching(/^[0-9a-f]{64}$/) },
+  });
+});
+
+test("the Arabic dashboard is right-to-left and translated", async ({
   page,
 }) => {
   await page.goto("/ar/dashboard");
-  await expect(page.locator('[dir="rtl"]').first()).toBeVisible();
+  await expect(page.locator("html")).toHaveAttribute("dir", "rtl");
+  await expect(page.locator("html")).toHaveAttribute("lang", "ar");
+  await expect(pageHeading(page, "اليوم")).toBeVisible();
 });

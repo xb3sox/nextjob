@@ -23,4 +23,10 @@ export default async () => {
     stdio: "inherit",
     env: process.env,
   });
+
+  execSync(`node "${path.join(__dirname, "seed-job-listing.mjs")}"`, {
+    cwd: repoRoot,
+    stdio: "inherit",
+    env: process.env,
+  });
 };
