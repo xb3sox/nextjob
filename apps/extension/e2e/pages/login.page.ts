@@ -17,6 +17,13 @@ export class LoginPage {
   }
 
   async waitForReady() {
+    // The cookie banner can cover the form; decline it whenever it shows.
+    await this.page.addLocatorHandler(
+      this.page.getByTestId("consent-banner-root"),
+      async () => {
+        await this.page.getByRole("button", { name: "Reject All" }).click();
+      },
+    );
     await expect(
       this.page.getByRole("heading", { name: "Welcome back! 👋" }),
     ).toBeVisible();
@@ -28,19 +35,26 @@ export class LoginPage {
 
   async signIn(email: string, password: string) {
     await this.selectTab("password");
-    await this.page.locator("#password-login-email").fill(email);
-    await this.page.locator("#password-login-password").fill(password);
+    const emailInput = this.page.locator("#password-login-email");
+    const passwordInput = this.page.locator("#password-login-password");
+    // Opened from the popup, the page can still be hydrating: a value typed
+    // before then is reset. Fill until both values hold.
+    await expect(async () => {
+      await emailInput.fill(email);
+      await passwordInput.fill(password);
+      await expect(emailInput).toHaveValue(email, { timeout: 1000 });
+      await expect(passwordInput).toHaveValue(password, { timeout: 1000 });
+    }).toPass({ timeout: 15_000 });
     await this.page
       .locator("#password-login-form button[type='submit']")
       .click();
   }
 
+  /** The dashboard opens on Today: its page heading is the ready signal. */
   async waitForDashboard() {
     await expect(this.page).toHaveURL(/\/dashboard/);
     await expect(
-      this.page
-        .getByRole("navigation", { name: "breadcrumb" })
-        .getByRole("link", { name: "Home" }),
+      this.page.getByRole("main").getByRole("heading", { level: 1 }),
     ).toBeVisible();
   }
 

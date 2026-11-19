@@ -17,12 +17,18 @@ export class PopupPage {
     await this.page.waitForLoadState("domcontentloaded");
   }
 
+  /** The popup's sync line ("Loading your profile…", then the answer). */
+  status() {
+    return this.main().getByRole("status").first();
+  }
+
   async waitForReady() {
     const main = this.main();
 
     await expect(main).toBeVisible();
-    await expect(main.getByRole("link", { name: "Learn more" })).toBeVisible();
-    await expect(main.getByText(/Edit .+ and save to reload\./)).toBeVisible({
+    await expect(main.getByText("NextJob assistant")).toBeVisible();
+    // Settles once the background has asked the server about the session.
+    await expect(this.status()).not.toHaveText("Loading your profile…", {
       timeout: 15_000,
     });
   }

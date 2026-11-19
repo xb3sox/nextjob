@@ -132,7 +132,7 @@ const PopupContent = () => {
 
   return (
     <>
-      <div className="flex w-92 flex-col gap-3">
+      <main className="flex w-92 flex-col gap-3">
         <Card>
           <CardHeader className="pb-2">
             <div className="flex items-center justify-between gap-2">
@@ -249,7 +249,7 @@ const PopupContent = () => {
             ) : null}
           </CardContent>
         </Card>
-      </div>
+      </main>
     </>
   );
 };

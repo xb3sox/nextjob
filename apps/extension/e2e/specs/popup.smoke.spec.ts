@@ -11,10 +11,11 @@ test("popup renders and background messaging responds", async ({
 
   await popup.waitForReady();
 
-  await expect(
-    popupPage.getByRole("link", { name: "Learn more" }),
-  ).toBeVisible();
-  await expect(popup.main()).toContainText("app/popup");
+  // Signed out is the server's answer, relayed by the background; an
+  // unreachable server would say so instead.
+  await expect(popup.status()).toHaveText(
+    "Sign in to NextJob to use autofill.",
+  );
 });
 
 test("popup shows sign-in affordance when logged out", async ({
