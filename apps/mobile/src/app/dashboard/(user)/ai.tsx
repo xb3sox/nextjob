@@ -1,3 +1,6 @@
+import { useLocalSearchParams } from "expo-router";
+import { useState } from "react";
+
 import { useTranslation } from "@workspace/i18n";
 import {
   Tabs,
@@ -32,11 +35,22 @@ const TAB_TITLE_KEYS: Record<
   preferences: "nextjob.career.tabs.preferences",
 };
 
-import { useState } from "react";
-
 export default function AI() {
   const { t } = useTranslation("dashboard");
-  const [activeTab, setActiveTab] = useState<CareerTabValue>("copilot");
+  const { tab } = useLocalSearchParams<{ tab?: string }>();
+  const requestedTab = CAREER_TAB_VALUES.find((value) => value === tab);
+  const [activeTab, setActiveTab] = useState<CareerTabValue>(
+    requestedTab ?? "copilot",
+  );
+
+  // The Today queue opens a tab here (?tab=claims). The tab screen stays
+  // mounted, so follow the parameter when it changes (adjusting state
+  // during render, not in an effect).
+  const [seenTab, setSeenTab] = useState(tab);
+  if (tab !== seenTab) {
+    setSeenTab(tab);
+    if (requestedTab) setActiveTab(requestedTab);
+  }
 
   return (
     <TabSafeAreaView className="flex-1" edges={{ bottom: true }}>
