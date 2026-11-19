@@ -1,7 +1,7 @@
 import { Writable } from "node:stream";
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { createPinoLogger } from "./pino";
+import { createPinoLogger, resolveLogLevel } from "./pino";
 
 /** A logger writing JSON lines into an array, one parsed object each. */
 const capture = () => {
@@ -62,5 +62,27 @@ describe("pino logger adapter", () => {
     const { lines, logger } = capture();
     logger.info("Sent %d of %d", 2, 3);
     expect(lines[0]).toMatchObject({ msg: "Sent 2 of 3" });
+  });
+});
+
+describe("log level", () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it.each([
+    [undefined, "production", "info"],
+    [undefined, "development", "debug"],
+    ["warn", "production", "warn"],
+    [" Info ", "production", "info"],
+    ["", "production", "info"],
+  ])("LOG_LEVEL %j in %s logs at %s", (configured, nodeEnv, expected) => {
+    expect(resolveLogLevel(configured, nodeEnv)).toBe(expected);
+  });
+
+  it("falls back with a warning instead of failing on an unknown level", () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => undefined);
+    expect(resolveLogLevel("verbose", "production")).toBe("info");
+    expect(warn).toHaveBeenCalledOnce();
   });
 });
