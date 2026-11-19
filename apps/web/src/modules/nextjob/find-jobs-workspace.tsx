@@ -256,6 +256,11 @@ export const FindJobsWorkspace = ({
     return () => clearTimeout(timer);
   }, [queryParams]);
 
+  // The server rendered `initialJobs` for the first filters only. Seeding
+  // every filter key with it showed that page-load snapshot (saves made
+  // since included) as the new filter's result until a full reload.
+  const [initialQueryParams] = useState(debouncedQueryParams);
+
   const jobsQueryKey = [
     "nextjob",
     "jobs",
@@ -269,7 +274,8 @@ export const FindJobsWorkspace = ({
       if (!nextJobs) throw new Error("jobs-list-fetch-failed");
       return nextJobs;
     },
-    initialData: initialJobs,
+    initialData:
+      debouncedQueryParams === initialQueryParams ? initialJobs : undefined,
     refetchOnMount: "always",
     placeholderData: (previous) => previous,
     retry: false,
@@ -400,7 +406,10 @@ export const FindJobsWorkspace = ({
   // Loading chrome only on the genuine cold start (initialData shown, no
   // server data yet) — never on mount/filter background refetches, which
   // kept the old list dimmed and the Tailor CTAs disabled.
-  const isLoading = jobsQuery.isFetching && jobsQuery.dataUpdatedAt === 0;
+  const isLoading =
+    jobsQuery.isFetching &&
+    jobsQuery.dataUpdatedAt === 0 &&
+    !jobsQuery.isPlaceholderData;
   const isSyncing = syncMutation.isPending;
 
   const handlePrepareApplication = async (jobId: string) => {
