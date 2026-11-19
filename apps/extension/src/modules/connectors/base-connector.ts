@@ -116,6 +116,13 @@ const resolveProfileFieldValue = (
   }
 };
 
+/** Whether a control already holds an answer: checked for a choice, else a value. */
+const hasCandidateInput = (element: DetectedField["element"]): boolean =>
+  element instanceof HTMLInputElement &&
+  (element.type === "checkbox" || element.type === "radio")
+    ? element.checked
+    : element.value !== "";
+
 const isFormElement = (node: ParentNode): node is HTMLFormElement =>
   (node as Node).nodeType === 1 &&
   (node as Element).tagName.toLowerCase() === "form";
@@ -241,7 +248,7 @@ export const createParameterizedAtsConnector = (
     for (const field of detectedFields) {
       if (isFillExcludedField(field)) continue;
       // Never change what the candidate typed on a step filled unasked.
-      if (isContinuation && field.element.value) continue;
+      if (isContinuation && hasCandidateInput(field.element)) continue;
 
       const value = resolveProfileFieldValue(
         field,

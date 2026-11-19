@@ -630,15 +630,23 @@ export default defineContentScript({
 
     // A frame shows its panel while its application form exists, and
     // tells the top page so only one panel shows.
+    let ownsPanel = false;
     ctx.onInvalidated(() => announceFramePanel(false));
     ctx.addEventListener(window, "pagehide", () => announceFramePanel(false));
+    // Say it again every 2 s while the panel shows: the top page's script
+    // may start after this frame's first message.
+    ctx.setInterval(() => {
+      if (ownsPanel) announceFramePanel(true);
+    }, 2000);
     while (!ctx.isInvalid) {
       ui.mount();
+      ownsPanel = true;
       announceFramePanel(true);
       do {
         await waitForFormGone(document, findConnectorForm);
       } while (!ctx.isInvalid && findConnectorForm());
       ui.remove();
+      ownsPanel = false;
       announceFramePanel(false);
       if (ctx.isInvalid) return;
       const next = await waitForForm(document, findConnectorForm);
