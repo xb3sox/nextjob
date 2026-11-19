@@ -7,6 +7,7 @@ import { Hero } from "~/modules/marketing/home/hero";
 import { HowItWorks } from "~/modules/marketing/home/how-it-works";
 import { Personas } from "~/modules/marketing/home/personas";
 import { Platforms } from "~/modules/marketing/home/platforms";
+import { PricingTeaser } from "~/modules/marketing/home/pricing-teaser";
 import { Proof } from "~/modules/marketing/home/proof";
 
 export const generateMetadata = getMetadata({
@@ -24,6 +25,7 @@ export default function HomePage() {
       <HowItWorks />
       <Proof />
       <Personas />
+      <PricingTeaser />
       <Faq />
       <FinalCta />
     </>

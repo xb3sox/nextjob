@@ -1,5 +1,8 @@
 {
-  "nav": { "features": "Funciones", "howItWorks": "Cómo funciona" },
+  "nav": {
+    "features": "Funciones",
+    "howItWorks": "Cómo funciona"
+  },
   "home": {
     "seo": {
       "title": "NextJob: asistente de búsqueda de empleo con IA y envíos verificables"
@@ -265,8 +268,15 @@
       }
     }
   },
+  "pricingTeaser": {
+    "kicker": "Asiento 06: Planes",
+    "title": "Empieza gratis y mejora cuando postules más",
+    "description": "Todos los planes mantienen las mismas garantías: datos que verificaste, nada se envía sin tu aprobación y un recibo por cada solicitud.",
+    "cta": "Comparar planes",
+    "start": "Empieza aquí"
+  },
   "faq": {
-    "label": "Asiento 06: Preguntas",
+    "label": "Asiento 07: Preguntas",
     "title": "Preguntas frecuentes",
     "description": "Cómo NextJob protege tus datos, evita invenciones y te mantiene al mando.",
     "cta": "Contáctanos",
