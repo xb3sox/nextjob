@@ -162,10 +162,9 @@
         "matchScoreAria": "Match score {{score}}%",
         "fitLabel": "{{score}}% fit",
         "whyThisFits": "Why this fits",
-        "saveAria": "Save role",
-        "unsaveAria": "Unsave role",
         "saved": "Saved",
         "save": "Save",
+        "saveJobAria": "Save {{title}}",
         "preparing": "Preparing...",
         "tailorAndApply": "Tailor & Apply",
         "eligibilityHeading": "Eligibility",
@@ -192,7 +191,8 @@
           "other": "Other"
         },
         "sponsorshipFilter": "Sponsorship",
-        "sponsorshipBadge": "Visa sponsorship"
+        "sponsorshipBadge": "Visa sponsorship",
+        "workModeAria": "Work mode"
       },
       "salaryInsights": {
         "title": "Salary insights",
@@ -323,7 +323,9 @@
         "confirmEvidenceLabel": "Confirmation from the employer (optional)",
         "confirmEvidenceHint": "Paste the confirmation code or message you received. Without it, the application is recorded as submitted but unverified.",
         "submittedUnverifiedBanner": "Recorded as submitted, unverified. Add the employer's confirmation when you get it.",
-        "confirmEvidenceRequiredHint": "This application was recorded as submitted but unverified. Paste the confirmation code or message from the employer to mark it as confirmed."
+        "confirmEvidenceRequiredHint": "This application was recorded as submitted but unverified. Paste the confirmation code or message from the employer to mark it as confirmed.",
+        "filterGroupAria": "Filter applications",
+        "layoutAria": "Layout"
       },
       "charts": {
         "pipelineTitle": "Pipeline",
@@ -496,7 +498,8 @@
         "saveExperience": "Save Experience",
         "missingFieldsError": "Title and description are required.",
         "editFailedError": "Could not save changes. Please check inputs and retry.",
-        "createFailedError": "Could not add experience. Please check inputs and retry."
+        "createFailedError": "Could not add experience. Please check inputs and retry.",
+        "categoryFilterAria": "Filter claims by category"
       },
       "preferences": {
         "cardTitle": "Job Preferences",
@@ -639,6 +642,8 @@
         "dismissAria": "Dismiss onboarding checklist",
         "progressAria": "Onboarding progress",
         "progressCount": "{{done}} of {{total}}",
+        "stepDone": "done",
+        "stepTodo": "to do",
         "importHistory": "Import your career history",
         "reviewClaims": "Review your claims",
         "setPreferences": "Set your work preferences",
@@ -718,7 +723,8 @@
         "parseFail": "Fail",
         "parseIssuesLabel": "Parse issues",
         "matchedSkillsLabel": "Matched",
-        "missingSkillsLabel": "Missing"
+        "missingSkillsLabel": "Missing",
+        "viewModeAria": "Document view"
       }
     },
     "interview": {

@@ -617,6 +617,7 @@ export const FindJobsWorkspace = ({
         </InputGroup>
 
         <ToggleGroup
+          aria-label={t("nextjob.findJobs.workspace.workModeAria")}
           variant="outline"
           size="sm"
           multiple={false}
@@ -835,21 +836,22 @@ export const FindJobsWorkspace = ({
                         onPressedChange={() =>
                           requestSave(job.id, !job.isSaved)
                         }
-                        aria-label={
-                          job.isSaved
-                            ? t("nextjob.findJobs.workspace.unsaveAria")
-                            : t("nextjob.findJobs.workspace.saveAria")
-                        }
+                        // A toggle keeps one name; aria-pressed and the filled
+                        // bookmark carry the state. The name starts with the
+                        // visible label (WCAG 2.5.3) and names the job, so
+                        // the save buttons of different jobs differ.
+                        aria-label={t(
+                          "nextjob.findJobs.workspace.saveJobAria",
+                          {
+                            title: job.title,
+                          },
+                        )}
                       >
                         <Icons.Bookmark
                           data-icon="inline-start"
                           className={job.isSaved ? "fill-current" : undefined}
                         />
-                        <span>
-                          {job.isSaved
-                            ? t("nextjob.findJobs.workspace.saved")
-                            : t("nextjob.findJobs.workspace.save")}
-                        </span>
+                        <span>{t("nextjob.findJobs.workspace.save")}</span>
                       </Toggle>
                     </div>
 
@@ -1174,6 +1176,7 @@ export const FindJobsWorkspace = ({
                 </Button>
                 <Button
                   variant="outline"
+                  aria-pressed={inspectJob.isSaved}
                   disabled={pendingSaveJobIds.has(inspectJob.id)}
                   onClick={() =>
                     requestSave(inspectJob.id, !inspectJob.isSaved)

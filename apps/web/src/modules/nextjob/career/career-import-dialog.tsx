@@ -253,8 +253,11 @@ export function CareerImportDialog({
         <form onSubmit={handleImportSubmit} className="flex flex-col gap-4">
           <FieldGroup>
             <Field>
-              <FieldLabel>{t(`${IMPORT_PREFIX}.sourceFormatLabel`)}</FieldLabel>
+              <FieldLabel id="import-source-format-label">
+                {t(`${IMPORT_PREFIX}.sourceFormatLabel`)}
+              </FieldLabel>
               <ToggleGroup
+                aria-labelledby="import-source-format-label"
                 variant="outline"
                 size="sm"
                 multiple={false}

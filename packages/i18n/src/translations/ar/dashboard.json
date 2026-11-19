@@ -162,10 +162,9 @@
         "matchScoreAria": "نسبة التطابق {{score}}%",
         "fitLabel": "ملاءمة {{score}}%",
         "whyThisFits": "لماذا تناسبك؟",
-        "saveAria": "حفظ الوظيفة",
-        "unsaveAria": "إلغاء حفظ الوظيفة",
         "saved": "محفوظة",
         "save": "حفظ",
+        "saveJobAria": "حفظ {{title}}",
         "preparing": "جارٍ التحضير...",
         "tailorAndApply": "تخصيص وتقديم",
         "eligibilityHeading": "الأهلية",
@@ -192,7 +191,8 @@
           "other": "أخرى"
         },
         "sponsorshipFilter": "كفالة/رعاية تأشيرة",
-        "sponsorshipBadge": "رعاية تأشيرة متاحة"
+        "sponsorshipBadge": "رعاية تأشيرة متاحة",
+        "workModeAria": "نمط العمل"
       },
       "salaryInsights": {
         "title": "مؤشرات الرواتب",
@@ -323,7 +323,9 @@
         "confirmEvidenceLabel": "التأكيد من جهة العمل (اختياري)",
         "confirmEvidenceHint": "الصق رمز التأكيد أو الرسالة التي وصلتك. بدونه يُسجَّل الطلب على أنه مُرسل لكن غير مؤكَّد.",
         "submittedUnverifiedBanner": "سُجّل الطلب على أنه مُرسل وغير مؤكَّد. أضف تأكيد جهة العمل حين يصلك.",
-        "confirmEvidenceRequiredHint": "سُجّل هذا الطلب على أنه مُرسل لكن غير مؤكَّد. الصق رمز التأكيد أو رسالة جهة العمل لتمييزه كطلب مؤكَّد."
+        "confirmEvidenceRequiredHint": "سُجّل هذا الطلب على أنه مُرسل لكن غير مؤكَّد. الصق رمز التأكيد أو رسالة جهة العمل لتمييزه كطلب مؤكَّد.",
+        "filterGroupAria": "تصفية الطلبات",
+        "layoutAria": "طريقة العرض"
       },
       "charts": {
         "pipelineTitle": "المسار",
@@ -496,7 +498,8 @@
         "saveExperience": "حفظ الخبرة",
         "missingFieldsError": "العنوان والوصف مطلوبان.",
         "editFailedError": "تعذر حفظ التعديلات. تحقق من الحقول وحاول مجدداً.",
-        "createFailedError": "تعذر إضافة الخبرة. تحقق من الحقول وحاول مجدداً."
+        "createFailedError": "تعذر إضافة الخبرة. تحقق من الحقول وحاول مجدداً.",
+        "categoryFilterAria": "تصفية البيانات حسب الفئة"
       },
       "preferences": {
         "cardTitle": "تفضيلات العمل",
@@ -639,6 +642,8 @@
         "dismissAria": "إخفاء قائمة خطوات البدء",
         "progressAria": "تقدم الإعداد",
         "progressCount": "{{done}} من {{total}}",
+        "stepDone": "مكتملة",
+        "stepTodo": "غير مكتملة",
         "importHistory": "استورد مسيرتك المهنية",
         "reviewClaims": "راجع عناصر ملفك المهني",
         "setPreferences": "اضبط تفضيلات العمل",
@@ -718,7 +723,8 @@
         "parseFail": "فاشل",
         "parseIssuesLabel": "مشاكل التوافق",
         "matchedSkillsLabel": "متطابق",
-        "missingSkillsLabel": "ناقص"
+        "missingSkillsLabel": "ناقص",
+        "viewModeAria": "طريقة عرض المستند"
       }
     },
     "interview": {

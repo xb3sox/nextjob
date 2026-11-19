@@ -520,6 +520,7 @@ export function ClaimsLedger({
         </div>
 
         <ToggleGroup
+          aria-label={t(`${CLAIMS_PREFIX}.categoryFilterAria`)}
           variant="outline"
           size="sm"
           multiple={false}

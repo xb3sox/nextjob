@@ -272,6 +272,15 @@ export const OnboardingChecklist = () => {
                   )}
                 >
                   {step.label}
+                  {/* The icon is decorative; this says the step's state. */}
+                  <span className="sr-only">
+                    {" "}
+                    (
+                    {step.isDone
+                      ? t("nextjob.onboarding.checklist.stepDone")
+                      : t("nextjob.onboarding.checklist.stepTodo")}
+                    )
+                  </span>
                 </span>
                 {step.href && step.linkLabel && !step.isDone ? (
                   <TurboLink
