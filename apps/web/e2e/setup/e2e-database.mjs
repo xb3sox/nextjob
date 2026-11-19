@@ -72,9 +72,12 @@ try {
         where job_listing.source_name = ${FIXTURE_SOURCE}
           and job_listing.captured_by_user_id is null`;
   } else {
+    // Same ownership rule as seed: never a row someone captured.
     await sql`
       delete from job_listing
-      where id = ${FIXTURE_ID} and source_name = ${FIXTURE_SOURCE}`;
+      where id = ${FIXTURE_ID}
+        and source_name = ${FIXTURE_SOURCE}
+        and captured_by_user_id is null`;
   }
   console.log(`e2e database: ${command} done`);
 } finally {
