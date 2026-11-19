@@ -12,5 +12,7 @@ export const startInTheme = async (page: Page, theme: Theme) => {
       // Storage may be unavailable; the media query below still applies.
     }
   }, theme);
-  await page.emulateMedia({ colorScheme: theme });
+  // Reduced motion shows scroll-revealed content at once, so axe checks it
+  // instead of skipping it while it is still transparent.
+  await page.emulateMedia({ colorScheme: theme, reducedMotion: "reduce" });
 };
