@@ -37,11 +37,15 @@ export function ConsentRefusedNotice() {
   );
 
   // A refusal means the stored choice may have changed elsewhere: read it
-  // again so the step or this notice reflects the server.
+  // again so the step or this notice reflects the server. A read already
+  // in flight began before the refusal, so it is cancelled, not reused.
   useEffect(() => {
-    if (refusedAt !== null) {
-      void queryClient.invalidateQueries({ queryKey: CONSENT_QUERY_KEY });
-    }
+    if (refusedAt === null) return;
+    const reread = async () => {
+      await queryClient.cancelQueries({ queryKey: CONSENT_QUERY_KEY });
+      await queryClient.refetchQueries({ queryKey: CONSENT_QUERY_KEY });
+    };
+    void reread();
   }, [refusedAt, queryClient]);
 
   // Processing is allowed now, or the step is asking: nothing to explain.
