@@ -240,9 +240,13 @@ All 17 pass-1 fixes verified present. New findings resolved: CI `Format` step se
 - D-02: 5 `any` warnings (machine count from `pnpm lint`) to `unknown`-migrate before flipping rule to error.
 - D-03..D-07: documented, require user decisions (CSP design pass, shared rate-limit store, release automation, oxlint upgrade for enum/class bans, stale-typegen gotcha is self-healing).
 
-## 13. Production-Readiness Programme (Nov 2026 — stacked PRs #336–#379, awaiting owner merge)
+## 13. Production-Readiness Programme (Nov 2026 — stacked PRs, awaiting owner merge)
 
-Plan: M0–M8 (data integrity, security, product completeness, design system, UX, performance and observability, tests, docs). Each milestone was split into small PRs, each stacked on the one before it (base = the branch below). Every PR passed the gates (format, lint, typecheck, unit and integration tests, governance, secrets, `db:check`, build) and an adversarial Codex review until Codex approved. Findings and fixes are listed in each PR. Nothing is merged: merging stays with the owner (`scripts/merge-pr.sh`, lowest PR first).
+Plan: M0–M8 (data integrity, security, product completeness, design system, UX, performance and observability, tests, docs). Each milestone was split into small PRs, each stacked on the one before it (base = the branch below). Every PR passed the gates (format, lint, typecheck, unit and integration tests, governance, secrets, `db:check`, build) and an adversarial Codex review until Codex approved. Findings and fixes are listed in each PR. Nothing is merged: merging stays with the owner (`scripts/merge-pr.sh`), in this order, each PR based on the one before it:
+
+#316 → #336 → #337 → #338 → #339 → #340 → #342 → #343 → #344 → #345 → #346 → #347 → #348 → #350 → #352 → #353 → #354 → #357 → #358 → #359 → #360 → #362 → #363 → #364 → #369 → #367 → #368 → #370 → #371 → #372 → #373 → #374 → #375 → #376 → #377 → #378 → #379 → the M8 docs PR.
+
+Numbers missing from that chain (#341, #349, #351, #355, #361, #365, #366) are issues, not PRs; see the follow-ups below.
 
 | Milestone                        | PRs                         | What it fixes                                                                                                                                                                                                                                                                                                                       |
 | -------------------------------- | --------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -261,5 +265,5 @@ Plan: M0–M8 (data integrity, security, product completeness, design system, UX
 - Merge the stack bottom-up; run `db:migrate` in production for migrations 0019–0026 (added by this stack; additive, each reviewed in its PR).
 - Deploy check: `vercel.json` now uses an hourly Vercel Schedule for the digest (M3e). If the project rejects schedules, restore the `crons` entry.
 - Set `RECEIPT_HMAC_SECRET`, `CRON_SECRET` and, for ATS status webhooks, `GREENHOUSE_WEBHOOK_SECRET` / `LEVER_WEBHOOK_SECRET` (see `apps/web/.env.example`).
-- Open issues: #355 (dashboard remount loses inline status), #361 (extension content-script i18n), #365 (mobile parity), #366 (Workday multi-step and LinkedIn iframe connectors), #351 (Arabic auth pages), #349 (mobile consent step), #341 (stored sample listings), #335 (legal text).
+- Open follow-up issues (not PRs; nothing to merge): #355 (dashboard remount loses inline status), #361 (extension content-script i18n), #365 (mobile parity), #366 (Workday multi-step and LinkedIn iframe connectors), #351 (Arabic auth pages), #349 (mobile consent step), #341 (stored sample listings), #335 (legal text).
 - Not done yet: billing webhook verifier tests (need vitest in `billing/web`), Playwright journeys and an axe scan, `WorkspaceShell`/`InlineNotice` extraction, the applications detail as a sheet on mobile, the marketing navigation/features/pricing redesign, the wordmark as outlined paths (needs the brand font file).
