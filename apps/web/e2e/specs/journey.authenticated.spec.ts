@@ -97,6 +97,26 @@ test("a career detail added in My Career survives a reload, and dismissing it do
   await review.getByRole("button", { name: "Dismiss" }).click();
   const confirm = page.getByRole("dialog", { name: "Dismiss this item?" });
   await remember(page, SHELL);
+  // Record the confirmation the moment it is first inserted, which is before
+  // the refresh can be applied, so a remount cannot swap in a copy unseen.
+  await page.evaluate(() => {
+    const observer = new MutationObserver(() => {
+      const kept = (window as Probe).__kept ?? {};
+      if (kept.status) return;
+      const status = [...document.querySelectorAll('[role="status"]')].find(
+        (el) => el.textContent?.includes("Profile updated."),
+      );
+      if (!status) return;
+      kept.status = status;
+      (window as Probe).__kept = kept;
+      observer.disconnect();
+    });
+    observer.observe(document.body, {
+      childList: true,
+      subtree: true,
+      characterData: true,
+    });
+  });
   await confirm.getByRole("button", { name: "Dismiss" }).click();
   await expect(confirm).toBeHidden();
 
@@ -105,15 +125,10 @@ test("a career detail added in My Career survives a reload, and dismissing it do
     .getByRole("status")
     .filter({ hasText: "Profile updated." });
   await expect(status).toBeVisible();
-  await page.evaluate(() => {
-    const kept = (window as Probe).__kept ?? {};
-    kept.status =
-      [...document.querySelectorAll('[role="status"]')].find((el) =>
-        el.textContent?.includes("Profile updated."),
-      ) ?? null;
-    (window as Probe).__kept = kept;
-  });
   await expect.poll(() => pendingClaimsBadge(page)).toBe(before);
+  expect(
+    await page.evaluate(() => Boolean((window as Probe).__kept?.status)),
+  ).toBe(true);
   expect(await replaced(page)).toEqual([]);
   await expect(status).toBeVisible();
   await expect(page.getByText(detail)).toHaveCount(0);
@@ -124,6 +139,21 @@ test("a career detail added in My Career survives a reload, and dismissing it do
   ).toBeVisible();
   await expect(page.getByText(detail)).toHaveCount(0);
 });
+
+/**
+ * Clicks a save toggle and waits for the server to answer. The toggle shows
+ * the new state at once (optimistic), so a reload right after the click could
+ * outrun the save it is meant to check.
+ */
+const saveRequest = async (page: Page, click: () => Promise<void>) => {
+  const saved = page.waitForResponse(
+    (r) =>
+      r.request().method() === "POST" &&
+      r.url().endsWith("/api/nextjob/jobs/save"),
+  );
+  await click();
+  expect((await saved).ok()).toBe(true);
+};
 
 test("a saved job stays saved after a reload and shows under Saved", async ({
   page,
@@ -145,11 +175,11 @@ test("a saved job stays saved after a reload and shows under Saved", async ({
   }).toPass({ timeout: 75_000 });
   const toggle = page.getByRole("button", { name, exact: true });
   if ((await toggle.getAttribute("aria-pressed")) === "true") {
-    await toggle.click();
+    await saveRequest(page, () => toggle.click());
     await expect(toggle).toHaveAttribute("aria-pressed", "false");
   }
 
-  await toggle.click();
+  await saveRequest(page, () => toggle.click());
   await expect(toggle).toHaveAttribute("aria-pressed", "true");
 
   await page.reload();
@@ -164,7 +194,7 @@ test("a saved job stays saved after a reload and shows under Saved", async ({
   await expect(toggle).toHaveAttribute("aria-pressed", "true");
 
   // Unsaving from the Saved view removes it there and everywhere.
-  await toggle.click();
+  await saveRequest(page, () => toggle.click());
   await expect(toggle).toHaveCount(0);
   await page.getByRole("button", { name: "Saved", exact: true }).click();
   await expect(page.getByRole("button", { name, exact: true })).toHaveAttribute(

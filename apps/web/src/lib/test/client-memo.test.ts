@@ -34,14 +34,16 @@ const isClientModule = (source: string): boolean =>
   /^\s*["']use client["']/.test(source);
 
 /**
- * Any way of reaching React's memo: importing it from "react" (aliased or
- * not), or calling it as a member (`React.memo`, `R.memo`), with or without
- * type arguments. A bare `memo(…)` call needs one of those first.
+ * Any way of reaching a memo: importing a `memo` binding from any module
+ * (React or a local re-export, aliased or not), or touching `.memo` on an
+ * object (`React.memo(…)`, `const keep = R.memo`). A bare `memo(…)` call
+ * needs one of those first. A source scan, not binding analysis: it is a
+ * tripwire with the reason attached, not a proof.
  */
 const usesMemo = (source: string): boolean =>
-  /import\s*(?:type\s+)?\{[^}]*\bmemo\b[^}]*\}\s*from\s*["']react["']/.test(
+  /import\s*(?:type\s+)?\{[^}]*\bmemo\b[^}]*\}\s*from\s*["'][^"']+["']/.test(
     source,
-  ) || /\.\s*memo\s*(?:<[^>]*>)?\s*\(/.test(source);
+  ) || /\.\s*memo\b/.test(source);
 
 describe("client components", () => {
   const clientModules = ROOTS.flatMap(sourceFiles).filter((file) =>
@@ -66,6 +68,8 @@ describe("client components", () => {
     );
     expect(usesMemo("const B = React.memo(() => null);")).toBe(true);
     expect(usesMemo("const C = R.memo<Props>(() => null);")).toBe(true);
+    expect(usesMemo('import { memo as keep } from "~/lib/react";')).toBe(true);
+    expect(usesMemo("const keep = React.memo;")).toBe(true);
     expect(usesMemo('  "use no memo";')).toBe(false);
     expect(usesMemo('import { useMemo } from "react";')).toBe(false);
   });
