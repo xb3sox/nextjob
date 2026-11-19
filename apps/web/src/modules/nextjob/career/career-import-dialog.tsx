@@ -38,23 +38,6 @@ import { ToggleGroup, ToggleGroupItem } from "@workspace/ui-web/toggle-group";
 
 type ImportFormat = "text" | "json_resume";
 
-// Arabic quantity agreement: 1 -> singular + "واحد", 2 -> dual, 3-10 -> plural, 11+ -> singular.
-function arabicQuantity(
-  count: number,
-  forms: readonly [string, string, string],
-): string {
-  if (count === 1) {
-    return `${forms[0]} واحد`;
-  }
-  if (count === 2) {
-    return forms[1];
-  }
-  if (count === 0 || (count >= 3 && count <= 10)) {
-    return `${count} ${forms[2]}`;
-  }
-  return `${count} ${forms[0]}`;
-}
-
 const IMPORT_FORMAT_OPTIONS: readonly ImportFormat[] = ["text", "json_resume"];
 
 const IMPORT_PREFIX = "nextjob.career.import";
@@ -77,7 +60,7 @@ export function CareerImportDialog({
   onSuccessMessage,
   onRefresh,
 }: CareerImportDialogProps) {
-  const { t, i18n } = useTranslation("dashboard");
+  const { t } = useTranslation("dashboard");
   const [format, setFormat] = useState<ImportFormat>("text");
   const [fileName, setFileName] = useState("resume-import.txt");
   const [selectedFileSizeKb, setSelectedFileSizeKb] = useState<number | null>(
@@ -91,23 +74,15 @@ export function CareerImportDialog({
   const [dialogError, setDialogError] = useState<string | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
-  // Arabic builds its quantity phrases through the arabicQuantity helper
-  // (singular/dual/plural agreement), passing the composed phrases through
-  // interpolation; en/es pluralize the conflict wording inline.
-  const buildImportedSummary = (count: number, conflicts: number): string => {
-    if (i18n.language.startsWith("ar")) {
-      return t(`${IMPORT_PREFIX}.importedSummary`, {
-        items: arabicQuantity(count, ["عنصر", "عنصران", "عناصر"]),
-        conflicts: arabicQuantity(conflicts, ["تعارض", "تعارضان", "تعارضات"]),
-      });
-    }
-    return t(`${IMPORT_PREFIX}.importedSummary`, {
-      count,
-      conflicts,
-      conflictSuffix: conflicts === 1 ? "" : "s",
-      detectedSuffix: conflicts === 1 ? "" : "s",
+  // Each count is a plural key, so every language (Arabic's dual and
+  // few/many forms included) words it; the summary composes the two.
+  const buildImportedSummary = (count: number, conflicts: number): string =>
+    t(`${IMPORT_PREFIX}.importedSummary`, {
+      items: t(`${IMPORT_PREFIX}.importedItems`, { count }),
+      conflicts: t(`${IMPORT_PREFIX}.importedConflicts`, {
+        count: conflicts,
+      }),
     });
-  };
 
   function handleDialogOpenChange(open: boolean) {
     if (!open) {
