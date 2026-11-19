@@ -126,7 +126,7 @@ function DropdownMenuSubTrigger({
       {...props}
     >
       {children}
-      <Icons.ChevronRight className="ms-auto" />
+      <Icons.ChevronRight className="ms-auto rtl:rotate-180" />
     </MenuPrimitive.SubmenuTrigger>
   );
 }
@@ -134,7 +134,9 @@ function DropdownMenuSubTrigger({
 function DropdownMenuSubContent({
   align = "start",
   alignOffset = -3,
-  side = "right",
+  // Opens toward the inline end: right in LTR, left in RTL (Base UI maps
+  // it through the DirectionProvider in the base layout).
+  side = "inline-end",
   sideOffset = 0,
   className,
   ...props
