@@ -3,6 +3,7 @@ import { some } from "hono/combine";
 import { cors } from "hono/cors";
 import { csrf } from "hono/csrf";
 import { logger as loggerMiddleware } from "hono/logger";
+import { stripVTControlCharacters } from "node:util";
 
 import { auth } from "@workspace/auth/server";
 import { Platform } from "@workspace/shared/constants";
@@ -60,7 +61,13 @@ const appRouter = new Hono()
       timestamp: new Date().toISOString(),
     }),
   )
-  .use(loggerMiddleware((...args) => logger.info(...args)))
+  // Hono colors the status code with terminal escapes; structured logs
+  // want plain text.
+  .use(
+    loggerMiddleware((message, ...rest) =>
+      logger.info(stripVTControlCharacters(message), ...rest),
+    ),
+  )
   .use(delay)
   .use(localize)
   .use(monitor.middleware)
