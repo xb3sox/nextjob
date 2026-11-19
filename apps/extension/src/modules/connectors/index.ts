@@ -7,4 +7,6 @@ export { createLinkedinConnector, detectLinkedinForm } from "./linkedin";
 export { createIndeedConnector, detectIndeedForm } from "./indeed";
 export * from "./detector";
 export { readSubmissionOutcome, watchFormSubmission } from "./submission-watch";
+export * from "./frame-watch";
+export type { ConnectorFillOptions } from "./base-connector";
 export type { SubmissionReportOutcome } from "./submission-watch";

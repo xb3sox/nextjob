@@ -14,6 +14,10 @@ import type {
   SyntheticTestReport,
 } from "./types";
 
+/** The Easy Apply modal, wherever LinkedIn renders it. */
+export const LINKEDIN_EASY_APPLY_SELECTOR =
+  '.jobs-easy-apply-modal, [data-test-modal-id="easy-apply-modal"]';
+
 export const detectPlatform = (root: ParentNode = document): AtsPlatform => {
   // Hostname checks first: Indeed's apply form uses the same `#application-form`
   // id that the Lever branch below would otherwise claim.
@@ -28,6 +32,10 @@ export const detectPlatform = (root: ParentNode = document): AtsPlatform => {
     window.location.hostname.includes("indeed.com")
   ) {
     return "indeed";
+  }
+  // An Easy Apply modal in an about:blank iframe has no address to go by.
+  if (root.querySelector(LINKEDIN_EASY_APPLY_SELECTOR)) {
+    return "linkedin";
   }
   if (
     root.querySelector(

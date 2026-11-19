@@ -22,8 +22,13 @@ import {
   detectFields,
   detectPlatform,
   detectRequiredFileInputs,
+  MULTI_STEP_PLATFORMS,
+  panelMountDecision,
   readSubmissionOutcome,
+  reportablePageUrl,
   runSyntheticAtsFill,
+  waitForForm,
+  watchApplicationSteps,
   watchFormSubmission,
 } from "~/modules/connectors";
 
@@ -39,6 +44,7 @@ import type { ApiFetchResponse } from "~/lib/messaging";
 import type {
   AtsPlatform,
   CandidateProfile,
+  ConnectorFillPayload,
   SubmissionReportOutcome,
 } from "~/modules/connectors";
 
@@ -98,6 +104,43 @@ const reportSubmission = async (
   }
 };
 
+/**
+ * This frame's page address for reports and job ids. An Easy Apply form
+ * in an about:blank iframe reports the top page's address instead.
+ */
+const applicationPageUrl = (frameUrl: string = window.location.href) =>
+  reportablePageUrl(frameUrl, () => window.top?.location.href);
+
+const applicationJobPath = (): string => {
+  try {
+    return new URL(applicationPageUrl()).pathname;
+  } catch {
+    return window.location.pathname;
+  }
+};
+
+/** The first connector form in this frame, if any. */
+const findConnectorForm = (): HTMLFormElement | null => {
+  for (const connector of Object.values(ATS_CONNECTORS)) {
+    const form = connector.detect(document).formElement;
+    if (form) return form;
+  }
+  return null;
+};
+
+/**
+ * The platform this frame belongs to: by address and markup, else by the
+ * first connector that recognises the page.
+ */
+const resolveFramePlatform = (): AtsPlatform => {
+  const platform = detectPlatform(document);
+  if (platform !== "generic") return platform;
+  const hit = Object.values(ATS_CONNECTORS)
+    .map((connector) => connector.detect(document))
+    .find((detection) => detection.isDetected);
+  return hit?.platform ?? "generic";
+};
+
 // English is bundled so the panel is usable at once, and stays usable if
 // the background is slow, restarting or unreachable.
 const FALLBACK_TEXT = createPanelText({
@@ -123,6 +166,13 @@ const ContentScriptUI = ({ platform, detectedCount }: ContentScriptUIProps) => {
   };
   const [isSavingJob, setIsSavingJob] = useState(false);
   const capturedUrlsRef = useRef<Set<string>>(new Set());
+  // After a fill on a multi-step application, each later step is filled as
+  // it renders (#366), for this application only.
+  const stepWatchRef = useRef<{
+    stop: () => void;
+    payload: ConnectorFillPayload;
+  } | null>(null);
+  useEffect(() => () => stepWatchRef.current?.stop(), []);
   // The panel's copy comes from the background, in the extension's language.
   const [text, setText] = useState<PanelText>(FALLBACK_TEXT);
   useEffect(() => {
@@ -209,13 +259,25 @@ const ContentScriptUI = ({ platform, detectedCount }: ContentScriptUIProps) => {
 
     if (isSupportedAtsPlatform(platform)) {
       const connector = ATS_CONNECTORS[platform];
-      const payload = {
-        jobId: window.location.pathname,
-        idempotencyKey: `ext-${Date.now()}`,
-        profile,
+      const activeWatch = stepWatchRef.current;
+      const payload: ConnectorFillPayload = activeWatch
+        ? { ...activeWatch.payload, profile }
+        : {
+            jobId: applicationJobPath(),
+            idempotencyKey: `ext-${Date.now()}`,
+            profile,
+          };
+      const onSubmitted = (pageUrl: string) => {
+        void reportSubmission(applicationPageUrl(pageUrl)).then((outcome) =>
+          setStatusText(statusPart(SUBMISSION_STATUS_KEY[outcome])),
+        );
       };
       try {
-        const result = await connector.fill(document, payload);
+        // A click on a later step continues the same application: only
+        // empty fields, and not a duplicate of itself.
+        const result = await connector.fill(document, payload, {
+          isContinuation: Boolean(activeWatch),
+        });
         const messages: StatusPart[] = [];
         if (result.success) {
           messages.push(
@@ -251,16 +313,55 @@ const ContentScriptUI = ({ platform, detectedCount }: ContentScriptUIProps) => {
         // After a fill, report the candidate's own submit of this form.
         const form = connector.detect(document).formElement;
         if (result.success && form) {
-          watchFormSubmission(form, (pageUrl) => {
-            void reportSubmission(pageUrl).then((outcome) =>
-              setStatusText(statusPart(SUBMISSION_STATUS_KEY[outcome])),
-            );
-          });
+          watchFormSubmission(form, onSubmitted);
+        }
+
+        if (
+          result.success &&
+          MULTI_STEP_PLATFORMS.has(platform) &&
+          !stepWatchRef.current
+        ) {
+          const stop = watchApplicationSteps(
+            document,
+            () => {
+              const stepForm = connector.detect(document).formElement;
+              return stepForm ? [stepForm] : [];
+            },
+            (stepForm) => {
+              const current = stepWatchRef.current;
+              if (!current) return;
+              const fillStep = async () => {
+                try {
+                  const step = await connector.fill(stepForm, current.payload, {
+                    isContinuation: true,
+                  });
+                  if (step.filledFieldCount > 0) {
+                    setStatusText(
+                      t("filled", {
+                        count: step.filledFieldCount,
+                        skipped: step.skippedFieldCount,
+                      }),
+                    );
+                  }
+                  watchFormSubmission(stepForm, onSubmitted);
+                } catch (error) {
+                  logger.warn("Could not fill the next step", error);
+                }
+              };
+              void fillStep();
+            },
+          );
+          stepWatchRef.current = { stop, payload };
         }
 
         // Record submission intent after a clean fill (results are shown above)
         // so duplicate detection can block accidental resubmission on retry.
-        if (result.success && result.fields.every((field) => field.success)) {
+        // A later step is the same application, already recorded.
+        if (
+          !activeWatch &&
+          result.success &&
+          result.fields.every((field) => field.success)
+        ) {
           try {
             await connector.recordSubmission(
               payload.jobId,
@@ -416,20 +517,29 @@ export default defineContentScript({
   // embeds on company career sites) — run in every frame and gate rendering
   // on per-frame form/platform detection below.
   allFrames: true,
+  // LinkedIn's Easy Apply iframe can be about:blank: run there too when
+  // the page that made it matches.
+  matchAboutBlank: true,
   cssInjectionMode: "ui",
 
   async main(ctx) {
-    const platform = detectPlatform(document);
-    const hasDetectedForm = Object.values(ATS_CONNECTORS).some(
-      (connector) => connector.detect(document).isDetected,
-    );
-
-    if (platform === "generic" && !hasDetectedForm) {
+    const decision = panelMountDecision({
+      isTopFrame: window.top === window,
+      platform: resolveFramePlatform(),
+      hasForm: Boolean(findConnectorForm()),
+    });
+    if (decision === "skip") {
       logger.info(
         "NextJob content script skipped frame without detected application form.",
       );
       return;
     }
+    if (decision === "wait") {
+      // An embedded application (LinkedIn Easy Apply) can render after load.
+      const form = await waitForForm(document, findConnectorForm);
+      if (!form || ctx.isInvalid) return;
+    }
+    const platform = resolveFramePlatform();
 
     const detectedCount = detectFields(document).length;
     logger.info("NextJob ATS Connector content script initialized.");
