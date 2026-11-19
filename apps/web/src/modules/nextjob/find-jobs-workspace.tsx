@@ -251,15 +251,18 @@ export const FindJobsWorkspace = ({
 
   // Filter changes are debounced so typing fires one request, not one per key.
   const [debouncedQueryParams, setDebouncedQueryParams] = useState(queryParams);
+  // The server rendered `initialJobs` for the first query only. Offering it
+  // to any later cache entry (another filter, or the first one recreated
+  // after garbage collection) showed that page-load snapshot, with saves
+  // made since, as fresh data until the next request or a full reload.
+  const [canSeedFromServer, setCanSeedFromServer] = useState(true);
   useEffect(() => {
-    const timer = setTimeout(() => setDebouncedQueryParams(queryParams), 180);
+    const timer = setTimeout(() => {
+      setDebouncedQueryParams(queryParams);
+      setCanSeedFromServer(false);
+    }, 180);
     return () => clearTimeout(timer);
   }, [queryParams]);
-
-  // The server rendered `initialJobs` for the first filters only. Seeding
-  // every filter key with it showed that page-load snapshot (saves made
-  // since included) as the new filter's result until a full reload.
-  const [initialQueryParams] = useState(debouncedQueryParams);
 
   const jobsQueryKey = [
     "nextjob",
@@ -274,8 +277,7 @@ export const FindJobsWorkspace = ({
       if (!nextJobs) throw new Error("jobs-list-fetch-failed");
       return nextJobs;
     },
-    initialData:
-      debouncedQueryParams === initialQueryParams ? initialJobs : undefined,
+    initialData: canSeedFromServer ? initialJobs : undefined,
     refetchOnMount: "always",
     placeholderData: (previous) => previous,
     retry: false,
