@@ -1186,6 +1186,42 @@
         "finalSubmit": "Envío final",
         "finalSubmitValue": "Siempre tuyo",
         "openApplications": "Abrir solicitudes y recibos"
+      },
+      "content": {
+        "saveJob": "Guardar en NextJob",
+        "autofill_one": "Autocompletar con NextJob ({{platform}} • {{count}} campo)",
+        "autofill_many": "Autocompletar con NextJob ({{platform}} • {{count}} campos)",
+        "autofill_other": "Autocompletar con NextJob ({{platform}} • {{count}} campos)",
+        "fetchingProfile": "Obteniendo tu perfil…",
+        "autofillPaused": "El autocompletado está en pausa.",
+        "profileLoadFailed": "No se pudo cargar tu perfil. Inicia sesión.",
+        "attachResume": "Adjunta tu currículum manualmente.",
+        "filled_one": "NextJob completó {{count}} campo ({{skipped}} sin cambios)",
+        "filled_many": "NextJob completó {{count}} campos ({{skipped}} sin cambios)",
+        "filled_other": "NextJob completó {{count}} campos ({{skipped}} sin cambios)",
+        "filledOf_one": "NextJob completó {{filled}} de {{count}} campo ({{platform}})",
+        "filledOf_many": "NextJob completó {{filled}} de {{count}} campos ({{platform}})",
+        "filledOf_other": "NextJob completó {{filled}} de {{count}} campos ({{platform}})",
+        "requiredFields_one": "{{count}} campo obligatorio requiere entrada manual",
+        "requiredFields_many": "{{count}} campos obligatorios requieren entrada manual",
+        "requiredFields_other": "{{count}} campos obligatorios requieren entrada manual",
+        "noFieldsFilled": "No se completó ningún campo coincidente.",
+        "autofillFailed": "El autocompletado falló en esta página.",
+        "jobAlreadySaved": "Este empleo ya se guardó en NextJob en esta sesión.",
+        "savingJob": "Guardando el empleo en NextJob…",
+        "jobDuplicate": "Este empleo ya está en NextJob.",
+        "jobSaved": "Guardado en NextJob.",
+        "signInFirst": "Primero inicia sesión en la aplicación web de NextJob.",
+        "notJobPosting": "Esta página no parece una oferta de empleo.",
+        "saveFailed": "No se pudo guardar el empleo (estado {{status}}).",
+        "saveNetworkError": "Error de red al guardar el empleo.",
+        "submission": {
+          "recorded": "Postulación registrada en NextJob como no verificada. Añade la confirmación del empleador cuando llegue.",
+          "alreadyRecorded": "Esta postulación ya está registrada en NextJob.",
+          "ambiguous": "No registrada: más de una postulación aprobada de NextJob coincide con esta página. Regístrala en la aplicación web.",
+          "noMatch": "No registrada: ninguna postulación aprobada de NextJob coincide con esta página.",
+          "failed": "No se pudo registrar esta postulación en NextJob. Regístrala en la aplicación web."
+        }
       }
     },
     "today": {

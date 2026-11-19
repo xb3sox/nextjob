@@ -1179,6 +1179,38 @@
         "finalSubmit": "Final submit",
         "finalSubmitValue": "Always yours",
         "openApplications": "Open applications and receipts"
+      },
+      "content": {
+        "saveJob": "Save to NextJob",
+        "autofill_one": "NextJob autofill ({{platform}} • {{count}} field)",
+        "autofill_other": "NextJob autofill ({{platform}} • {{count}} fields)",
+        "fetchingProfile": "Fetching your profile…",
+        "autofillPaused": "Autofill is paused.",
+        "profileLoadFailed": "Couldn't load your profile. Please sign in.",
+        "attachResume": "Attach your resume manually.",
+        "filled_one": "NextJob filled {{count}} field ({{skipped}} unchanged)",
+        "filled_other": "NextJob filled {{count}} fields ({{skipped}} unchanged)",
+        "filledOf_one": "NextJob filled {{filled}} of {{count}} field ({{platform}})",
+        "filledOf_other": "NextJob filled {{filled}} of {{count}} fields ({{platform}})",
+        "requiredFields_one": "{{count}} required field needs manual input",
+        "requiredFields_other": "{{count}} required fields need manual input",
+        "noFieldsFilled": "No matching fields were filled.",
+        "autofillFailed": "Autofill failed on this page.",
+        "jobAlreadySaved": "This job is already saved to NextJob in this session.",
+        "savingJob": "Saving the job to NextJob…",
+        "jobDuplicate": "This job is already in NextJob.",
+        "jobSaved": "Saved to NextJob.",
+        "signInFirst": "Sign in to the NextJob web app first.",
+        "notJobPosting": "This page doesn't look like a job posting.",
+        "saveFailed": "Couldn't save the job (status {{status}}).",
+        "saveNetworkError": "Network error while saving the job.",
+        "submission": {
+          "recorded": "Submission recorded in NextJob as unverified. Add the employer's confirmation when it arrives.",
+          "alreadyRecorded": "This submission is already recorded in NextJob.",
+          "ambiguous": "Not recorded: more than one approved NextJob application matches this page. Record it in the web app.",
+          "noMatch": "Not recorded: no approved NextJob application matches this page.",
+          "failed": "Couldn't record this submission in NextJob. Record it in the web app."
+        }
       }
     },
     "today": {

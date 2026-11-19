@@ -6,6 +6,7 @@ import { logger } from "@workspace/shared/logger";
 import { getApiBaseUrl } from "~/config/app";
 
 import "./messaging/api-fetch";
+import "./messaging/content-strings";
 import "./messaging/hello";
 
 const AUTOPILOT_ALARM_NAME = "nextjob-autopilot-tick";

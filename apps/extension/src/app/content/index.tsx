@@ -1,4 +1,3 @@
-/* eslint-disable i18next/no-literal-string */
 import { useEffect, useRef, useState } from "react";
 import ReactDOM from "react-dom/client";
 import { browser } from "wxt/browser";
@@ -26,6 +25,9 @@ import {
   watchFormSubmission,
 } from "~/modules/connectors";
 
+import { createPanelText } from "./panel-text";
+
+import type { PanelText } from "./panel-text";
 import type { ApiFetchResponse } from "~/lib/messaging";
 import type {
   AtsPlatform,
@@ -60,15 +62,12 @@ const extractJobPageText = (): string => {
     .slice(0, MAX_CAPTURE_TEXT_CHARS);
 };
 
-const SUBMISSION_STATUS: Record<SubmissionReportOutcome, string> = {
-  recorded:
-    "Submission recorded in NextJob as unverified. Add the employer's confirmation when it arrives.",
-  already_recorded: "This submission is already recorded in NextJob.",
-  ambiguous:
-    "Not recorded: more than one approved NextJob application matches this page. Record it in the web app.",
-  no_match: "Not recorded: no approved NextJob application matches this page.",
-  failed:
-    "Could not record this submission in NextJob. Record it in the web app.",
+const SUBMISSION_STATUS_KEY: Record<SubmissionReportOutcome, string> = {
+  recorded: "submission.recorded",
+  already_recorded: "submission.alreadyRecorded",
+  ambiguous: "submission.ambiguous",
+  no_match: "submission.noMatch",
+  failed: "submission.failed",
 };
 
 /**
@@ -92,8 +91,13 @@ const reportSubmission = async (
   }
 };
 
-const formatRequiredFieldsNotice = (count: number): string =>
-  `${count} required field${count === 1 ? "" : "s"} need manual input`;
+// Until the background answers (or if it cannot), keys are shown as is;
+// the panel itself waits for the copy before it renders.
+const FALLBACK_TEXT = createPanelText({
+  locale: "en",
+  dir: "ltr",
+  strings: {},
+});
 
 interface ContentScriptUIProps {
   readonly platform: AtsPlatform;
@@ -108,9 +112,31 @@ const ContentScriptUI = ({ platform, detectedCount }: ContentScriptUIProps) => {
   const [statusText, setStatusText] = useState<string | null>(null);
   const [isSavingJob, setIsSavingJob] = useState(false);
   const capturedUrlsRef = useRef<Set<string>>(new Set());
+  // The panel's copy comes from the background, in the extension's language.
+  const [text, setText] = useState<PanelText | null>(null);
+  const textRef = useRef<PanelText>(FALLBACK_TEXT);
+  useEffect(() => {
+    let isCurrent = true;
+    const load = async () => {
+      let next = FALLBACK_TEXT;
+      try {
+        next = createPanelText(await sendMessage(Message.CONTENT_STRINGS));
+      } catch (error) {
+        logger.warn("Failed to load the panel's copy", error);
+      }
+      if (!isCurrent) return;
+      textRef.current = next;
+      setText(next);
+    };
+    void load();
+    return () => {
+      isCurrent = false;
+    };
+  }, []);
 
   const handleAutofill = async () => {
-    setStatusText("Fetching profile...");
+    const { t } = textRef.current;
+    setStatusText(t("fetchingProfile"));
     let profile: CandidateProfile | null = null;
     try {
       // All API calls are relayed through the background service worker —
@@ -136,7 +162,7 @@ const ContentScriptUI = ({ platform, detectedCount }: ContentScriptUIProps) => {
           };
         } | null;
         if (data?.automationPaused) {
-          setStatusText("Autofill is paused.");
+          setStatusText(t("autofillPaused"));
           return;
         }
         if (data?.profile) {
@@ -165,14 +191,12 @@ const ContentScriptUI = ({ platform, detectedCount }: ContentScriptUIProps) => {
     }
 
     if (!profile) {
-      setStatusText("Failed to load profile. Please log in.");
+      setStatusText(t("profileLoadFailed"));
       return;
     }
 
     const fileNotice =
-      detectRequiredFileInputs(document).length > 0
-        ? "Attach resume manually."
-        : null;
+      detectRequiredFileInputs(document).length > 0 ? t("attachResume") : null;
 
     if (isSupportedAtsPlatform(platform)) {
       const connector = ATS_CONNECTORS[platform];
@@ -186,15 +210,18 @@ const ContentScriptUI = ({ platform, detectedCount }: ContentScriptUIProps) => {
         const messages: string[] = [];
         if (result.success) {
           messages.push(
-            `NextJob Autofilled ${result.filledFieldCount} fields (${result.skippedFieldCount} unchanged)`,
+            t("filled", {
+              count: result.filledFieldCount,
+              skipped: result.skippedFieldCount,
+            }),
           );
           if (result.unfilledRequired.length > 0) {
             messages.push(
-              formatRequiredFieldsNotice(result.unfilledRequired.length),
+              t("requiredFields", { count: result.unfilledRequired.length }),
             );
           }
         } else {
-          messages.push(result.error ?? "No matching fields filled");
+          messages.push(result.error ?? t("noFieldsFilled"));
         }
         if (fileNotice) {
           messages.push(fileNotice);
@@ -206,7 +233,7 @@ const ContentScriptUI = ({ platform, detectedCount }: ContentScriptUIProps) => {
         if (result.success && form) {
           watchFormSubmission(form, (pageUrl) => {
             void reportSubmission(pageUrl).then((outcome) =>
-              setStatusText(SUBMISSION_STATUS[outcome]),
+              setStatusText(textRef.current.t(SUBMISSION_STATUS_KEY[outcome])),
             );
           });
         }
@@ -228,8 +255,8 @@ const ContentScriptUI = ({ platform, detectedCount }: ContentScriptUIProps) => {
         logger.error("Autofill failed", e);
         setStatusText(
           fileNotice
-            ? `Autofill failed — ${fileNotice}`
-            : "Autofill failed on this page.",
+            ? [t("autofillFailed"), fileNotice].join(" — ")
+            : t("autofillFailed"),
         );
       }
       return;
@@ -237,11 +264,15 @@ const ContentScriptUI = ({ platform, detectedCount }: ContentScriptUIProps) => {
 
     const report = runSyntheticAtsFill(document, profile);
     const genericMessages: string[] = [
-      `NextJob Autofilled ${report.filledCount}/${report.detectedCount} fields (${report.platform})`,
+      t("filledOf", {
+        filled: report.filledCount,
+        count: report.detectedCount,
+        platform: report.platform,
+      }),
     ];
     if (report.unfilledRequired.length > 0) {
       genericMessages.push(
-        formatRequiredFieldsNotice(report.unfilledRequired.length),
+        t("requiredFields", { count: report.unfilledRequired.length }),
       );
     }
     if (fileNotice) {
@@ -251,13 +282,14 @@ const ContentScriptUI = ({ platform, detectedCount }: ContentScriptUIProps) => {
   };
 
   const handleSaveJob = async () => {
+    const { t } = textRef.current;
     const pageUrl = window.location.href;
     if (capturedUrlsRef.current.has(pageUrl)) {
-      setStatusText("Job already saved to NextJob this session.");
+      setStatusText(t("jobAlreadySaved"));
       return;
     }
     setIsSavingJob(true);
-    setStatusText("Saving job to NextJob...");
+    setStatusText(t("savingJob"));
     try {
       const response = await sendMessage(Message.API_FETCH, {
         path: "/api/nextjob/jobs/capture",
@@ -271,26 +303,22 @@ const ContentScriptUI = ({ platform, detectedCount }: ContentScriptUIProps) => {
       if (response.ok) {
         capturedUrlsRef.current.add(pageUrl);
         const data = response.data as { isDuplicate?: boolean } | null;
-        setStatusText(
-          data?.isDuplicate
-            ? "Job already exists in NextJob (duplicate)."
-            : "Saved to NextJob.",
-        );
+        setStatusText(data?.isDuplicate ? t("jobDuplicate") : t("jobSaved"));
         return;
       }
       if (response.status === 401) {
-        setStatusText("Sign in to NextJob web app first.");
+        setStatusText(t("signInFirst"));
         window.open(appConfig.url || getApiBaseUrl(), "_blank");
         return;
       }
       setStatusText(
         response.status === 400
-          ? "Page doesn't look like a job posting."
-          : `Failed to save job (status ${response.status}).`,
+          ? t("notJobPosting")
+          : t("saveFailed", { status: response.status }),
       );
     } catch (e) {
       console.error("Failed to save job to NextJob", e);
-      setStatusText("Network error while saving job.");
+      setStatusText(t("saveNetworkError"));
     } finally {
       setIsSavingJob(false);
     }
@@ -323,8 +351,13 @@ const ContentScriptUI = ({ platform, detectedCount }: ContentScriptUIProps) => {
     };
   }, []);
 
+  if (!text) return null;
+
   return (
-    <div className="fixed end-4 bottom-4 z-50 flex flex-col items-end gap-1.5">
+    <div
+      dir={text.dir}
+      className="fixed end-4 bottom-4 z-50 flex flex-col items-end gap-1.5"
+    >
       {statusText && (
         <div
           role="status"
@@ -341,10 +374,13 @@ const ContentScriptUI = ({ platform, detectedCount }: ContentScriptUIProps) => {
           disabled={isSavingJob}
           onClick={() => void handleSaveJob()}
         >
-          Save to NextJob
+          {text.t("saveJob")}
         </Button>
         <Button size="sm" onClick={() => void handleAutofill()}>
-          {`NextJob Autofill (${platform.toUpperCase()} • ${detectedCount} fields)`}
+          {text.t("autofill", {
+            platform: platform.toUpperCase(),
+            count: detectedCount,
+          })}
         </Button>
       </div>
     </div>
