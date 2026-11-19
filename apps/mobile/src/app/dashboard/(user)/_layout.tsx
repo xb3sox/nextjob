@@ -3,6 +3,7 @@ import { NativeTabs } from "expo-router/native-tabs";
 import { useTranslation } from "@workspace/i18n";
 
 import { useTabsTheme } from "~/modules/common/hooks/use-tabs-theme";
+import { ConsentRefusedNotice } from "~/modules/user/settings/privacy/consent-refused-notice";
 import { ConsentStep } from "~/modules/user/settings/privacy/consent-step";
 
 export const unstable_settings = {
@@ -17,6 +18,7 @@ export default function UserLayout() {
     <>
       {/* Asked once, over every tab, until a privacy choice is stored. */}
       <ConsentStep />
+      <ConsentRefusedNotice />
       <NativeTabs {...theme}>
         <NativeTabs.Trigger name="index">
           <NativeTabs.Trigger.Icon

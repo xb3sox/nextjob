@@ -13,8 +13,18 @@ import { SafeAreaView, ScrollView } from "~/modules/common/styled";
 
 import { consentChoice, needsConsentChoice } from "./consent-choice";
 
-const CONSENT_QUERY_KEY = ["nextjob", "privacy", "consent"];
+export const CONSENT_QUERY_KEY = ["nextjob", "privacy", "consent"];
 const PREFIX = "nextjob.consentStep";
+
+/** The stored privacy choice; shared by the step, the notice and Settings. */
+export const consentQueryOptions = {
+  queryKey: CONSENT_QUERY_KEY,
+  queryFn: async (): Promise<unknown> => {
+    const res = await api.nextjob.privacy.consent.$get();
+    if (!res.ok) throw new Error("load failed");
+    return res.json();
+  },
+};
 
 /**
  * The one-time privacy choice, as on the web (#349). A user with no stored
@@ -29,14 +39,7 @@ export function ConsentStep() {
   const [aiAnalysis, setAiAnalysis] = useState(false);
 
   // Same query as the Settings consent card, so both stay in step.
-  const { data: consent } = useQuery({
-    queryKey: CONSENT_QUERY_KEY,
-    queryFn: async (): Promise<unknown> => {
-      const res = await api.nextjob.privacy.consent.$get();
-      if (!res.ok) throw new Error("load failed");
-      return res.json();
-    },
-  });
+  const { data: consent } = useQuery(consentQueryOptions);
 
   const save = useMutation({
     mutationFn: async () => {

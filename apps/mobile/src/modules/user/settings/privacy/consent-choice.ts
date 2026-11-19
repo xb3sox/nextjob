@@ -24,3 +24,27 @@ export const needsConsentChoice = (consent: unknown): boolean =>
   consent !== null &&
   "hasChosen" in consent &&
   consent.hasChosen === false;
+
+/**
+ * What to show after the server refused processing for want of consent:
+ * - "step": no choice is stored yet, so the one-time step asks;
+ * - "notice": the candidate declined processing, so a notice explains and
+ *   leads to the privacy settings;
+ * - "resolved": processing is allowed now, so the refusal is stale;
+ * - "hidden": nothing was refused, or the consent is not known yet.
+ */
+export type ConsentRefusalView = "step" | "notice" | "resolved" | "hidden";
+
+export const consentRefusalView = (
+  isRefused: boolean,
+  consent: unknown,
+): ConsentRefusalView => {
+  if (!isRefused || typeof consent !== "object" || consent === null) {
+    return "hidden";
+  }
+  if (needsConsentChoice(consent)) return "step";
+  return "dataProcessingConsent" in consent &&
+    consent.dataProcessingConsent === true
+    ? "resolved"
+    : "notice";
+};

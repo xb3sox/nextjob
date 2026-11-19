@@ -1097,6 +1097,12 @@
       "declinedDescription": "NextJob cannot save or analyse your career data until you allow it.",
       "declinedAction": "Change in Settings"
     },
+    "consentRefused": {
+      "title": "Processing is off",
+      "description": "You chose not to let NextJob process your career data, so this action can't run. You can change that in privacy settings.",
+      "action": "Open privacy settings",
+      "dismiss": "Not now"
+    },
     "extension": {
       "popup": {
         "title": "NextJob assistant",
