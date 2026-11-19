@@ -126,7 +126,7 @@ function DropdownMenuSubTrigger({
       {...props}
     >
       {children}
-      <Icons.ChevronRight className="ml-auto" />
+      <Icons.ChevronRight className="ms-auto" />
     </MenuPrimitive.SubmenuTrigger>
   );
 }
@@ -241,7 +241,7 @@ function DropdownMenuShortcut({
     <span
       data-slot="dropdown-menu-shortcut"
       className={cn(
-        "text-muted-foreground group-focus/dropdown-menu-item:text-accent-foreground ml-auto text-xs tracking-widest",
+        "text-muted-foreground group-focus/dropdown-menu-item:text-accent-foreground ms-auto text-xs tracking-widest",
         className,
       )}
       {...props}
