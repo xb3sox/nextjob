@@ -18,14 +18,42 @@ type Level = keyof Logger;
  * - (message, ...values)      → unchanged (printf-style)
  * Errors are serialized (type, message, stack) under `error`.
  */
+const LEVELS = new Set([
+  "fatal",
+  "error",
+  "warn",
+  "info",
+  "debug",
+  "trace",
+  "silent",
+]);
+
+/**
+ * The level to log at: LOG_LEVEL when it names a pino level (any case,
+ * spaces ignored), else info in production and debug elsewhere. pino
+ * throws on an unknown level while the logger is built, which would stop
+ * every service that imports it, so a typo only falls back, with a warning.
+ */
+export const resolveLogLevel = (
+  configured: string | undefined,
+  nodeEnv: string | undefined,
+): string => {
+  const fallback = nodeEnv === "production" ? "info" : "debug";
+  const level = configured?.trim().toLowerCase();
+  if (!level) return fallback;
+  if (LEVELS.has(level)) return level;
+  console.warn(
+    `LOG_LEVEL "${configured}" is not a log level (${[...LEVELS].join(", ")}); using "${fallback}".`,
+  );
+  return fallback;
+};
+
 export const createPinoLogger = (
   destination?: pino.DestinationStream,
 ): Logger => {
   const options: pino.LoggerOptions = {
     browser: { asObject: true },
-    level:
-      process.env.LOG_LEVEL ??
-      (process.env.NODE_ENV === "production" ? "info" : "debug"),
+    level: resolveLogLevel(process.env.LOG_LEVEL, process.env.NODE_ENV),
     base: { env: process.env.NODE_ENV },
     errorKey: "error",
     serializers: { error: pino.stdSerializers.err },
