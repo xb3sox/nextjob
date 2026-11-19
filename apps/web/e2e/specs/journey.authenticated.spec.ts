@@ -64,7 +64,7 @@ test("a saved job stays saved after a reload and shows under Saved", async ({
     page.getByRole("heading", { level: 1, name: "Find Jobs" }),
   ).toBeVisible();
 
-  // Global setup writes this listing (setup/seed-job-listing.mjs).
+  // Global setup writes this listing (setup/e2e-database.mjs).
   const title = "E2E Fixture Frontend Engineer";
   const name = `Save ${title}`;
   // A running server refreshes its catalog at most once a minute.

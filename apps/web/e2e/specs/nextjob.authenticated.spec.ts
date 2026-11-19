@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { createHash } from "node:crypto";
 
 import { pathsConfig } from "~/config/paths";
 
@@ -27,13 +28,40 @@ test.describe("each workspace renders its page", () => {
   }
 });
 
-test("the privacy export returns a checksummed bundle", async ({ request }) => {
+/** The sections the export checksum covers, in the order it hashes them. */
+const CHECKSUMMED_SECTIONS = [
+  "profile",
+  "claims",
+  "evidence",
+  "revisions",
+  "preferences",
+  "reusableAnswers",
+  "tailoredDocuments",
+  "applications",
+  "receipts",
+  "interviewStories",
+  "interviewSessions",
+  "contacts",
+  "referrals",
+  "notificationState",
+] as const;
+
+test("the privacy export's checksum matches its contents", async ({
+  request,
+}) => {
   const response = await request.get("/api/nextjob/privacy/export");
   expect(response.status()).toBe(200);
-  const data: unknown = await response.json();
-  expect(data).toMatchObject({
-    exportMetadata: { sha256Checksum: expect.stringMatching(/^[0-9a-f]{64}$/) },
-  });
+  const data = (await response.json()) as Record<string, unknown> & {
+    exportMetadata: { sha256Checksum: string };
+  };
+
+  const covered = Object.fromEntries(
+    CHECKSUMMED_SECTIONS.map((section) => [section, data[section]]),
+  );
+  const expected = createHash("sha256")
+    .update(JSON.stringify(covered))
+    .digest("hex");
+  expect(data.exportMetadata.sha256Checksum).toBe(expected);
 });
 
 test("the Arabic dashboard is right-to-left and translated", async ({
