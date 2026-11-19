@@ -49,9 +49,11 @@ import {
   EmptyTitle,
 } from "@workspace/ui-web/empty";
 import { Field, FieldDescription, FieldLabel } from "@workspace/ui-web/field";
+import { useBreakpoint } from "@workspace/ui-web/hooks/use-media-query";
 import { Icons } from "@workspace/ui-web/icons";
 import { Progress } from "@workspace/ui-web/progress";
 import { Separator } from "@workspace/ui-web/separator";
+import { Sheet, SheetContent } from "@workspace/ui-web/sheet";
 import { Skeleton } from "@workspace/ui-web/skeleton";
 import { Spinner } from "@workspace/ui-web/spinner";
 import { Tabs, TabsList, TabsTrigger } from "@workspace/ui-web/tabs";
@@ -307,6 +309,10 @@ export const ApplicationsWorkspace = ({
   );
   const [isGeneratingCover, setIsGeneratingCover] = useState(false);
   const [selectedAppId, setSelectedAppId] = useQueryState("id", parseAsString);
+  // Below lg the detail is a sheet, opened only by picking an application
+  // (the first one is selected automatically, but not shown over the list).
+  const isCompact = useBreakpoint("lg", "max");
+  const [isDetailSheetOpen, setIsDetailSheetOpen] = useState(false);
   const [statusBanner, setStatusBanner] = useState<string | null>(null);
   const [errorBanner, setErrorBanner] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(false);
@@ -725,6 +731,7 @@ export const ApplicationsWorkspace = ({
   const handleSelectApplication = useCallback(
     (appId: string) => {
       void setSelectedAppId(appId);
+      if (isCompact) setIsDetailSheetOpen(true);
       const nextApp = applications.find((a) => a.id === appId);
       const nextResume = nextApp?.tailoredDocumentId
         ? documents.find((d) => d.id === nextApp.tailoredDocumentId)
@@ -741,7 +748,7 @@ export const ApplicationsWorkspace = ({
         setActiveDocType("resume");
       }
     },
-    [applications, documents, setSelectedAppId],
+    [applications, documents, isCompact, setSelectedAppId],
   );
 
   const tableColumns = useMemo<ColumnDef<DataTableFeatures, ApplicationItem>[]>(
@@ -761,6 +768,7 @@ export const ApplicationsWorkspace = ({
                 company: app.company,
               })}
               aria-current={isSelected ? "true" : undefined}
+              data-application-id={app.id}
               className={cn(
                 "w-full cursor-pointer text-start",
                 isSelected && "font-semibold",
@@ -799,6 +807,528 @@ export const ApplicationsWorkspace = ({
     data: filteredApplications,
     columns: tableColumns,
   });
+
+  /**
+   * The selected application's detail: beside the list on large screens, in a
+   * bottom sheet below lg so selecting a row shows it at once (focus moves
+   * into the sheet and back to the row on close).
+   */
+  const renderDetailCard = (placement: "inline" | "sheet") =>
+    selectedApp ? (
+      <Card
+        className={cn(
+          "relative overflow-hidden",
+          placement === "inline" && "max-lg:hidden",
+          placement === "inline" && pipelineView === "table" && "lg:col-span-7",
+          placement === "sheet" && "rounded-none border-0 shadow-none",
+          selectedApp.uiStatus === "Needs Approval" && "ring-primary/20 ring-1",
+        )}
+      >
+        <CardHeader className="flex flex-row flex-wrap items-start justify-between gap-3 border-b">
+          <div className="flex flex-col gap-1">
+            <div className="flex flex-wrap items-center gap-2">
+              <CardTitle as="h2" className="text-xl">
+                {selectedApp.roleTitle}
+              </CardTitle>
+              <Badge variant={getStatusBadgeVariant(selectedApp.uiStatus)}>
+                {t(
+                  `nextjob.applications.workspace.statuses.${STATUS_LABEL_KEYS[selectedApp.uiStatus]}`,
+                )}
+              </Badge>
+            </div>
+            <CardDescription>{selectedApp.company}</CardDescription>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2">
+            {selectedApp.uiStatus === "Needs Approval" && (
+              <Button
+                size="sm"
+                disabled={isLoading}
+                onClick={() => void handleApproveApplication(selectedApp)}
+              >
+                {isLoading ? (
+                  <Spinner data-icon="inline-start" />
+                ) : (
+                  <Icons.CheckCircle2 data-icon="inline-start" />
+                )}
+                <span>
+                  {isLoading
+                    ? t("nextjob.applications.workspace.approving")
+                    : safeSelectedSourceUrl
+                      ? t("nextjob.applications.workspace.approveAndOpen")
+                      : t("nextjob.applications.workspace.approve")}
+                </span>
+              </Button>
+            )}
+
+            {selectedApp.uiStatus === "Ready" && (
+              <Button
+                size="sm"
+                disabled={isLoading}
+                onClick={() => openConfirm(selectedApp)}
+              >
+                {isLoading ? (
+                  <Spinner data-icon="inline-start" />
+                ) : (
+                  <Icons.Send data-icon="inline-start" />
+                )}
+                <span>
+                  {isLoading
+                    ? t("nextjob.applications.workspace.confirming")
+                    : t("nextjob.applications.workspace.confirmSubmitted")}
+                </span>
+              </Button>
+            )}
+
+            {selectedDoc && (
+              <DropdownMenu>
+                <DropdownMenuTrigger
+                  render={
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      disabled={isExporting}
+                      aria-busy={isExporting}
+                    />
+                  }
+                >
+                  {isExporting ? (
+                    <Spinner data-icon="inline-start" />
+                  ) : (
+                    <Icons.Download data-icon="inline-start" />
+                  )}
+                  <span>{t("nextjob.applications.workspace.exportLabel")}</span>
+                  <Icons.ChevronDown data-icon="inline-end" />
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="end">
+                  <DropdownMenuGroup>
+                    <DropdownMenuCheckboxItem
+                      checked={includeAiDisclosure}
+                      onCheckedChange={(checked) =>
+                        setIncludeAiDisclosure(checked)
+                      }
+                    >
+                      <span>
+                        {t("nextjob.applications.workspace.aiDisclosureToggle")}
+                      </span>
+                    </DropdownMenuCheckboxItem>
+                    <DropdownMenuItem
+                      onClick={() =>
+                        void handleExportDocument(selectedDoc.id, "docx")
+                      }
+                    >
+                      <Icons.FileText data-icon="inline-start" />
+                      <span>
+                        {t("nextjob.applications.workspace.exportDocx")}
+                      </span>
+                    </DropdownMenuItem>
+                    <DropdownMenuItem
+                      onClick={() =>
+                        void handleExportDocument(selectedDoc.id, "pdf_html")
+                      }
+                    >
+                      <Icons.FileText data-icon="inline-start" />
+                      <span>
+                        {t("nextjob.applications.workspace.exportPdf")}
+                      </span>
+                    </DropdownMenuItem>
+                    <DropdownMenuItem
+                      onClick={() =>
+                        void handleExportDocument(selectedDoc.id, "json")
+                      }
+                    >
+                      <Icons.Code data-icon="inline-start" />
+                      <span>
+                        {t("nextjob.applications.workspace.exportJson")}
+                      </span>
+                    </DropdownMenuItem>
+                  </DropdownMenuGroup>
+                </DropdownMenuContent>
+              </DropdownMenu>
+            )}
+
+            {safeSelectedSourceUrl && (
+              <Button
+                size="sm"
+                variant="outline"
+                nativeButton={false}
+                render={
+                  <a
+                    href={safeSelectedSourceUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    aria-label={`${t("nextjob.applications.workspace.jobPosting")} (${t("nextjob.applications.workspace.opensInNewTab")})`}
+                  />
+                }
+              >
+                <span>{t("nextjob.applications.workspace.jobPosting")}</span>
+                <Icons.ArrowUpRight data-icon="inline-end" />
+              </Button>
+            )}
+          </div>
+        </CardHeader>
+
+        <CardContent className="flex flex-col gap-6 pt-6">
+          <div className="flex flex-wrap items-center gap-2">
+            <span
+              id="application-stage-label"
+              className="text-muted-foreground text-xs font-medium"
+            >
+              {t("nextjob.applications.workspace.stageLabel")}
+            </span>
+            <ToggleGroup
+              aria-labelledby="application-stage-label"
+              variant="outline"
+              size="sm"
+              multiple={false}
+              value={[selectedApp.uiStatus]}
+              onValueChange={(values) => {
+                const next = STAGE_OPTIONS.find((s) => s === values[0]);
+                if (!next || next === selectedApp.uiStatus) return;
+                // Confirmed needs the employer's evidence unless the
+                // receipt already has it (moving back from a later stage).
+                if (
+                  next === "Confirmed" &&
+                  selectedApp.receipt?.verificationStatus !==
+                    "SUBMITTED_VERIFIED"
+                ) {
+                  openConfirm(selectedApp);
+                  return;
+                }
+                void handleTransitionStatus(
+                  selectedApp.id,
+                  next,
+                  `User changed stage to ${next}`,
+                );
+              }}
+            >
+              {STAGE_OPTIONS.map((stage) => {
+                const canTransitionToConfirmed =
+                  selectedApp.uiStatus === "Ready" ||
+                  selectedApp.uiStatus === "Submission Uncertain" ||
+                  selectedApp.receipt !== null;
+                const isStageDisabled =
+                  isLoading ||
+                  selectedApp.uiStatus === stage ||
+                  (stage === "Confirmed" && !canTransitionToConfirmed);
+                return (
+                  <ToggleGroupItem
+                    key={stage}
+                    value={stage}
+                    disabled={isStageDisabled}
+                  >
+                    {t(
+                      `nextjob.applications.workspace.statuses.${STATUS_LABEL_KEYS[stage]}`,
+                    )}
+                  </ToggleGroupItem>
+                );
+              })}
+            </ToggleGroup>
+          </div>
+
+          {selectedApp.uiStatus === "Submission Uncertain" &&
+            selectedApp.uncertaintyReason && (
+              <Alert variant="destructive" role="alert">
+                <Icons.AlertTriangle />
+                <AlertDescription>
+                  {selectedApp.uncertaintyReason}
+                </AlertDescription>
+              </Alert>
+            )}
+
+          {selectedApp.receipt && (
+            <div className="flex flex-wrap items-center gap-2">
+              <Tooltip>
+                <TooltipTrigger
+                  render={
+                    <Badge
+                      variant="outline"
+                      className="cursor-help font-mono text-xs"
+                    />
+                  }
+                >
+                  SHA-256: {selectedApp.receipt.receiptHash.slice(0, 16)}…
+                </TooltipTrigger>
+                <TooltipContent className="text-2xs max-w-xs font-mono break-all">
+                  {t("nextjob.applications.workspace.receiptTooltipLabel")}:{" "}
+                  {selectedApp.receipt.receiptHash}
+                </TooltipContent>
+              </Tooltip>
+
+              <Button
+                type="button"
+                size="xs"
+                variant="outline"
+                disabled={isVerifyingReceipt}
+                onClick={() => void handleVerifyReceipt(selectedApp)}
+              >
+                {isVerifyingReceipt ? (
+                  <Spinner data-icon="inline-start" />
+                ) : (
+                  <Icons.ShieldCheck data-icon="inline-start" />
+                )}
+                <span>
+                  {isVerifyingReceipt
+                    ? t("nextjob.applications.workspace.verifyingReceipt")
+                    : t("nextjob.applications.workspace.verifyReceipt")}
+                </span>
+              </Button>
+
+              {activeReceiptVerification && (
+                <div
+                  role="status"
+                  className="flex flex-wrap items-center gap-2"
+                >
+                  {activeReceiptVerification.verified && (
+                    <>
+                      <Badge variant="success" className="text-xs">
+                        <Icons.BadgeCheck data-icon="inline-start" />
+                        <span>
+                          {t("nextjob.applications.workspace.receiptValid")}
+                        </span>
+                      </Badge>
+                      {activeReceiptVerification.receiptHash && (
+                        <span className="text-muted-foreground text-2xs font-mono break-all">
+                          {t("nextjob.applications.workspace.receiptHashLabel")}
+                          : {activeReceiptVerification.receiptHash}
+                        </span>
+                      )}
+                      {activeReceiptVerification.integrity ===
+                        "legacy_unkeyed" && (
+                        <span className="text-muted-foreground text-2xs">
+                          {t("nextjob.applications.workspace.receiptLegacy")}
+                        </span>
+                      )}
+                    </>
+                  )}
+
+                  {!activeReceiptVerification.verified &&
+                    !activeReceiptVerification.hasError &&
+                    activeReceiptVerification.integrity ===
+                      "legacy_unkeyed" && (
+                      <>
+                        <Badge variant="outline" className="text-xs">
+                          <Icons.AlertCircle data-icon="inline-start" />
+                          <span>
+                            {t(
+                              "nextjob.applications.workspace.receiptUnproven",
+                            )}
+                          </span>
+                        </Badge>
+                        <span className="text-muted-foreground text-2xs">
+                          {t(
+                            "nextjob.applications.workspace.receiptLegacyUnproven",
+                          )}
+                        </span>
+                      </>
+                    )}
+
+                  {!activeReceiptVerification.verified &&
+                    !activeReceiptVerification.hasError &&
+                    activeReceiptVerification.integrity !==
+                      "legacy_unkeyed" && (
+                      <>
+                        <Badge variant="destructive" className="text-xs">
+                          <Icons.AlertCircle data-icon="inline-start" />
+                          <span>
+                            {t("nextjob.applications.workspace.receiptInvalid")}
+                          </span>
+                        </Badge>
+                        {activeReceiptVerification.integrity ===
+                          "unknown_key" && (
+                          <span className="text-muted-foreground text-2xs">
+                            {t(
+                              "nextjob.applications.workspace.receiptUnknownKey",
+                            )}
+                          </span>
+                        )}
+                        {activeReceiptVerification.detail && (
+                          <span className="text-muted-foreground text-2xs">
+                            {activeReceiptVerification.detail}
+                          </span>
+                        )}
+                      </>
+                    )}
+
+                  {activeReceiptVerification.hasError && (
+                    <span className="text-destructive text-2xs">
+                      {t("nextjob.applications.workspace.receiptVerifyFailed")}
+                    </span>
+                  )}
+                </div>
+              )}
+            </div>
+          )}
+
+          {selectedDoc && (
+            <>
+              <Separator />
+
+              {/* Document Studio Header: Resume vs Cover Letter + Keyword Coverage */}
+              <div className="flex flex-col gap-3 rounded-lg border p-3.5">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <Tabs
+                    value={
+                      activeDocType === "cover_letter" && coverLetterDoc
+                        ? "cover_letter"
+                        : "resume"
+                    }
+                    onValueChange={(value) => {
+                      if (value === "cover_letter" && coverLetterDoc) {
+                        setActiveDocType("cover_letter");
+                      } else {
+                        setActiveDocType("resume");
+                      }
+                    }}
+                  >
+                    <TabsList>
+                      <TabsTrigger value="resume" className="text-xs">
+                        {t("nextjob.applications.workspace.resumeDocTab")}
+                      </TabsTrigger>
+                      <TabsTrigger
+                        value="cover_letter"
+                        disabled={!coverLetterDoc}
+                        className="text-xs"
+                      >
+                        {t("nextjob.applications.workspace.coverLetterDocTab")}
+                      </TabsTrigger>
+                    </TabsList>
+                  </Tabs>
+
+                  <Button
+                    type="button"
+                    size="xs"
+                    variant="outline"
+                    disabled={isGeneratingCover || isSelectedReadOnly}
+                    onClick={() =>
+                      void handleGenerateCoverLetter(
+                        selectedApp,
+                        selectedDoc.language,
+                      )
+                    }
+                  >
+                    {isGeneratingCover ? (
+                      <Spinner data-icon="inline-start" />
+                    ) : (
+                      <Icons.Sparkles data-icon="inline-start" />
+                    )}
+                    <span>
+                      {isGeneratingCover
+                        ? t(
+                            "nextjob.applications.workspace.generatingCoverLetter",
+                          )
+                        : t(
+                            "nextjob.applications.workspace.generateCoverLetter",
+                          )}
+                    </span>
+                  </Button>
+                </div>
+
+                <div className="flex flex-col gap-2">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <span className="text-xs font-medium">
+                      {t("nextjob.applications.workspace.keywordCoverageTitle")}
+                    </span>
+                    <div className="flex items-center gap-2">
+                      <Badge variant="success" className="tabular-nums">
+                        {t(
+                          "nextjob.applications.workspace.verifiedClaimsBadge",
+                          { count: selectedDoc.sourceClaimIds.length },
+                        )}
+                      </Badge>
+                      <span className="font-mono text-xs tabular-nums">
+                        {keywordCoveragePercent}%
+                      </span>
+                    </div>
+                  </div>
+                  <Progress
+                    value={keywordCoveragePercent}
+                    aria-label={t(
+                      "nextjob.applications.workspace.keywordCoverageTitle",
+                    )}
+                  />
+                  {(matchedKeywords.length > 0 ||
+                    missingKeywords.length > 0) && (
+                    <div className="flex flex-wrap items-center gap-1.5 pt-1">
+                      {matchedKeywords.length > 0 && (
+                        <span className="text-muted-foreground text-2xs">
+                          {t(
+                            "nextjob.applications.workspace.matchedKeywordsLabel",
+                          )}
+                          :
+                        </span>
+                      )}
+                      {matchedKeywords.slice(0, 6).map((kw) => (
+                        <Badge
+                          key={kw}
+                          variant="secondary"
+                          className="text-2xs"
+                        >
+                          {kw}
+                        </Badge>
+                      ))}
+                      {missingKeywords.length > 0 && (
+                        <>
+                          <span className="text-muted-foreground text-2xs ms-1">
+                            {t(
+                              "nextjob.applications.workspace.missingKeywordsLabel",
+                            )}
+                            :
+                          </span>
+                          {missingKeywords.slice(0, 4).map((kw) => (
+                            <Badge
+                              key={kw}
+                              variant="outline"
+                              className="text-2xs"
+                            >
+                              {kw}
+                            </Badge>
+                          ))}
+                        </>
+                      )}
+                    </div>
+                  )}
+                </div>
+              </div>
+
+              <VisualDiffViewer
+                documentId={selectedDoc.id}
+                documentType={selectedDoc.documentType ?? "resume"}
+                targetRole={selectedDoc.targetRole}
+                targetCompany={selectedDoc.targetCompany}
+                coverLetter={selectedDoc.coverLetter}
+                verifiedClaimCount={selectedDoc.sourceClaimIds.length}
+                statements={selectedDoc.statements.map((s) => ({
+                  id: s.id,
+                  originalText: s.originalText,
+                  proposedText: s.proposedText,
+                  status: s.status,
+                  sourceClaimIds: s.sourceClaimIds,
+                  explanation: s.relevanceReason,
+                  keywordsAdded: s.keywordsAdded,
+                }))}
+                onEditStatement={(stmtId, text) => {
+                  void handleUpdateStatement(
+                    selectedDoc.id,
+                    stmtId,
+                    "edit",
+                    text,
+                  );
+                }}
+                onRejectStatement={(stmtId) => {
+                  void handleUpdateStatement(selectedDoc.id, stmtId, "reject");
+                }}
+                onAcceptStatement={(stmtId) => {
+                  void handleUpdateStatement(selectedDoc.id, stmtId, "accept");
+                }}
+                isReadOnly={isSelectedReadOnly}
+                isSavingStatement={isLoading}
+              />
+            </>
+          )}
+        </CardContent>
+      </Card>
+    ) : null;
 
   return (
     <div className="flex w-full flex-col gap-6">
@@ -943,7 +1473,8 @@ export const ApplicationsWorkspace = ({
       )}
 
       {applications.length > 0 ? (
-        <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
+        // Below lg the list comes first; the charts follow it.
+        <div className="grid grid-cols-1 gap-6 max-lg:order-last lg:grid-cols-2">
           <PipelineChart data={pipelineData} />
           <PipelineAnalyticsCard />
         </div>
@@ -1018,6 +1549,7 @@ export const ApplicationsWorkspace = ({
                                 { role: app.roleTitle, company: app.company },
                               )}
                               aria-current={isSelected ? "true" : undefined}
+                              data-application-id={app.id}
                               className={cn(
                                 "bg-card hover:border-primary/50 flex w-full cursor-pointer flex-col gap-1.5 rounded-lg border p-3 text-start transition-colors",
                                 isSelected
@@ -1069,561 +1601,14 @@ export const ApplicationsWorkspace = ({
             </div>
           )}
 
-          {/* Right Column / Detail Studio & Diff Inspector */}
+          {/* Right Column / Detail Studio & Diff Inspector. Below lg the
+              detail opens in a sheet instead (see the end of this view). */}
           {selectedApp ? (
-            <Card
-              className={cn(
-                "relative overflow-hidden",
-                pipelineView === "table" && "lg:col-span-7",
-                selectedApp.uiStatus === "Needs Approval" &&
-                  "ring-primary/20 ring-1",
-              )}
-            >
-              <CardHeader className="flex flex-row flex-wrap items-start justify-between gap-3 border-b">
-                <div className="flex flex-col gap-1">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <CardTitle as="h2" className="text-xl">
-                      {selectedApp.roleTitle}
-                    </CardTitle>
-                    <Badge
-                      variant={getStatusBadgeVariant(selectedApp.uiStatus)}
-                    >
-                      {t(
-                        `nextjob.applications.workspace.statuses.${STATUS_LABEL_KEYS[selectedApp.uiStatus]}`,
-                      )}
-                    </Badge>
-                  </div>
-                  <CardDescription>{selectedApp.company}</CardDescription>
-                </div>
-
-                <div className="flex flex-wrap items-center gap-2">
-                  {selectedApp.uiStatus === "Needs Approval" && (
-                    <Button
-                      size="sm"
-                      disabled={isLoading}
-                      onClick={() => void handleApproveApplication(selectedApp)}
-                    >
-                      {isLoading ? (
-                        <Spinner data-icon="inline-start" />
-                      ) : (
-                        <Icons.CheckCircle2 data-icon="inline-start" />
-                      )}
-                      <span>
-                        {isLoading
-                          ? t("nextjob.applications.workspace.approving")
-                          : safeSelectedSourceUrl
-                            ? t("nextjob.applications.workspace.approveAndOpen")
-                            : t("nextjob.applications.workspace.approve")}
-                      </span>
-                    </Button>
-                  )}
-
-                  {selectedApp.uiStatus === "Ready" && (
-                    <Button
-                      size="sm"
-                      disabled={isLoading}
-                      onClick={() => openConfirm(selectedApp)}
-                    >
-                      {isLoading ? (
-                        <Spinner data-icon="inline-start" />
-                      ) : (
-                        <Icons.Send data-icon="inline-start" />
-                      )}
-                      <span>
-                        {isLoading
-                          ? t("nextjob.applications.workspace.confirming")
-                          : t(
-                              "nextjob.applications.workspace.confirmSubmitted",
-                            )}
-                      </span>
-                    </Button>
-                  )}
-
-                  {selectedDoc && (
-                    <DropdownMenu>
-                      <DropdownMenuTrigger
-                        render={
-                          <Button
-                            size="sm"
-                            variant="outline"
-                            disabled={isExporting}
-                            aria-busy={isExporting}
-                          />
-                        }
-                      >
-                        {isExporting ? (
-                          <Spinner data-icon="inline-start" />
-                        ) : (
-                          <Icons.Download data-icon="inline-start" />
-                        )}
-                        <span>
-                          {t("nextjob.applications.workspace.exportLabel")}
-                        </span>
-                        <Icons.ChevronDown data-icon="inline-end" />
-                      </DropdownMenuTrigger>
-                      <DropdownMenuContent align="end">
-                        <DropdownMenuGroup>
-                          <DropdownMenuCheckboxItem
-                            checked={includeAiDisclosure}
-                            onCheckedChange={(checked) =>
-                              setIncludeAiDisclosure(checked)
-                            }
-                          >
-                            <span>
-                              {t(
-                                "nextjob.applications.workspace.aiDisclosureToggle",
-                              )}
-                            </span>
-                          </DropdownMenuCheckboxItem>
-                          <DropdownMenuItem
-                            onClick={() =>
-                              void handleExportDocument(selectedDoc.id, "docx")
-                            }
-                          >
-                            <Icons.FileText data-icon="inline-start" />
-                            <span>
-                              {t("nextjob.applications.workspace.exportDocx")}
-                            </span>
-                          </DropdownMenuItem>
-                          <DropdownMenuItem
-                            onClick={() =>
-                              void handleExportDocument(
-                                selectedDoc.id,
-                                "pdf_html",
-                              )
-                            }
-                          >
-                            <Icons.FileText data-icon="inline-start" />
-                            <span>
-                              {t("nextjob.applications.workspace.exportPdf")}
-                            </span>
-                          </DropdownMenuItem>
-                          <DropdownMenuItem
-                            onClick={() =>
-                              void handleExportDocument(selectedDoc.id, "json")
-                            }
-                          >
-                            <Icons.Code data-icon="inline-start" />
-                            <span>
-                              {t("nextjob.applications.workspace.exportJson")}
-                            </span>
-                          </DropdownMenuItem>
-                        </DropdownMenuGroup>
-                      </DropdownMenuContent>
-                    </DropdownMenu>
-                  )}
-
-                  {safeSelectedSourceUrl && (
-                    <Button
-                      size="sm"
-                      variant="outline"
-                      nativeButton={false}
-                      render={
-                        <a
-                          href={safeSelectedSourceUrl}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          aria-label={`${t("nextjob.applications.workspace.jobPosting")} (${t("nextjob.applications.workspace.opensInNewTab")})`}
-                        />
-                      }
-                    >
-                      <span>
-                        {t("nextjob.applications.workspace.jobPosting")}
-                      </span>
-                      <Icons.ArrowUpRight data-icon="inline-end" />
-                    </Button>
-                  )}
-                </div>
-              </CardHeader>
-
-              <CardContent className="flex flex-col gap-6 pt-6">
-                <div className="flex flex-wrap items-center gap-2">
-                  <span
-                    id="application-stage-label"
-                    className="text-muted-foreground text-xs font-medium"
-                  >
-                    {t("nextjob.applications.workspace.stageLabel")}
-                  </span>
-                  <ToggleGroup
-                    aria-labelledby="application-stage-label"
-                    variant="outline"
-                    size="sm"
-                    multiple={false}
-                    value={[selectedApp.uiStatus]}
-                    onValueChange={(values) => {
-                      const next = STAGE_OPTIONS.find((s) => s === values[0]);
-                      if (!next || next === selectedApp.uiStatus) return;
-                      // Confirmed needs the employer's evidence unless the
-                      // receipt already has it (moving back from a later stage).
-                      if (
-                        next === "Confirmed" &&
-                        selectedApp.receipt?.verificationStatus !==
-                          "SUBMITTED_VERIFIED"
-                      ) {
-                        openConfirm(selectedApp);
-                        return;
-                      }
-                      void handleTransitionStatus(
-                        selectedApp.id,
-                        next,
-                        `User changed stage to ${next}`,
-                      );
-                    }}
-                  >
-                    {STAGE_OPTIONS.map((stage) => {
-                      const canTransitionToConfirmed =
-                        selectedApp.uiStatus === "Ready" ||
-                        selectedApp.uiStatus === "Submission Uncertain" ||
-                        selectedApp.receipt !== null;
-                      const isStageDisabled =
-                        isLoading ||
-                        selectedApp.uiStatus === stage ||
-                        (stage === "Confirmed" && !canTransitionToConfirmed);
-                      return (
-                        <ToggleGroupItem
-                          key={stage}
-                          value={stage}
-                          disabled={isStageDisabled}
-                        >
-                          {t(
-                            `nextjob.applications.workspace.statuses.${STATUS_LABEL_KEYS[stage]}`,
-                          )}
-                        </ToggleGroupItem>
-                      );
-                    })}
-                  </ToggleGroup>
-                </div>
-
-                {selectedApp.uiStatus === "Submission Uncertain" &&
-                  selectedApp.uncertaintyReason && (
-                    <Alert variant="destructive" role="alert">
-                      <Icons.AlertTriangle />
-                      <AlertDescription>
-                        {selectedApp.uncertaintyReason}
-                      </AlertDescription>
-                    </Alert>
-                  )}
-
-                {selectedApp.receipt && (
-                  <div className="flex flex-wrap items-center gap-2">
-                    <Tooltip>
-                      <TooltipTrigger
-                        render={
-                          <Badge
-                            variant="outline"
-                            className="cursor-help font-mono text-xs"
-                          />
-                        }
-                      >
-                        SHA-256: {selectedApp.receipt.receiptHash.slice(0, 16)}…
-                      </TooltipTrigger>
-                      <TooltipContent className="text-2xs max-w-xs font-mono break-all">
-                        {t(
-                          "nextjob.applications.workspace.receiptTooltipLabel",
-                        )}
-                        : {selectedApp.receipt.receiptHash}
-                      </TooltipContent>
-                    </Tooltip>
-
-                    <Button
-                      type="button"
-                      size="xs"
-                      variant="outline"
-                      disabled={isVerifyingReceipt}
-                      onClick={() => void handleVerifyReceipt(selectedApp)}
-                    >
-                      {isVerifyingReceipt ? (
-                        <Spinner data-icon="inline-start" />
-                      ) : (
-                        <Icons.ShieldCheck data-icon="inline-start" />
-                      )}
-                      <span>
-                        {isVerifyingReceipt
-                          ? t("nextjob.applications.workspace.verifyingReceipt")
-                          : t("nextjob.applications.workspace.verifyReceipt")}
-                      </span>
-                    </Button>
-
-                    {activeReceiptVerification && (
-                      <div
-                        role="status"
-                        className="flex flex-wrap items-center gap-2"
-                      >
-                        {activeReceiptVerification.verified && (
-                          <>
-                            <Badge variant="success" className="text-xs">
-                              <Icons.BadgeCheck data-icon="inline-start" />
-                              <span>
-                                {t(
-                                  "nextjob.applications.workspace.receiptValid",
-                                )}
-                              </span>
-                            </Badge>
-                            {activeReceiptVerification.receiptHash && (
-                              <span className="text-muted-foreground text-2xs font-mono break-all">
-                                {t(
-                                  "nextjob.applications.workspace.receiptHashLabel",
-                                )}
-                                : {activeReceiptVerification.receiptHash}
-                              </span>
-                            )}
-                            {activeReceiptVerification.integrity ===
-                              "legacy_unkeyed" && (
-                              <span className="text-muted-foreground text-2xs">
-                                {t(
-                                  "nextjob.applications.workspace.receiptLegacy",
-                                )}
-                              </span>
-                            )}
-                          </>
-                        )}
-
-                        {!activeReceiptVerification.verified &&
-                          !activeReceiptVerification.hasError &&
-                          activeReceiptVerification.integrity ===
-                            "legacy_unkeyed" && (
-                            <>
-                              <Badge variant="outline" className="text-xs">
-                                <Icons.AlertCircle data-icon="inline-start" />
-                                <span>
-                                  {t(
-                                    "nextjob.applications.workspace.receiptUnproven",
-                                  )}
-                                </span>
-                              </Badge>
-                              <span className="text-muted-foreground text-2xs">
-                                {t(
-                                  "nextjob.applications.workspace.receiptLegacyUnproven",
-                                )}
-                              </span>
-                            </>
-                          )}
-
-                        {!activeReceiptVerification.verified &&
-                          !activeReceiptVerification.hasError &&
-                          activeReceiptVerification.integrity !==
-                            "legacy_unkeyed" && (
-                            <>
-                              <Badge variant="destructive" className="text-xs">
-                                <Icons.AlertCircle data-icon="inline-start" />
-                                <span>
-                                  {t(
-                                    "nextjob.applications.workspace.receiptInvalid",
-                                  )}
-                                </span>
-                              </Badge>
-                              {activeReceiptVerification.integrity ===
-                                "unknown_key" && (
-                                <span className="text-muted-foreground text-2xs">
-                                  {t(
-                                    "nextjob.applications.workspace.receiptUnknownKey",
-                                  )}
-                                </span>
-                              )}
-                              {activeReceiptVerification.detail && (
-                                <span className="text-muted-foreground text-2xs">
-                                  {activeReceiptVerification.detail}
-                                </span>
-                              )}
-                            </>
-                          )}
-
-                        {activeReceiptVerification.hasError && (
-                          <span className="text-destructive text-2xs">
-                            {t(
-                              "nextjob.applications.workspace.receiptVerifyFailed",
-                            )}
-                          </span>
-                        )}
-                      </div>
-                    )}
-                  </div>
-                )}
-
-                {selectedDoc && (
-                  <>
-                    <Separator />
-
-                    {/* Document Studio Header: Resume vs Cover Letter + Keyword Coverage */}
-                    <div className="flex flex-col gap-3 rounded-lg border p-3.5">
-                      <div className="flex flex-wrap items-center justify-between gap-2">
-                        <Tabs
-                          value={
-                            activeDocType === "cover_letter" && coverLetterDoc
-                              ? "cover_letter"
-                              : "resume"
-                          }
-                          onValueChange={(value) => {
-                            if (value === "cover_letter" && coverLetterDoc) {
-                              setActiveDocType("cover_letter");
-                            } else {
-                              setActiveDocType("resume");
-                            }
-                          }}
-                        >
-                          <TabsList>
-                            <TabsTrigger value="resume" className="text-xs">
-                              {t("nextjob.applications.workspace.resumeDocTab")}
-                            </TabsTrigger>
-                            <TabsTrigger
-                              value="cover_letter"
-                              disabled={!coverLetterDoc}
-                              className="text-xs"
-                            >
-                              {t(
-                                "nextjob.applications.workspace.coverLetterDocTab",
-                              )}
-                            </TabsTrigger>
-                          </TabsList>
-                        </Tabs>
-
-                        <Button
-                          type="button"
-                          size="xs"
-                          variant="outline"
-                          disabled={isGeneratingCover || isSelectedReadOnly}
-                          onClick={() =>
-                            void handleGenerateCoverLetter(
-                              selectedApp,
-                              selectedDoc.language,
-                            )
-                          }
-                        >
-                          {isGeneratingCover ? (
-                            <Spinner data-icon="inline-start" />
-                          ) : (
-                            <Icons.Sparkles data-icon="inline-start" />
-                          )}
-                          <span>
-                            {isGeneratingCover
-                              ? t(
-                                  "nextjob.applications.workspace.generatingCoverLetter",
-                                )
-                              : t(
-                                  "nextjob.applications.workspace.generateCoverLetter",
-                                )}
-                          </span>
-                        </Button>
-                      </div>
-
-                      <div className="flex flex-col gap-2">
-                        <div className="flex flex-wrap items-center justify-between gap-2">
-                          <span className="text-xs font-medium">
-                            {t(
-                              "nextjob.applications.workspace.keywordCoverageTitle",
-                            )}
-                          </span>
-                          <div className="flex items-center gap-2">
-                            <Badge variant="success" className="tabular-nums">
-                              {t(
-                                "nextjob.applications.workspace.verifiedClaimsBadge",
-                                { count: selectedDoc.sourceClaimIds.length },
-                              )}
-                            </Badge>
-                            <span className="font-mono text-xs tabular-nums">
-                              {keywordCoveragePercent}%
-                            </span>
-                          </div>
-                        </div>
-                        <Progress
-                          value={keywordCoveragePercent}
-                          aria-label={t(
-                            "nextjob.applications.workspace.keywordCoverageTitle",
-                          )}
-                        />
-                        {(matchedKeywords.length > 0 ||
-                          missingKeywords.length > 0) && (
-                          <div className="flex flex-wrap items-center gap-1.5 pt-1">
-                            {matchedKeywords.length > 0 && (
-                              <span className="text-muted-foreground text-2xs">
-                                {t(
-                                  "nextjob.applications.workspace.matchedKeywordsLabel",
-                                )}
-                                :
-                              </span>
-                            )}
-                            {matchedKeywords.slice(0, 6).map((kw) => (
-                              <Badge
-                                key={kw}
-                                variant="secondary"
-                                className="text-2xs"
-                              >
-                                {kw}
-                              </Badge>
-                            ))}
-                            {missingKeywords.length > 0 && (
-                              <>
-                                <span className="text-muted-foreground text-2xs ms-1">
-                                  {t(
-                                    "nextjob.applications.workspace.missingKeywordsLabel",
-                                  )}
-                                  :
-                                </span>
-                                {missingKeywords.slice(0, 4).map((kw) => (
-                                  <Badge
-                                    key={kw}
-                                    variant="outline"
-                                    className="text-2xs"
-                                  >
-                                    {kw}
-                                  </Badge>
-                                ))}
-                              </>
-                            )}
-                          </div>
-                        )}
-                      </div>
-                    </div>
-
-                    <VisualDiffViewer
-                      documentId={selectedDoc.id}
-                      documentType={selectedDoc.documentType ?? "resume"}
-                      targetRole={selectedDoc.targetRole}
-                      targetCompany={selectedDoc.targetCompany}
-                      coverLetter={selectedDoc.coverLetter}
-                      verifiedClaimCount={selectedDoc.sourceClaimIds.length}
-                      statements={selectedDoc.statements.map((s) => ({
-                        id: s.id,
-                        originalText: s.originalText,
-                        proposedText: s.proposedText,
-                        status: s.status,
-                        sourceClaimIds: s.sourceClaimIds,
-                        explanation: s.relevanceReason,
-                        keywordsAdded: s.keywordsAdded,
-                      }))}
-                      onEditStatement={(stmtId, text) => {
-                        void handleUpdateStatement(
-                          selectedDoc.id,
-                          stmtId,
-                          "edit",
-                          text,
-                        );
-                      }}
-                      onRejectStatement={(stmtId) => {
-                        void handleUpdateStatement(
-                          selectedDoc.id,
-                          stmtId,
-                          "reject",
-                        );
-                      }}
-                      onAcceptStatement={(stmtId) => {
-                        void handleUpdateStatement(
-                          selectedDoc.id,
-                          stmtId,
-                          "accept",
-                        );
-                      }}
-                      isReadOnly={isSelectedReadOnly}
-                      isSavingStatement={isLoading}
-                    />
-                  </>
-                )}
-              </CardContent>
-            </Card>
+            renderDetailCard("inline")
           ) : (
             <Card
               className={cn(
-                "flex min-h-[260px] items-center justify-center",
+                "flex min-h-[260px] items-center justify-center max-lg:hidden",
                 pipelineView === "table" && "lg:col-span-7",
               )}
             >
@@ -1644,6 +1629,33 @@ export const ApplicationsWorkspace = ({
           )}
         </div>
       )}
+
+      <Sheet
+        open={isCompact && isDetailSheetOpen && Boolean(selectedApp)}
+        onOpenChange={setIsDetailSheetOpen}
+      >
+        {/* Named by the role and company; the card inside has the visible
+            heading, so the sheet adds no second one. */}
+        <SheetContent
+          side="bottom"
+          className="max-h-[90dvh] overflow-y-auto p-0"
+          aria-label={
+            selectedApp
+              ? [selectedApp.roleTitle, selectedApp.company].join(" · ")
+              : undefined
+          }
+          // Opened from code, not a trigger: return focus to the row picked.
+          finalFocus={() =>
+            selectedApp
+              ? document.querySelector<HTMLElement>(
+                  `[data-application-id="${CSS.escape(selectedApp.id)}"]`,
+                )
+              : null
+          }
+        >
+          {renderDetailCard("sheet")}
+        </SheetContent>
+      </Sheet>
 
       <Dialog
         open={Boolean(confirmApp)}
