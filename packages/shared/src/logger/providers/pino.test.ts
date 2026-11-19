@@ -75,10 +75,20 @@ describe("log level", () => {
     [undefined, "development", "debug"],
     ["warn", "production", "warn"],
     [" Info ", "production", "info"],
-    ["", "production", "info"],
   ])("LOG_LEVEL %j in %s logs at %s", (configured, nodeEnv, expected) => {
     expect(resolveLogLevel(configured, nodeEnv)).toBe(expected);
   });
+
+  it.each([["verbose"], [""], ["   "]])(
+    "falls back with one warning for %j instead of failing",
+    (configured) => {
+      const warn = vi
+        .spyOn(console, "warn")
+        .mockImplementation(() => undefined);
+      expect(resolveLogLevel(configured, "production")).toBe("info");
+      expect(warn).toHaveBeenCalledOnce();
+    },
+  );
 
   it("falls back with a warning instead of failing on an unknown level", () => {
     const warn = vi.spyOn(console, "warn").mockImplementation(() => undefined);
