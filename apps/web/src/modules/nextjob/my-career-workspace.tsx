@@ -1,6 +1,7 @@
 "use client";
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import dynamic from "next/dynamic";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 
@@ -23,7 +24,6 @@ import { ClaimsLedger } from "./career/claims-ledger";
 import { ContactDetailsCard } from "./career/contact-details-card";
 import { ReusableAnswersCard } from "./career/reusable-answers-card";
 import { WorkPreferencesForm } from "./career/work-preferences-form";
-import { ClaimsChart } from "./charts/claims-chart";
 
 import type {
   CareerClaimItem,
@@ -31,6 +31,14 @@ import type {
   CareerWorkspaceData,
   ClaimActionPayload,
 } from "./career/types";
+
+// recharts is a large client bundle: loaded on demand, with a skeleton.
+const ClaimsChart = dynamic(
+  () => import("./charts/claims-chart").then((m) => m.ClaimsChart),
+  {
+    loading: () => <Skeleton className="h-48 w-full rounded-md" />,
+  },
+);
 
 interface MyCareerWorkspaceProps {
   readonly initialData: CareerWorkspaceData;

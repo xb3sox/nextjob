@@ -18,7 +18,10 @@ export const MonitoringProvider = ({
       return;
     }
 
-    identify(session.data?.user ?? null);
+    // The id only: error reports must not carry the email, name or
+    // avatar of the signed-in user.
+    const user = session.data?.user;
+    identify(user ? { id: user.id } : null);
   }, [session]);
 
   return <>{children}</>;

@@ -1,5 +1,6 @@
 "use client";
 
+import dynamic from "next/dynamic";
 import { parseAsBoolean, parseAsString } from "nuqs";
 import { useEffect, useMemo, useRef, useState } from "react";
 
@@ -77,14 +78,20 @@ import {
   DashboardHeaderTitle,
 } from "~/modules/common/layout/dashboard/header";
 
-import { RubricChart } from "./charts/rubric-chart";
-
 import type {
   interviewRubricScoresSchema,
   interviewSessionItemSchema,
   interviewStoryItemSchema,
 } from "@workspace/api/schema";
 import type * as z from "zod";
+
+// recharts is a large client bundle: loaded on demand, with a skeleton.
+const RubricChart = dynamic(
+  () => import("./charts/rubric-chart").then((m) => m.RubricChart),
+  {
+    loading: () => <Skeleton className="h-40 w-full rounded-md" />,
+  },
+);
 
 const QUESTION_CATEGORY_KEYS = {
   behavioral: "nextjob.interview.questions.behavioral",
