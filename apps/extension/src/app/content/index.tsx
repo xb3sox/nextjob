@@ -22,12 +22,17 @@ import {
   detectFields,
   detectPlatform,
   detectRequiredFileInputs,
+  isDescendantWindow,
+  isFinalStepSubmit,
   MULTI_STEP_PLATFORMS,
   panelMountDecision,
+  panelOwnershipMessage,
+  readPanelOwnership,
   readSubmissionOutcome,
   reportablePageUrl,
   runSyntheticAtsFill,
   waitForForm,
+  waitForFormGone,
   watchApplicationSteps,
   watchFormSubmission,
 } from "~/modules/connectors";
@@ -141,6 +146,15 @@ const resolveFramePlatform = (): AtsPlatform => {
   return hit?.platform ?? "generic";
 };
 
+/** Tells the top page whether this frame shows its own panel. */
+const announceFramePanel = (active: boolean) => {
+  try {
+    window.top?.postMessage(panelOwnershipMessage(active), "*");
+  } catch (error) {
+    logger.warn("Could not tell the page about the panel", error);
+  }
+};
+
 // English is bundled so the panel is usable at once, and stays usable if
 // the background is slow, restarting or unreachable.
 const FALLBACK_TEXT = createPanelText({
@@ -171,6 +185,7 @@ const ContentScriptUI = ({ platform, detectedCount }: ContentScriptUIProps) => {
   const stepWatchRef = useRef<{
     stop: () => void;
     payload: ConnectorFillPayload;
+    isActive: () => boolean;
   } | null>(null);
   useEffect(() => () => stepWatchRef.current?.stop(), []);
   // The panel's copy comes from the background, in the extension's language.
@@ -259,6 +274,12 @@ const ContentScriptUI = ({ platform, detectedCount }: ContentScriptUIProps) => {
 
     if (isSupportedAtsPlatform(platform)) {
       const connector = ATS_CONNECTORS[platform];
+      const isMultiStep = MULTI_STEP_PLATFORMS.has(platform);
+      // A watch that ended (submitted, or another page) is not continued.
+      if (stepWatchRef.current && !stepWatchRef.current.isActive()) {
+        stepWatchRef.current.stop();
+        stepWatchRef.current = null;
+      }
       const activeWatch = stepWatchRef.current;
       const payload: ConnectorFillPayload = activeWatch
         ? { ...activeWatch.payload, profile }
@@ -267,11 +288,18 @@ const ContentScriptUI = ({ platform, detectedCount }: ContentScriptUIProps) => {
             idempotencyKey: `ext-${Date.now()}`,
             profile,
           };
+      // One report per application, from its final submit only.
+      const application = { reported: false };
       const onSubmitted = (pageUrl: string) => {
+        if (application.reported) return;
+        application.reported = true;
+        stepWatchRef.current?.stop();
+        stepWatchRef.current = null;
         void reportSubmission(applicationPageUrl(pageUrl)).then((outcome) =>
           setStatusText(statusPart(SUBMISSION_STATUS_KEY[outcome])),
         );
       };
+      const submitOptions = isMultiStep ? { isFinal: isFinalStepSubmit } : {};
       try {
         // A click on a later step continues the same application: only
         // empty fields, and not a duplicate of itself.
@@ -313,14 +341,12 @@ const ContentScriptUI = ({ platform, detectedCount }: ContentScriptUIProps) => {
         // After a fill, report the candidate's own submit of this form.
         const form = connector.detect(document).formElement;
         if (result.success && form) {
-          watchFormSubmission(form, onSubmitted);
+          watchFormSubmission(form, onSubmitted, submitOptions);
         }
 
-        if (
-          result.success &&
-          MULTI_STEP_PLATFORMS.has(platform) &&
-          !stepWatchRef.current
-        ) {
+        if (result.success && isMultiStep && !stepWatchRef.current) {
+          const isActive = () =>
+            !application.reported && applicationJobPath() === payload.jobId;
           const stop = watchApplicationSteps(
             document,
             () => {
@@ -343,15 +369,16 @@ const ContentScriptUI = ({ platform, detectedCount }: ContentScriptUIProps) => {
                       }),
                     );
                   }
-                  watchFormSubmission(stepForm, onSubmitted);
+                  watchFormSubmission(stepForm, onSubmitted, submitOptions);
                 } catch (error) {
                   logger.warn("Could not fill the next step", error);
                 }
               };
               void fillStep();
             },
+            { isActive },
           );
-          stepWatchRef.current = { stop, payload };
+          stepWatchRef.current = { stop, payload, isActive };
         }
 
         // Record submission intent after a clean fill (results are shown above)
@@ -534,6 +561,7 @@ export default defineContentScript({
       );
       return;
     }
+    const isTopFrame = window.top === window;
     if (decision === "wait") {
       // An embedded application (LinkedIn Easy Apply) can render after load.
       const form = await waitForForm(document, findConnectorForm);
@@ -564,6 +592,57 @@ export default defineContentScript({
       },
     });
 
-    ui.mount();
+    if (isTopFrame) {
+      // Hide this panel while a frame inside the page shows its own.
+      const childPanels = new Set<MessageEventSource>();
+      const update = (change: () => void) => {
+        const hadChild = childPanels.size > 0;
+        change();
+        const hasChild = childPanels.size > 0;
+        if (hasChild && !hadChild) ui.remove();
+        if (!hasChild && hadChild) ui.mount();
+      };
+      ctx.addEventListener(window, "message", (event) => {
+        const active = readPanelOwnership(event.data);
+        const source = event.source;
+        if (active === null || !source) return;
+        if (active) {
+          // Only a frame inside this page may take the panel over.
+          if (isDescendantWindow(source, window)) {
+            update(() => childPanels.add(source));
+          }
+        } else {
+          update(() => childPanels.delete(source));
+        }
+      });
+      // A frame removed with its modal may not get to say it is gone.
+      ctx.setInterval(() => {
+        if (childPanels.size === 0) return;
+        update(() => {
+          for (const source of childPanels) {
+            if (!isDescendantWindow(source, window)) childPanels.delete(source);
+          }
+        });
+      }, 2000);
+      ui.mount();
+      return;
+    }
+
+    // A frame shows its panel while its application form exists, and
+    // tells the top page so only one panel shows.
+    ctx.onInvalidated(() => announceFramePanel(false));
+    ctx.addEventListener(window, "pagehide", () => announceFramePanel(false));
+    while (!ctx.isInvalid) {
+      ui.mount();
+      announceFramePanel(true);
+      do {
+        await waitForFormGone(document, findConnectorForm);
+      } while (!ctx.isInvalid && findConnectorForm());
+      ui.remove();
+      announceFramePanel(false);
+      if (ctx.isInvalid) return;
+      const next = await waitForForm(document, findConnectorForm);
+      if (!next) return;
+    }
   },
 });

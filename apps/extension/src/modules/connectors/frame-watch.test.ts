@@ -3,9 +3,14 @@ import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 
 import { detectPlatform } from "./detector";
 import {
+  isDescendantWindow,
+  isFinalStepSubmit,
   panelMountDecision,
+  panelOwnershipMessage,
+  readPanelOwnership,
   reportablePageUrl,
   waitForForm,
+  waitForFormGone,
   watchApplicationSteps,
 } from "./frame-watch";
 import { createLinkedinConnector, detectLinkedinForm } from "./linkedin";
@@ -252,5 +257,107 @@ describe("reportablePageUrl", () => {
         throw new DOMException("cross-origin", "SecurityError");
       }),
     ).toBe("about:blank");
+  });
+});
+
+const button = (html: string) => {
+  document.body.innerHTML = html;
+  return document.body.firstElementChild;
+};
+
+const findWorkdayForms = () => {
+  const form = detectWorkdayForm(document).formElement;
+  return form ? [form] : [];
+};
+
+describe("isFinalStepSubmit", () => {
+  it("is final only for a Submit button, in en, es and ar", () => {
+    expect(
+      isFinalStepSubmit(button("<button>Submit application</button>")),
+    ).toBe(true);
+    expect(isFinalStepSubmit(button("<button>Enviar solicitud</button>"))).toBe(
+      true,
+    );
+    expect(isFinalStepSubmit(button("<button>إرسال الطلب</button>"))).toBe(
+      true,
+    );
+    expect(
+      isFinalStepSubmit(
+        button('<button aria-label="Submit application"></button>'),
+      ),
+    ).toBe(true);
+  });
+
+  it("is not final for Next, Review or an unlabelled or missing button", () => {
+    expect(isFinalStepSubmit(button("<button>Next</button>"))).toBe(false);
+    expect(
+      isFinalStepSubmit(button("<button>Review your application</button>")),
+    ).toBe(false);
+    expect(
+      isFinalStepSubmit(button("<button>Save and continue</button>")),
+    ).toBe(false);
+    expect(isFinalStepSubmit(button("<button>التالي</button>"))).toBe(false);
+    expect(isFinalStepSubmit(button("<button></button>"))).toBe(false);
+    expect(isFinalStepSubmit(null)).toBe(false);
+  });
+});
+
+describe("one panel across frames", () => {
+  it("reads only NextJob's ownership messages", () => {
+    expect(readPanelOwnership(panelOwnershipMessage(true))).toBe(true);
+    expect(readPanelOwnership(panelOwnershipMessage(false))).toBe(false);
+    expect(
+      readPanelOwnership({ type: "frame-panel", active: true }),
+    ).toBeNull();
+    expect(readPanelOwnership("frame-panel")).toBeNull();
+  });
+
+  it("accepts a frame inside the page, not the page itself or a stranger", () => {
+    const top = { parent: null } as unknown as Window;
+    Object.assign(top, { parent: top });
+    const child = { parent: top } as unknown as Window;
+    const grandchild = { parent: child } as unknown as Window;
+    const other = { parent: null } as unknown as Window;
+    Object.assign(other, { parent: other });
+    expect(isDescendantWindow(child, top)).toBe(true);
+    expect(isDescendantWindow(grandchild, top)).toBe(true);
+    expect(isDescendantWindow(top, top)).toBe(false);
+    expect(isDescendantWindow(other, top)).toBe(false);
+    // A removed frame's window has no parent.
+    expect(isDescendantWindow({ parent: null }, top)).toBe(false);
+  });
+});
+
+describe("ending a step watch", () => {
+  it("stops once the application is over", async () => {
+    renderWorkday(WORKDAY_STEP_1);
+    let isActive = true;
+    const onStep = vi.fn<(form: HTMLFormElement) => void>();
+    watchApplicationSteps(document, findWorkdayForms, onStep, {
+      isActive: () => isActive,
+    });
+    isActive = false;
+    const form = findWorkdayForms()[0];
+    if (!form) throw new Error("form missing");
+    form.innerHTML = WORKDAY_STEP_2;
+    await settle();
+    // A later step after the stop is not followed either.
+    form.innerHTML = WORKDAY_STEP_1;
+    await settle();
+    expect(onStep).not.toHaveBeenCalled();
+  });
+
+  it("waitForFormGone resolves when the modal closes", async () => {
+    document.body.innerHTML =
+      '<div class="jobs-easy-apply-modal"><form><input name="email" /></form></div>';
+    const gone = waitForFormGone(
+      document,
+      () => detectLinkedinForm(document).formElement,
+      1000,
+    );
+    setTimeout(() => {
+      document.body.innerHTML = "";
+    }, 10);
+    await expect(gone).resolves.toBeUndefined();
   });
 });

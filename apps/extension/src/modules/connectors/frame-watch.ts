@@ -75,6 +75,95 @@ export const waitForForm = (
   });
 };
 
+/**
+ * Resolves once `find` returns no form (the Easy Apply modal closed), or
+ * after `timeoutMs`.
+ */
+export const waitForFormGone = (
+  doc: Document,
+  find: () => HTMLFormElement | null,
+  timeoutMs: number = STEP_WATCH_MS,
+): Promise<void> => {
+  if (!find()) return Promise.resolve();
+  return new Promise((resolve) => {
+    const finish = () => {
+      observer.disconnect();
+      clearTimeout(timer);
+      resolve();
+    };
+    const observer = observe(doc, () => {
+      if (!find()) finish();
+    });
+    const timer = setTimeout(finish, timeoutMs);
+  });
+};
+
+// What the final button of a multi-step application says, in the
+// languages these sites are used in. Next, Continue and Review do not.
+const FINAL_SUBMIT_CUE = /\bsubmit\b|\benviar\b|إرسال|تقديم/i;
+const STEP_SUBMIT_CUE =
+  /\b(next|continue|review|siguiente|continuar|revisar)\b|التالي|متابعة|مراجعة/i;
+
+/**
+ * Whether the button that submitted a multi-step application's form is
+ * its final Submit. A native submit that only moves to the next step must
+ * not be reported as an application. When in doubt, it is not final:
+ * missing a report is better than recording one that did not happen.
+ */
+export const isFinalStepSubmit = (submitter: Element | null): boolean => {
+  if (!submitter) return false;
+  const label = [
+    submitter.textContent,
+    submitter.getAttribute("aria-label"),
+    submitter.getAttribute("value"),
+  ]
+    .filter(Boolean)
+    .join(" ")
+    .trim();
+  return FINAL_SUBMIT_CUE.test(label) && !STEP_SUBMIT_CUE.test(label);
+};
+
+const PANEL_MESSAGE_SOURCE = "nextjob-extension";
+
+/**
+ * A frame that shows its own panel (an Easy Apply iframe) tells the top
+ * page, which hides its panel meanwhile, so the candidate sees one.
+ */
+export const panelOwnershipMessage = (active: boolean) => ({
+  source: PANEL_MESSAGE_SOURCE,
+  type: "frame-panel",
+  active,
+});
+
+/** The `active` flag of a panel ownership message, or null for others. */
+export const readPanelOwnership = (data: unknown): boolean | null => {
+  if (typeof data !== "object" || data === null) return null;
+  if (!("source" in data) || data.source !== PANEL_MESSAGE_SOURCE) return null;
+  if (!("type" in data) || data.type !== "frame-panel") return null;
+  return "active" in data && typeof data.active === "boolean"
+    ? data.active
+    : null;
+};
+
+/**
+ * Whether `source` is a frame inside `root` (not `root` itself). Page
+ * script in the top document cannot pose as a child frame this way.
+ * `parent` is readable across origins.
+ */
+export const isDescendantWindow = (source: unknown, root: Window): boolean => {
+  if (typeof source !== "object" || source === null || source === root) {
+    return false;
+  }
+  let current = source as Window;
+  for (let depth = 0; depth < 10; depth++) {
+    const parent = current.parent;
+    if (parent === root) return true;
+    if (!parent || parent === current) return false;
+    current = parent;
+  }
+  return false;
+};
+
 /** What a step is: its form and the fields it holds. */
 const stepSignature = (form: HTMLFormElement): string =>
   Array.from(form.querySelectorAll("input, select, textarea"))
@@ -89,13 +178,17 @@ const stepSignature = (form: HTMLFormElement): string =>
  * a new form matching `find`, or a known form whose fields were replaced
  * (Workday swaps the step inside the same form). Steps present now are
  * not reported; the caller has just filled them. Returns a stop function;
- * the watch also ends after `timeoutMs`.
+ * the watch also ends after `timeoutMs`, or as soon as `isActive` says the
+ * application is over (submitted, or the candidate moved to another page).
  */
 export const watchApplicationSteps = (
   doc: Document,
   find: () => readonly HTMLFormElement[],
   onStep: (form: HTMLFormElement) => void,
-  timeoutMs: number = STEP_WATCH_MS,
+  {
+    timeoutMs = STEP_WATCH_MS,
+    isActive = () => true,
+  }: { timeoutMs?: number; isActive?: () => boolean } = {},
 ): (() => void) => {
   const seen = new WeakMap<HTMLFormElement, string>();
   for (const form of find()) seen.set(form, stepSignature(form));
@@ -103,6 +196,10 @@ export const watchApplicationSteps = (
   let scheduled: ReturnType<typeof setTimeout> | null = null;
   const check = () => {
     scheduled = null;
+    if (!isActive()) {
+      stop();
+      return;
+    }
     for (const form of find()) {
       const signature = stepSignature(form);
       if (seen.get(form) === signature) continue;
