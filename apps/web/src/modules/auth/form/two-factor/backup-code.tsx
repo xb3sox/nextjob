@@ -3,7 +3,7 @@
 import { standardSchemaResolver } from "@hookform/resolvers/standard-schema";
 import { useMutation } from "@tanstack/react-query";
 import { useRouter } from "next/navigation";
-import { memo } from "react";
+import { type FC } from "react";
 import { Controller, useForm } from "react-hook-form";
 
 import { backupCodeVerificationSchema, SecondFactor } from "@workspace/auth";
@@ -20,96 +20,94 @@ import { auth } from "../../lib/api";
 
 import type { CtaProps, FormProps } from ".";
 
-const BackupCodeForm = memo<FormProps>(
-  ({ redirectTo = pathsConfig.dashboard.user.index }) => {
-    const router = useRouter();
-    const { t } = useTranslation(["common", "auth"]);
-    const form = useForm({
-      resolver: standardSchemaResolver(backupCodeVerificationSchema),
-      defaultValues: {
-        code: "",
-        trustDevice: false,
-      },
-    });
+const BackupCodeForm: FC<FormProps> = ({
+  redirectTo = pathsConfig.dashboard.user.index,
+}) => {
+  const router = useRouter();
+  const { t } = useTranslation(["common", "auth"]);
+  const form = useForm({
+    resolver: standardSchemaResolver(backupCodeVerificationSchema),
+    defaultValues: {
+      code: "",
+      trustDevice: false,
+    },
+  });
 
-    const verifyBackupCode = useMutation({
-      ...auth.mutations.twoFactor.backupCodes.verify,
-      onSuccess: () => {
-        router.replace(redirectTo);
-      },
-    });
+  const verifyBackupCode = useMutation({
+    ...auth.mutations.twoFactor.backupCodes.verify,
+    onSuccess: () => {
+      router.replace(redirectTo);
+    },
+  });
 
-    return (
-      <form
-        method="post"
-        id="two-factor-backup-code-form"
-        onSubmit={form.handleSubmit((data) =>
-          verifyBackupCode.mutateAsync(data),
+  return (
+    <form
+      method="post"
+      id="two-factor-backup-code-form"
+      onSubmit={form.handleSubmit((data) => verifyBackupCode.mutateAsync(data))}
+      className="space-y-6"
+    >
+      <Controller
+        name="code"
+        control={form.control}
+        render={({ field, fieldState }) => (
+          <Field data-invalid={fieldState.invalid}>
+            <FieldLabel htmlFor="two-factor-backup-code" className="sr-only">
+              {t("login.twoFactor.backupCode.placeholder")}
+            </FieldLabel>
+            <Input
+              {...field}
+              id="two-factor-backup-code"
+              type="text"
+              autoFocus
+              disabled={form.formState.isSubmitting}
+              aria-invalid={fieldState.invalid}
+              autoComplete="one-time-code"
+              placeholder={t("login.twoFactor.backupCode.placeholder")}
+            />
+            {fieldState.invalid && <FieldError errors={[fieldState.error]} />}
+          </Field>
         )}
-        className="space-y-6"
+      />
+
+      <Controller
+        name="trustDevice"
+        control={form.control}
+        render={({ field, fieldState }) => (
+          <Field
+            orientation="horizontal"
+            data-invalid={fieldState.invalid}
+            className="-mt-2 ml-px items-center"
+          >
+            <Checkbox
+              id="two-factor-backup-code-trust-device"
+              name={field.name}
+              checked={field.value}
+              onCheckedChange={field.onChange}
+              disabled={form.formState.isSubmitting}
+              aria-invalid={fieldState.invalid}
+            />
+            <FieldLabel htmlFor="two-factor-backup-code-trust-device">
+              {t("login.twoFactor.trustDevice")}
+            </FieldLabel>
+            {fieldState.invalid && <FieldError errors={[fieldState.error]} />}
+          </Field>
+        )}
+      />
+
+      <Button
+        type="submit"
+        className="w-full"
+        size="lg"
+        disabled={form.formState.isSubmitting}
       >
-        <Controller
-          name="code"
-          control={form.control}
-          render={({ field, fieldState }) => (
-            <Field data-invalid={fieldState.invalid}>
-              <FieldLabel htmlFor="two-factor-backup-code" className="sr-only">
-                {t("login.twoFactor.backupCode.placeholder")}
-              </FieldLabel>
-              <Input
-                {...field}
-                id="two-factor-backup-code"
-                type="text"
-                autoFocus
-                disabled={form.formState.isSubmitting}
-                aria-invalid={fieldState.invalid}
-                autoComplete="one-time-code"
-                placeholder={t("login.twoFactor.backupCode.placeholder")}
-              />
-              {fieldState.invalid && <FieldError errors={[fieldState.error]} />}
-            </Field>
-          )}
-        />
+        {form.formState.isSubmitting ? <Spinner /> : t("verify")}
+      </Button>
+    </form>
+  );
+};
 
-        <Controller
-          name="trustDevice"
-          control={form.control}
-          render={({ field, fieldState }) => (
-            <Field
-              orientation="horizontal"
-              data-invalid={fieldState.invalid}
-              className="-mt-2 ml-px items-center"
-            >
-              <Checkbox
-                id="two-factor-backup-code-trust-device"
-                name={field.name}
-                checked={field.value}
-                onCheckedChange={field.onChange}
-                disabled={form.formState.isSubmitting}
-                aria-invalid={fieldState.invalid}
-              />
-              <FieldLabel htmlFor="two-factor-backup-code-trust-device">
-                {t("login.twoFactor.trustDevice")}
-              </FieldLabel>
-              {fieldState.invalid && <FieldError errors={[fieldState.error]} />}
-            </Field>
-          )}
-        />
-
-        <Button
-          type="submit"
-          className="w-full"
-          size="lg"
-          disabled={form.formState.isSubmitting}
-        >
-          {form.formState.isSubmitting ? <Spinner /> : t("verify")}
-        </Button>
-      </form>
-    );
-  },
-);
-
-const BackupCodeCta = memo<CtaProps>(({ onFactorChange }) => {
+const BackupCodeCta: FC<CtaProps> = ({ onFactorChange }) => {
   const { t } = useTranslation(["auth"]);
   return (
     <div className="flex items-center justify-center pt-2">
@@ -122,6 +120,6 @@ const BackupCodeCta = memo<CtaProps>(({ onFactorChange }) => {
       </button>
     </div>
   );
-});
+};
 
 export { BackupCodeForm, BackupCodeCta };

@@ -2,7 +2,7 @@
 
 import { useQuery } from "@tanstack/react-query";
 import { useRouter } from "next/navigation";
-import { memo, useState } from "react";
+import { useState, type FC } from "react";
 
 import { getActivePlan } from "@workspace/billing";
 import { useTranslation } from "@workspace/i18n";
@@ -43,7 +43,7 @@ interface AccountSwitcherProps {
   readonly user: User;
 }
 
-export const AccountSwitcher = memo<AccountSwitcherProps>(({ user }) => {
+export const AccountSwitcher: FC<AccountSwitcherProps> = ({ user }) => {
   const { t } = useTranslation(["common", "auth", "billing", "organization"]);
   const { isMobile } = useSidebar();
   const router = useRouter();
@@ -227,6 +227,6 @@ export const AccountSwitcher = memo<AccountSwitcherProps>(({ user }) => {
       </SidebarMenuItem>
     </SidebarMenu>
   );
-});
+};
 
 AccountSwitcher.displayName = "AccountSwitcher";

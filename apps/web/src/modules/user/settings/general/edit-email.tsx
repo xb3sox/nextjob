@@ -2,7 +2,7 @@
 
 import { standardSchemaResolver } from "@hookform/resolvers/standard-schema";
 import { useMutation } from "@tanstack/react-query";
-import { memo } from "react";
+import { type FC } from "react";
 import { Controller, useForm } from "react-hook-form";
 
 import { emailSchema } from "@workspace/auth";
@@ -31,7 +31,7 @@ interface EditEmailProps {
   readonly user: User;
 }
 
-export const EditEmail = memo<EditEmailProps>((props) => {
+export const EditEmail: FC<EditEmailProps> = (props) => {
   const { t } = useTranslation(["common", "auth"]);
   const form = useForm({
     resolver: standardSchemaResolver(emailSchema),
@@ -145,6 +145,6 @@ export const EditEmail = memo<EditEmailProps>((props) => {
       </SettingsCardFooter>
     </SettingsCard>
   );
-});
+};
 
 EditEmail.displayName = "EditEmail";

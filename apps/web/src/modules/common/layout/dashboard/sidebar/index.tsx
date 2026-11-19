@@ -1,6 +1,6 @@
 "use client";
 
-import React, { memo } from "react";
+import React, { type FC } from "react";
 
 import { isKey, useTranslation } from "@workspace/i18n";
 import { cn } from "@workspace/ui";
@@ -38,168 +38,169 @@ interface DashboardSidebarProps {
   readonly counts?: SidebarCounts;
 }
 
-export const DashboardSidebar = memo<DashboardSidebarProps>(
-  ({ header, user, menu, counts }) => {
-    const { t, i18n } = useTranslation("common");
-    const { setOpenMobile } = useSidebar();
-    const {
-      history,
-      onBack,
-      onForward,
-      currentHref,
-      findItemByHref,
-      findParentByHref,
-      isActive,
-    } = useMenu(menu);
+export const DashboardSidebar: FC<DashboardSidebarProps> = ({
+  header,
+  user,
+  menu,
+  counts,
+}) => {
+  const { t, i18n } = useTranslation("common");
+  const { setOpenMobile } = useSidebar();
+  const {
+    history,
+    onBack,
+    onForward,
+    currentHref,
+    findItemByHref,
+    findParentByHref,
+    isActive,
+  } = useMenu(menu);
 
-    return (
-      <Sidebar
-        collapsible="icon"
-        className="top-(--banner-height,0px) h-[calc(100svh-var(--banner-height,0px))]"
-      >
-        <SidebarHeader>
-          {header ?? (
-            <TurboLink
-              href={pathsConfig.dashboard.user.index}
-              className="flex items-center gap-2.5 p-2 transition-[padding] group-data-[collapsible=icon]:p-0.5"
-            >
-              <Icons.Logo className="text-primary size-6 shrink-0" />
-              <span className="text-foreground truncate text-sm font-semibold tracking-tight group-data-[collapsible=icon]:hidden">
-                NextJob
-              </span>
-            </TurboLink>
-          )}
-        </SidebarHeader>
+  return (
+    <Sidebar
+      collapsible="icon"
+      className="top-(--banner-height,0px) h-[calc(100svh-var(--banner-height,0px))]"
+    >
+      <SidebarHeader>
+        {header ?? (
+          <TurboLink
+            href={pathsConfig.dashboard.user.index}
+            className="flex items-center gap-2.5 p-2 transition-[padding] group-data-[collapsible=icon]:p-0.5"
+          >
+            <Icons.Logo className="text-primary size-6 shrink-0" />
+            <span className="text-foreground truncate text-sm font-semibold tracking-tight group-data-[collapsible=icon]:hidden">
+              NextJob
+            </span>
+          </TurboLink>
+        )}
+      </SidebarHeader>
 
-        <div className="relative h-full overflow-clip">
-          {Object.values(history)
-            .filter(Boolean)
-            .map((href, index) => {
-              const item = findItemByHref(href);
-              const parentHref = findParentByHref(href);
+      <div className="relative h-full overflow-clip">
+        {Object.values(history)
+          .filter(Boolean)
+          .map((href, index) => {
+            const item = findItemByHref(href);
+            const parentHref = findParentByHref(href);
 
-              const parentItem = parentHref ? findItemByHref(parentHref) : null;
-              const currentMenu = item?.menu ?? parentItem?.menu ?? menu;
+            const parentItem = parentHref ? findItemByHref(parentHref) : null;
+            const currentMenu = item?.menu ?? parentItem?.menu ?? menu;
 
-              return (
-                <SidebarContent
-                  key={href}
-                  className={cn("h-full", {
-                    "pointer-events-none absolute inset-x-0 top-0 opacity-0 blur-xs":
-                      href !== currentHref,
-                    "translate-x-4 rtl:-translate-x-4":
-                      href !== currentHref && href === history.next,
-                    "-translate-x-4 rtl:translate-x-4":
-                      href !== currentHref && href === history.previous,
-                  })}
-                  style={{
-                    transition:
-                      index === 0
-                        ? "translate 0.2s ease, opacity 0.2s ease, filter 0.2s ease"
-                        : "translate 0.2s, opacity 0.2s, filter 0.2s",
-                  }}
-                  inert={href !== currentHref}
-                >
-                  {parentHref &&
-                    (() => {
-                      const title =
-                        item?.title && isKey(item.title, i18n, "common")
+            return (
+              <SidebarContent
+                key={href}
+                className={cn("h-full", {
+                  "pointer-events-none absolute inset-x-0 top-0 opacity-0 blur-xs":
+                    href !== currentHref,
+                  "translate-x-4 rtl:-translate-x-4":
+                    href !== currentHref && href === history.next,
+                  "-translate-x-4 rtl:translate-x-4":
+                    href !== currentHref && href === history.previous,
+                })}
+                style={{
+                  transition:
+                    index === 0
+                      ? "translate 0.2s ease, opacity 0.2s ease, filter 0.2s ease"
+                      : "translate 0.2s, opacity 0.2s, filter 0.2s",
+                }}
+                inert={href !== currentHref}
+              >
+                {parentHref &&
+                  (() => {
+                    const title =
+                      item?.title && isKey(item.title, i18n, "common")
+                        ? t(item.title)
+                        : item?.title;
+
+                    return (
+                      <div className="px-2">
+                        <SidebarMenuButton
+                          onClick={onBack}
+                          className="-mb-3 justify-between"
+                          tooltip={title}
+                        >
+                          <Icons.ChevronLeft className="rtl:rotate-180" />
+                          {title}
+                          <div className="size-4 flex-none"></div>
+                        </SidebarMenuButton>
+                      </div>
+                    );
+                  })()}
+                {currentMenu.map((group, index) => (
+                  <SidebarGroup key={index}>
+                    {group.label && (
+                      <SidebarGroupLabel className="uppercase">
+                        {isKey(group.label, i18n, "common")
+                          ? t(group.label)
+                          : group.label}
+                      </SidebarGroupLabel>
+                    )}
+                    <SidebarMenu>
+                      {group.items.map((item) => {
+                        const title = isKey(item.title, i18n, "common")
                           ? t(item.title)
-                          : item?.title;
+                          : item.title;
 
-                      return (
-                        <div className="px-2">
-                          <SidebarMenuButton
-                            onClick={onBack}
-                            className="-mb-3 justify-between"
-                            tooltip={title}
-                          >
-                            <Icons.ChevronLeft className="rtl:rotate-180" />
-                            {title}
-                            <div className="size-4 flex-none"></div>
-                          </SidebarMenuButton>
-                        </div>
-                      );
-                    })()}
-                  {currentMenu.map((group, index) => (
-                    <SidebarGroup key={index}>
-                      {group.label && (
-                        <SidebarGroupLabel className="uppercase">
-                          {isKey(group.label, i18n, "common")
-                            ? t(group.label)
-                            : group.label}
-                        </SidebarGroupLabel>
-                      )}
-                      <SidebarMenu>
-                        {group.items.map((item) => {
-                          const title = isKey(item.title, i18n, "common")
-                            ? t(item.title)
-                            : item.title;
+                        const active = isActive(item);
 
-                          const active = isActive(item);
+                        const props = {
+                          tooltip: title,
+                          onClick: (e: React.MouseEvent<HTMLButtonElement>) => {
+                            if (active) {
+                              e.preventDefault();
+                            } else {
+                              setOpenMobile(false);
+                            }
 
-                          const props = {
-                            tooltip: title,
-                            onClick: (
-                              e: React.MouseEvent<HTMLButtonElement>,
-                            ) => {
-                              if (active) {
-                                e.preventDefault();
-                              } else {
-                                setOpenMobile(false);
-                              }
+                            if (item.menu) {
+                              onForward(item.href);
+                            }
+                          },
+                          isActive: active,
+                        };
 
-                              if (item.menu) {
-                                onForward(item.href);
-                              }
-                            },
-                            isActive: active,
-                          };
+                        const badgeCount = item.badgeKey
+                          ? (counts?.[item.badgeKey] ?? 0)
+                          : 0;
 
-                          const badgeCount = item.badgeKey
-                            ? (counts?.[item.badgeKey] ?? 0)
-                            : 0;
-
-                          return (
-                            <SidebarMenuItem key={item.href}>
-                              <SidebarMenuButton
-                                {...props}
-                                render={<TurboLink href={item.href} />}
-                              >
-                                {item.icon}
-                                <span>{title}</span>
-                                {item.menu && (
-                                  <Icons.ChevronRight
-                                    aria-hidden
-                                    className="ms-auto rtl:rotate-180"
-                                  />
-                                )}
-                              </SidebarMenuButton>
-                              {!item.menu && badgeCount > 0 && (
-                                <SidebarMenuBadge className="bg-success/10 text-success tabular-nums">
-                                  {badgeCount}
-                                </SidebarMenuBadge>
+                        return (
+                          <SidebarMenuItem key={item.href}>
+                            <SidebarMenuButton
+                              {...props}
+                              render={<TurboLink href={item.href} />}
+                            >
+                              {item.icon}
+                              <span>{title}</span>
+                              {item.menu && (
+                                <Icons.ChevronRight
+                                  aria-hidden
+                                  className="ms-auto rtl:rotate-180"
+                                />
                               )}
-                            </SidebarMenuItem>
-                          );
-                        })}
-                      </SidebarMenu>
-                    </SidebarGroup>
-                  ))}
-                </SidebarContent>
-              );
-            })}
-        </div>
+                            </SidebarMenuButton>
+                            {!item.menu && badgeCount > 0 && (
+                              <SidebarMenuBadge className="bg-success/10 text-success tabular-nums">
+                                {badgeCount}
+                              </SidebarMenuBadge>
+                            )}
+                          </SidebarMenuItem>
+                        );
+                      })}
+                    </SidebarMenu>
+                  </SidebarGroup>
+                ))}
+              </SidebarContent>
+            );
+          })}
+      </div>
 
-        <SidebarFooter>
-          <SidebarMenu>
-            <SidebarMenuItem>
-              <UserNavigation user={user} />
-            </SidebarMenuItem>
-          </SidebarMenu>
-        </SidebarFooter>
-        <SidebarRail />
-      </Sidebar>
-    );
-  },
-);
+      <SidebarFooter>
+        <SidebarMenu>
+          <SidebarMenuItem>
+            <UserNavigation user={user} />
+          </SidebarMenuItem>
+        </SidebarMenu>
+      </SidebarFooter>
+      <SidebarRail />
+    </Sidebar>
+  );
+};

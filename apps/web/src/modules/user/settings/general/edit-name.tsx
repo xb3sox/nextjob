@@ -3,7 +3,7 @@
 import { standardSchemaResolver } from "@hookform/resolvers/standard-schema";
 import { useMutation } from "@tanstack/react-query";
 import { useRouter } from "next/navigation";
-import { memo } from "react";
+import { type FC } from "react";
 import { Controller, useForm } from "react-hook-form";
 
 import { updateUserSchema } from "@workspace/auth";
@@ -32,7 +32,7 @@ interface EditNameProps {
   readonly user: User;
 }
 
-export const EditName = memo<EditNameProps>((props) => {
+export const EditName: FC<EditNameProps> = (props) => {
   const { t } = useTranslation(["common", "auth"]);
   const router = useRouter();
   const form = useForm({
@@ -110,6 +110,6 @@ export const EditName = memo<EditNameProps>((props) => {
       </SettingsCardFooter>
     </SettingsCard>
   );
-});
+};
 
 EditName.displayName = "EditName";

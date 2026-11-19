@@ -2,7 +2,7 @@
 
 import { useMutation } from "@tanstack/react-query";
 import { useRouter } from "next/navigation";
-import { memo } from "react";
+import { type FC } from "react";
 
 import { hasAdminPermission } from "@workspace/auth";
 import { useTranslation } from "@workspace/i18n";
@@ -35,7 +35,7 @@ interface UserNavigationProps {
   readonly user: User;
 }
 
-export const UserNavigation = memo<UserNavigationProps>(({ user }) => {
+export const UserNavigation: FC<UserNavigationProps> = ({ user }) => {
   const { t } = useTranslation(["common", "auth"]);
   const router = useRouter();
   const { isMobile, setOpenMobile } = useSidebar();
@@ -181,7 +181,7 @@ export const UserNavigation = memo<UserNavigationProps>(({ user }) => {
       </DropdownMenuContent>
     </DropdownMenu>
   );
-});
+};
 
 export const UserNavigationSkeleton = () => {
   return <Skeleton className="size-10 rounded-full" />;

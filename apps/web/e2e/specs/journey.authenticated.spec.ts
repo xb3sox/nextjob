@@ -23,16 +23,45 @@ const quickAdd = (page: Page) => {
   };
 };
 
+/**
+ * Resolves once the router.refresh() a save triggers has been applied: its
+ * RSC response has arrived and React has had time to commit it.
+ */
+const afterRefresh = (page: Page) => {
+  const response = page.waitForResponse(
+    (r) => r.request().method() === "GET" && Boolean(r.request().headers().rsc),
+  );
+  return async () => {
+    await response;
+    await page.waitForTimeout(1500);
+  };
+};
+
+const isShellKept = (page: Page) =>
+  page.evaluate(
+    () =>
+      (window as unknown as { __shell?: Element | null }).__shell?.isConnected,
+  );
+
 test("a career detail added in My Career survives a reload, and dismissing it does too", async ({
   page,
 }) => {
   const detail = `Led the accessibility audit of the checkout flow ${runId}`;
 
   await page.goto(pathsConfig.dashboard.user.career);
+  await page.evaluate(() => {
+    (window as unknown as { __shell?: Element | null }).__shell =
+      document.querySelector('[data-slot="sidebar-wrapper"]');
+  });
   const { input, submit } = quickAdd(page);
   await input.fill(detail);
+  const added = afterRefresh(page);
   await submit.click();
   await expect(page.getByText(detail).first()).toBeVisible();
+  // After the refresh that follows the save, the dashboard shell must still
+  // be the same element: updated, not remounted (#355).
+  await added();
+  expect(await isShellKept(page)).toBe(true);
 
   await page.reload();
   const pending = page.getByText(detail).first();
@@ -45,8 +74,14 @@ test("a career detail added in My Career survives a reload, and dismissing it do
     .last();
   await review.getByRole("button", { name: "Dismiss" }).click();
   const confirm = page.getByRole("dialog", { name: "Dismiss this item?" });
+  const dismissed = afterRefresh(page);
   await confirm.getByRole("button", { name: "Dismiss" }).click();
   await expect(confirm).toBeHidden();
+  // Its confirmation survives the refresh that follows the save (#355).
+  await dismissed();
+  await expect(
+    page.getByRole("status").filter({ hasText: "Profile updated." }),
+  ).toBeVisible();
   await expect(page.getByText(detail)).toHaveCount(0);
 
   await page.reload();

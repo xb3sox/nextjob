@@ -2,7 +2,7 @@
 
 import { useMutation } from "@tanstack/react-query";
 import { useRouter } from "next/navigation";
-import { memo } from "react";
+import { type FC } from "react";
 
 import { useTranslation } from "@workspace/i18n";
 import { toast } from "@workspace/ui-web/toast";
@@ -30,7 +30,7 @@ interface EditAvatarProps {
   readonly user: User;
 }
 
-export const EditAvatar = memo<EditAvatarProps>((props) => {
+export const EditAvatar: FC<EditAvatarProps> = (props) => {
   const { t } = useTranslation(["common", "auth"]);
 
   const router = useRouter();
@@ -81,6 +81,6 @@ export const EditAvatar = memo<EditAvatarProps>((props) => {
       <SettingsCardFooter>{t("account.avatar.info")}</SettingsCardFooter>
     </SettingsCard>
   );
-});
+};
 
 EditAvatar.displayName = "EditAvatar";

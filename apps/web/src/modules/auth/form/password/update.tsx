@@ -3,7 +3,7 @@
 import { standardSchemaResolver } from "@hookform/resolvers/standard-schema";
 import { useMutation } from "@tanstack/react-query";
 import { useRouter } from "next/navigation";
-import { memo } from "react";
+import { type FC } from "react";
 import { Controller, useForm } from "react-hook-form";
 
 import { updatePasswordSchema } from "@workspace/auth";
@@ -22,7 +22,7 @@ interface UpdatePasswordFormProps {
   readonly token?: string;
 }
 
-export const UpdatePasswordForm = memo<UpdatePasswordFormProps>(({ token }) => {
+export const UpdatePasswordForm: FC<UpdatePasswordFormProps> = ({ token }) => {
   const { t } = useTranslation("auth");
   const router = useRouter();
   const form = useForm({
@@ -88,6 +88,6 @@ export const UpdatePasswordForm = memo<UpdatePasswordFormProps>(({ token }) => {
       </Button>
     </form>
   );
-});
+};
 
 UpdatePasswordForm.displayName = "UpdatePasswordForm";

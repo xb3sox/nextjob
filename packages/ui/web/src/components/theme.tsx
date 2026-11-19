@@ -1,7 +1,7 @@
 "use client";
 
 import * as React from "react";
-import { memo, useCallback } from "react";
+import { useCallback, type FC } from "react";
 import { useTranslation } from "react-i18next";
 
 import {
@@ -68,113 +68,114 @@ const getRadiusIndex = (radius: ThemeRadius | undefined) => {
     : index;
 };
 
-export const ThemeCustomizer = memo<ThemeCustomizerProps>(
-  ({ config, onChange }) => {
-    const { t } = useTranslation("common");
-    const radius = config.radius ?? ThemeRadius.MEDIUM;
-    const radiusIndex = getRadiusIndex(radius);
+export const ThemeCustomizer: FC<ThemeCustomizerProps> = ({
+  config,
+  onChange,
+}) => {
+  const { t } = useTranslation("common");
+  const radius = config.radius ?? ThemeRadius.MEDIUM;
+  const radiusIndex = getRadiusIndex(radius);
 
-    return (
-      <div className="flex flex-1 flex-col items-center gap-4 md:gap-6">
-        <div className="flex w-full flex-col gap-1.5">
-          <Label className="text-xs">{t("theme.color.label")}</Label>
-          <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-4">
-            {Object.values(ThemeColor).map((color) => {
-              const isActive = config.color === color;
+  return (
+    <div className="flex flex-1 flex-col items-center gap-4 md:gap-6">
+      <div className="flex w-full flex-col gap-1.5">
+        <Label className="text-xs">{t("theme.color.label")}</Label>
+        <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-4">
+          {Object.values(ThemeColor).map((color) => {
+            const isActive = config.color === color;
 
-              return (
-                <Button
-                  variant="outline"
-                  size="sm"
-                  key={color}
-                  onClick={() => onChange({ ...config, color })}
-                  className={cn(
-                    "justify-start gap-2 text-xs capitalize",
-                    isActive && "border-primary dark:border-primary border-2",
-                  )}
-                  data-theme={color}
-                >
-                  <span className="bg-primary flex size-4 shrink-0 items-center justify-center rounded-full"></span>
-                  {t(`theme.color.${color}`)}
-                </Button>
-              );
-            })}
-          </div>
-        </div>
-        <div className="flex w-full flex-col gap-1.5">
-          <Label className="text-xs">{t("theme.mode.label")}</Label>
-          <div className="grid grid-cols-3 gap-2">
-            {Object.values(ThemeMode).map((mode) => {
-              const isActive = config.mode === mode;
-              const Icon = MODE_ICONS[mode];
-
-              return (
-                <Button
-                  variant="outline"
-                  key={mode}
-                  size="sm"
-                  onClick={() => onChange({ ...config, mode })}
-                  className={cn(
-                    "justify-start gap-2 text-xs capitalize",
-                    isActive && "border-primary dark:border-primary border-2",
-                  )}
-                >
-                  <Icon className="size-4 shrink-0" />
-                  {t(`theme.mode.${mode}`)}
-                </Button>
-              );
-            })}
-          </div>
-        </div>
-        <div className="flex w-full flex-col gap-3">
-          <Label className="text-xs">{t("theme.radius.label")}</Label>
-          <Slider
-            min={0}
-            max={Object.values(ThemeRadius).length - 1}
-            step={1}
-            value={[radiusIndex]}
-            onValueChange={(value) => {
-              const nextIndex = Array.isArray(value) ? value[0] : value;
-              const nextRadius = Object.values(ThemeRadius)[Number(nextIndex)];
-
-              if (nextRadius) {
-                onChange({ ...config, radius: nextRadius });
-              }
-            }}
-          />
-        </div>
-        <div className="flex w-full flex-col gap-1.5">
-          <Label className="text-xs">{t("theme.font.label")}</Label>
-          <div className="flex gap-2">
-            {Object.values(ThemeFont).map((font) => {
-              const isActive = config.font === font;
-              return (
-                <Button
-                  variant="outline"
-                  size="sm"
-                  key={font}
-                  onClick={() => onChange({ ...config, font })}
-                  className={cn(
-                    "flex-1 gap-2 text-xs capitalize",
-                    isActive && "border-primary dark:border-primary border-2",
-                  )}
-                  style={{
-                    fontFamily:
-                      font === ThemeFont.SANS
-                        ? "Geist, sans-serif"
-                        : `var(--font-${font})`,
-                  }}
-                >
-                  <span className="text-base leading-none">{"Ag"}</span>
-                  {t(`theme.font.${font}`)}
-                </Button>
-              );
-            })}
-          </div>
+            return (
+              <Button
+                variant="outline"
+                size="sm"
+                key={color}
+                onClick={() => onChange({ ...config, color })}
+                className={cn(
+                  "justify-start gap-2 text-xs capitalize",
+                  isActive && "border-primary dark:border-primary border-2",
+                )}
+                data-theme={color}
+              >
+                <span className="bg-primary flex size-4 shrink-0 items-center justify-center rounded-full"></span>
+                {t(`theme.color.${color}`)}
+              </Button>
+            );
+          })}
         </div>
       </div>
-    );
-  },
-);
+      <div className="flex w-full flex-col gap-1.5">
+        <Label className="text-xs">{t("theme.mode.label")}</Label>
+        <div className="grid grid-cols-3 gap-2">
+          {Object.values(ThemeMode).map((mode) => {
+            const isActive = config.mode === mode;
+            const Icon = MODE_ICONS[mode];
+
+            return (
+              <Button
+                variant="outline"
+                key={mode}
+                size="sm"
+                onClick={() => onChange({ ...config, mode })}
+                className={cn(
+                  "justify-start gap-2 text-xs capitalize",
+                  isActive && "border-primary dark:border-primary border-2",
+                )}
+              >
+                <Icon className="size-4 shrink-0" />
+                {t(`theme.mode.${mode}`)}
+              </Button>
+            );
+          })}
+        </div>
+      </div>
+      <div className="flex w-full flex-col gap-3">
+        <Label className="text-xs">{t("theme.radius.label")}</Label>
+        <Slider
+          min={0}
+          max={Object.values(ThemeRadius).length - 1}
+          step={1}
+          value={[radiusIndex]}
+          onValueChange={(value) => {
+            const nextIndex = Array.isArray(value) ? value[0] : value;
+            const nextRadius = Object.values(ThemeRadius)[Number(nextIndex)];
+
+            if (nextRadius) {
+              onChange({ ...config, radius: nextRadius });
+            }
+          }}
+        />
+      </div>
+      <div className="flex w-full flex-col gap-1.5">
+        <Label className="text-xs">{t("theme.font.label")}</Label>
+        <div className="flex gap-2">
+          {Object.values(ThemeFont).map((font) => {
+            const isActive = config.font === font;
+            return (
+              <Button
+                variant="outline"
+                size="sm"
+                key={font}
+                onClick={() => onChange({ ...config, font })}
+                className={cn(
+                  "flex-1 gap-2 text-xs capitalize",
+                  isActive && "border-primary dark:border-primary border-2",
+                )}
+                style={{
+                  fontFamily:
+                    font === ThemeFont.SANS
+                      ? "Geist, sans-serif"
+                      : `var(--font-${font})`,
+                }}
+              >
+                <span className="text-base leading-none">{"Ag"}</span>
+                {t(`theme.font.${font}`)}
+              </Button>
+            );
+          })}
+        </div>
+      </div>
+    </div>
+  );
+};
 
 ThemeCustomizer.displayName = "ThemeCustomizer";

@@ -1,6 +1,6 @@
 "use client";
 
-import { memo } from "react";
+import { type FC } from "react";
 
 import { useTranslation } from "@workspace/i18n";
 
@@ -14,7 +14,7 @@ import {
 
 import { Discount } from "./discount";
 
-export const PricingHeader = memo(() => {
+export const PricingHeader: FC = () => {
   const { t } = useTranslation(["common", "billing"]);
 
   return (
@@ -29,6 +29,6 @@ export const PricingHeader = memo(() => {
       <PricingControls />
     </SectionHeader>
   );
-});
+};
 
 PricingHeader.displayName = "PricingHeader";
