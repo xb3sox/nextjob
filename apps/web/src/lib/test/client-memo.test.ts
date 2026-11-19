@@ -4,7 +4,7 @@ import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 
 /**
- * Client modules must not wrap components in React `memo`.
+ * Components must not be wrapped in React `memo`.
  *
  * A server component renders a client component through a lazy reference
  * that is new in every RSC payload. React resolves it to the `memo` object
@@ -14,12 +14,19 @@ import { describe, expect, it } from "vitest";
  * around the whole app, so each refresh after a save wiped all client
  * state on the page, including the "saved" messages (#355).
  *
- * The React Compiler already memoizes these components, so `memo` adds
- * nothing.
+ * The React Compiler already memoizes components, so `memo` adds nothing.
+ * The rule covers every module of the web app and the UI packages, not
+ * only "use client" ones: any route to memo (a local shim that re-exports
+ * it under another name included) has to import or re-export it, or read
+ * `.memo`, somewhere in here.
  */
+const SELF = fileURLToPath(import.meta.url);
 const ROOTS = [
   fileURLToPath(new URL("../..", import.meta.url)),
   fileURLToPath(new URL("../../../../../packages/ui/web/src", import.meta.url)),
+  fileURLToPath(
+    new URL("../../../../../packages/ui/shared/src", import.meta.url),
+  ),
 ];
 const REPO = fileURLToPath(new URL("../../../../..", import.meta.url));
 
@@ -30,38 +37,32 @@ const sourceFiles = (dir: string): string[] =>
     return /\.tsx?$/.test(entry.name) ? [path] : [];
   });
 
-const isClientModule = (source: string): boolean =>
-  /^\s*["']use client["']/.test(source);
-
 /**
- * Any way of reaching a memo: importing a `memo` binding from any module
- * (React or a local re-export, aliased or not), or touching `.memo` on an
- * object (`React.memo(…)`, `const keep = R.memo`). A bare `memo(…)` call
- * needs one of those first. A source scan, not binding analysis: it is a
- * tripwire with the reason attached, not a proof.
+ * Importing or re-exporting a `memo` binding from any module (aliased or
+ * not), or reading `.memo` on an object (`React.memo(…)`, `const k =
+ * R.memo`). A source scan, not binding analysis: a tripwire with the reason
+ * attached.
  */
 const usesMemo = (source: string): boolean =>
-  /import\s*(?:type\s+)?\{[^}]*\bmemo\b[^}]*\}\s*from\s*["'][^"']+["']/.test(
+  /(?:import|export)\s*(?:type\s+)?\{[^}]*\bmemo\b[^}]*\}\s*from\s*["'][^"']+["']/.test(
     source,
   ) || /\.\s*memo\b/.test(source);
 
-describe("client components", () => {
-  const clientModules = ROOTS.flatMap(sourceFiles).filter((file) =>
-    isClientModule(readFileSync(file, "utf8")),
-  );
+describe("components", () => {
+  const modules = ROOTS.flatMap(sourceFiles).filter((file) => file !== SELF);
 
-  it("finds the client modules it guards", () => {
-    expect(clientModules.length).toBeGreaterThan(100);
+  it("finds the modules it guards", () => {
+    expect(modules.length).toBeGreaterThan(300);
   });
 
-  it("are not wrapped in memo", () => {
-    const offenders = clientModules
+  it("are not wrapped in memo, and memo is not re-exported", () => {
+    const offenders = modules
       .filter((file) => usesMemo(readFileSync(file, "utf8")))
       .map((file) => relative(REPO, file).replaceAll("\\", "/"));
     expect(offenders).toEqual([]);
   });
 
-  it("would catch a memo-wrapped component", () => {
+  it("would catch each route to memo", () => {
     expect(usesMemo('import { memo } from "react";')).toBe(true);
     expect(usesMemo('import { useState, memo as keep } from "react";')).toBe(
       true,
@@ -70,6 +71,8 @@ describe("client components", () => {
     expect(usesMemo("const C = R.memo<Props>(() => null);")).toBe(true);
     expect(usesMemo('import { memo as keep } from "~/lib/react";')).toBe(true);
     expect(usesMemo("const keep = React.memo;")).toBe(true);
+    // A shim renaming it: caught where it re-exports from React.
+    expect(usesMemo('export { memo as keep } from "react";')).toBe(true);
     expect(usesMemo('  "use no memo";')).toBe(false);
     expect(usesMemo('import { useMemo } from "react";')).toBe(false);
   });

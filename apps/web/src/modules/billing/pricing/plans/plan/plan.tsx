@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
-import { memo } from "react";
+import { type FC } from "react";
 
 import {
   BillingModel,
@@ -219,7 +219,7 @@ interface PlanProps {
   readonly plan: BillingConfigPlan;
 }
 
-export const Plan = memo<PlanProps>(({ plan }) => {
+export const Plan: FC<PlanProps> = ({ plan }) => {
   const { t, i18n } = useTranslation(["common", "billing"]);
   const controls = usePricingControls((c) => c.controls);
   const { data: session } = authClient.useSession();
@@ -397,6 +397,6 @@ export const Plan = memo<PlanProps>(({ plan }) => {
       </div>
     );
   });
-});
+};
 
 Plan.displayName = "Plan";
