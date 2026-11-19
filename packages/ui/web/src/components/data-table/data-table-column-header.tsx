@@ -61,7 +61,7 @@ export function DataTableColumnHeader<TData extends RowData, TValue = unknown>({
         {column.getCanSort() && (
           <>
             <DropdownMenuCheckboxItem
-              className="[&_svg]:text-muted-foreground relative ps-2 pe-8 [&>span:first-child]:end-2 [&>span:first-child]:left-auto"
+              className="[&_svg]:text-muted-foreground relative ps-2 pe-8 [&>span:first-child]:start-auto [&>span:first-child]:end-2"
               checked={column.getIsSorted() === "asc"}
               onClick={() => column.toggleSorting(false)}
             >
@@ -69,7 +69,7 @@ export function DataTableColumnHeader<TData extends RowData, TValue = unknown>({
               {t("asc")}
             </DropdownMenuCheckboxItem>
             <DropdownMenuCheckboxItem
-              className="[&_svg]:text-muted-foreground relative ps-2 pe-8 [&>span:first-child]:end-2 [&>span:first-child]:left-auto"
+              className="[&_svg]:text-muted-foreground relative ps-2 pe-8 [&>span:first-child]:start-auto [&>span:first-child]:end-2"
               checked={column.getIsSorted() === "desc"}
               onClick={() => column.toggleSorting(true)}
             >
@@ -92,7 +92,7 @@ export function DataTableColumnHeader<TData extends RowData, TValue = unknown>({
         )}
         {column.getCanHide() && (
           <DropdownMenuCheckboxItem
-            className="[&_svg]:text-muted-foreground relative ps-2 pe-8 [&>span:first-child]:end-2 [&>span:first-child]:left-auto"
+            className="[&_svg]:text-muted-foreground relative ps-2 pe-8 [&>span:first-child]:start-auto [&>span:first-child]:end-2"
             checked={!column.getIsVisible()}
             onClick={() => column.toggleVisibility(false)}
           >
