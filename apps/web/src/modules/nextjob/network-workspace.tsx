@@ -3,7 +3,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 
 import { useTranslation } from "@workspace/i18n";
-import { Alert, AlertDescription } from "@workspace/ui-web/alert";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -97,6 +96,8 @@ import {
   DashboardHeaderDescription,
   DashboardHeaderTitle,
 } from "~/modules/common/layout/dashboard/header";
+
+import { InlineNotice } from "./inline-notice";
 
 import type {
   networkContactItemSchema,
@@ -513,19 +514,12 @@ export const NetworkWorkspace = ({
         </div>
       </DashboardHeader>
       {errorBanner && (
-        <Alert role="alert" variant="destructive">
-          <AlertDescription className="flex items-center justify-between gap-2">
-            <span>{errorBanner}</span>
-            <Button
-              aria-label={t("nextjob.network.workspace.dismiss")}
-              size="icon-xs"
-              variant="ghost"
-              onClick={() => setErrorBanner(null)}
-            >
-              <Icons.X />
-            </Button>
-          </AlertDescription>
-        </Alert>
+        <InlineNotice
+          tone="error"
+          message={errorBanner}
+          onDismiss={() => setErrorBanner(null)}
+          dismissLabel={t("nextjob.network.workspace.dismiss")}
+        />
       )}
 
       <Card>

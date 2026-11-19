@@ -73,6 +73,7 @@ import {
 } from "~/modules/common/layout/dashboard/header";
 import { TurboLink } from "~/modules/common/turbo-link";
 
+import { InlineNotice } from "./inline-notice";
 import { ReceiptEmpty } from "./receipt-empty";
 import { RemindersStrip } from "./reminders-strip";
 import { getSafeExternalUrl } from "./safe-url";
@@ -1376,39 +1377,21 @@ export const ApplicationsWorkspace = ({
       <RemindersStrip />
 
       {errorBanner && (
-        <Alert variant="destructive" role="alert">
-          <Icons.AlertCircle />
-          <AlertDescription className="flex w-full items-center justify-between gap-3">
-            <span>{errorBanner}</span>
-            <Button
-              type="button"
-              size="icon-xs"
-              variant="ghost"
-              onClick={() => setErrorBanner(null)}
-              aria-label={t("nextjob.applications.workspace.dismissError")}
-            >
-              <Icons.X />
-            </Button>
-          </AlertDescription>
-        </Alert>
+        <InlineNotice
+          tone="error"
+          message={errorBanner}
+          onDismiss={() => setErrorBanner(null)}
+          dismissLabel={t("nextjob.applications.workspace.dismissError")}
+        />
       )}
 
       {statusBanner && (
-        <Alert variant="success" role="status">
-          <Icons.CheckCircle2 />
-          <AlertDescription className="flex w-full items-center justify-between gap-3">
-            <span>{statusBanner}</span>
-            <Button
-              type="button"
-              size="icon-xs"
-              variant="ghost"
-              onClick={() => setStatusBanner(null)}
-              aria-label={t("nextjob.applications.workspace.dismiss")}
-            >
-              <Icons.X />
-            </Button>
-          </AlertDescription>
-        </Alert>
+        <InlineNotice
+          tone="success"
+          message={statusBanner}
+          onDismiss={() => setStatusBanner(null)}
+          dismissLabel={t("nextjob.applications.workspace.dismiss")}
+        />
       )}
 
       <div className="flex flex-wrap items-center justify-between gap-3">
