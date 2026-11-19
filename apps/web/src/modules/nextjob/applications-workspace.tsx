@@ -309,10 +309,11 @@ export const ApplicationsWorkspace = ({
   );
   const [isGeneratingCover, setIsGeneratingCover] = useState(false);
   const [selectedAppId, setSelectedAppId] = useQueryState("id", parseAsString);
-  // Below lg the detail is a sheet, opened only by picking an application
-  // (the first one is selected automatically, but not shown over the list).
+  // Below lg the detail is a sheet. It shows the application named in the
+  // URL (?id: picked from the list, a deep link, back/forward), not the first
+  // one shown by default, until the candidate closes it.
   const isCompact = useBreakpoint("lg", "max");
-  const [isDetailSheetOpen, setIsDetailSheetOpen] = useState(false);
+  const [dismissedSheetId, setDismissedSheetId] = useState<string | null>(null);
   const [statusBanner, setStatusBanner] = useState<string | null>(null);
   const [errorBanner, setErrorBanner] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(false);
@@ -680,6 +681,12 @@ export const ApplicationsWorkspace = ({
     filteredApplications[0] ??
     null;
 
+  const isDetailSheetOpen =
+    isCompact &&
+    selectedApp !== null &&
+    selectedApp.id === selectedAppId &&
+    selectedApp.id !== dismissedSheetId;
+
   const isDeepLinkFilteredOut =
     selectedAppId !== null &&
     applications.some((a) => a.id === selectedAppId) &&
@@ -731,7 +738,8 @@ export const ApplicationsWorkspace = ({
   const handleSelectApplication = useCallback(
     (appId: string) => {
       void setSelectedAppId(appId);
-      if (isCompact) setIsDetailSheetOpen(true);
+      // Picking the same application again reopens its sheet.
+      setDismissedSheetId(null);
       const nextApp = applications.find((a) => a.id === appId);
       const nextResume = nextApp?.tailoredDocumentId
         ? documents.find((d) => d.id === nextApp.tailoredDocumentId)
@@ -748,7 +756,7 @@ export const ApplicationsWorkspace = ({
         setActiveDocType("resume");
       }
     },
-    [applications, documents, isCompact, setSelectedAppId],
+    [applications, documents, setSelectedAppId],
   );
 
   const tableColumns = useMemo<ColumnDef<DataTableFeatures, ApplicationItem>[]>(
@@ -1603,7 +1611,7 @@ export const ApplicationsWorkspace = ({
 
           {/* Right Column / Detail Studio & Diff Inspector. Below lg the
               detail opens in a sheet instead (see the end of this view). */}
-          {selectedApp ? (
+          {isCompact ? null : selectedApp ? (
             renderDetailCard("inline")
           ) : (
             <Card
@@ -1631,8 +1639,10 @@ export const ApplicationsWorkspace = ({
       )}
 
       <Sheet
-        open={isCompact && isDetailSheetOpen && Boolean(selectedApp)}
-        onOpenChange={setIsDetailSheetOpen}
+        open={isDetailSheetOpen}
+        onOpenChange={(open) => {
+          if (!open && selectedApp) setDismissedSheetId(selectedApp.id);
+        }}
       >
         {/* Named by the role and company; the card inside has the visible
             heading, so the sheet adds no second one. */}
