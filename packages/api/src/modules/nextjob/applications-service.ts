@@ -20,6 +20,7 @@ import type {
   approveApplicationPayloadSchema,
   createApplicationPayloadSchema,
   confirmSubmissionEvidencePayloadSchema,
+  extensionSubmissionPayloadSchema,
   submitApplicationPayloadSchema,
   transitionApplicationPayloadSchema,
 } from "../../schema/nextjob";
@@ -370,6 +371,102 @@ export const approveApplicationForSubmission = (
  * - When `hasConfirmationSignal` is false, records `Submission Uncertain` (`SUBMITTED_UNVERIFIED`) and never marks it as Confirmed.
  * - When `hasConfirmationSignal` is true, records `Confirmed` (`SUBMITTED_VERIFIED`) and issues a cryptographic SHA-256 `SubmissionReceipt`.
  */
+/** Host and path of a URL for comparison; null when it does not parse. */
+const urlParts = (
+  raw: string,
+): { host: string; path: string; params: URLSearchParams } | null => {
+  try {
+    const url = new URL(raw);
+    return {
+      // Hosts are case-insensitive; paths are not (ATS job ids can differ
+      // only by case), so the path keeps its case.
+      host: url.host.toLowerCase(),
+      path: url.pathname.replace(/\/+$/, ""),
+      params: url.searchParams,
+    };
+  } catch {
+    return null;
+  }
+};
+
+/**
+ * Whether `pageUrl` is the job posting at `jobUrl` or a page under it
+ * (an ATS "/apply" step): same host; the same path or a deeper one,
+ * compared case-sensitively; and every query parameter of the job URL
+ * present on the page with the same value, since some ATSs carry the job
+ * id in the query. Extra page parameters (tracking, steps) and fragments
+ * are ignored; a site root never matches. When in doubt this returns
+ * false, and nothing is recorded.
+ */
+export const isApplicationPageFor = (
+  pageUrl: string,
+  jobUrl: string,
+): boolean => {
+  const page = urlParts(pageUrl);
+  const job = urlParts(jobUrl);
+  if (!page || !job || job.path.length === 0 || page.host !== job.host) {
+    return false;
+  }
+  const samePage =
+    page.path === job.path || page.path.startsWith(`${job.path}/`);
+  if (!samePage) return false;
+  for (const [key, value] of job.params) {
+    if (!page.params.getAll(key).includes(value)) return false;
+  }
+  return true;
+};
+
+const EXTENSION_SUBMISSION_REASON =
+  "The browser extension saw the application form submitted. The employer's confirmation has not been captured yet.";
+
+export type ExtensionSubmissionOutcome =
+  | { outcome: "recorded"; applicationId: string }
+  | { outcome: "already_recorded"; applicationId: string }
+  | { outcome: "ambiguous" }
+  | { outcome: "no_match" };
+
+/**
+ * Records a form submission the extension observed, against the one
+ * application that was approved for this job page. It is recorded as
+ * submitted but unverified: the employer's confirmation can be added later
+ * as evidence. Nothing is recorded when no approved application matches
+ * the page, or when several do.
+ */
+export const recordExtensionSubmission = (
+  userId: string,
+  payload: z.infer<typeof extensionSubmissionPayloadSchema>,
+): ExtensionSubmissionOutcome => {
+  const store = getUserStore(userId);
+  const matching = store.applications.filter(
+    (app) =>
+      app.userId === userId &&
+      Boolean(app.sourceUrl) &&
+      isApplicationPageFor(payload.pageUrl, app.sourceUrl),
+  );
+
+  const awaiting = matching.filter(
+    (app) => app.internalState === "APPROVED_TO_SUBMIT",
+  );
+  if (awaiting.length > 1) {
+    return { outcome: "ambiguous" };
+  }
+  const [target] = awaiting;
+  if (target) {
+    recordApplicationSubmission(userId, {
+      applicationId: target.id,
+      hasConfirmationSignal: false,
+      submittedUrl: payload.pageUrl,
+      uncertaintyReason: EXTENSION_SUBMISSION_REASON,
+    });
+    return { outcome: "recorded", applicationId: target.id };
+  }
+
+  const submitted = matching.find((app) => app.receipt);
+  return submitted
+    ? { outcome: "already_recorded", applicationId: submitted.id }
+    : { outcome: "no_match" };
+};
+
 export const recordApplicationSubmission = (
   userId: string,
   payload: z.infer<typeof submitApplicationPayloadSchema>,

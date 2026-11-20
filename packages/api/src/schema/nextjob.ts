@@ -526,6 +526,15 @@ export const submitApplicationPayloadSchema = z.object({
   uncertaintyReason: z.string().max(2000).optional(),
 });
 
+/**
+ * The browser extension saw the candidate submit an application form on
+ * `pageUrl`. Only the URL is sent; the extension cannot see whether the
+ * employer accepted the application.
+ */
+export const extensionSubmissionPayloadSchema = z.object({
+  pageUrl: z.url({ protocol: /^https?$/ }).max(2048),
+});
+
 export const transitionApplicationPayloadSchema = z.object({
   applicationId: z.string().min(1),
   targetUiStatus: applicationUiStatusSchema,

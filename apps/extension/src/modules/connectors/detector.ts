@@ -388,7 +388,8 @@ export const runSyntheticAtsFill = (
       if (success) {
         filledCount++;
         logs.push(
-          `[FILL:SUCCESS] ${field.key} (${field.name}) -> "${valueToFill}"`,
+          // Field and length only: values are personal data.
+          `[FILL:SUCCESS] ${field.key} (${field.name}) -> ${valueToFill.length} chars`,
         );
         results.push({
           fieldKey: field.key,

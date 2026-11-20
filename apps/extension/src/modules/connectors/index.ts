@@ -6,3 +6,5 @@ export { createAshbyConnector, detectAshbyForm } from "./ashby";
 export { createLinkedinConnector, detectLinkedinForm } from "./linkedin";
 export { createIndeedConnector, detectIndeedForm } from "./indeed";
 export * from "./detector";
+export { readSubmissionOutcome, watchFormSubmission } from "./submission-watch";
+export type { SubmissionReportOutcome } from "./submission-watch";
