@@ -1,3 +1,5 @@
+import { router, useLocalSearchParams } from "expo-router";
+
 import { useTranslation } from "@workspace/i18n";
 import {
   Tabs,
@@ -32,17 +34,23 @@ const TAB_TITLE_KEYS: Record<
   preferences: "nextjob.career.tabs.preferences",
 };
 
-import { useState } from "react";
-
 export default function AI() {
   const { t } = useTranslation("dashboard");
-  const [activeTab, setActiveTab] = useState<CareerTabValue>("copilot");
+  const { tab } = useLocalSearchParams<{ tab?: string }>();
+  // The route parameter is the selected tab, so links (the Today queue
+  // opens ?tab=claims) and taps on the tabs always agree, even when the
+  // same link is followed again after switching tabs.
+  const activeTab: CareerTabValue =
+    CAREER_TAB_VALUES.find((value) => value === tab) ?? "copilot";
 
   return (
     <TabSafeAreaView className="flex-1" edges={{ bottom: true }}>
       <Tabs
         value={activeTab}
-        onValueChange={(v) => setActiveTab(v as CareerTabValue)}
+        onValueChange={(value) => {
+          const next = CAREER_TAB_VALUES.find((item) => item === value);
+          if (next) router.setParams({ tab: next });
+        }}
         className="flex-1 px-4 pt-2 pb-4"
       >
         <TabsList className="w-full flex-row">
