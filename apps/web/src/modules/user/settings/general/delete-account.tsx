@@ -195,12 +195,10 @@ const ConfirmModal = ({
   const renderCta = () =>
     isAnonymous ? (
       <Button
-        onClick={() => {
-          void fetch("/api/nextjob/privacy/delete", { method: "POST" }).catch(
-            () => undefined,
-          );
-          deleteAnonymousAccount.mutate(undefined);
-        }}
+        // Deleting the user row erases every career record with it (all
+        // career tables cascade on user_id), so nothing is erased before the
+        // account itself is gone.
+        onClick={() => deleteAnonymousAccount.mutate(undefined)}
         variant="destructive"
         disabled={deleteAnonymousAccount.isPending}
       >
@@ -212,14 +210,14 @@ const ConfirmModal = ({
       </Button>
     ) : (
       <Button
-        onClick={() => {
-          void fetch("/api/nextjob/privacy/delete", { method: "POST" }).catch(
-            () => undefined,
-          );
+        // Only sends the confirmation email. Career data is erased when the
+        // user confirms and the account row is deleted (cascade), not on
+        // this click: an unconfirmed request must leave everything intact.
+        onClick={() =>
           deleteAccount.mutate({
             callbackURL: pathsConfig.index,
-          });
-        }}
+          })
+        }
         variant="destructive"
         disabled={deleteAccount.isPending}
       >

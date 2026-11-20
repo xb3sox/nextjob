@@ -2,6 +2,7 @@ import { AsyncLocalStorage } from "node:async_hooks";
 import { createHash, randomUUID } from "node:crypto";
 
 import { HttpStatusCode } from "@workspace/shared/constants";
+import { onUserDeleted } from "@workspace/shared/events";
 import { HttpException } from "@workspace/shared/utils";
 
 import type {
@@ -374,6 +375,12 @@ interface NextJobGlobalStore {
   persistedJobIds: Set<string>;
   /** Epoch ms of the last full catalog read from PostgreSQL (0 = never). */
   catalogRefreshedAt: number;
+  /**
+   * Accounts deleted while this process ran. In-flight requests that
+   * hydrated one of them stop serving it (`getUserStore` refuses). User ids
+   * are never reused, so the set only grows by one per deletion.
+   */
+  deletedUserIds: Set<string>;
 }
 
 const globalForNextJob = globalThis as typeof globalThis & {
@@ -389,6 +396,7 @@ const getGlobalStoreState = (): NextJobGlobalStore => {
       captureBudgets: new Map<string, number>(),
       persistedJobIds: new Set<string>(),
       catalogRefreshedAt: 0,
+      deletedUserIds: new Set<string>(),
     };
   }
   return globalForNextJob.__nextjobGlobalStore;
@@ -914,6 +922,7 @@ export const getUserStore = (userId: string): UserCareerStore => {
         message: "Access denied: cannot access another user's workspace.",
       });
     }
+    assertAccountNotDeleted(userId);
     return scope.store;
   }
 
@@ -922,7 +931,26 @@ export const getUserStore = (userId: string): UserCareerStore => {
       "NextJob workspace accessed outside runWithWorkspace; wrap the entry point.",
     );
   }
+  assertAccountNotDeleted(userId);
   return getProcessUserStore(userId);
+};
+
+/** Whether this process saw `userId`'s account being deleted. */
+const isDeletedAccount = (userId: string): boolean =>
+  getGlobalStoreState().deletedUserIds.has(userId);
+
+/**
+ * Refuses a workspace of a deleted account: a request that hydrated it
+ * before the deletion, or anything that would recreate it, must not serve
+ * or change it.
+ */
+const assertAccountNotDeleted = (userId: string): void => {
+  if (isDeletedAccount(userId)) {
+    throw new HttpException(HttpStatusCode.UNAUTHORIZED, {
+      code: "error.unauthorized",
+      message: "This account has been deleted.",
+    });
+  }
 };
 
 /**
@@ -1064,11 +1092,41 @@ export const resetStoreForTesting = (): void => {
   state.captureBudgets.clear();
   state.persistedJobIds.clear();
   state.catalogRefreshedAt = 0;
+  state.deletedUserIds.clear();
 };
 
 export const deleteUserStore = (userId: string): boolean => {
   return getGlobalStoreState().userStores.delete(userId);
 };
+
+/**
+ * Drops everything this process holds for a deleted account: its store,
+ * cached consent and capture budget, and the listings it captured (private
+ * to it, so no one else may see them). Its database rows went with the user
+ * row's cascade. Idempotent.
+ */
+export const purgeDeletedUserFromProcess = (userId: string): void => {
+  const state = getGlobalStoreState();
+  state.deletedUserIds.add(userId);
+  state.userStores.delete(userId);
+  state.userConsents.delete(userId);
+  state.captureBudgets.delete(userId);
+  const captured = state.globalJobCatalog.filter(
+    (job) => job.capturedByUserId === userId,
+  );
+  if (captured.length > 0) {
+    state.globalJobCatalog = state.globalJobCatalog.filter(
+      (job) => job.capturedByUserId !== userId,
+    );
+    for (const job of captured) {
+      state.persistedJobIds.delete(job.id);
+    }
+  }
+};
+
+// Auth emits this after Better Auth deletes the user row (confirmed
+// deletion, or an anonymous account).
+onUserDeleted(purgeDeletedUserFromProcess);
 
 /**
  * Enumerates every materialized user store. Used by server-to-server flows
@@ -1078,9 +1136,11 @@ export const deleteUserStore = (userId: string): boolean => {
 export const listAllUserStores = (): UserCareerStore[] => {
   const scope = workspaceScopeStorage.getStore();
   if (scope) {
-    return [scope.store];
+    return isDeletedAccount(scope.userId) ? [] : [scope.store];
   }
-  return Array.from(getGlobalStoreState().userStores.values());
+  return Array.from(getGlobalStoreState().userStores.values()).filter(
+    (store) => !isDeletedAccount(store.userId),
+  );
 };
 
 export const createId = (prefix: string): string => {
