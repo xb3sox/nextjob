@@ -268,7 +268,8 @@
       "image": "Por favor selecciona un archivo de imagen.",
       "size": "El tamaño del archivo debe ser menor a {{size}}.",
       "type": "Solo se aceptan archivos {{types}}."
-    }
+    },
+    "exportTooLarge": "Este documento es demasiado largo para exportarlo. Acórtalo e inténtalo de nuevo."
   },
   "goBackHome": "Volver al inicio",
   "interview": "Preparación de entrevistas",

@@ -6,6 +6,7 @@ import {
   generateTailoredDocumentForJob,
   updateTailoredStatement,
 } from "../tailoring-service";
+import { wordDocumentXml } from "./docx-test-helpers";
 
 describe("Cover Letter Studio & Keyword Telemetry", () => {
   const userId = "user-cover-letter-001";
@@ -14,7 +15,7 @@ describe("Cover Letter Studio & Keyword Telemetry", () => {
     resetStoreForTesting();
   });
 
-  it("generates an evidence-constrained cover letter alongside the tailored resume without overwriting it", () => {
+  it("generates an evidence-constrained cover letter alongside the tailored resume without overwriting it", async () => {
     const resumeDoc = generateTailoredDocumentForJob(userId, {
       jobId: "job-remotive-101",
       language: "en",
@@ -56,7 +57,7 @@ describe("Cover Letter Studio & Keyword Telemetry", () => {
     }
   });
 
-  it("tracks matched and missing job keywords without fabricating missing skills in cover letter statements", () => {
+  it("tracks matched and missing job keywords without fabricating missing skills in cover letter statements", async () => {
     const coverDoc = generateTailoredDocumentForJob(userId, {
       jobId: "job-greenhouse-405",
       language: "en",
@@ -73,7 +74,7 @@ describe("Cover Letter Studio & Keyword Telemetry", () => {
     expect(combinedText).not.toContain("Top Secret");
   });
 
-  it("exports cover letter documents to html (with RTL for Arabic), docx, and json", () => {
+  it("exports cover letter documents to html (with RTL for Arabic), docx, and json", async () => {
     const arCoverDoc = generateTailoredDocumentForJob(userId, {
       jobId: "job-remotive-101",
       language: "ar",
@@ -81,7 +82,7 @@ describe("Cover Letter Studio & Keyword Telemetry", () => {
       documentType: "cover_letter",
     });
 
-    const htmlExport = exportTailoredDocument(
+    const htmlExport = await exportTailoredDocument(
       userId,
       arCoverDoc.id,
       "pdf_html",
@@ -90,12 +91,22 @@ describe("Cover Letter Studio & Keyword Telemetry", () => {
     expect(htmlExport.fileName).toContain("Cover_Letter.html");
     expect(htmlExport.content).toContain('dir="rtl"');
 
-    const docxExport = exportTailoredDocument(userId, arCoverDoc.id, "docx");
-    expect(docxExport.fileName).toContain("Cover_Letter.doc");
-    expect(docxExport.mimeType).toBe("application/msword");
-    expect(docxExport.content).toContain("<w:bidi/>");
+    const docxExport = await exportTailoredDocument(
+      userId,
+      arCoverDoc.id,
+      "docx",
+    );
+    expect(docxExport.fileName).toContain("Cover_Letter.docx");
+    expect(docxExport.mimeType).toBe(
+      "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+    );
+    expect(wordDocumentXml(docxExport.content)).toContain("<w:bidi/>");
 
-    const jsonExport = exportTailoredDocument(userId, arCoverDoc.id, "json");
+    const jsonExport = await exportTailoredDocument(
+      userId,
+      arCoverDoc.id,
+      "json",
+    );
     const parsed = JSON.parse(jsonExport.content) as {
       coverLetter: string | null;
       direction: string;
@@ -104,7 +115,7 @@ describe("Cover Letter Studio & Keyword Telemetry", () => {
     expect(parsed.coverLetter).toBeTruthy();
   });
 
-  it("preserves cover letter payload hash on idempotent accept and keeps coverLetter & exports in sync on edit/reject without duplication", () => {
+  it("preserves cover letter payload hash on idempotent accept and keeps coverLetter & exports in sync on edit/reject without duplication", async () => {
     const coverDoc = generateTailoredDocumentForJob(userId, {
       jobId: "job-remotive-101",
       language: "en",
@@ -135,16 +146,24 @@ describe("Cover Letter Studio & Keyword Telemetry", () => {
     });
     expect(afterEdit.coverLetter).toContain(editedOpening);
 
-    const htmlAfterEdit = exportTailoredDocument(
+    const htmlAfterEdit = await exportTailoredDocument(
       userId,
       coverDoc.id,
       "pdf_html",
     );
     expect(htmlAfterEdit.content.split(editedOpening).length - 1).toBe(1);
 
-    const docxAfterEdit = exportTailoredDocument(userId, coverDoc.id, "docx");
-    expect(docxAfterEdit.mimeType).toBe("application/msword");
-    expect(docxAfterEdit.content.split(editedOpening).length - 1).toBe(1);
+    const docxAfterEdit = await exportTailoredDocument(
+      userId,
+      coverDoc.id,
+      "docx",
+    );
+    expect(docxAfterEdit.mimeType).toBe(
+      "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+    );
+    expect(
+      wordDocumentXml(docxAfterEdit.content).split(editedOpening).length - 1,
+    ).toBe(1);
 
     // Rejecting a statement excludes it from doc.coverLetter and exports
     const closingStmt = coverDoc.statements[coverDoc.statements.length - 1]!;
@@ -156,7 +175,7 @@ describe("Cover Letter Studio & Keyword Telemetry", () => {
     });
     expect(afterReject.coverLetter).not.toContain(removedText);
 
-    const htmlAfterReject = exportTailoredDocument(
+    const htmlAfterReject = await exportTailoredDocument(
       userId,
       coverDoc.id,
       "pdf_html",

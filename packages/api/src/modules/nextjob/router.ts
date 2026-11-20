@@ -543,10 +543,10 @@ export const nextjobRouter = new Hono()
         includeAiDisclosure: z.boolean().optional().default(false),
       }),
     ),
-    (c) => {
+    async (c) => {
       const { documentId, format, includeAiDisclosure } = c.req.valid("json");
       return c.json(
-        exportTailoredDocument(
+        await exportTailoredDocument(
           c.var.user.id,
           documentId,
           format,

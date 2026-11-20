@@ -56,6 +56,7 @@ import {
   generateTailoredDocumentForJob,
   updateTailoredStatement,
 } from "../tailoring-service";
+import { wordDocumentXml } from "./docx-test-helpers";
 import applicationAnswersDataset from "./evals/tailoring/datasets/application_answers.json";
 import coverLetterDataset from "./evals/tailoring/datasets/cover_letter.json";
 import professionalSummaryDataset from "./evals/tailoring/datasets/professional_summary.json";
@@ -368,7 +369,7 @@ Skills: TypeScript, Rust, PostgreSQL`,
   // --------------------------------------------------------------------------
   // Conversational Updates, Preferences, Exports & Arabic RTL Support
   // --------------------------------------------------------------------------
-  it("supports approval-gated conversational updates, DOCX/PDF/JSON export, and Arabic RTL layout direction", () => {
+  it("supports approval-gated conversational updates, DOCX/PDF/JSON export, and Arabic RTL layout direction", async () => {
     expect(isLocaleSupported("en")).toBe(true);
     expect(isLocaleSupported("ar")).toBe(true);
     expect(isRTL("ar")).toBe(true);
@@ -391,13 +392,17 @@ Skills: TypeScript, Rust, PostgreSQL`,
       includeCoverLetter: true,
     });
 
-    const exportedPdfHtml = exportTailoredDocument(userA, arDoc.id, "pdf_html");
+    const exportedPdfHtml = await exportTailoredDocument(
+      userA,
+      arDoc.id,
+      "pdf_html",
+    );
     expect(exportedPdfHtml.direction).toBe("rtl");
     expect(exportedPdfHtml.content).toContain('dir="rtl"');
 
-    const exportedDocx = exportTailoredDocument(userA, arDoc.id, "docx");
+    const exportedDocx = await exportTailoredDocument(userA, arDoc.id, "docx");
     expect(exportedDocx.direction).toBe("rtl");
-    expect(exportedDocx.content).toContain("<w:bidi/>");
+    expect(wordDocumentXml(exportedDocx.content)).toContain("<w:bidi/>");
 
     const jsonResume = exportProfileAsJsonResume(userA);
     expect(jsonResume.work.length).toBeGreaterThan(0);
