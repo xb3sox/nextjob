@@ -66,11 +66,15 @@ export function SwipeDeck() {
    * desync `currentIndex`. The snapshot is refreshed only while the user is
    * still on the first card (or the deck ran out and was restarted).
    */
-  const [deck, setDeck] = useState<Job[]>([]);
+  // One state for the deck and its position, so every update (swipes,
+  // refreshes, restoring a failed stage) works on the latest pair.
+  const [{ deck, currentIndex }, setDeckState] = useState<DeckState>({
+    deck: [],
+    currentIndex: 0,
+  });
   const [renderedJobs, setRenderedJobs] = useState<Job[] | undefined>(
     undefined,
   );
-  const [currentIndex, setCurrentIndex] = useState(0);
 
   const stageMutation = useMutation({
     mutationFn: async (jobId: string) => {
@@ -100,16 +104,11 @@ export function SwipeDeck() {
     // The card left the deck when the swipe finished, before the request
     // failed. Put it back on top so the job is not lost. (onSettled, not
     // onError: a hook-level onError would replace the app-wide error alert.)
+    // A functional update: an older request in flight still sees the
+    // latest deck, not the one from when it started.
     onSettled: (_data, error, jobId) => {
       if (!error) return;
-      const from = deck.findIndex((job) => job.id === jobId);
-      if (from < 0 || from >= currentIndex) return;
-      const next = [...deck];
-      const [job] = next.splice(from, 1);
-      if (!job) return;
-      next.splice(currentIndex - 1, 0, job);
-      setDeck(next);
-      setCurrentIndex(currentIndex - 1);
+      setDeckState((state) => restoreCard(state, jobId));
     },
   });
 
@@ -154,7 +153,7 @@ export function SwipeDeck() {
   if (jobs !== renderedJobs) {
     setRenderedJobs(jobs);
     if (jobs && (currentIndex === 0 || deck.length === 0)) {
-      setDeck(jobs);
+      setDeckState((state) => ({ ...state, deck: jobs }));
     }
   }
 
@@ -168,7 +167,10 @@ export function SwipeDeck() {
     if (action === "stage" && swiped) {
       stageMutation.mutate(swiped.id);
     }
-    setCurrentIndex((prev) => prev + 1);
+    setDeckState((state) => ({
+      ...state,
+      currentIndex: state.currentIndex + 1,
+    }));
     translateX.value = 0;
     translateY.value = 0;
   };
@@ -297,9 +299,11 @@ export function SwipeDeck() {
         <Button
           variant="outline"
           onPress={() => {
-            setCurrentIndex(0);
+            setDeckState((state) => ({
+              deck: jobs ?? state.deck,
+              currentIndex: 0,
+            }));
             if (jobs) {
-              setDeck(jobs);
               setRenderedJobs(jobs);
             }
           }}
@@ -455,4 +459,24 @@ export function SwipeDeck() {
       </BottomSheetContent>
     </BottomSheet>
   );
+}
+
+/**
+ * Moves a job whose stage request failed back to the top of the deck. Only
+ * jobs already swiped away (before the current card) move.
+ */
+const restoreCard = (state: DeckState, jobId: string): DeckState => {
+  const from = state.deck.findIndex((job) => job.id === jobId);
+  if (from < 0 || from >= state.currentIndex) return state;
+  const deck = [...state.deck];
+  const [job] = deck.splice(from, 1);
+  if (!job) return state;
+  const currentIndex = state.currentIndex - 1;
+  deck.splice(currentIndex, 0, job);
+  return { deck, currentIndex };
+};
+
+interface DeckState {
+  deck: Job[];
+  currentIndex: number;
 }
