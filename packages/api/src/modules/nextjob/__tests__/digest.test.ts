@@ -79,13 +79,25 @@ describe("Digest: content assembly", () => {
 
   it("counts interviews scheduled within the next 7 days only", () => {
     seedApplication({
+      uiStatus: "Interview",
+      internalState: "INTERVIEW",
       interviewScheduledAt: new Date(
         Date.now() + 3 * 24 * 60 * 60 * 1000,
       ).toISOString(),
     });
     seedApplication({
+      uiStatus: "Interview",
+      internalState: "INTERVIEW",
       interviewScheduledAt: new Date(
         Date.now() + 30 * 24 * 60 * 60 * 1000,
+      ).toISOString(),
+    });
+    // The date stays on an application that moved on; it is not upcoming.
+    seedApplication({
+      uiStatus: "Rejected",
+      internalState: "REJECTED",
+      interviewScheduledAt: new Date(
+        Date.now() + 2 * 24 * 60 * 60 * 1000,
       ).toISOString(),
     });
     expect(buildDigestForUser(USER_A).upcomingInterviews).toHaveLength(1);
