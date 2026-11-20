@@ -91,6 +91,18 @@ describe("Guest preview (pre-signup, deterministic)", () => {
     expect(preview.matchPct).toBe(25);
   });
 
+  it("keeps short skills such as C# and Go", () => {
+    const preview = buildGuestPreview({
+      jobDescription: "We need C# and React. Go is a plus.",
+      resumeText: "Five years of React on large dashboards.",
+    });
+
+    expect(preview.missingKeywords).toEqual(
+      expect.arrayContaining(["C#", "Go"]),
+    );
+    expect(preview.matchPct).toBeLessThan(100);
+  });
+
   it("matches Arabic postings and resumes", () => {
     const jobDescription =
       "مطلوب مهندس برمجيات خبرة في تطوير الواجهات باستخدام React وتصميم قواعد البيانات وإدارة الفريق";

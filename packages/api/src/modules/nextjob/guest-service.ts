@@ -270,6 +270,21 @@ const tokenizeWords = (
     };
   });
 
+/** Real requirements shorter than the three-character floor. */
+const SHORT_SKILLS: ReadonlySet<string> = new Set([
+  "c#",
+  "f#",
+  "go",
+  "js",
+  "ts",
+  "ui",
+  "ux",
+  "ai",
+  "ml",
+  "qa",
+  "bi",
+]);
+
 const buildTermFrequency = (
   text: string,
 ): Map<string, { count: number; display: string }> => {
@@ -278,7 +293,8 @@ const buildTermFrequency = (
     // Stopwords are listed as written ("requirements"), so check before
     // folding plurals, and again after ("tools" -> "tool").
     const term = singularize(word);
-    if (STOPWORDS.has(word) || STOPWORDS.has(term) || term.length < 3) {
+    const isTooShort = term.length < 3 && !SHORT_SKILLS.has(term);
+    if (STOPWORDS.has(word) || STOPWORDS.has(term) || isTooShort) {
       continue;
     }
     const existing = frequencies.get(term);
