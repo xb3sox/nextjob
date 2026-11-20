@@ -530,7 +530,7 @@ export const NetworkWorkspace = ({
 
       <Card>
         <CardHeader>
-          <CardTitle>{t("nextjob.network.contacts.title")}</CardTitle>
+          <CardTitle as="h2">{t("nextjob.network.contacts.title")}</CardTitle>
           <CardDescription>
             {t("nextjob.network.contacts.subtitle")}
           </CardDescription>
@@ -601,7 +601,7 @@ export const NetworkWorkspace = ({
                           </Badge>
                         </div>
 
-                        <div className="text-muted-foreground flex flex-wrap gap-2 text-[11px]">
+                        <div className="text-muted-foreground text-2xs flex flex-wrap gap-2">
                           {contactReferrals.length > 0 && (
                             <span className="tabular-nums">
                               {t("nextjob.network.contacts.referralsCount", {
@@ -650,7 +650,7 @@ export const NetworkWorkspace = ({
 
       <Card>
         <CardHeader>
-          <CardTitle>{t("nextjob.network.referrals.title")}</CardTitle>
+          <CardTitle as="h2">{t("nextjob.network.referrals.title")}</CardTitle>
           <CardDescription>
             {t("nextjob.network.referrals.subtitle")}
           </CardDescription>
@@ -1212,7 +1212,7 @@ export const NetworkWorkspace = ({
                     }}
                   />
                   <div className="mt-2 flex items-center justify-between gap-2">
-                    <span className="text-muted-foreground flex items-center gap-1 text-[11px]">
+                    <span className="text-muted-foreground text-2xs flex items-center gap-1">
                       {t("nextjob.network.detail.submitHintCombo")}
                     </span>
                     <Button
@@ -1240,7 +1240,7 @@ export const NetworkWorkspaceSkeleton = () => {
     <div aria-busy="true" className="flex flex-col gap-6">
       <Card>
         <CardHeader>
-          <CardTitle>{t("nextjob.network.contacts.title")}</CardTitle>
+          <CardTitle as="h2">{t("nextjob.network.contacts.title")}</CardTitle>
           <CardDescription>
             {t("nextjob.network.contacts.subtitle")}
           </CardDescription>

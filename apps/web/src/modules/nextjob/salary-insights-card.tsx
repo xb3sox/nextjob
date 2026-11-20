@@ -87,7 +87,7 @@ export const SalaryInsightsCard = ({ className }: { className?: string }) => {
       <CardHeader className="flex flex-row items-center gap-2 pb-2">
         <Icons.HandCoins className="text-primary size-4" />
         <div className="min-w-0 flex-1">
-          <CardTitle className="text-sm">
+          <CardTitle as="h2" className="text-sm">
             {t("nextjob.findJobs.salaryInsights.title")}
           </CardTitle>
           {analysis ? (
@@ -133,7 +133,7 @@ export const SalaryInsightsCard = ({ className }: { className?: string }) => {
                     key={key}
                     className="border-border rounded-lg border px-3 py-2"
                   >
-                    <p className="text-muted-foreground text-[10px] tracking-wide uppercase">
+                    <p className="text-muted-foreground text-2xs tracking-wide uppercase">
                       {t(`nextjob.findJobs.salaryInsights.${key}` as const)}
                     </p>
                     <p className="mt-0.5 text-sm font-semibold tabular-nums">

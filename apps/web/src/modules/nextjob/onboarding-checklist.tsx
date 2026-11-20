@@ -215,7 +215,10 @@ export const OnboardingChecklist = () => {
     <BlurFade>
       <Card className="bg-card/60 py-4">
         <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-2 space-y-0 px-4">
-          <CardTitle className="flex items-center gap-2 text-sm font-medium">
+          <CardTitle
+            as="h2"
+            className="flex items-center gap-2 text-sm font-medium"
+          >
             <Icons.Sparkles
               className="text-primary size-4"
               aria-hidden="true"

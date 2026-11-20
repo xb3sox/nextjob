@@ -50,7 +50,7 @@ export const Personas = async () => {
             delay={index * 0.06}
             className="md:border-s md:px-8 md:first:border-s-0 md:first:ps-0 md:last:pe-0"
           >
-            <p className="text-brass dark:text-brass-bright font-mono text-[10.5px] tracking-[0.12em] uppercase">
+            <p className="text-brass dark:text-brass-bright text-2xs font-mono tracking-[0.12em] uppercase">
               {t(persona.tag)}
             </p>
             <p
@@ -63,7 +63,7 @@ export const Personas = async () => {
               {[persona.chipA, persona.chipB].map((chip) => (
                 <span
                   key={chip}
-                  className="text-muted-foreground bg-background rounded-full border px-2.5 py-1 font-mono text-[10.5px]"
+                  className="text-muted-foreground bg-background text-2xs rounded-full border px-2.5 py-1 font-mono"
                 >
                   {t(chip)}
                 </span>

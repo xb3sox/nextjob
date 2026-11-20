@@ -209,11 +209,11 @@ export const VisualDiffViewer = ({
               <span className="text-muted-foreground flex items-center gap-1.5">
                 {t(`${DIFF_PREFIX}.parseCheckLabel`)}
                 {activeScores.parseSafe ? (
-                  <Badge variant="success" className="text-[11px]">
+                  <Badge variant="success" className="text-2xs">
                     {t(`${DIFF_PREFIX}.parsePass`)}
                   </Badge>
                 ) : (
-                  <Badge variant="destructive" className="text-[11px]">
+                  <Badge variant="destructive" className="text-2xs">
                     {t(`${DIFF_PREFIX}.parseFail`)}
                   </Badge>
                 )}
@@ -222,10 +222,10 @@ export const VisualDiffViewer = ({
 
             {!activeScores.parseSafe && activeScores.parseIssues.length > 0 && (
               <div className="flex flex-col gap-1">
-                <span className="text-muted-foreground text-[11px]">
+                <span className="text-muted-foreground text-2xs">
                   {t(`${DIFF_PREFIX}.parseIssuesLabel`)}:
                 </span>
-                <ul className="text-muted-foreground list-disc space-y-0.5 ps-4 text-[11px]">
+                <ul className="text-muted-foreground text-2xs list-disc space-y-0.5 ps-4">
                   {activeScores.parseIssues.map((issue, idx) => (
                     <li key={idx}>{issue}</li>
                   ))}
@@ -238,14 +238,14 @@ export const VisualDiffViewer = ({
               <div className="flex flex-col gap-1.5">
                 {activeScores.keywordGap.matched.length > 0 && (
                   <div className="flex flex-wrap items-center gap-1.5">
-                    <span className="text-muted-foreground text-[11px]">
+                    <span className="text-muted-foreground text-2xs">
                       {t(`${DIFF_PREFIX}.matchedSkillsLabel`)}:
                     </span>
                     {activeScores.keywordGap.matched.map((skill, sIdx) => (
                       <Badge
                         key={`${skill}-${sIdx}`}
                         variant="success"
-                        className="text-[11px]"
+                        className="text-2xs"
                       >
                         {skill}
                       </Badge>
@@ -254,14 +254,14 @@ export const VisualDiffViewer = ({
                 )}
                 {activeScores.keywordGap.missing.length > 0 && (
                   <div className="flex flex-wrap items-center gap-1.5">
-                    <span className="text-muted-foreground text-[11px]">
+                    <span className="text-muted-foreground text-2xs">
                       {t(`${DIFF_PREFIX}.missingSkillsLabel`)}:
                     </span>
                     {activeScores.keywordGap.missing.map((skill, sIdx) => (
                       <Badge
                         key={`${skill}-${sIdx}`}
                         variant="destructive"
-                        className="text-[11px]"
+                        className="text-2xs"
                       >
                         {skill}
                       </Badge>
