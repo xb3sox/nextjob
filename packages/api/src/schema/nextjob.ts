@@ -167,10 +167,17 @@ export const reusableAnswerItemSchema = z.object({
   updatedAt: z.string(),
 });
 
+/**
+ * Upper bound on pasted CV / JSON Resume text. A long multi-page CV is well
+ * under 30k characters; the cap stops one request from forcing an unbounded
+ * parse and persistence pass.
+ */
+export const MAX_CAREER_IMPORT_CHARS = 100_000;
+
 export const importCareerPayloadSchema = z.object({
   format: z.enum(["text", "pdf", "docx", "json_resume"]),
-  fileName: z.string().optional(),
-  content: z.string().min(1),
+  fileName: z.string().max(255).optional(),
+  content: z.string().min(1).max(MAX_CAREER_IMPORT_CHARS),
 });
 
 export const verifyClaimPayloadSchema = z.object({

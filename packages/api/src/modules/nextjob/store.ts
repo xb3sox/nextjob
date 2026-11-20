@@ -354,6 +354,8 @@ export const getUserConsentStore = (): Map<string, ConsentRecord> => {
 /**
  * Consumes one unit of the per-user capture budget. Throws 429 when the user
  * has already captured `MAX_CAPTURED_JOBS_PER_USER` distinct job pages.
+ * Callers consume before any paid work (the AI refinement) and refund with
+ * `refundCaptureBudget` if the capture does not complete.
  */
 export const consumeCaptureBudget = (userId: string): void => {
   const { captureBudgets } = getGlobalStoreState();
@@ -361,11 +363,21 @@ export const consumeCaptureBudget = (userId: string): void => {
   if (used >= MAX_CAPTURED_JOBS_PER_USER) {
     throw new HttpException(HttpStatusCode.TOO_MANY_REQUESTS, {
       code: "error.rateLimited",
-      message:
-        "Captured job limit reached. You can capture up to 50 jobs; please clean up your saved jobs or try again later.",
+      message: `Captured job limit reached. You can capture up to ${MAX_CAPTURED_JOBS_PER_USER} jobs; please clean up your saved jobs or try again later.`,
     });
   }
   captureBudgets.set(userId, used + 1);
+};
+
+/** Returns the unit a capture consumed when that capture did not complete. */
+export const refundCaptureBudget = (userId: string): void => {
+  const { captureBudgets } = getGlobalStoreState();
+  const used = captureBudgets.get(userId) ?? 0;
+  if (used <= 1) {
+    captureBudgets.delete(userId);
+  } else {
+    captureBudgets.set(userId, used - 1);
+  }
 };
 
 /**
