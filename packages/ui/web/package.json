@@ -20,7 +20,7 @@
     "ui:add": "pnpm dlx shadcn@latest add"
   },
   "dependencies": {
-    "@base-ui/react": "1.7.0",
+    "@base-ui/react": "1.9.0",
     "@shadcn/react": "0.3.1",
     "@tanstack/react-table": "catalog:",
     "@workspace/i18n": "workspace:*",
@@ -28,12 +28,12 @@
     "@workspace/shared": "workspace:*",
     "@workspace/ui": "workspace:*",
     "cmdk": "1.1.1",
-    "input-otp": "1.4.2",
-    "lucide-react": "1.30.0",
+    "input-otp": "1.5.0",
+    "lucide-react": "1.74.0",
     "motion": "13.0.0",
-    "react-day-picker": "10.0.1",
-    "recharts": "3.8.1",
-    "shadcn": "4.14.1"
+    "react-day-picker": "10.0.2",
+    "recharts": "3.11.0",
+    "shadcn": "4.23.0"
   },
   "devDependencies": {
     "@workspace/tsconfig": "workspace:*",

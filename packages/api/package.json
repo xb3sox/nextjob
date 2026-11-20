@@ -16,8 +16,8 @@
     "test": "vitest run"
   },
   "dependencies": {
-    "@ai-sdk/openai": "4.0.35",
-    "@hono/zod-validator": "0.8.0",
+    "@ai-sdk/openai": "4.0.118",
+    "@hono/zod-validator": "0.9.1",
     "@workspace/analytics-web": "workspace:*",
     "@workspace/auth": "workspace:*",
     "@workspace/billing": "workspace:*",
@@ -29,10 +29,10 @@
     "@workspace/monitoring-web": "workspace:*",
     "@workspace/shared": "workspace:*",
     "@workspace/storage": "workspace:*",
-    "ai": "7.0.57",
+    "ai": "7.0.173",
     "envin": "catalog:",
-    "hono": "4.13.7",
-    "hono-status-monitor": "1.0.8",
+    "hono": "4.13.19",
+    "hono-status-monitor": "1.0.9",
     "zod": "catalog:"
   },
   "devDependencies": {

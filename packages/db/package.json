@@ -23,7 +23,7 @@
   },
   "dependencies": {
     "@workspace/shared": "workspace:*",
-    "drizzle-orm": "0.45.2",
+    "drizzle-orm": "0.45.4",
     "drizzle-zod": "0.8.3",
     "envin": "catalog:",
     "postgres": "3.4.9",
@@ -32,7 +32,7 @@
   "devDependencies": {
     "@types/node": "catalog:node24",
     "@workspace/tsconfig": "workspace:*",
-    "drizzle-kit": "0.31.10",
+    "drizzle-kit": "0.31.11",
     "drizzle-seed": "0.3.1",
     "tsx": "catalog:",
     "typescript": "catalog:"
