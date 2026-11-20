@@ -15,9 +15,12 @@ export const strategy = {
       dsn: env.NEXT_PUBLIC_SENTRY_DSN,
       environment,
 
-      // Adds more context data to events (IP address, cookies, user, etc.)
-      // For more information, visit: https://docs.sentry.io/platforms/react-native/data-management/data-collected/
-      sendDefaultPii: true,
+      // No IP address, cookies or headers: a server error would otherwise
+      // carry the request's session cookie and the visitor's address.
+      sendDefaultPii: false,
+
+      // A tenth of transactions in production, all of them elsewhere.
+      tracesSampleRate: environment === "production" ? 0.1 : 1.0,
 
       // Note: if you want to override the automatic release value, do not set a
       // `release` value here - use the environment variable `SENTRY_RELEASE`, so

@@ -71,11 +71,27 @@ import {
 } from "~/modules/common/layout/dashboard/header";
 import { TurboLink } from "~/modules/common/turbo-link";
 
-import { PipelineChart, type PipelineDatum } from "./charts/pipeline-chart";
-import { PipelineAnalyticsCard } from "./pipeline-analytics-card";
 import { ReceiptEmpty } from "./receipt-empty";
 import { RemindersStrip } from "./reminders-strip";
 import { getSafeExternalUrl } from "./safe-url";
+
+import type { PipelineDatum } from "./charts/pipeline-chart";
+
+// Charts load recharts (a large client bundle); they are split out of the
+// route chunk and show a skeleton until they arrive.
+const PipelineChart = dynamic(
+  () => import("./charts/pipeline-chart").then((m) => m.PipelineChart),
+  {
+    loading: () => <Skeleton className="h-48 w-full rounded-md" />,
+  },
+);
+const PipelineAnalyticsCard = dynamic(
+  () =>
+    import("./pipeline-analytics-card").then((m) => m.PipelineAnalyticsCard),
+  {
+    loading: () => <Skeleton className="h-64 w-full rounded-md" />,
+  },
+);
 
 // The diff viewer is a 600-line client tree; split it out of the route
 // chunk. It only renders once a document panel is open.
