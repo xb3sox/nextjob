@@ -88,7 +88,7 @@ export const ForgotPasswordForm = () => {
         <Link
           replace
           href={pathsConfig.setup.auth.login}
-          className="text-muted-foreground active:text-primary pl-2 font-sans text-sm underline"
+          className="text-muted-foreground active:text-primary ps-2 font-sans text-sm underline"
         >
           {t("account.password.forgot.back")}
         </Link>

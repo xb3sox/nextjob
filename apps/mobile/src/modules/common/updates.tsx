@@ -40,7 +40,7 @@ const UpdatesContext = createContext<{
 const Wrapper = ({ className, style, ...props }: ViewProps) => {
   const insets = useSafeAreaInsets();
   const sharedClassName =
-    "absolute left-0 mx-5 gap-3 overflow-hidden rounded-lg border-border border p-5";
+    "absolute start-0 mx-5 gap-3 overflow-hidden rounded-lg border-border border p-5";
 
   const offset = insets.top + (Platform.select({ ios: 4, android: 8 }) ?? 0);
   const sharedStyle = {

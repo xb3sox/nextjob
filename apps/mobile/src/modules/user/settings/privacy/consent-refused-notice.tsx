@@ -5,6 +5,7 @@ import { Modal, View } from "react-native";
 
 import { useTranslation } from "@workspace/i18n";
 import { Button } from "@workspace/ui-mobile/button";
+import { DirectionRoot } from "@workspace/ui-mobile/direction";
 import { Text } from "@workspace/ui-mobile/text";
 
 import { pathsConfig } from "~/config/paths";
@@ -65,31 +66,34 @@ export function ConsentRefusedNotice() {
       animationType="fade"
       onRequestClose={clear}
     >
-      <View className="flex-1 items-center justify-center bg-black/40 px-6">
-        <View
-          role="alertdialog"
-          aria-labelledby="consent-refused-title"
-          className="bg-background w-full max-w-sm gap-3 rounded-lg p-5"
-        >
-          <Text
-            nativeID="consent-refused-title"
-            role="heading"
-            aria-level={2}
-            className="text-lg font-semibold"
+      {/* A modal is a separate native root: apply the language's direction. */}
+      <DirectionRoot>
+        <View className="flex-1 items-center justify-center bg-black/40 px-6">
+          <View
+            role="alertdialog"
+            aria-labelledby="consent-refused-title"
+            className="bg-background w-full max-w-sm gap-3 rounded-lg p-5"
           >
-            {t(`${PREFIX}.title`)}
-          </Text>
-          <Text className="text-muted-foreground">
-            {t(`${PREFIX}.description`)}
-          </Text>
-          <Button testID="consent-refused-settings" onPress={openSettings}>
-            <Text>{t(`${PREFIX}.action`)}</Text>
-          </Button>
-          <Button variant="outline" onPress={clear}>
-            <Text>{t(`${PREFIX}.dismiss`)}</Text>
-          </Button>
+            <Text
+              nativeID="consent-refused-title"
+              role="heading"
+              aria-level={2}
+              className="text-lg font-semibold"
+            >
+              {t(`${PREFIX}.title`)}
+            </Text>
+            <Text className="text-muted-foreground">
+              {t(`${PREFIX}.description`)}
+            </Text>
+            <Button testID="consent-refused-settings" onPress={openSettings}>
+              <Text>{t(`${PREFIX}.action`)}</Text>
+            </Button>
+            <Button variant="outline" onPress={clear}>
+              <Text>{t(`${PREFIX}.dismiss`)}</Text>
+            </Button>
+          </View>
         </View>
-      </View>
+      </DirectionRoot>
     </Modal>
   );
 }

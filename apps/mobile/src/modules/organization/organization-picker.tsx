@@ -18,11 +18,14 @@ import { Text } from "@workspace/ui-mobile/text";
 
 import { pathsConfig } from "~/config/paths";
 import { authClient } from "~/lib/auth";
+import { useIsRTL } from "~/lib/providers/i18n";
 
 import { CreateOrganizationBottomSheet } from "./create-organization";
 import { organization } from "./lib/api";
 
 export const OrganizationPicker = () => {
+  // Points toward the end edge: right in English, left in Arabic.
+  const ForwardIcon = useIsRTL() ? Icons.ChevronLeft : Icons.ChevronRight;
   const { t } = useTranslation("organization");
   const { data: organizations, isPending } = authClient.useListOrganizations();
   const activeOrganization = authClient.useActiveOrganization();
@@ -80,10 +83,7 @@ export const OrganizationPicker = () => {
                 organization.id ? (
                 <Spinner className="text-muted-foreground" size={20} />
               ) : (
-                <Icons.ChevronRight
-                  className="text-muted-foreground"
-                  size={20}
-                />
+                <ForwardIcon className="text-muted-foreground" size={20} />
               )}
             </View>
           </View>

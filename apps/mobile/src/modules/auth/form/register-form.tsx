@@ -146,7 +146,7 @@ export const RegisterCta = () => {
         </Text>
         <Link
           href={`${pathsConfig.setup.auth.register}?${searchParams.toString()}`}
-          className="text-muted-foreground active:text-primary pl-2 font-sans text-sm underline"
+          className="text-muted-foreground active:text-primary ps-2 font-sans text-sm underline"
         >
           {t("register.cta")}
         </Link>

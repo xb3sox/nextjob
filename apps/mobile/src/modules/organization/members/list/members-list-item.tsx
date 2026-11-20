@@ -204,7 +204,7 @@ export const MembersListItem = ({ member }: { member: Member }) => {
               </Text>
             </View>
 
-            <Badge variant="outline" className="ml-auto">
+            <Badge variant="outline" className="ms-auto">
               <Text>{t(member.role)}</Text>
             </Badge>
           </Pressable>
@@ -223,7 +223,7 @@ export const MembersListItemSkeleton = () => {
         <Skeleton className="h-4 w-40" />
         <Skeleton className="h-4 w-full max-w-64" />
       </View>
-      <Skeleton className="ml-auto h-5 w-12" />
+      <Skeleton className="ms-auto h-5 w-12" />
     </View>
   );
 };

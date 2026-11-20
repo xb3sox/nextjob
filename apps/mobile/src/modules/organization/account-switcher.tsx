@@ -135,7 +135,7 @@ export const AccountSwitcher = () => {
             <Icons.ChevronsUpDown
               width={16}
               height={16}
-              className="text-muted-foreground ml-2"
+              className="text-muted-foreground ms-2"
             />
           </Button>
         </DropdownMenuTrigger>
@@ -158,7 +158,7 @@ export const AccountSwitcher = () => {
 
             {!activeOrganization.data ? (
               <Icons.Check
-                className="text-muted-foreground ml-auto"
+                className="text-muted-foreground ms-auto"
                 size={16}
               />
             ) : (
@@ -193,7 +193,7 @@ export const AccountSwitcher = () => {
 
                     {activeOrganization.data?.id === organization.id ? (
                       <Icons.Check
-                        className="text-muted-foreground ml-auto"
+                        className="text-muted-foreground ms-auto"
                         size={16}
                       />
                     ) : (

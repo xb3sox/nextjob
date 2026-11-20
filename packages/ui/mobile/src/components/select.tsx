@@ -6,6 +6,7 @@ import { FullWindowOverlay as RNFullWindowOverlay } from "react-native-screens";
 
 import { cn } from "@workspace/ui";
 
+import { DirectionRoot } from "./direction";
 import { Icons } from "./icons";
 import { TextClassContext } from "./text";
 
@@ -69,8 +70,16 @@ function SelectTrigger({
   );
 }
 
-const FullWindowOverlay =
-  Platform.OS === "ios" ? RNFullWindowOverlay : React.Fragment;
+// iOS draws overlays in a separate window, so the layout direction is
+// applied again inside it. Android renders them in the root portal host.
+const FullWindowOverlay = ({ children }: { children: React.ReactNode }) =>
+  Platform.OS === "ios" ? (
+    <RNFullWindowOverlay>
+      <DirectionRoot fill>{children}</DirectionRoot>
+    </RNFullWindowOverlay>
+  ) : (
+    children
+  );
 
 function SelectContent({
   className,
@@ -137,7 +146,7 @@ function SelectItem({
   return (
     <SelectPrimitive.Item
       className={cn(
-        "active:bg-accent group relative flex w-full flex-row items-center gap-2 rounded-sm py-2 pr-8 pl-2 sm:py-1.5",
+        "active:bg-accent group relative flex w-full flex-row items-center gap-2 rounded-sm py-2 ps-2 pe-8 sm:py-1.5",
         Platform.select({
           web: "focus:bg-accent focus:text-accent-foreground cursor-default outline-none data-disabled:pointer-events-none [&_svg]:pointer-events-none *:[span]:last:flex *:[span]:last:items-center *:[span]:last:gap-2",
         }),
@@ -146,7 +155,7 @@ function SelectItem({
       )}
       {...props}
     >
-      <View className="absolute right-2 flex size-3.5 items-center justify-center">
+      <View className="absolute end-2 flex size-3.5 items-center justify-center">
         <SelectPrimitive.ItemIndicator>
           <Icons.Check className="text-muted-foreground shrink-0" size={16} />
         </SelectPrimitive.ItemIndicator>

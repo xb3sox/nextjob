@@ -41,7 +41,7 @@ const alertTextVariants = cva("text-sm", {
   },
 });
 
-const alertDescriptionVariants = cva("ml-0.5 pb-0.5 pl-6 text-sm", {
+const alertDescriptionVariants = cva("ms-0.5 ps-6 pb-0.5 text-sm", {
   variants: {
     variant: {
       default: "text-muted-foreground",
@@ -81,7 +81,7 @@ function Alert({
           {...props}
         >
           {Icon && (
-            <View className="absolute top-3 left-3.5">
+            <View className="absolute start-3.5 top-3">
               <Icon
                 className={cn(alertTextVariants({ variant }), iconClassName)}
                 size={16}
@@ -102,7 +102,7 @@ function AlertTitle({
   return (
     <Text
       className={cn(
-        "ml-0.5 min-h-4 pl-6 leading-none font-medium tracking-tight",
+        "ms-0.5 min-h-4 ps-6 leading-none font-medium tracking-tight",
         className,
       )}
       {...props}

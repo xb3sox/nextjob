@@ -10,6 +10,7 @@ import { Button } from "@workspace/ui-mobile/button";
 import { Icons } from "@workspace/ui-mobile/icons";
 
 import { pathsConfig } from "~/config/paths";
+import { useIsRTL } from "~/lib/providers/i18n";
 import { SafeAreaView } from "~/modules/common/styled";
 
 const steps = [
@@ -86,6 +87,8 @@ export const useSetupSteps = () => {
 
 export default function StepsLayout() {
   const { current, goBack, reset } = useSetupSteps();
+  // Points toward the start edge: left in English, right in Arabic.
+  const BackIcon = useIsRTL() ? Icons.ChevronRight : Icons.ChevronLeft;
 
   return (
     <SafeAreaView
@@ -106,7 +109,7 @@ export default function StepsLayout() {
               current > 0 ? goBack() : router.replace(pathsConfig.setup.welcome)
             }
           >
-            <Icons.ChevronLeft
+            <BackIcon
               width={22}
               height={22}
               className="text-muted-foreground"

@@ -36,7 +36,7 @@ export const BuiltWith = ({
           width={18}
           viewBox="0 0 512 517"
           fill="none"
-          className="text-primary ml-1.5"
+          className="text-primary ms-1.5"
         >
           <Path
             fillRule="evenodd"
