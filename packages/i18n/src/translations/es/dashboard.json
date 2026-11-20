@@ -384,6 +384,7 @@
         "minCharsError": "Ingresa al menos 3 caracteres.",
         "addUpdateError": "No se pudo agregar la actualización al perfil.",
         "addedNeedsReviewFallback": "Agregado en Por revisar abajo.",
+        "proposalCreated": "Se propuso «{{title}}». Revísalo en Por revisar; solo cuenta después de que lo confirmes.",
         "emptyContentError": "Pega primero el contenido del CV o los datos en JSON Resume.",
         "importFailedError": "Error al importar el CV. Revisa el formato e inténtalo de nuevo.",
         "importedSummary": "Se importaron {{count}} elemento(s) para revisión ({{conflicts}} conflicto(s) detectado(s)).",

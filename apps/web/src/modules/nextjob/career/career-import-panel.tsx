@@ -81,12 +81,17 @@ export function CareerImportPanel({
         throw new Error(t(`${IMPORT_PREFIX}.addUpdateError`));
       }
 
-      const payload = (await response.json()) as { assistantReply?: string };
+      const payload = (await response.json()) as {
+        proposedClaim?: { title?: string };
+      };
       await onRefresh();
       setPrompt("");
+      // Written here, in the reader's language, from the proposal itself.
+      const title = payload.proposedClaim?.title;
       onSuccessMessage(
-        payload.assistantReply ??
-          t(`${IMPORT_PREFIX}.addedNeedsReviewFallback`),
+        title
+          ? t(`${IMPORT_PREFIX}.proposalCreated`, { title })
+          : t(`${IMPORT_PREFIX}.addedNeedsReviewFallback`),
       );
     } catch (error) {
       onErrorMessage(

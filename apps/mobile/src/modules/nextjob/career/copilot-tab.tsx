@@ -68,7 +68,12 @@ export function CopilotTab() {
           {
             id: createMessageId("assistant"),
             role: "assistant",
-            text: data.assistantReply,
+            // Written here, in the reader's language, from the proposal.
+            text: data.proposedClaim?.title
+              ? t("nextjob.career.import.proposalCreated", {
+                  title: data.proposedClaim.title,
+                })
+              : t("nextjob.career.import.addedNeedsReviewFallback"),
             proposedClaimId: data.proposedClaim?.id,
           },
         ]);

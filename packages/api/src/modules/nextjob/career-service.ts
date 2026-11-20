@@ -1,6 +1,7 @@
 import { HttpStatusCode } from "@workspace/shared/constants";
 import { HttpException } from "@workspace/shared/utils";
 
+import { parseConversationalUpdate } from "./conversational-parser";
 import { defaultPolicyEvaluator } from "./policy-service";
 import {
   assertResourceOwnership,
@@ -27,19 +28,44 @@ import type {
 } from "./store";
 import type * as z from "zod";
 
-export const redactPII = (input: string): string => {
-  return input
+/** Counts the digits in any script (Latin, Arabic-Indic, Persian, …). */
+const countDigits = (text: string): number =>
+  (text.match(/\p{Nd}/gu) ?? []).length;
+
+/**
+ * An email address in any script. Letters may carry combining marks:
+ * decomposed accents (a + U+0301) and scripts whose vowels are marks
+ * (Devanagari, Bengali, …). The zero-width non-joiner and joiner (U+200C,
+ * U+200D), which Persian words and Indic conjuncts use, are allowed as
+ * alternatives rather than inside a character class.
+ */
+const JOIN = String.raw`\u200C|\u200D`;
+const EMAIL_ADDRESS = new RegExp(
+  String.raw`(?:[\p{L}\p{M}\p{N}._%+-]|${JOIN})+@(?:[\p{L}\p{M}\p{N}-]|${JOIN})+(?:\.(?:[\p{L}\p{M}\p{N}-]|${JOIN})+)*\.\p{L}(?:[\p{L}\p{M}]|${JOIN})+`,
+  "gu",
+);
+
+/**
+ * Removes contact and payment details before text is stored. Works on any
+ * script: addresses with non-Latin letters, and phone numbers written with
+ * Arabic-Indic digits or in international formats (+34 612 345 678,
+ * 0044 20 7946 0958, (02) 9876 5432).
+ */
+export const redactPII = (input: string): string =>
+  input
     .replace(/\b\d{3}-\d{2}-\d{4}\b/g, "[REDACTED-SSN]")
     .replace(/\b(?:\d[ -]*?){13,16}\b/g, "[REDACTED-CARD]")
-    .replace(
-      /\b[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Z|a-z]{2,}\b/g,
-      "[REDACTED-EMAIL]",
-    )
-    .replace(
-      /(?:\+?\d{1,3}[-.\s]?)?\(?\d{3}\)?[-.\s]?\d{3}[-.\s]?\d{4}\b/g,
-      "[REDACTED-PHONE]",
-    );
-};
+    .replace(EMAIL_ADDRESS, "[REDACTED-EMAIL]")
+    // A run of digits with the separators phone numbers use. Nine digits or
+    // more, or seven with an international prefix: years and ranges such
+    // as "2019-2022" (eight digits) are kept.
+    .replace(/(?:\+|00)?\(?\p{Nd}[\p{Nd}\s().-]{5,}\p{Nd}/gu, (run) => {
+      const digits = countDigits(run);
+      const international = run.startsWith("+") || run.startsWith("00");
+      return digits >= 9 || (international && digits >= 7)
+        ? "[REDACTED-PHONE]"
+        : run;
+    });
 
 interface ExtractedCandidateFact {
   category: CareerClaimItem["category"];
@@ -784,51 +810,30 @@ export const proposeConversationalCareerUpdate = (
   const now = new Date().toISOString();
   const message = redactPII(payload.message.trim());
 
-  let category: CareerClaimItem["category"] = "experience";
-  let title = "Career Update";
-  let organization: string | null =
-    store.claims.find((c) => c.category === "experience")?.organization ??
-    "Current Organization";
+  // Only what the message says: nothing is invented for missing fields.
+  const parsed = parseConversationalUpdate(message);
+  const category: CareerClaimItem["category"] = parsed.category;
+  // Without a recognized role or certification, the candidate's own words.
+  const title = parsed.title ?? message.slice(0, 64);
+  // A promotion with no employer named is at the current one, when known.
+  const organization =
+    parsed.organization ??
+    (category === "experience" && parsed.title !== null
+      ? (store.claims.find((c) => c.category === "experience" && c.isCurrent)
+          ?.organization ?? null)
+      : null);
 
-  const promotionMatch =
-    /promoted\s+to\s+([A-Za-z0-9\s/&+-]+?)(?:\s+at\s+([A-Za-z0-9\s.&+-]+))?[.!]*$/i.exec(
-      message,
-    );
-  const certMatch =
-    /(?:earned|completed|certified\s+in)\s+([A-Za-z0-9\s/&+-]+)[.!]*$/i.exec(
-      message,
-    );
-  const skillMatch =
-    /(?:learned|added\s+skills?|proficient\s+in)\s+([A-Za-z0-9\s,+#.-]+)[.!]*$/i.exec(
-      message,
-    );
-
-  if (promotionMatch) {
-    category = "experience";
-    title = promotionMatch[1]?.trim() ?? "Information Manager";
-    if (promotionMatch[2]) {
-      organization = promotionMatch[2].trim();
-    }
-  } else if (certMatch) {
-    category = "certification";
-    title = certMatch[1]?.trim() ?? "Professional Certification";
-    organization = "Accredited Issuer";
-  } else if (skillMatch) {
-    category = "skill";
-    title = "Updated Technical Skills";
-    organization = null;
-  } else {
-    title = message.slice(0, 64);
-  }
-
-  const detectedSkills = extractSkillsFromText(message);
+  // Only skills the candidate listed as learned: a skill merely named in
+  // a certification or a job title is not claimed for them.
+  const detectedSkills = parsed.category === "skill" ? parsed.skills : [];
   const evidenceId = createId("ev-conv");
 
   const evidenceRecord: CareerEvidenceItem = {
     id: evidenceId,
     userId,
     type: "conversational_update",
-    title: `Conversational proposal: "${message.slice(0, 50)}"`,
+    // The candidate's words; the UI labels the source type.
+    title: message.slice(0, 120),
     fileName: null,
     contentHash: computeSha256(message),
     extractedFactCount: 1,
@@ -883,6 +888,11 @@ export const proposeConversationalCareerUpdate = (
   return {
     proposedClaim,
     requiresUserApproval: true,
+    /**
+     * @deprecated English only; kept for app builds that still show it.
+     * Clients write the confirmation from `proposedClaim` in the reader's
+     * language (`nextjob.career.import.proposalCreated`).
+     */
     assistantReply: `I created a proposed ${category} update for "${title}"${organization ? ` at ${organization}` : ""}. Please review and click Confirm in My Career to apply it to your authoritative profile.`,
   };
 };
