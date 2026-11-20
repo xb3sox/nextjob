@@ -46,7 +46,10 @@ export default function General() {
       </SettingsTile>
       <ThemeSettings />
       <I18nSettings />
-      <ConsentCard />
+      {/* Same side inset as the settings tiles above. */}
+      <View className="px-6 pt-4">
+        <ConsentCard />
+      </View>
     </View>
   );
 }

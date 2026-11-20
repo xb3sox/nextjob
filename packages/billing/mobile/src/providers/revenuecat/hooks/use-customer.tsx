@@ -7,8 +7,13 @@ import Purchases from "react-native-purchases";
 import { MOBILE_STORE_LINKS, MobileStore } from "@workspace/billing";
 
 import { BillingProvider } from "../../types";
+import { isRevenueCatEnabled } from "../config";
 
 const identify = (userId: string, traits?: Record<string, string | null>) => {
+  if (!isRevenueCatEnabled) {
+    return;
+  }
+
   void Purchases.logIn(userId);
 
   if (traits) {
@@ -17,6 +22,10 @@ const identify = (userId: string, traits?: Record<string, string | null>) => {
 };
 
 const reset = () => {
+  if (!isRevenueCatEnabled) {
+    return;
+  }
+
   void (async () => {
     const isAnonymous = await Purchases.isAnonymous();
     if (isAnonymous) {
@@ -56,6 +65,7 @@ export const useCustomer = () => {
   const customer = useQuery({
     queryKey: [BillingProvider.REVENUECAT, "customer"],
     queryFn: () => Purchases.getCustomerInfo(),
+    enabled: isRevenueCatEnabled,
     gcTime: 0,
     staleTime: 0,
   });

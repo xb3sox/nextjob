@@ -184,7 +184,9 @@ export function PreferencesTab() {
 
           <View className="gap-2">
             <Text className="text-sm font-medium">
-              {t("nextjob.career.preferences.minSalaryInputLabel")}
+              {t("nextjob.career.preferences.minSalaryInputLabel", {
+                currency: loadedPreferences.currency,
+              })}
             </Text>
             <Input
               inputMode="numeric"
