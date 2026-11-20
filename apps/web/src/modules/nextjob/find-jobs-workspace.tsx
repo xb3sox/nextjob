@@ -745,7 +745,7 @@ export const FindJobsWorkspace = ({
 
                     <div className="flex shrink-0 flex-wrap items-center gap-2.5">
                       {job.sponsorshipAvailable === true && (
-                        <Badge variant="secondary">
+                        <Badge variant="outline">
                           {t("nextjob.findJobs.workspace.sponsorshipBadge")}
                         </Badge>
                       )}
@@ -761,32 +761,29 @@ export const FindJobsWorkspace = ({
                           trustScore={job.fitAnalysis.credibility.trustScore}
                         />
                       )}
-                      <CircularProgress
-                        value={job.overallScore}
-                        size={42}
-                        strokeWidth={3.5}
-                        aria-label={t(
-                          "nextjob.findJobs.workspace.matchScoreAria",
-                          {
-                            score: job.overallScore,
-                          },
-                        )}
-                        progressClassName={
+                      {/* A compact label, not a ring on every card: the
+                          detail panel keeps the ring. */}
+                      <span
+                        className={cn(
+                          "font-mono text-sm font-semibold tabular-nums",
                           job.overallScore >= 80
                             ? "text-success"
-                            : "text-primary"
-                        }
-                        renderLabel={(v) => `${v}%`}
-                      />
+                            : "text-foreground",
+                        )}
+                      >
+                        {t("nextjob.findJobs.workspace.fitLabel", {
+                          score: job.overallScore,
+                        })}
+                      </span>
                     </div>
                   </CardHeader>
 
                   <CardContent className="flex flex-col gap-3">
                     <div className="flex flex-wrap items-center gap-1.5">
-                      <Badge variant="secondary">
+                      <Badge variant="outline">
                         {getWorkModeLabel(job.workMode, t)}
                       </Badge>
-                      <Badge variant="secondary" className="capitalize">
+                      <Badge variant="outline" className="capitalize">
                         {formatEmploymentType(
                           job.employmentType,
                           employmentTypeLabels,

@@ -575,71 +575,66 @@ export const NetworkWorkspace = ({
                   referralsByContact.get(contact.id) ?? [];
                 return (
                   <li key={contact.id}>
-                    <Card className="h-full">
-                      <CardContent className="flex h-full flex-col gap-3">
-                        <div className="flex items-center gap-3">
-                          <Avatar className="size-9">
-                            <AvatarFallback>
-                              {getContactInitials(contact.name)}
-                            </AvatarFallback>
-                          </Avatar>
-                          <div className="min-w-0 flex-1">
-                            <p className="text-foreground truncate text-sm font-medium">
-                              {contact.name}
-                            </p>
-                            <p className="text-muted-foreground truncate text-xs">
-                              {[contact.role, contact.company]
-                                .filter(Boolean)
-                                .join(" · ") ||
-                                t(
-                                  "nextjob.network.contacts.relationshipColumn",
-                                )}
-                            </p>
-                          </div>
-                          <Badge variant="secondary">
-                            {contact.relationship}
-                          </Badge>
+                    {/* A tinted tile, not a card: it sits inside the contacts card (DESIGN.md bans nested cards). */}
+                    <div className="bg-muted/40 flex h-full flex-col gap-3 rounded-md p-4">
+                      <div className="flex items-center gap-3">
+                        <Avatar className="size-9">
+                          <AvatarFallback>
+                            {getContactInitials(contact.name)}
+                          </AvatarFallback>
+                        </Avatar>
+                        <div className="min-w-0 flex-1">
+                          <p className="text-foreground truncate text-sm font-medium">
+                            {contact.name}
+                          </p>
+                          <p className="text-muted-foreground truncate text-xs">
+                            {[contact.role, contact.company]
+                              .filter(Boolean)
+                              .join(" · ") ||
+                              t("nextjob.network.contacts.relationshipColumn")}
+                          </p>
                         </div>
+                        <Badge variant="outline">{contact.relationship}</Badge>
+                      </div>
 
-                        <div className="text-muted-foreground text-2xs flex flex-wrap gap-2">
-                          {contactReferrals.length > 0 && (
-                            <span className="tabular-nums">
-                              {t("nextjob.network.contacts.referralsCount", {
-                                count: contactReferrals.length,
-                              })}
-                            </span>
-                          )}
-                        </div>
+                      <div className="text-muted-foreground text-2xs flex flex-wrap gap-2">
+                        {contactReferrals.length > 0 && (
+                          <span className="tabular-nums">
+                            {t("nextjob.network.contacts.referralsCount", {
+                              count: contactReferrals.length,
+                            })}
+                          </span>
+                        )}
+                      </div>
 
-                        <div className="mt-auto flex items-center gap-1">
+                      <div className="mt-auto flex items-center gap-1">
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          onClick={() => openDetail(contact)}
+                        >
+                          {t("nextjob.network.contacts.openDetails")}
+                        </Button>
+                        <div className="ms-auto flex items-center gap-1">
                           <Button
-                            size="sm"
-                            variant="outline"
-                            onClick={() => openDetail(contact)}
+                            aria-label={t("nextjob.network.contacts.edit")}
+                            size="icon-sm"
+                            variant="ghost"
+                            onClick={() => openEditDialog(contact)}
                           >
-                            {t("nextjob.network.contacts.openDetails")}
+                            <Icons.Edit />
                           </Button>
-                          <div className="ms-auto flex items-center gap-1">
-                            <Button
-                              aria-label={t("nextjob.network.contacts.edit")}
-                              size="icon-sm"
-                              variant="ghost"
-                              onClick={() => openEditDialog(contact)}
-                            >
-                              <Icons.Edit />
-                            </Button>
-                            <Button
-                              aria-label={t("nextjob.network.contacts.delete")}
-                              size="icon-sm"
-                              variant="ghost"
-                              onClick={() => setDeletingContact(contact)}
-                            >
-                              <Icons.Trash />
-                            </Button>
-                          </div>
+                          <Button
+                            aria-label={t("nextjob.network.contacts.delete")}
+                            size="icon-sm"
+                            variant="ghost"
+                            onClick={() => setDeletingContact(contact)}
+                          >
+                            <Icons.Trash />
+                          </Button>
                         </div>
-                      </CardContent>
-                    </Card>
+                      </div>
+                    </div>
                   </li>
                 );
               })}

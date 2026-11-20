@@ -160,6 +160,7 @@
         "emptyDesc": "Prueba ajustar tu búsqueda o limpiar los filtros.",
         "yrsSuffix": "{{years}}+ años",
         "matchScoreAria": "Compatibilidad {{score}}%",
+        "fitLabel": "Ajuste {{score}} %",
         "whyThisFits": "Por qué encaja",
         "saveAria": "Guardar vacante",
         "unsaveAria": "Quitar de guardadas",
