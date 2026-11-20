@@ -1,5 +1,9 @@
 import { logger } from "@workspace/shared/logger";
 
+import {
+  isValidTimeZone,
+  NOTIFICATION_LOCALES as NOTIFICATION_LOCALE_LIST,
+} from "../../schema/nextjob";
 import { followUpStageOf } from "./applications-service";
 import { listJobsWithFitForUser } from "./jobs-service";
 import { getDigestDashboardUrl } from "./network-service";
@@ -11,9 +15,10 @@ import { getUserStore, listAllUserStores } from "./store";
 
 import type {
   followUpReminderItemSchema,
+  NOTIFICATION_LOCALES,
   upcomingInterviewItemSchema,
 } from "../../schema/nextjob";
-import type { UserCareerStore } from "./store";
+import type { NotificationState, UserCareerStore } from "./store";
 import type * as z from "zod";
 
 /**
@@ -26,6 +31,47 @@ const DIGEST_MAX_NEW_MATCHES = 5;
 
 /** Default lookback for first-run digests (no prior `lastDigestSentAt`). */
 const DIGEST_LOOKBACK_MS = 24 * 60 * 60 * 1000;
+/**
+ * The digest job runs every hour so each phone can get it in its first hour
+ * outside quiet hours; this spacing keeps it to one digest a day per phone
+ * (shorter than a day so the send time can move with the hourly run's
+ * jitter without skipping a day).
+ */
+const DIGEST_MIN_INTERVAL_MS = 20 * 60 * 60 * 1000;
+
+/** Whether the candidate's next digest may go out at `nowMs`. */
+export const isDigestDue = (
+  lastDigestSentAt: string | null,
+  nowMs: number,
+): boolean => {
+  const lastMs = lastDigestSentAt
+    ? new Date(lastDigestSentAt).getTime()
+    : Number.NaN;
+  return !Number.isFinite(lastMs) || nowMs - lastMs >= DIGEST_MIN_INTERVAL_MS;
+};
+
+/** Matches older than this are stale even when no digest reached the user. */
+const DIGEST_MAX_CATCH_UP_MS = 14 * 24 * 60 * 60 * 1000;
+
+/**
+ * Where a digest's new matches start: the last delivered digest, however
+ * long ago (bounded by DIGEST_MAX_CATCH_UP_MS). A run that delivered
+ * nothing releases its claim and leaves lastDigestSentAt where it was, so
+ * the matches it held are offered again instead of aging out of a fixed
+ * window. The first digest looks back DIGEST_LOOKBACK_MS.
+ */
+export const digestWindowStartMs = (
+  lastDigestSentAt: string | null,
+  nowMs: number,
+): number => {
+  const lastMs = lastDigestSentAt
+    ? new Date(lastDigestSentAt).getTime()
+    : Number.NaN;
+  if (!Number.isFinite(lastMs)) {
+    return nowMs - DIGEST_LOOKBACK_MS;
+  }
+  return Math.max(lastMs, nowMs - DIGEST_MAX_CATCH_UP_MS);
+};
 
 /** Interviews starting within the next 7 days are included in the digest. */
 const DIGEST_INTERVIEW_WINDOW_MS = 7 * 24 * 60 * 60 * 1000;
@@ -35,7 +81,92 @@ const EXPO_PUSH_ENDPOINT = "https://exp.host/--/api/v2/push/send";
 /** Expo push API accepts at most 100 messages per HTTP request. */
 const EXPO_PUSH_BATCH_SIZE = 100;
 
-const DIGEST_PUSH_TITLE = "New matches on NextJob";
+type NotificationLocale = (typeof NOTIFICATION_LOCALES)[number];
+
+/** Push title and body per notification language. */
+const DIGEST_PUSH_COPY: Record<
+  NotificationLocale,
+  { title: string; body: (matches: number, followUps: number) => string }
+> = {
+  en: {
+    title: "New matches on NextJob",
+    body: (matches, followUps) =>
+      `New strong matches: ${matches} · Follow-ups due: ${followUps}`,
+  },
+  ar: {
+    title: "مطابقات جديدة على NextJob",
+    body: (matches, followUps) =>
+      `مطابقات قوية جديدة: ${matches} · متابعات مستحقة: ${followUps}`,
+  },
+  es: {
+    title: "Nuevas coincidencias en NextJob",
+    body: (matches, followUps) =>
+      `Coincidencias fuertes nuevas: ${matches} · Seguimientos pendientes: ${followUps}`,
+  },
+};
+
+/** A phone the digest can go to, with what it last reported. */
+export interface DigestDevice {
+  token: string;
+  timeZone: string | null;
+  locale: NotificationLocale | null;
+  /** When this phone last got a digest; null if never. */
+  lastDigestSentAt: string | null;
+}
+
+type DigestSettings = Pick<
+  NotificationState,
+  "timeZone" | "locale" | "quietHoursStart" | "quietHoursEnd"
+>;
+
+/**
+ * The devices outside quiet hours right now. Each device is judged on its
+ * own wall clock: the zone the candidate chose in settings, else the zone
+ * that phone reported, else UTC. A phone in another zone is never woken
+ * by a sibling's daytime.
+ */
+export const devicesOutsideQuietHours = (
+  devices: readonly DigestDevice[],
+  settings: DigestSettings,
+  now: Date,
+): DigestDevice[] =>
+  devices.filter(
+    (device) =>
+      !isWithinQuietHours(
+        formatHmInZone(now, settings.timeZone ?? device.timeZone),
+        settings.quietHoursStart,
+        settings.quietHoursEnd,
+      ),
+  );
+
+/**
+ * Sends one phone its digest in its language: the one chosen in settings,
+ * else the one the phone reported, else English.
+ */
+/** @internal Exported for tests. */
+export const sendDevicePush = (
+  device: DigestDevice,
+  settingsLocale: NotificationLocale | null,
+  digest: { newMatches: readonly unknown[]; followUpsDue: readonly unknown[] },
+): Promise<PushOutcome> => {
+  const text = digestPushText(settingsLocale ?? device.locale ?? "en", digest);
+  return sendExpoPush([device.token], text.title, text.body, {
+    channelId: "default",
+  });
+};
+
+/** The digest push in the candidate's language (English when unknown). */
+export const digestPushText = (
+  locale: NotificationLocale | null | undefined,
+  // Only the counts are written.
+  digest: { newMatches: readonly unknown[]; followUpsDue: readonly unknown[] },
+): { title: string; body: string } => {
+  const copy = DIGEST_PUSH_COPY[locale ?? "en"];
+  return {
+    title: copy.title,
+    body: copy.body(digest.newMatches.length, digest.followUpsDue.length),
+  };
+};
 
 export interface DigestNewMatch {
   jobId: string;
@@ -74,21 +205,24 @@ export interface SendDigestEmailInput {
 /**
  * Assembles the daily digest content for one candidate (pure read; no send):
  * - `newMatches`: eligible + active jobs with `overallScore >= 70` posted
- *   since `max(lastDigestSentAt, now - 24h)`, top 5 by score.
+ *   since the last digest (`lastSentAt`, by default the account's; see
+ *   digestWindowStartMs), top 5 by score.
  * - `followUpsDue`: applications with `followUpDueAt <= now` in actionable
  *   submission states (`Confirmed`, `Interview`, `Submission Uncertain`).
  * - `upcomingInterviews`: scheduled interviews within the next 7 days.
  */
-export const buildDigestForUser = (userId: string): UserDigest => {
+export const buildDigestForUser = (
+  userId: string,
+  lastSentAt?: string | null,
+): UserDigest => {
   const store = getUserStore(userId);
   const nowMs = Date.now();
-  const parsedDigestMs = store.notificationState.lastDigestSentAt
-    ? new Date(store.notificationState.lastDigestSentAt).getTime()
-    : Number.NaN;
-  const lastDigestMs = Number.isFinite(parsedDigestMs)
-    ? parsedDigestMs
-    : Number.NEGATIVE_INFINITY;
-  const windowStartMs = Math.max(lastDigestMs, nowMs - DIGEST_LOOKBACK_MS);
+  const windowStartMs = digestWindowStartMs(
+    lastSentAt === undefined
+      ? store.notificationState.lastDigestSentAt
+      : lastSentAt,
+    nowMs,
+  );
 
   const newMatches = listJobsWithFitForUser(userId)
     .filter(
@@ -261,9 +395,23 @@ export const isWithinQuietHours = (
   return current >= startMinutes || current < endMinutes;
 };
 
-const formatUtcHm = (date: Date): string => {
-  const hours = String(date.getUTCHours()).padStart(2, "0");
-  const minutes = String(date.getUTCMinutes()).padStart(2, "0");
+/**
+ * "HH:MM" wall-clock time of `date` in `timeZone`, so quiet hours mean
+ * the candidate's night, not UTC's. A missing or unknown zone uses UTC.
+ */
+export const formatHmInZone = (
+  date: Date,
+  timeZone: string | null | undefined,
+): string => {
+  const zone = timeZone && isValidTimeZone(timeZone) ? timeZone : "UTC";
+  const parts = new Intl.DateTimeFormat("en-GB", {
+    timeZone: zone,
+    hour: "2-digit",
+    minute: "2-digit",
+    hourCycle: "h23",
+  }).formatToParts(date);
+  const hours = parts.find((part) => part.type === "hour")?.value ?? "00";
+  const minutes = parts.find((part) => part.type === "minute")?.value ?? "00";
   return `${hours}:${minutes}`;
 };
 
@@ -284,16 +432,52 @@ interface ExpoPushTicket {
 }
 
 /**
+ * What happened to a push, per token. `unknown` means Expo may have
+ * accepted it (the response was lost, unreadable or a gateway error), so a
+ * caller must not send it again: sending twice is worse than missing one.
+ */
+export interface PushOutcome {
+  delivered: number;
+  rejected: number;
+  unknown: number;
+  total: number;
+}
+
+/** Network errors that mean the request never reached Expo. */
+const NEVER_SENT_ERROR_CODES = new Set([
+  "ECONNREFUSED",
+  "ENOTFOUND",
+  "EAI_AGAIN",
+]);
+
+const wasNeverSent = (error: unknown): boolean => {
+  const cause = error instanceof Error ? error.cause : undefined;
+  const code =
+    typeof cause === "object" && cause !== null && "code" in cause
+      ? cause.code
+      : undefined;
+  return typeof code === "string" && NEVER_SENT_ERROR_CODES.has(code);
+};
+
+/**
+ * A server error (5xx) can come after Expo already took the batch, so its
+ * outcome is unknown. A client error (4xx, rate limiting included) means
+ * the request was refused before anything was sent.
+ */
+const isAmbiguousPushStatus = (status: number): boolean => status >= 500;
+
+/**
  * Sends one Expo push notification per token via the Expo push API v2,
- * batching up to 100 tokens per HTTP request. Never throws: failures are
- * logged and reported as `false` so cron callers can count errors safely.
+ * batching up to 100 tokens per HTTP request. Never throws: each token is
+ * counted as delivered (an "ok" ticket), rejected (an error ticket, a
+ * refused request, or a connection that never opened) or unknown.
  */
 export const sendExpoPush = async (
   tokens: string[],
   title: string,
   body: string,
   data?: Record<string, unknown>,
-): Promise<{ delivered: number; total: number }> => {
+): Promise<PushOutcome> => {
   const validTokens = [
     ...new Set(
       tokens.filter(
@@ -301,27 +485,29 @@ export const sendExpoPush = async (
       ),
     ),
   ];
-  if (validTokens.length === 0) {
-    return { delivered: 0, total: 0 };
-  }
+  const outcome: PushOutcome = {
+    delivered: 0,
+    rejected: 0,
+    unknown: 0,
+    total: validTokens.length,
+  };
 
-  let delivered = 0;
+  for (
+    let index = 0;
+    index < validTokens.length;
+    index += EXPO_PUSH_BATCH_SIZE
+  ) {
+    const batch = validTokens.slice(index, index + EXPO_PUSH_BATCH_SIZE);
+    const messages: ExpoPushMessage[] = batch.map((token) => ({
+      to: token,
+      title,
+      body,
+      data: { channelId: "default", ...data },
+    }));
 
-  try {
-    for (
-      let index = 0;
-      index < validTokens.length;
-      index += EXPO_PUSH_BATCH_SIZE
-    ) {
-      const batch = validTokens.slice(index, index + EXPO_PUSH_BATCH_SIZE);
-      const messages: ExpoPushMessage[] = batch.map((token) => ({
-        to: token,
-        title,
-        body,
-        data: { channelId: "default", ...data },
-      }));
-
-      const response = await fetch(EXPO_PUSH_ENDPOINT, {
+    let response: Response;
+    try {
+      response = await fetch(EXPO_PUSH_ENDPOINT, {
         method: "POST",
         headers: {
           "content-type": "application/json",
@@ -329,30 +515,57 @@ export const sendExpoPush = async (
         },
         body: JSON.stringify(messages),
       });
-      if (!response.ok) {
-        logger.error("Expo push API rejected the batch", {
-          status: response.status,
-          batchSize: batch.length,
-        });
-        continue;
+    } catch (error) {
+      logger.error("Expo push dispatch failed", { error });
+      if (wasNeverSent(error)) {
+        outcome.rejected += batch.length;
+      } else {
+        outcome.unknown += batch.length;
       }
-
-      const payload = (await response.json()) as { data?: ExpoPushTicket[] };
-      const tickets = Array.isArray(payload.data) ? payload.data : [];
-      // Partial delivery counts: one dead token must not suppress the
-      // lastDigestSentAt advance for devices that DID receive the push
-      // (suppressing would re-announce the same matches next run).
-      delivered += tickets.filter((ticket) => ticket.status === "ok").length;
-      const bad = tickets.filter((ticket) => ticket.status !== "ok");
-      if (bad.length > 0) {
-        logger.warn("Expo push API returned non-ok tickets", { bad });
-      }
+      continue;
     }
-    return { delivered, total: validTokens.length };
-  } catch (error) {
-    logger.error("Expo push dispatch failed", { error });
-    return { delivered: 0, total: validTokens.length };
+
+    if (!response.ok) {
+      logger.error("Expo push API rejected the batch", {
+        status: response.status,
+        batchSize: batch.length,
+      });
+      if (isAmbiguousPushStatus(response.status)) {
+        outcome.unknown += batch.length;
+      } else {
+        outcome.rejected += batch.length;
+      }
+      continue;
+    }
+
+    let tickets: ExpoPushTicket[] | null = null;
+    try {
+      const payload = (await response.json()) as { data?: ExpoPushTicket[] };
+      tickets =
+        Array.isArray(payload.data) && payload.data.length === batch.length
+          ? payload.data
+          : null;
+    } catch (error) {
+      logger.warn("Expo push response could not be read", { error });
+    }
+    if (!tickets) {
+      // Accepted, but which tokens were taken is not known.
+      outcome.unknown += batch.length;
+      continue;
+    }
+
+    // Partial delivery counts: one dead token must not hold back the
+    // devices that did receive the push.
+    const ok = tickets.filter((ticket) => ticket.status === "ok").length;
+    outcome.delivered += ok;
+    outcome.rejected += tickets.length - ok;
+    if (ok < tickets.length) {
+      logger.warn("Expo push API returned non-ok tickets", {
+        bad: tickets.filter((ticket) => ticket.status !== "ok"),
+      });
+    }
   }
+  return outcome;
 };
 
 /**
@@ -388,7 +601,7 @@ export const sendDigestEmail = async (
 };
 
 // ---------------------------------------------------------------------------
-// Daily cron (push channel)
+// Digest run (push channel, hourly schedule, one digest a day each)
 // ---------------------------------------------------------------------------
 
 /**
@@ -408,14 +621,29 @@ export const sendDigestEmail = async (
  * Per user, in order:
  * 1. Skip unless `digestEnabled` AND `pushEnabled` with at least one device.
  * 2. Skip unless `dataProcessingConsent` (GDPR consent gate).
- * 3. Skip inside quiet hours (overnight-safe UTC window).
- * 4. Skip when the digest has no content (never send an empty push).
- * 5. Push and record `lastDigestSentAt` on success (durable when DB-backed).
+ * 3. Per phone: skip unless due (one digest a day) and outside its own
+ *    quiet hours (settings zone, else the phone's, else UTC).
+ * 4. Skip a phone whose digest (windowed on its last digest) is empty.
+ * 5. Claim the phone, re-read settings, push; give the claim back only on
+ *    a push known not to have been sent.
  */
 interface DigestCandidate {
   userId: string;
-  devices: string[];
+  devices: DigestDevice[];
 }
+
+const toDigestDevice = (row: {
+  expoToken: string;
+  timeZone: string | null;
+  locale: string | null;
+  lastDigestSentAt: Date | null;
+}): DigestDevice => ({
+  token: row.expoToken,
+  timeZone: row.timeZone && isValidTimeZone(row.timeZone) ? row.timeZone : null,
+  locale:
+    NOTIFICATION_LOCALE_LIST.find((locale) => locale === row.locale) ?? null,
+  lastDigestSentAt: row.lastDigestSentAt?.toISOString() ?? null,
+});
 
 /** Materializes a user store without throwing on an unauthenticated id. */
 const storeFor = (userId: string): UserCareerStore | undefined => {
@@ -434,9 +662,18 @@ const listDigestCandidatesFromDatabase = async (): Promise<
     await import("@workspace/db/schema");
   const { and, eq } = await import("@workspace/db");
 
-  const states = await db
-    .select()
+  // One join for every opted-in candidate's devices: no query per
+  // candidate, and no parameter list that grows with the user count.
+  const rows = await db
+    .select({
+      userId: pushDevice.userId,
+      expoToken: pushDevice.expoToken,
+      timeZone: pushDevice.timeZone,
+      locale: pushDevice.locale,
+      lastDigestSentAt: pushDevice.lastDigestSentAt,
+    })
     .from(notificationState)
+    .innerJoin(pushDevice, eq(pushDevice.userId, notificationState.userId))
     .where(
       and(
         eq(notificationState.digestEnabled, true),
@@ -444,24 +681,21 @@ const listDigestCandidatesFromDatabase = async (): Promise<
       ),
     );
 
-  const candidates: DigestCandidate[] = [];
-  for (const state of states) {
-    const devices = await db
-      .select()
-      .from(pushDevice)
-      .where(eq(pushDevice.userId, state.userId));
-    if (devices.length === 0) {
-      continue;
-    }
-    candidates.push({
-      userId: state.userId,
-      devices: devices.map((device) => device.expoToken),
-    });
+  const devicesByUser = new Map<string, DigestDevice[]>();
+  for (const row of rows) {
+    devicesByUser.set(row.userId, [
+      ...(devicesByUser.get(row.userId) ?? []),
+      toDigestDevice(row),
+    ]);
   }
-  return candidates;
+  return [...devicesByUser].map(([userId, devices]) => ({ userId, devices }));
 };
 
 /**
+ * Account-level claim on `notification_state.last_digest_sent_at`. The
+ * push digest claims per phone (claimDeviceDigest); this one is kept for
+ * the account-wide email digest (#329 follow-up).
+ *
  * Claims one candidate's digest across every instance before anything is
  * sent: a compare-and-set of `last_digest_sent_at` from the value this run
  * hydrated (and windowed the digest on) to `claimedAt`. Exactly one of two
@@ -525,10 +759,19 @@ export const releasingClaimOnFailure = async <T>(
  * and data-processing consent granted, read straight from PostgreSQL
  * (bypassing the request cache).
  */
-/** @internal Exported for the concurrency integration test. */
-export const isDigestStillWanted = async (userId: string): Promise<boolean> => {
+/**
+ * The candidate's digest settings as they are now, or null when the digest
+ * is no longer wanted (opted out, or processing consent withdrawn). Read
+ * after the claim, so quiet hours, zone and language saved while the run
+ * was working are the ones the send uses. Without a database the run's own
+ * settings stand.
+ */
+export const loadCurrentDigestSettings = async (
+  userId: string,
+  fallback: DigestSettings,
+): Promise<DigestSettings | null> => {
   if (!process.env.DATABASE_URL) {
-    return true;
+    return fallback;
   }
   const { db } = await import("@workspace/db/server");
   const { notificationState } = await import("@workspace/db/schema");
@@ -537,35 +780,173 @@ export const isDigestStillWanted = async (userId: string): Promise<boolean> => {
     .select({
       digestEnabled: notificationState.digestEnabled,
       pushEnabled: notificationState.pushEnabled,
+      quietHoursStart: notificationState.quietHoursStart,
+      quietHoursEnd: notificationState.quietHoursEnd,
+      timeZone: notificationState.timeZone,
+      locale: notificationState.locale,
     })
     .from(notificationState)
     .where(eq(notificationState.userId, userId))
     .limit(1);
   if (!state?.digestEnabled || !state.pushEnabled) {
-    return false;
+    return null;
   }
-  return (await readCandidateConsentNow(userId)).dataProcessingConsent;
+  if (!(await readCandidateConsentNow(userId)).dataProcessingConsent) {
+    return null;
+  }
+  return {
+    quietHoursStart: state.quietHoursStart,
+    quietHoursEnd: state.quietHoursEnd,
+    timeZone:
+      state.timeZone && isValidTimeZone(state.timeZone) ? state.timeZone : null,
+    locale:
+      NOTIFICATION_LOCALE_LIST.find((locale) => locale === state.locale) ??
+      null,
+  };
+};
+
+/** @internal Exported for the concurrency integration test. */
+export const isDigestStillWanted = async (userId: string): Promise<boolean> =>
+  (await loadCurrentDigestSettings(userId, {
+    quietHoursStart: "22:00",
+    quietHoursEnd: "07:00",
+    timeZone: null,
+    locale: null,
+  })) !== null;
+
+/**
+ * Claims one phone's digest across every instance before it is sent: a
+ * compare-and-set of that phone's `last_digest_sent_at` from the value the
+ * run read (and windowed the digest on) to `claimedAt`. Of two concurrent
+ * runs exactly one matches. Returns the phone as it is now (zone and
+ * language reported meanwhile included), or null when the claim lost or
+ * the phone was removed.
+ */
+/** @internal Exported for the concurrency integration test. */
+export const claimDeviceDigest = async (
+  userId: string,
+  token: string,
+  previous: string | null,
+  claimedAt: string,
+): Promise<DigestDevice | null> => {
+  const { db } = await import("@workspace/db/server");
+  const { pushDevice } = await import("@workspace/db/schema");
+  const { and, eq, isNull, sql } = await import("@workspace/db");
+  const [row] = await db
+    .update(pushDevice)
+    .set({ lastDigestSentAt: new Date(claimedAt) })
+    .where(
+      and(
+        eq(pushDevice.userId, userId),
+        eq(pushDevice.expoToken, token),
+        previous === null
+          ? isNull(pushDevice.lastDigestSentAt)
+          : sql`date_trunc('milliseconds', ${pushDevice.lastDigestSentAt}) = ${previous}::timestamp`,
+      ),
+    )
+    .returning({
+      expoToken: pushDevice.expoToken,
+      timeZone: pushDevice.timeZone,
+      locale: pushDevice.locale,
+      lastDigestSentAt: pushDevice.lastDigestSentAt,
+    });
+  return row ? toDigestDevice(row) : null;
 };
 
 /**
- * The candidate's push tokens as they are now. Read after the claim, so a
- * device the user removed meanwhile is not sent to.
+ * Gives a phone's claim back when its digest was not sent (or was refused),
+ * so the next run tries again. Compare-and-set: a newer claim is kept.
  */
-const loadCurrentDeviceTokens = async (
+/** @internal Exported for the concurrency integration test. */
+export const releaseDeviceDigestClaim = async (
   userId: string,
-  fallback: string[],
-): Promise<string[]> => {
-  if (!process.env.DATABASE_URL) {
-    return fallback;
+  token: string,
+  previous: string | null,
+  claimedAt: string,
+): Promise<void> => {
+  try {
+    const { db } = await import("@workspace/db/server");
+    const { pushDevice } = await import("@workspace/db/schema");
+    const { and, eq, sql } = await import("@workspace/db");
+    await db
+      .update(pushDevice)
+      .set({ lastDigestSentAt: previous === null ? null : new Date(previous) })
+      .where(
+        and(
+          eq(pushDevice.userId, userId),
+          eq(pushDevice.expoToken, token),
+          sql`date_trunc('milliseconds', ${pushDevice.lastDigestSentAt}) = ${claimedAt}::timestamp`,
+        ),
+      );
+  } catch (error) {
+    logger.error("Failed to release an unsent device digest claim", {
+      userId,
+      error,
+    });
   }
-  const { db } = await import("@workspace/db/server");
-  const { pushDevice } = await import("@workspace/db/schema");
-  const { eq } = await import("@workspace/db");
-  const rows = await db
-    .select({ token: pushDevice.expoToken })
-    .from(pushDevice)
-    .where(eq(pushDevice.userId, userId));
-  return rows.map((row) => row.token);
+};
+
+type DeviceDigestOutcome = "delivered" | "failed" | "skipped";
+
+/**
+ * One phone's digest on the durable path: window from that phone's last
+ * digest, claim, re-read the settings (quiet hours, zone, language,
+ * opt-ins, consent) and the phone itself, then send. A refused push gives
+ * the claim back; a push with an unknown outcome keeps it, so the same
+ * digest is never sent twice.
+ */
+const sendDurableDeviceDigest = async (
+  userId: string,
+  device: DigestDevice,
+  settings: DigestSettings,
+  now: Date,
+): Promise<DeviceDigestOutcome> => {
+  const digest = buildDigestForUser(userId, device.lastDigestSentAt);
+  if (!digest.hasContent) {
+    return "skipped";
+  }
+
+  const previous = device.lastDigestSentAt;
+  const claimedAt = now.toISOString();
+  const claimed = await claimDeviceDigest(
+    userId,
+    device.token,
+    previous,
+    claimedAt,
+  );
+  if (!claimed) {
+    return "skipped";
+  }
+  const release = () =>
+    releaseDeviceDigestClaim(userId, device.token, previous, claimedAt);
+
+  // Last check before an irreversible send. A change after this point
+  // races the push provider itself and cannot be recalled.
+  let current: DigestSettings | null;
+  try {
+    current = await loadCurrentDigestSettings(userId, settings);
+  } catch (error) {
+    await release();
+    throw error;
+  }
+  if (
+    !current ||
+    devicesOutsideQuietHours([claimed], current, now).length === 0
+  ) {
+    await release();
+    return "skipped";
+  }
+
+  const push = await sendDevicePush(claimed, current.locale, digest);
+  if (push.delivered > 0) {
+    return "delivered";
+  }
+  if (push.unknown > 0) {
+    logger.warn("Digest push outcome unknown; its claim is kept", { userId });
+    return "failed";
+  }
+  await release();
+  return "failed";
 };
 
 /**
@@ -628,65 +1009,43 @@ const sendDurableCandidateDigest = async (
 
   const now = new Date();
   const notification = store?.notificationState;
-  const quietStart = notification?.quietHoursStart ?? "22:00";
-  const quietEnd = notification?.quietHoursEnd ?? "07:00";
-  if (isWithinQuietHours(formatUtcHm(now), quietStart, quietEnd)) {
-    result.skipped += 1;
-    return;
-  }
-
-  const digest = buildDigestForUser(candidate.userId);
-  if (!digest.hasContent) {
-    result.skipped += 1;
-    return;
-  }
-
-  // Claim before sending: another instance running the same cron may be
-  // about to send this exact digest.
-  const previous = notification?.lastDigestSentAt ?? null;
-  const claimedAt = now.toISOString();
-  if (!(await claimDigestSend(candidate.userId, previous, claimedAt))) {
-    result.skipped += 1;
-    return;
-  }
-
-  // Last check before an irreversible send: device tokens, opt-ins and
-  // consent as they are now, not as the run read them. A change after this
-  // point races the push provider itself and cannot be recalled.
-  const devices = await releasingClaimOnFailure(
-    candidate.userId,
-    previous,
-    claimedAt,
-    async () => {
-      const current = await loadCurrentDeviceTokens(
-        candidate.userId,
-        candidate.devices,
-      );
-      return current.length > 0 && (await isDigestStillWanted(candidate.userId))
-        ? current
-        : [];
-    },
+  const settings: DigestSettings = {
+    timeZone: notification?.timeZone ?? null,
+    locale: notification?.locale ?? null,
+    quietHoursStart: notification?.quietHoursStart ?? "22:00",
+    quietHoursEnd: notification?.quietHoursEnd ?? "07:00",
+  };
+  // Each phone on its own: due once a day, outside its own quiet hours.
+  const due = devicesOutsideQuietHours(
+    candidate.devices.filter((device) =>
+      isDigestDue(device.lastDigestSentAt, now.getTime()),
+    ),
+    settings,
+    now,
   );
-  if (devices.length === 0) {
-    await releaseDigestClaim(candidate.userId, previous, claimedAt);
+  if (due.length === 0) {
     result.skipped += 1;
     return;
   }
 
-  const body = `${digest.newMatches.length} new strong matches, ${digest.followUpsDue.length} follow-ups due`;
-  const push = await sendExpoPush(devices, DIGEST_PUSH_TITLE, body, {
-    channelId: "default",
-  });
-
-  if (push.delivered === 0) {
-    await releaseDigestClaim(candidate.userId, previous, claimedAt);
-    result.errors += 1;
-    return;
+  let delivered = 0;
+  let failed = 0;
+  for (const device of due) {
+    const outcome = await sendDurableDeviceDigest(
+      candidate.userId,
+      device,
+      settings,
+      now,
+    );
+    if (outcome === "delivered") delivered += 1;
+    if (outcome === "failed") failed += 1;
   }
-
-  result.sent += 1;
-  if (store) {
-    store.notificationState.lastDigestSentAt = claimedAt;
+  if (delivered > 0) {
+    result.sent += 1;
+  } else if (failed > 0) {
+    result.errors += 1;
+  } else {
+    result.skipped += 1;
   }
 };
 
@@ -758,36 +1117,57 @@ const runDailyDigestInner = async (
     }
 
     const now = new Date();
-    if (
-      isWithinQuietHours(
-        formatUtcHm(now),
-        notificationState.quietHoursStart,
-        notificationState.quietHoursEnd,
-      )
-    ) {
-      result.skipped += 1;
-      continue;
-    }
-
-    const digest = buildDigestForUser(store.userId);
-    if (!digest.hasContent) {
-      result.skipped += 1;
-      continue;
-    }
-
-    const body = `${digest.newMatches.length} new strong matches, ${digest.followUpsDue.length} follow-ups due`;
-    const push = await sendExpoPush(
-      pushDevices.map((device) => device.expoToken),
-      DIGEST_PUSH_TITLE,
-      body,
-      { channelId: "default" },
+    const due = devicesOutsideQuietHours(
+      pushDevices
+        .filter((device) => isDigestDue(device.lastDigestSentAt, now.getTime()))
+        .map((device) => ({
+          token: device.expoToken,
+          timeZone: device.timeZone,
+          locale: device.locale,
+          lastDigestSentAt: device.lastDigestSentAt,
+        })),
+      notificationState,
+      now,
     );
+    if (due.length === 0) {
+      result.skipped += 1;
+      continue;
+    }
 
-    if (push.delivered > 0) {
+    let delivered = 0;
+    let failed = 0;
+    for (const device of due) {
+      const digest = buildDigestForUser(store.userId, device.lastDigestSentAt);
+      if (!digest.hasContent) {
+        continue;
+      }
+      const push = await sendDevicePush(
+        device,
+        notificationState.locale,
+        digest,
+      );
+      // Delivered, or maybe delivered: not sent again (see PushOutcome).
+      if (push.delivered > 0 || push.unknown > 0) {
+        const item = pushDevices.find(
+          (candidate) => candidate.expoToken === device.token,
+        );
+        if (item) {
+          item.lastDigestSentAt = now.toISOString();
+        }
+      }
+      if (push.delivered > 0) {
+        delivered += 1;
+      } else {
+        failed += 1;
+      }
+    }
+
+    if (delivered > 0) {
       result.sent += 1;
-      store.notificationState.lastDigestSentAt = now.toISOString();
-    } else {
+    } else if (failed > 0) {
       result.errors += 1;
+    } else {
+      result.skipped += 1;
     }
   }
 

@@ -763,12 +763,32 @@ export const generateOutreachDraftPayloadSchema = z.object({
 // Notifications (P1 wave)
 // ---------------------------------------------------------------------------
 
+/** Languages notifications are written in. */
+export const NOTIFICATION_LOCALES = ["en", "ar", "es"] as const;
+
+/** Whether `value` is an IANA time zone this runtime knows. */
+export const isValidTimeZone = (value: string): boolean => {
+  try {
+    // Throws RangeError for a zone the runtime does not know.
+    const { timeZone } = new Intl.DateTimeFormat("en-US", {
+      timeZone: value,
+    }).resolvedOptions();
+    return timeZone.length > 0;
+  } catch {
+    return false;
+  }
+};
+
 export const notificationStateSchema = z.object({
   userId: z.string(),
   digestEnabled: z.boolean(),
   pushEnabled: z.boolean(),
   quietHoursStart: z.string(),
   quietHoursEnd: z.string(),
+  /** Zone chosen in settings; null if never chosen. */
+  timeZone: z.string().nullable(),
+  /** Language chosen in settings; null if never chosen. */
+  locale: z.enum(NOTIFICATION_LOCALES).nullable(),
   lastDigestSentAt: z.string().nullable(),
 });
 
@@ -783,11 +803,24 @@ export const updateNotificationPreferencesPayloadSchema = z.object({
     .string()
     .regex(/^([01]\d|2[0-3]):[0-5]\d$/)
     .optional(),
+  timeZone: z
+    .string()
+    .max(64)
+    .refine(isValidTimeZone, "Unknown time zone.")
+    .optional(),
+  locale: z.enum(NOTIFICATION_LOCALES).optional(),
 });
 
 export const registerPushDevicePayloadSchema = z.object({
   expoToken: z.string().min(10).max(160),
   platform: z.string().max(30).default("mobile"),
+  /** The device's zone and language: where and how the digest arrives. */
+  timeZone: z
+    .string()
+    .max(64)
+    .refine(isValidTimeZone, "Unknown time zone.")
+    .optional(),
+  locale: z.enum(NOTIFICATION_LOCALES).optional(),
 });
 
 export const pushDeviceItemSchema = z.object({
@@ -795,6 +828,11 @@ export const pushDeviceItemSchema = z.object({
   userId: z.string(),
   expoToken: z.string(),
   platform: z.string(),
+  /** Zone and language this phone last reported; null if never. */
+  timeZone: z.string().nullable(),
+  locale: z.enum(NOTIFICATION_LOCALES).nullable(),
+  /** When this phone last got a digest; written only by the digest run. */
+  lastDigestSentAt: z.string().nullable(),
   lastSeenAt: z.string(),
 });
 

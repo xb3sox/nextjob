@@ -34,6 +34,8 @@ import {
   applicationInternalStateSchema,
   applicationItemSchema,
   applicationUiStatusSchema,
+  isValidTimeZone,
+  NOTIFICATION_LOCALES,
   tailoredStatementSchema,
   workModeSchema,
 } from "../../schema/nextjob";
@@ -75,6 +77,16 @@ const contactColumns = (contact: CandidateContact) => ({
   githubUrl: contact.githubUrl || null,
   portfolioUrl: contact.portfolioUrl || null,
 });
+
+/** A stored time zone, or null for anything this runtime does not know. */
+const readTimeZone = (value: string | null): string | null =>
+  value && isValidTimeZone(value) ? value : null;
+
+/** A stored notification language, or null for anything unknown. */
+const readNotificationLocale = (
+  value: string | null,
+): (typeof NOTIFICATION_LOCALES)[number] | null =>
+  NOTIFICATION_LOCALES.find((locale) => locale === value) ?? null;
 
 const readStringArray = (value: unknown): string[] =>
   Array.isArray(value)
@@ -768,7 +780,9 @@ export const syncUserWorkspaceWithPostgres = async (
       // 12. Upsert push devices (upsert by unique expoToken keeps one row
       // per physical device even when the local id regenerates).
       // Scope the conflict update to matching userId so a stale or racing
-      // write can never reassign another account's token.
+      // write can never reassign another account's token. last_digest_sent_at
+      // is never written here: only the digest run's per-phone claim moves
+      // it, so a stale workspace cannot undo a claim.
       for (const device of store.pushDevices) {
         await tx
           .insert(pushDevice)
@@ -777,12 +791,16 @@ export const syncUserWorkspaceWithPostgres = async (
             userId,
             expoToken: device.expoToken,
             platform: device.platform,
+            timeZone: device.timeZone,
+            locale: device.locale,
             lastSeenAt: new Date(device.lastSeenAt),
           })
           .onConflictDoUpdate({
             target: pushDevice.expoToken,
             set: {
               platform: device.platform,
+              timeZone: device.timeZone,
+              locale: device.locale,
               lastSeenAt: new Date(device.lastSeenAt),
             },
             setWhere: eq(pushDevice.userId, userId),
@@ -866,6 +884,8 @@ export const syncUserWorkspaceWithPostgres = async (
           pushEnabled: store.notificationState.pushEnabled,
           quietHoursStart: store.notificationState.quietHoursStart,
           quietHoursEnd: store.notificationState.quietHoursEnd,
+          timeZone: store.notificationState.timeZone,
+          locale: store.notificationState.locale,
           lastDigestSentAt: store.notificationState.lastDigestSentAt
             ? new Date(store.notificationState.lastDigestSentAt)
             : undefined,
@@ -877,6 +897,8 @@ export const syncUserWorkspaceWithPostgres = async (
             pushEnabled: store.notificationState.pushEnabled,
             quietHoursStart: store.notificationState.quietHoursStart,
             quietHoursEnd: store.notificationState.quietHoursEnd,
+            timeZone: store.notificationState.timeZone,
+            locale: store.notificationState.locale,
             // Never move the digest timestamp backwards: the digest cron
             // claims it directly in the row (outside the workspace version),
             // so a writer whose snapshot predates that claim must not undo it.
@@ -1582,6 +1604,9 @@ export const hydrateWorkspaceFromPostgres = async (
         userId,
         expoToken: row.expoToken,
         platform: row.platform,
+        timeZone: readTimeZone(row.timeZone),
+        locale: readNotificationLocale(row.locale),
+        lastDigestSentAt: row.lastDigestSentAt?.toISOString() ?? null,
         lastSeenAt: row.lastSeenAt.toISOString(),
       });
     }
@@ -1598,6 +1623,9 @@ export const hydrateWorkspaceFromPostgres = async (
           pushEnabled: dbNotif.pushEnabled,
           quietHoursStart: dbNotif.quietHoursStart,
           quietHoursEnd: dbNotif.quietHoursEnd,
+          // Unknown stored values fall back to UTC and English.
+          timeZone: readTimeZone(dbNotif.timeZone),
+          locale: readNotificationLocale(dbNotif.locale),
           lastDigestSentAt: dbNotif.lastDigestSentAt
             ? dbNotif.lastDigestSentAt.toISOString()
             : null,

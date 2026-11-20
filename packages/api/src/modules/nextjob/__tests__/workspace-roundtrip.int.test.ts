@@ -23,6 +23,10 @@ import {
   updateCareerPreferences,
   upsertReusableAnswer,
 } from "../career-service";
+import {
+  registerPushDevice,
+  updateNotificationPreferences,
+} from "../network-service";
 import { getUserStore, resetStoreForTesting } from "../store";
 import { commitWorkspaceChange, runWithWorkspace } from "../workspace-context";
 
@@ -80,6 +84,47 @@ describe.skipIf(!TEST_DATABASE_URL)(
         await db.delete(user).where(inArray(user.id, userIds));
       }
       delete process.env.DATABASE_URL;
+    });
+
+    it("keeps the notification time zone and language (M3e)", async () => {
+      const userId = await createTestUser();
+      await runWithWorkspace(userId, () =>
+        commitWorkspaceChange(userId, () =>
+          updateNotificationPreferences(userId, {
+            timeZone: "Asia/Dubai",
+            locale: "ar",
+          }),
+        ),
+      );
+      const cold = await readCold(
+        userId,
+        () => getUserStore(userId).notificationState,
+      );
+      expect(cold.timeZone).toBe("Asia/Dubai");
+      expect(cold.locale).toBe("ar");
+      // What the phone reports persists on the device, apart from settings.
+      await runWithWorkspace(userId, () =>
+        commitWorkspaceChange(userId, () =>
+          registerPushDevice(userId, {
+            expoToken: `ExponentPushToken[${userId}]`,
+            platform: "ios",
+            timeZone: "Europe/Madrid",
+            locale: "es",
+          }),
+        ),
+      );
+      const afterDevice = await readCold(
+        userId,
+        () => getUserStore(userId).notificationState,
+      );
+      expect(afterDevice.timeZone).toBe("Asia/Dubai");
+      const devices = await readCold(
+        userId,
+        () => getUserStore(userId).pushDevices,
+      );
+      expect(devices).toMatchObject([
+        { timeZone: "Europe/Madrid", locale: "es" },
+      ]);
     });
 
     it("keeps the contact details, and clears one that is removed (M3b)", async () => {

@@ -11,7 +11,8 @@
     "dev:android": "expo start --android",
     "dev:ios": "expo start --ios",
     "ios": "expo run:ios",
-    "test:e2e": "maestro test e2e"
+    "test:e2e": "maestro test e2e",
+    "test": "vitest run"
   },
   "dependencies": {
     "@ai-sdk/react": "4.0.60",

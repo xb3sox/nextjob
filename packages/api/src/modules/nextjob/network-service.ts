@@ -518,8 +518,12 @@ export const registerPushDevice = (
       message: "This push token is already registered to another account.",
     });
   }
+  // What the phone reports stays on that device: it never changes what
+  // the candidate chose in settings, nor another device's zone or language.
   if (existing) {
     existing.platform = payload.platform ?? "mobile";
+    existing.timeZone = payload.timeZone ?? existing.timeZone;
+    existing.locale = payload.locale ?? existing.locale;
     existing.lastSeenAt = now;
     return existing;
   }
@@ -529,6 +533,9 @@ export const registerPushDevice = (
     userId,
     expoToken: payload.expoToken,
     platform: payload.platform ?? "mobile",
+    timeZone: payload.timeZone ?? null,
+    locale: payload.locale ?? null,
+    lastDigestSentAt: null,
     lastSeenAt: now,
   };
   store.pushDevices.push(device);
@@ -558,6 +565,12 @@ export const updateNotificationPreferences = (
   }
   if (payload.quietHoursEnd !== undefined) {
     state.quietHoursEnd = payload.quietHoursEnd;
+  }
+  if (payload.timeZone !== undefined) {
+    state.timeZone = payload.timeZone;
+  }
+  if (payload.locale !== undefined) {
+    state.locale = payload.locale;
   }
   store.notificationStateDirty = true;
   return state;

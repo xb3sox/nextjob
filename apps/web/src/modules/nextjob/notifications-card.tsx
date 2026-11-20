@@ -1,7 +1,8 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useState, useSyncExternalStore } from "react";
 
+import { NOTIFICATION_LOCALES } from "@workspace/api/schema";
 import { useTranslation } from "@workspace/i18n";
 import { Button } from "@workspace/ui-web/button";
 import {
@@ -45,8 +46,19 @@ const TIME_OPTIONS = Array.from({ length: 24 * 4 }, (_, index) => {
   return `${hh}:${mm}`;
 });
 
+const subscribeToNothing = () => () => undefined;
+const readDeviceTimeZone = (): string =>
+  new Intl.DateTimeFormat().resolvedOptions().timeZone;
+
 export const NotificationsCard = () => {
-  const { t } = useTranslation("dashboard");
+  const { t, i18n } = useTranslation("dashboard");
+  // Quiet hours are kept in this device's zone (unknown while rendering on
+  // the server); the digest also uses the language the app is read in.
+  const timeZone = useSyncExternalStore(
+    subscribeToNothing,
+    readDeviceTimeZone,
+    () => null,
+  );
   const [prefs, setPrefs] = useState<NotificationPrefs | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [isSaving, setIsSaving] = useState(false);
@@ -84,6 +96,10 @@ export const NotificationsCard = () => {
           pushEnabled: prefs.pushEnabled,
           quietHoursStart: prefs.quietHoursStart,
           quietHoursEnd: prefs.quietHoursEnd,
+          ...(timeZone ? { timeZone } : {}),
+          locale: NOTIFICATION_LOCALES.find(
+            (locale) => locale === i18n.language.slice(0, 2),
+          ),
         }),
       });
       if (!res.ok) throw new Error("save failed");
@@ -222,6 +238,9 @@ export const NotificationsCard = () => {
                 </div>
                 <FieldDescription>
                   {t("nextjob.notifications.quietHoursHint")}
+                  {timeZone
+                    ? ` ${t("nextjob.notifications.timeZoneHint", { timeZone })}`
+                    : null}
                 </FieldDescription>
               </Field>
             </FieldGroup>

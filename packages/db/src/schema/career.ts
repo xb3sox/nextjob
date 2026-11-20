@@ -791,6 +791,18 @@ export const pushDevice = pgTable(
       .references(() => user.id, { onDelete: "cascade" }),
     expoToken: text("expo_token").notNull().unique(),
     platform: text().notNull().default("mobile"),
+    /**
+     * Zone and language this phone last reported. The digest uses them for
+     * this device when the candidate made no choice in settings.
+     */
+    timeZone: text("time_zone"),
+    locale: text(),
+    /**
+     * When this phone last got a digest (or one whose delivery is unknown).
+     * Written only by the digest run, one claim per phone, so phones in
+     * different zones each get theirs outside their own quiet hours.
+     */
+    lastDigestSentAt: timestamp("last_digest_sent_at"),
     lastSeenAt: timestamp("last_seen_at").notNull().defaultNow(),
     createdAt: timestamp("created_at").notNull().defaultNow(),
   },
@@ -805,6 +817,10 @@ export const notificationState = pgTable("notification_state", {
   pushEnabled: boolean("push_enabled").notNull().default(true),
   quietHoursStart: text("quiet_hours_start").notNull().default("22:00"),
   quietHoursEnd: text("quiet_hours_end").notNull().default("07:00"),
+  /** Zone the candidate chose for quiet hours in settings; NULL if never. */
+  timeZone: text("time_zone"),
+  /** Notification language chosen in settings (en, ar, es); NULL if never. */
+  locale: text(),
   lastDigestSentAt: timestamp("last_digest_sent_at"),
   updatedAt: timestamp("updated_at")
     .notNull()

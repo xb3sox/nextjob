@@ -978,7 +978,8 @@
       "saveFailed": "No se pudieron guardar las preferencias de notificaciones. Inténtalo de nuevo.",
       "loadFailed": "No se pudieron cargar las preferencias de notificaciones.",
       "quietStartAria": "Inicio de horas de silencio",
-      "quietEndAria": "Fin de horas de silencio"
+      "quietEndAria": "Fin de horas de silencio",
+      "timeZoneHint": "Las horas están en tu zona horaria ({{timeZone}})."
     },
     "reminders": {
       "title": "Recordatorios",
