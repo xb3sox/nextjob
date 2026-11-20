@@ -25,8 +25,10 @@ export default async function manifest(): Promise<MetadataRoute.Manifest> {
     scope: "/",
     display: "standalone",
     orientation: "any",
-    background_color: "#ffffff",
-    theme_color: "#F34904",
+    // The ink theme's paper and ink (oklch(0.975 0.004 95), oklch(0.22
+    // 0.025 260)); TurboStarter's orange was left here.
+    background_color: "#f7f6f1",
+    theme_color: "#1b2130",
     categories: ["business", "productivity"],
     icons: [
       {

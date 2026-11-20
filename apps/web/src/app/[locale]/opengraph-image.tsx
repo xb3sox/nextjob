@@ -22,20 +22,18 @@ export default async function Image({
   params: Promise<{ locale: string }>;
 }) {
   const { locale } = await params;
-  const isArabic = locale === "ar";
+  // The image renderer (Satori) cannot shape Arabic script: an Arabic card
+  // failed to render at all ("lookupType 5 … not supported"), so a shared
+  // Arabic page had no preview. Arabic pages use the English card.
   const isSpanish = locale === "es";
 
-  const title = isArabic
-    ? "ملف مهني واحد. كل الفرص. جهد أقل."
-    : isSpanish
-      ? "Un perfil. Cada oportunidad. Menos esfuerzo."
-      : "One Profile. Every Opportunity. Less Work.";
+  const title = isSpanish
+    ? "Un perfil. Cada oportunidad. Menos esfuerzo."
+    : "One Profile. Every Opportunity. Less Work.";
 
-  const description = isArabic
-    ? "منصة أتمتة الوظائف والتقديم المستقل المعتمدة على الذكاء الاصطناعي."
-    : isSpanish
-      ? "El copiloto de carrera autónomo con IA y verificación de datos."
-      : "The autonomous, truth-grounded AI career copilot.";
+  const description = isSpanish
+    ? "El copiloto de carrera autónomo con IA y verificación de datos."
+    : "The autonomous, truth-grounded AI career copilot.";
 
   return new ImageResponse(
     <div
@@ -50,7 +48,7 @@ export default async function Image({
         color: "#e9e8e4",
         padding: 64,
         fontFamily: "system-ui, sans-serif",
-        direction: isArabic ? "rtl" : "ltr",
+        direction: "ltr",
       }}
     >
       <div
@@ -103,9 +101,8 @@ export default async function Image({
             lineHeight: 1.15,
             margin: 0,
             letterSpacing: -1,
-            background: "linear-gradient(to right, #e9e8e4, #9a9fa6)",
-            backgroundClip: "text",
-            color: "transparent",
+            // Solid ink-on-night text: gradient text is banned (DESIGN.md).
+            color: "#e9e8e4",
           }}
         >
           {title}
@@ -136,15 +133,41 @@ export default async function Image({
         }}
       >
         <div style={{ display: "flex", gap: 24 }}>
-          <span>
-            <span style={{ color: "#c69e58" }}>✓</span> Zero-Fabrication
-            Tailoring
+          <span style={{ display: "flex", alignItems: "center" }}>
+            <span
+              style={{
+                width: 8,
+                height: 8,
+                borderRadius: 8,
+                background: "#c69e58",
+                marginRight: 10,
+              }}
+            />
+            Zero-Fabrication Tailoring
           </span>
-          <span>
-            <span style={{ color: "#c69e58" }}>✓</span> SHA-256 Receipts
+          <span style={{ display: "flex", alignItems: "center" }}>
+            <span
+              style={{
+                width: 8,
+                height: 8,
+                borderRadius: 8,
+                background: "#c69e58",
+                marginRight: 10,
+              }}
+            />
+            SHA-256 Receipts
           </span>
-          <span>
-            <span style={{ color: "#c69e58" }}>✓</span> Human Approval Gates
+          <span style={{ display: "flex", alignItems: "center" }}>
+            <span
+              style={{
+                width: 8,
+                height: 8,
+                borderRadius: 8,
+                background: "#c69e58",
+                marginRight: 10,
+              }}
+            />
+            Human Approval Gates
           </span>
         </div>
         <span

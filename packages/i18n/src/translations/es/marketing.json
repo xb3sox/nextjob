@@ -67,12 +67,7 @@
   },
   "cta": {
     "button": "Empieza gratis",
-    "pricing": "Ver precios",
-    "buy": {
-      "question": "¿Listo para automatizar tus postulaciones?",
-      "description": "Importa tu CV una vez. NextJob lo adapta solo con tus logros verificados y envía únicamente lo que apruebas.",
-      "button": "Comenzar gratis"
-    }
+    "pricing": "Ver precios"
   },
   "editToReload": "Edita <code>{{file}}</code> y guarda para recargar.",
   "workInProgress": {
