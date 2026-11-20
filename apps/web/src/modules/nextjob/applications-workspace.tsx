@@ -1,6 +1,7 @@
 "use client";
 
 import { useTable } from "@tanstack/react-table";
+import dynamic from "next/dynamic";
 import { useRouter } from "next/navigation";
 import { parseAsString, useQueryState } from "nuqs";
 import { useCallback, useMemo, useState } from "react";
@@ -35,6 +36,7 @@ import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuGroup,
+  DropdownMenuCheckboxItem,
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@workspace/ui-web/dropdown-menu";
@@ -49,6 +51,7 @@ import {
 import { Icons } from "@workspace/ui-web/icons";
 import { Progress } from "@workspace/ui-web/progress";
 import { Separator } from "@workspace/ui-web/separator";
+import { Skeleton } from "@workspace/ui-web/skeleton";
 import { Spinner } from "@workspace/ui-web/spinner";
 import { Tabs, TabsList, TabsTrigger } from "@workspace/ui-web/tabs";
 import { ToggleGroup, ToggleGroupItem } from "@workspace/ui-web/toggle-group";
@@ -66,10 +69,24 @@ import {
 } from "~/modules/common/layout/dashboard/header";
 import { TurboLink } from "~/modules/common/turbo-link";
 
+import { PipelineChart, type PipelineDatum } from "./charts/pipeline-chart";
+import { PipelineAnalyticsCard } from "./pipeline-analytics-card";
 import { ReceiptEmpty } from "./receipt-empty";
 import { RemindersStrip } from "./reminders-strip";
 import { getSafeExternalUrl } from "./safe-url";
-import { VisualDiffViewer } from "./visual-diff-viewer";
+
+// The diff viewer is a 600-line client tree; split it out of the route
+// chunk. It only renders once a document panel is open.
+const VisualDiffViewer = dynamic(
+  () => import("./visual-diff-viewer").then((m) => m.VisualDiffViewer),
+  {
+    loading: () => (
+      <div className="flex justify-center py-8">
+        <Spinner className="size-5" />
+      </div>
+    ),
+  },
+);
 
 import type { ColumnDef } from "@tanstack/react-table";
 import type {
@@ -243,21 +260,47 @@ export const ApplicationsWorkspace = ({
   const [confirmApp, setConfirmApp] = useState<ApplicationItem | null>(null);
   const [isVerifyingReceipt, setIsVerifyingReceipt] = useState(false);
   const [isExporting, setIsExporting] = useState(false);
+  const [includeAiDisclosure, setIncludeAiDisclosure] = useState(true);
   const [receiptVerification, setReceiptVerification] =
     useState<ReceiptVerificationResult | null>(null);
 
+  const pipelineData: PipelineDatum[] = useMemo(
+    () =>
+      PIPELINE_STATUS_GROUPS.flatMap((group) =>
+        group.id === "all"
+          ? []
+          : [
+              {
+                id: group.id,
+                label: t(`nextjob.applications.workspace.groups.${group.id}`),
+                count: applications.filter((a) =>
+                  group.statuses.includes(a.uiStatus),
+                ).length,
+                fill: `var(--color-${group.id})`,
+              },
+            ],
+      ),
+    [applications, t],
+  );
+
   const refreshApplications = async () => {
-    const res = await fetch("/api/nextjob/applications", { cache: "no-store" });
-    if (res.ok) {
-      const payload = (await res.json()) as {
-        applications: ApplicationItem[];
-        documents: TailoredDocumentItem[];
-      };
-      setApplications(payload.applications);
-      setDocuments(payload.documents);
-      if (!selectedAppId && payload.applications[0]) {
-        void setSelectedAppId(payload.applications[0].id);
+    try {
+      const res = await fetch("/api/nextjob/applications", {
+        cache: "no-store",
+      });
+      if (res.ok) {
+        const payload = (await res.json()) as {
+          applications: ApplicationItem[];
+          documents: TailoredDocumentItem[];
+        };
+        setApplications(payload.applications);
+        setDocuments(payload.documents);
+        if (!selectedAppId && payload.applications[0]) {
+          void setSelectedAppId(payload.applications[0].id);
+        }
       }
+    } catch {
+      // Refresh is best-effort; the caller's error banner covers the action.
     }
     router.refresh();
   };
@@ -304,7 +347,7 @@ export const ApplicationsWorkspace = ({
       const res = await fetch("/api/nextjob/tailoring/export", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ documentId, format }),
+        body: JSON.stringify({ documentId, format, includeAiDisclosure }),
       });
       if (!res.ok) {
         setErrorBanner(t("nextjob.applications.workspace.exportFailed"));
@@ -324,7 +367,7 @@ export const ApplicationsWorkspace = ({
       link.click();
       link.remove();
       URL.revokeObjectURL(url);
-      track("document_exported", { format });
+      track("document_exported", { format, includeAiDisclosure });
     } catch {
       setErrorBanner(t("nextjob.applications.workspace.exportFailed"));
     } finally {
@@ -479,6 +522,7 @@ export const ApplicationsWorkspace = ({
     editedText?: string,
   ) => {
     if (action === "edit" && !editedText?.trim()) return;
+    if (isLoading) return;
     setIsLoading(true);
     setErrorBanner(null);
     try {
@@ -493,7 +537,15 @@ export const ApplicationsWorkspace = ({
         }),
       });
       if (res.ok) {
-        await refreshApplications();
+        // Server returns the full updated document — patch it in place
+        // instead of blocking on a full applications refresh.
+        const updated = (await res.json()) as TailoredDocumentItem;
+        setDocuments((prev) =>
+          prev.map((doc) => (doc.id === updated.id ? updated : doc)),
+        );
+        // Statement edits recompute the payload hash and may invalidate an
+        // approval binding; reconcile the applications list in background.
+        void refreshApplications();
       } else {
         setErrorBanner(t("nextjob.applications.workspace.bulletSaveFailed"));
       }
@@ -550,8 +602,10 @@ export const ApplicationsWorkspace = ({
       ? coverLetterDoc
       : resumeDoc;
 
-  const matchedKeywords = selectedDoc?.matchedKeywords ?? [];
-  const missingKeywords = selectedDoc?.missingKeywords ?? [];
+  // Deduped: AI-extracted lists can repeat values, which would produce
+  // duplicate React keys on the keyword badges below.
+  const matchedKeywords = [...new Set(selectedDoc?.matchedKeywords ?? [])];
+  const missingKeywords = [...new Set(selectedDoc?.missingKeywords ?? [])];
   const totalKeywords = matchedKeywords.length + missingKeywords.length;
   const keywordCoveragePercent =
     totalKeywords > 0
@@ -787,6 +841,13 @@ export const ApplicationsWorkspace = ({
         </Alert>
       )}
 
+      {applications.length > 0 ? (
+        <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
+          <PipelineChart data={pipelineData} />
+          <PipelineAnalyticsCard />
+        </div>
+      ) : null}
+
       {applications.length === 0 ? (
         <Empty className="py-16">
           <EmptyHeader>
@@ -1001,6 +1062,18 @@ export const ApplicationsWorkspace = ({
                       </DropdownMenuTrigger>
                       <DropdownMenuContent align="end">
                         <DropdownMenuGroup>
+                          <DropdownMenuCheckboxItem
+                            checked={includeAiDisclosure}
+                            onCheckedChange={(checked) =>
+                              setIncludeAiDisclosure(checked)
+                            }
+                          >
+                            <span>
+                              {t(
+                                "nextjob.applications.workspace.aiDisclosureToggle",
+                              )}
+                            </span>
+                          </DropdownMenuCheckboxItem>
                           <DropdownMenuItem
                             onClick={() =>
                               void handleExportDocument(selectedDoc.id, "docx")
@@ -1394,6 +1467,7 @@ export const ApplicationsWorkspace = ({
                         );
                       }}
                       isReadOnly={isSelectedReadOnly}
+                      isSavingStatement={isLoading}
                     />
                   </>
                 )}
@@ -1472,6 +1546,25 @@ export const ApplicationsWorkspace = ({
           </DialogFooter>
         </DialogContent>
       </Dialog>
+    </div>
+  );
+};
+
+export const ApplicationsWorkspaceSkeleton = () => {
+  return (
+    <div className="flex w-full flex-col gap-6">
+      <div className="flex flex-wrap items-center justify-between gap-4 py-2">
+        <div className="flex flex-col gap-2">
+          <Skeleton className="h-9 w-56" />
+          <Skeleton className="h-3.5 w-72" />
+        </div>
+        <Skeleton className="h-8 w-32" />
+      </div>
+
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-5">
+        <Skeleton className="h-[420px] w-full rounded-xl lg:col-span-2" />
+        <Skeleton className="h-[420px] w-full rounded-xl lg:col-span-3" />
+      </div>
     </div>
   );
 };

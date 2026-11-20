@@ -189,7 +189,22 @@
           "freelance": "Freelance",
           "permanent": "Permanent",
           "other": "Other"
-        }
+        },
+        "sponsorshipFilter": "Sponsorship",
+        "sponsorshipBadge": "Visa sponsorship"
+      },
+      "salaryInsights": {
+        "title": "Salary insights",
+        "basis": "From {{count}} saved or applied postings · {{skipped}} skipped (no salary or other currency)",
+        "min": "Market min",
+        "median": "Median",
+        "max": "Market max",
+        "preference": {
+          "within": "Your ask fits the market",
+          "below": "Your ask is below market",
+          "above": "Your ask is above market"
+        },
+        "leverageTitle": "Your verified leverage"
       }
     },
     "applications": {
@@ -298,7 +313,31 @@
           "approvalReady": "Needs Approval & Ready",
           "submittedConfirmed": "Submitted & Confirmed",
           "interviewOutcome": "Interview & Outcome"
-        }
+        },
+        "aiDisclosureToggle": "Include AI-use disclosure"
+      },
+      "charts": {
+        "pipelineTitle": "Pipeline",
+        "pipelineAria": "Application pipeline distribution by stage group"
+      },
+      "analytics": {
+        "analyticsTitle": "Pipeline analytics",
+        "analyticsAria": "Application funnel, employer response time, and ghost rate",
+        "stages": {
+          "captured": "Captured",
+          "prepared": "Prepared",
+          "submitted": "Submitted",
+          "interview": "Interview",
+          "offer": "Offer"
+        },
+        "avgResponse": "Avg. employer response",
+        "days": "{{count}} days",
+        "noResponses": "No replies yet",
+        "ghostRate": "Ghost rate",
+        "ghosted": "{{count}} silent",
+        "replies": "Employer replies",
+        "ofSubmitted": "{{count}} submitted",
+        "analyticsError": "Analytics unavailable right now."
       }
     },
     "career": {
@@ -377,7 +416,7 @@
         "statuses": {
           "verified": "Verified",
           "pending_review": "Needs Review",
-          "unverified": "Needs Review",
+          "unverified": "Unverified",
           "disputed": "Conflict",
           "rejected": "Rejected",
           "archived": "Archived"
@@ -497,6 +536,13 @@
         "claims": "Claims",
         "import": "Import",
         "preferences": "Preferences"
+      },
+      "charts": {
+        "claimsTitle": "Ledger mix",
+        "claimsDescription": "Claims by verification status.",
+        "claimsAria": "Claims by verification status and profile completeness",
+        "claimsEmpty": "No claims yet.",
+        "completeness": "{{value}}% profile complete"
       }
     },
     "onboarding": {
@@ -700,6 +746,14 @@
         "answersHeading": "Recorded answers",
         "noAnswers": "No answers were recorded in this session.",
         "inProgress": "In progress"
+      },
+      "charts": {
+        "rubricTitle": "Rubric average",
+        "rubricDescription": "Mean rubric scores across your mock sessions.",
+        "rubricAria": "Average mock-interview rubric scores as a bar chart",
+        "axisStar": "STAR completeness",
+        "axisSpecificity": "Specificity",
+        "axisStructure": "Structure"
       }
     },
     "network": {
@@ -844,13 +898,18 @@
       "title": "Reminders",
       "followUpsTitle": "Follow-ups due",
       "interviewsTitle": "Upcoming interviews",
-      "daysWaiting": "{{count}}d waiting",
       "dueLabel": "Due {{date}}",
       "scheduledLabel": "Scheduled {{date}}",
       "openApplicationAria": "Open application for {{role}} at {{company}}",
       "emptyHint": "Follow-ups and interviews will appear here.",
-      "daysWaiting_one": "{{count}} day waiting",
-      "daysWaiting_other": "{{count}} days waiting"
+      "stages": {
+        "confirmed": "Status inquiry",
+        "interview": "Thank-you note",
+        "uncertain": "Verify receipt"
+      },
+      "draftCopied": "Follow-up draft copied to clipboard",
+      "draftFailed": "Could not build the draft. Try again.",
+      "copyDraftAria": "Copy a follow-up draft for the {{role}} role at {{company}}"
     },
     "digest": {
       "email": {

@@ -189,7 +189,22 @@
           "freelance": "Autónomo",
           "permanent": "Indefinido",
           "other": "Otro"
-        }
+        },
+        "sponsorshipFilter": "Patrocinio",
+        "sponsorshipBadge": "Patrocinio de visa"
+      },
+      "salaryInsights": {
+        "title": "Perspectivas salariales",
+        "basis": "De {{count}} ofertas guardadas o solicitadas · {{skipped}} omitidas (sin salario u otra moneda)",
+        "min": "Mínimo del mercado",
+        "median": "Mediana",
+        "max": "Máximo del mercado",
+        "preference": {
+          "within": "Tu petición encaja con el mercado",
+          "below": "Tu petición está por debajo del mercado",
+          "above": "Tu petición está por encima del mercado"
+        },
+        "leverageTitle": "Tu palanca verificada"
       }
     },
     "applications": {
@@ -298,7 +313,31 @@
           "approvalReady": "Aprobación y listas",
           "submittedConfirmed": "Enviadas y confirmadas",
           "interviewOutcome": "Entrevista y resultado"
-        }
+        },
+        "aiDisclosureToggle": "Incluir declaración de uso de IA"
+      },
+      "charts": {
+        "pipelineTitle": "Flujo",
+        "pipelineAria": "Distribución de postulaciones por grupo de etapa"
+      },
+      "analytics": {
+        "analyticsTitle": "Analíticas del embudo",
+        "analyticsAria": "Embudo de solicitudes, tiempo de respuesta y tasa de ignorados",
+        "stages": {
+          "captured": "Capturadas",
+          "prepared": "Preparadas",
+          "submitted": "Enviadas",
+          "interview": "Entrevista",
+          "offer": "Oferta"
+        },
+        "avgResponse": "Respuesta media",
+        "days": "{{count}} días",
+        "noResponses": "Sin respuestas aún",
+        "ghostRate": "Tasa de ignorados",
+        "ghosted": "{{count}} en silencio",
+        "replies": "Respuestas de empleadores",
+        "ofSubmitted": "{{count}} enviadas",
+        "analyticsError": "Analíticas no disponibles ahora mismo."
       }
     },
     "career": {
@@ -377,7 +416,7 @@
         "statuses": {
           "verified": "Verificado",
           "pending_review": "Por revisar",
-          "unverified": "Por revisar",
+          "unverified": "Sin verificar",
           "disputed": "Conflicto",
           "rejected": "Rechazado",
           "archived": "Archivado"
@@ -497,6 +536,13 @@
         "claims": "Historial",
         "import": "Importar",
         "preferences": "Preferencias"
+      },
+      "charts": {
+        "claimsTitle": "Mezcla del registro",
+        "claimsDescription": "Logros por estado de verificación.",
+        "claimsAria": "Logros por estado de verificación y completitud del perfil",
+        "claimsEmpty": "Aún no hay logros.",
+        "completeness": "Perfil {{value}}% completo"
       }
     },
     "onboarding": {
@@ -700,6 +746,14 @@
         "answersHeading": "Respuestas registradas",
         "noAnswers": "No se registraron respuestas en esta sesión.",
         "inProgress": "En curso"
+      },
+      "charts": {
+        "rubricTitle": "Promedio de rúbrica",
+        "rubricDescription": "Puntuaciones medias de tus simulacros.",
+        "rubricAria": "Puntuaciones medias de simulacros en un gráfico de barras",
+        "axisStar": "Completitud STAR",
+        "axisSpecificity": "Especificidad",
+        "axisStructure": "Estructura"
       }
     },
     "network": {
@@ -844,13 +898,18 @@
       "title": "Recordatorios",
       "followUpsTitle": "Seguimientos pendientes",
       "interviewsTitle": "Próximas entrevistas",
-      "daysWaiting": "{{count}} días de espera",
       "dueLabel": "Vence el {{date}}",
       "scheduledLabel": "Programada el {{date}}",
       "openApplicationAria": "Abrir solicitud para {{role}} en {{company}}",
       "emptyHint": "Los seguimientos y las entrevistas aparecerán aquí.",
-      "daysWaiting_one": "Esperando {{count}} día",
-      "daysWaiting_other": "Esperando {{count}} días"
+      "stages": {
+        "confirmed": "Consultar estado",
+        "interview": "Nota de agradecimiento",
+        "uncertain": "Confirmar recepción"
+      },
+      "draftCopied": "Borrador de seguimiento copiado al portapapeles",
+      "draftFailed": "No se pudo crear el borrador. Inténtalo de nuevo.",
+      "copyDraftAria": "Copiar un borrador de seguimiento para {{role}} en {{company}}"
     },
     "digest": {
       "email": {

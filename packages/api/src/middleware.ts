@@ -192,8 +192,8 @@ export const localize = createMiddleware<{
 // Per-user sliding-window rate limiter for expensive AI routes.
 // Implemented in a dependency-free sibling module so tests and non-API
 // consumers can import it without pulling in auth/env initialization.
-export { enforceUserRateLimit } from "./rate-limit";
-export type { UserRateLimitOptions } from "./rate-limit";
+export { enforceGuestIpRateLimit, enforceUserRateLimit } from "./rate-limit";
+export type { GuestRateLimitOptions, UserRateLimitOptions } from "./rate-limit";
 
 /**
  * Middleware for validating the request input using Zod.

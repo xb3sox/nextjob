@@ -31,9 +31,8 @@ const main = () => {
     "Background service worker is running! Edit `src/app/background` and save to reload.",
   );
 
-  // Fire-and-forget tick on worker startup/install; failures are swallowed.
-  void runAutopilotTick();
-
+  // Tick ONLY from the alarm: MV3 workers wake on every event, so a
+  // startup tick would hit the API far more often than the 240min period.
   void browser.alarms
     .create(AUTOPILOT_ALARM_NAME, { periodInMinutes: AUTOPILOT_PERIOD_MINUTES })
     .catch((e: unknown) => {

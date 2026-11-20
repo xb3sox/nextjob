@@ -39,6 +39,11 @@
       "accent": "you can verify."
     },
     "note": "Nothing goes out without your approval.",
+    "trust": {
+      "receipts": "SHA-256 receipts",
+      "gates": "Human approval gates",
+      "languages": "English, Arabic, Spanish"
+    },
     "receipt": {
       "title": "Submission receipt",
       "tag": "Example",
@@ -52,6 +57,13 @@
       "payload": "Document fingerprint",
       "digest": "a3f9c2d1…7be10492"
     }
+  },
+  "platforms": {
+    "label": "Captures postings and autofills on",
+    "note": "Chrome, Firefox, and Edge"
+  },
+  "footer": {
+    "resources": "Resources"
   },
   "cta": {
     "button": "Start free",
@@ -68,17 +80,54 @@
     "description": "{{feature}} is currently not available. We're working on it and it will be available soon."
   },
   "features": {
-    "label": "Capabilities",
+    "label": "Entry 02: Capabilities",
     "title": "Apply faster without giving up control",
     "description": "NextJob pairs AI tailoring with verifiable guardrails, so you always know what was sent and why.",
+    "flagship": {
+      "kicker": "Entry 01: Career ledger",
+      "title": "One verified record for your whole career",
+      "checklist": {
+        "trace": {
+          "title": "Claims trace to sources.",
+          "detail": "Employers, dates, and skills each link to evidence you confirmed."
+        },
+        "confidence": {
+          "title": "Confidence before use.",
+          "detail": "Only claims at 0.8 confidence or higher feed your documents."
+        },
+        "conversation": {
+          "title": "Conversation updates it.",
+          "detail": "A promotion you mention becomes a pending proposal you approve."
+        }
+      }
+    },
     "items": {
       "ledger": {
         "title": "Verified career ledger",
-        "description": "Build one career record from claims you verify, so every statement traces back to its source."
+        "description": "Build one career record from claims you verify, so every statement traces back to its source.",
+        "mini": {
+          "head": "CAREER LEDGER",
+          "count": "18 verified, 2 pending",
+          "row1Claim": "Cut deployment rollbacks 38% at Northwind",
+          "row1Source": "PAYROLL REVIEW 2024, CONF 0.95",
+          "row1Delta": "+38%",
+          "row2Claim": "Led a 6-person platform team",
+          "row2Source": "MANAGER EMAIL, CONF 0.92",
+          "row3Claim": "AWS Solutions Architect certification",
+          "row3Source": "CERTIFICATE ID, CONF 1.00"
+        }
       },
       "tailoring": {
         "title": "Zero-fabrication tailoring",
-        "description": "Resumes are tailored only from your verified claims; invented employers, dates, or skills are blocked before review."
+        "description": "Resumes are tailored only from your verified claims; invented employers, dates, or skills are blocked before review.",
+        "mini": {
+          "seg1": "Cut deployment rollbacks ",
+          "term1": "38%",
+          "seg2": " by moving staging migrations to ",
+          "term2": "AWS",
+          "seg3": ".",
+          "stamp": "0 invented terms"
+        }
       },
       "gates": {
         "title": "Human-gated submissions",
@@ -86,23 +135,92 @@
       },
       "receipts": {
         "title": "Receipts and audit trail",
-        "description": "Every submission leaves a SHA-256 receipt with a verify endpoint, so you can re-check it any time."
+        "description": "Every submission leaves a SHA-256 receipt with a verify endpoint, so you can re-check it any time.",
+        "mini": {
+          "applicationLabel": "APPLICATION",
+          "applicationValue": "Northwind, Senior Platform",
+          "sentLabel": "SENT",
+          "sentValue": "2026-11-14 09:32",
+          "payloadLabel": "PAYLOAD SHA-256",
+          "statusLabel": "STATUS",
+          "statusValue": "APPROVED",
+          "verify": "RE-VERIFIED 2026-11-15"
+        }
       },
       "fit": {
         "title": "Explainable job fit",
-        "description": "Match results come with reason codes that show why a role fits you, or why it does not."
+        "description": "Match results come with reason codes that show why a role fits you, or why it does not.",
+        "mini": {
+          "chip1": "+ 6 yrs backend",
+          "chip2": "+ AWS certified",
+          "chip3": "− CET timezone"
+        }
       },
       "languages": {
         "title": "Trilingual, including Arabic RTL",
-        "description": "The interface works in English, Arabic, and Spanish, and exports support right-to-left Arabic documents."
+        "description": "The interface works in English, Arabic, and Spanish, and exports support right-to-left Arabic documents.",
+        "mini": {
+          "note": "RTL exports for DOCX and PDF"
+        }
+      }
+    }
+  },
+  "howItWorks": {
+    "kicker": "Entry 03: The pipeline",
+    "title": "From raw resume to verified submission",
+    "description": "Five steps, two of them yours. The machine drafts; you decide.",
+    "steps": {
+      "import": {
+        "title": "Import",
+        "description": "Bring your resume as PDF, DOCX, or JSON Resume. Claims are extracted into your ledger."
+      },
+      "verify": {
+        "title": "Verify",
+        "description": "Confirm each claim against its source until it reaches 0.8 confidence."
+      },
+      "tailor": {
+        "title": "Tailor",
+        "description": "The AI drafts your application using verified claims only, with every line checked."
+      },
+      "approve": {
+        "title": "Approve",
+        "description": "Review the exact diff. Nothing leaves the app until you approve the payload."
+      },
+      "submit": {
+        "title": "Submit",
+        "description": "Send it, and keep a SHA-256 receipt you can re-verify any time."
       }
     }
   },
   "proof": {
-    "label": "Verifiable by design",
+    "kicker": "Entry 04: The guarantees",
     "title": "The guarantees, and where to check them",
     "description": "Each guarantee maps to a mechanism that exists in the product today, not a promise on a slide.",
-    "inApp": "In the app:",
+    "colGuarantee": "Guarantee",
+    "colMechanism": "Mechanism",
+    "colWhere": "Where to check",
+    "stats": {
+      "pipeline": {
+        "label": "Pipeline",
+        "value": "12",
+        "note": "states, human-gated"
+      },
+      "receipt": {
+        "label": "Receipt per send",
+        "value": "SHA-256",
+        "note": "re-verifiable"
+      },
+      "languages": {
+        "label": "Languages",
+        "value": "3",
+        "note": "including RTL Arabic"
+      },
+      "platforms": {
+        "label": "ATS platforms",
+        "value": "4",
+        "note": "autofilled natively"
+      }
+    },
     "items": {
       "fabrication": {
         "title": "Zero-fabrication tailoring",
@@ -126,8 +244,33 @@
       }
     }
   },
+  "personas": {
+    "kicker": "Entry 05: Built for",
+    "title": "Three ways candidates use it",
+    "description": "Different starting points, the same promise: nothing goes out unverified.",
+    "items": {
+      "engineer": {
+        "tag": "Senior engineer",
+        "statement": "Applying up without starting over every time.",
+        "chipA": "Tailored diffs",
+        "chipB": "Fit reason codes"
+      },
+      "switcher": {
+        "tag": "Career switcher",
+        "statement": "A record that proves the pivot, not just claims it.",
+        "chipA": "Verified claims",
+        "chipB": "Explainable fit"
+      },
+      "arabic": {
+        "tag": "Arabic-first candidate",
+        "statement": "Arabic in, Arabic out, right to left throughout.",
+        "chipA": "RTL exports",
+        "chipB": "Trilingual UI"
+      }
+    }
+  },
   "faq": {
-    "label": "FAQ",
+    "label": "\"label\": \"Entry 06: Questions\"",
     "title": "Frequently asked questions",
     "description": "How NextJob protects your data, prevents fabrication, and keeps you in control.",
     "cta": "Contact us",
@@ -271,6 +414,11 @@
       "description": "The update is being installed. Please wait a moment."
     }
   },
+  "finalCta": {
+    "title": "Ready when your record is.",
+    "description": "Import your resume once. NextJob tailors it from your verified claims and only submits what you approve.",
+    "note": "Every submission leaves a receipt you can re-verify."
+  },
   "buyCta": {
     "title": "NextJob",
     "description": "One Profile. Every Opportunity. Less Work.",
@@ -288,5 +436,32 @@
   "ai": {
     "placeholder": "Add a career update or ask a question…",
     "cta": "Send message"
+  },
+  "guestPreview": {
+    "label": "Instant preview",
+    "title": "See your fit before you sign up",
+    "description": "Paste a job post and your resume text. NextJob cross-references both instantly — in memory only, nothing is saved.",
+    "stepJob": "1. Paste the job post",
+    "stepJobAria": "Job description",
+    "jobPlaceholder": "Paste the full job description here…",
+    "stepResume": "2. Paste your resume text",
+    "stepResumeAria": "Resume text",
+    "resumePlaceholder": "Paste your resume bullets, skills, and summary…",
+    "analyze": "Show my fit",
+    "analyzing": "Cross-referencing…",
+    "error": "Preview failed. Check both fields (at least 50 characters each) and try again.",
+    "rateLimited": "Too many previews from this connection. Please wait a few minutes.",
+    "privacyNote": "Processed in memory. Nothing is stored or sent to an AI.",
+    "resultTitle": "Your honest fit report",
+    "matchLabel": "Posting keywords matched",
+    "matched": "Proven by your resume",
+    "missing": "Emphasized but missing",
+    "noMissing": "No emphasized gaps detected",
+    "bulletsTitle": "Your strongest lines, verbatim",
+    "bulletsNote": "Copied word-for-word from what you pasted — NextJob never invents achievements.",
+    "ctaTitle": "Keep this ledger. Verify every claim.",
+    "ctaDescription": "Create a free account to import this resume as verified claims, tailor applications on top of them, and send with receipts.",
+    "ctaButton": "Start free",
+    "another": "Try another job"
   }
 }

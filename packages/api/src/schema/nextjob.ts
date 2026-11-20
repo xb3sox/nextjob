@@ -351,6 +351,8 @@ export const tailoredDocumentItemSchema = z.object({
   status: z.enum(["draft", "pending_review", "approved", "exported"]),
   approvedAt: z.string().nullable(),
   updatedAt: z.string(),
+  /** Statement phrasing was refined by an LLM (claims kept verbatim-cited). */
+  aiRefined: z.boolean().optional(),
 });
 
 export const generateTailoredDocumentPayloadSchema = z.object({
@@ -422,6 +424,20 @@ export const applicationItemSchema = z.object({
   receipt: submissionReceiptSchema.nullable(),
   events: z.array(applicationEventItemSchema),
   updatedAt: z.string(),
+});
+
+export const applicationFunnelStageSchema = z.object({
+  id: z.enum(["captured", "prepared", "submitted", "interview", "offer"]),
+  count: z.number().int().nonnegative(),
+});
+
+export const applicationAnalyticsResponseSchema = z.object({
+  funnel: z.array(applicationFunnelStageSchema),
+  avgResponseDays: z.number().nullable(),
+  responseCount: z.number().int().nonnegative(),
+  ghostCount: z.number().int().nonnegative(),
+  ghostRatePct: z.number().int().nonnegative(),
+  totalSubmitted: z.number().int().nonnegative(),
 });
 
 export const createApplicationPayloadSchema = z.object({
@@ -707,6 +723,7 @@ export const followUpReminderItemSchema = z.object({
   roleTitle: z.string(),
   dueAt: z.string().nullable(),
   daysWaiting: z.number().nullable(),
+  stage: z.enum(["confirmed", "interview", "uncertain"]),
 });
 
 export const upcomingInterviewItemSchema = z.object({
@@ -715,3 +732,29 @@ export const upcomingInterviewItemSchema = z.object({
   roleTitle: z.string(),
   scheduledAt: z.string().nullable(),
 });
+
+export const salaryCompAnalysisSchema = z.object({
+  postingsAnalyzed: z.number(),
+  postingsSkippedNoSalary: z.number(),
+  currency: z.string().nullable(),
+  overall: z
+    .object({
+      min: z.number(),
+      median: z.number(),
+      max: z.number(),
+    })
+    .nullable(),
+  byRole: z.array(
+    z.object({
+      roleTitle: z.string(),
+      count: z.number(),
+      min: z.number(),
+      median: z.number(),
+      max: z.number(),
+    }),
+  ),
+  leveragePoints: z.array(z.string()).max(5),
+  preferenceVsMarket: z.enum(["below", "within", "above", "unknown"]),
+});
+
+export type SalaryCompAnalysis = z.infer<typeof salaryCompAnalysisSchema>;

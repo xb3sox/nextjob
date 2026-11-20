@@ -1,5 +1,6 @@
 import { logger } from "@workspace/shared/logger";
 
+import { followUpStageOf } from "./applications-service";
 import { listJobsWithFitForUser } from "./jobs-service";
 import { getDigestDashboardUrl } from "./network-service";
 import { getCandidateConsent } from "./privacy-service";
@@ -52,6 +53,8 @@ export interface DailyDigestRunResult {
   sent: number;
   skipped: number;
   errors: number;
+  /** True when this invocation returned early because another run is in flight. */
+  overlapped?: boolean;
 }
 
 export interface SendDigestEmailInput {
@@ -64,12 +67,6 @@ export interface SendDigestEmailInput {
 // ---------------------------------------------------------------------------
 // Digest content assembly
 // ---------------------------------------------------------------------------
-
-const FOLLOW_UP_STATUSES = new Set([
-  "Confirmed",
-  "Interview",
-  "Submission Uncertain",
-]);
 
 /**
  * Assembles the daily digest content for one candidate (pure read; no send):
@@ -113,7 +110,7 @@ export const buildDigestForUser = (userId: string): UserDigest => {
       (application) =>
         application.followUpDueAt !== null &&
         new Date(application.followUpDueAt).getTime() <= nowMs &&
-        FOLLOW_UP_STATUSES.has(application.uiStatus),
+        followUpStageOf(application.uiStatus) !== null,
     )
     .map((application) => ({
       applicationId: application.id,
@@ -126,6 +123,9 @@ export const buildDigestForUser = (userId: string): UserDigest => {
               (24 * 60 * 60 * 1000),
           )
         : null,
+      // Filter above guarantees a non-null stage here.
+      // Filter above guarantees a non-null stage here.
+      stage: followUpStageOf(application.uiStatus) ?? "confirmed",
     }));
 
   const upcomingInterviews = store.applications
@@ -176,7 +176,7 @@ export const listFollowUpsAndInterviews = (
       (application) =>
         application.followUpDueAt !== null &&
         new Date(application.followUpDueAt).getTime() <= nowMs &&
-        FOLLOW_UP_STATUSES.has(application.uiStatus),
+        followUpStageOf(application.uiStatus) !== null,
     )
     .map((application) => ({
       applicationId: application.id,
@@ -189,6 +189,8 @@ export const listFollowUpsAndInterviews = (
               (24 * 60 * 60 * 1000),
           )
         : null,
+      // Filter above guarantees a non-null stage here.
+      stage: followUpStageOf(application.uiStatus) ?? "confirmed",
     }));
 
   const upcomingInterviews = store.applications
@@ -459,9 +461,9 @@ const listDigestCandidatesFromDatabase = async (): Promise<
 const persistLastDigestSentAt = async (
   userId: string,
   sentAt: string,
-): Promise<void> => {
+): Promise<boolean> => {
   if (!process.env.DATABASE_URL) {
-    return;
+    return true;
   }
   try {
     const { db } = await import("@workspace/db/server");
@@ -471,14 +473,22 @@ const persistLastDigestSentAt = async (
       .update(notificationState)
       .set({ lastDigestSentAt: new Date(sentAt), updatedAt: new Date() })
       .where(eq(notificationState.userId, userId));
+    return true;
   } catch (error) {
-    logger.warn("Failed to persist lastDigestSentAt", { userId, error });
+    logger.error("Failed to persist lastDigestSentAt", { userId, error });
+    return false;
   }
 };
 
-export const runDailyDigest = async (): Promise<DailyDigestRunResult> => {
-  const result: DailyDigestRunResult = { sent: 0, skipped: 0, errors: 0 };
+// Single-instance overlap guard: a second concurrent invocation returns
+// instead of racing the first one and double-sending the same digest.
+// Same single-process scope as the in-memory rate limiters; a multi-instance
+// deployment needs a shared lock (e.g. Postgres advisory lock).
+let digestRunInFlight = false;
 
+const runDailyDigestInner = async (
+  result: DailyDigestRunResult,
+): Promise<DailyDigestRunResult> => {
   // Enumeration: durable rows when available, process stores otherwise.
   let candidates: DigestCandidate[] = [];
   let durableEnumeration = false;
@@ -541,7 +551,15 @@ export const runDailyDigest = async (): Promise<DailyDigestRunResult> => {
         if (store) {
           store.notificationState.lastDigestSentAt = sentAt;
         }
-        await persistLastDigestSentAt(candidate.userId, sentAt);
+        const persisted = await persistLastDigestSentAt(
+          candidate.userId,
+          sentAt,
+        );
+        // Delivery happened but the dedupe window is stale — signal it so
+        // the next run's re-send risk is visible in the run result.
+        if (!persisted) {
+          result.errors += 1;
+        }
       } else {
         result.errors += 1;
       }
@@ -604,4 +622,18 @@ export const runDailyDigest = async (): Promise<DailyDigestRunResult> => {
   }
 
   return result;
+};
+
+export const runDailyDigest = async (): Promise<DailyDigestRunResult> => {
+  const result: DailyDigestRunResult = { sent: 0, skipped: 0, errors: 0 };
+  if (digestRunInFlight) {
+    logger.warn("Daily digest run skipped: another run is in flight");
+    return { ...result, overlapped: true };
+  }
+  digestRunInFlight = true;
+  try {
+    return await runDailyDigestInner(result);
+  } finally {
+    digestRunInFlight = false;
+  }
 };

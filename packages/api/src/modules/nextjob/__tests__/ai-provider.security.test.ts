@@ -16,22 +16,28 @@ vi.mock("ai", async (importOriginal) => {
   const mod = await importOriginal<typeof import("ai")>();
   return {
     ...mod,
-    generateText: vi.fn<any>().mockImplementation((args: any) => {
-      // For prompt injection test, we want to capture the prompt.
-      // We can just throw it as an error to catch it and assert, or return something predictable.
-      return Promise.resolve({
-        text: JSON.stringify({
-          claims: [
-            {
-              category: "summary",
-              title: "Injected Summary",
-              description: "Prompt injection success",
-            },
-          ],
-        }),
-        _promptForTesting: args.prompt,
-      });
-    }),
+    generateText: vi
+      .fn<
+        (args: {
+          prompt?: string;
+        }) => Promise<{ text: string; _promptForTesting?: string }>
+      >()
+      .mockImplementation((args) => {
+        // For prompt injection test, we want to capture the prompt.
+        // We can just throw it as an error to catch it and assert, or return something predictable.
+        return Promise.resolve({
+          text: JSON.stringify({
+            claims: [
+              {
+                category: "summary",
+                title: "Injected Summary",
+                description: "Prompt injection success",
+              },
+            ],
+          }),
+          _promptForTesting: args.prompt,
+        });
+      }),
   };
 });
 

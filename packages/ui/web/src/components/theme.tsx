@@ -78,7 +78,7 @@ export const ThemeCustomizer = memo<ThemeCustomizerProps>(
       <div className="flex flex-1 flex-col items-center gap-4 md:gap-6">
         <div className="flex w-full flex-col gap-1.5">
           <Label className="text-xs">{t("theme.color.label")}</Label>
-          <div className="grid grid-cols-2 gap-2 sm:grid-cols-5">
+          <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-4">
             {Object.values(ThemeColor).map((color) => {
               const isActive = config.color === color;
 

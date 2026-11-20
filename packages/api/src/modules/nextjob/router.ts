@@ -1,4 +1,5 @@
 import { Hono } from "hono";
+import { bodyLimit } from "hono/body-limit";
 import * as z from "zod";
 
 import { getActivePlan, checkPlanLimit } from "@workspace/billing";
@@ -6,7 +7,12 @@ import { getCustomersWithPurchasesByReferenceId } from "@workspace/billing/serve
 import { HttpStatusCode } from "@workspace/shared/constants";
 import { HttpException } from "@workspace/shared/utils";
 
-import { enforceAuth, enforceUserRateLimit, validate } from "../../middleware";
+import {
+  enforceAuth,
+  enforceGuestIpRateLimit,
+  enforceUserRateLimit,
+  validate,
+} from "../../middleware";
 import {
   approveApplicationPayloadSchema,
   captureJobPayloadSchema,
@@ -38,7 +44,9 @@ import {
 } from "./ai-provider";
 import {
   approveApplicationForSubmission,
+  buildFollowUpDraft,
   createOrPrepareApplication,
+  getApplicationAnalytics,
   getTodayDashboardForUser,
   listApplicationsForUser,
   recordApplicationSubmission,
@@ -57,6 +65,7 @@ import {
   upsertReusableAnswer,
   verifyOrUpdateCareerClaim,
 } from "./career-service";
+import { getSalaryCompAnalysis } from "./comp-analysis-service";
 import {
   findPushTokenOwnerInPostgres,
   hydrateWorkspaceFromPostgres,
@@ -64,6 +73,11 @@ import {
   syncUserWorkspaceWithPostgres,
 } from "./db-persistence";
 import { listFollowUpsAndInterviews } from "./digest-service";
+import {
+  buildGuestPreview,
+  guestPreviewPayloadSchema,
+  guestPreviewResponseSchema,
+} from "./guest-service";
 import {
   completeMockSession,
   deleteInterviewStory,
@@ -194,6 +208,22 @@ const startMockSessionPayloadSchema = z.object({
 export const nextjobRouter = new Hono()
   .route("/webhooks", atsWebhookRouter)
   .route("/webhook", atsWebhookRouter)
+  // Guest preview runs pre-auth: IP-limited first (so invalid-body spam
+  // consumes the budget), then validated. Deterministic, in-memory only.
+  .post(
+    "/guest/preview",
+    bodyLimit({
+      // 2×20k chars of text plus JSON overhead; anything larger is abuse.
+      maxSize: 128 * 1024,
+      onError: (c) => c.text("Payload too large.", 413),
+    }),
+    enforceGuestIpRateLimit(),
+    validate("json", guestPreviewPayloadSchema),
+    (c) => {
+      const result = buildGuestPreview(c.req.valid("json"));
+      return c.json(guestPreviewResponseSchema.parse(result));
+    },
+  )
   .use(enforceAuth)
   .get("/today", (c) => {
     c.header("Cache-Control", "private, no-cache, no-store, must-revalidate");
@@ -350,7 +380,7 @@ export const nextjobRouter = new Hono()
       return c.json(result);
     },
   )
-  .post("/autopilot/tick", async (c) => {
+  .post("/autopilot/tick", enforceUserRateLimit(), async (c) => {
     await ensureDataProcessingConsent(c.var.user.id);
     const result = await runAutopilotTick(c.var.user.id);
     const tickPayload: Record<string, string | number | boolean> = {
@@ -398,11 +428,19 @@ export const nextjobRouter = new Hono()
       z.object({
         documentId: z.string().min(1),
         format: z.enum(["docx", "pdf_html", "json"]),
+        includeAiDisclosure: z.boolean().optional().default(false),
       }),
     ),
     (c) => {
-      const { documentId, format } = c.req.valid("json");
-      return c.json(exportTailoredDocument(c.var.user.id, documentId, format));
+      const { documentId, format, includeAiDisclosure } = c.req.valid("json");
+      return c.json(
+        exportTailoredDocument(
+          c.var.user.id,
+          documentId,
+          format,
+          includeAiDisclosure,
+        ),
+      );
     },
   )
   .get(
@@ -422,6 +460,29 @@ export const nextjobRouter = new Hono()
       documents: store.tailoredDocuments,
     });
   })
+  .get("/applications/analytics", (c) => {
+    c.header("Cache-Control", "private, no-cache, no-store, must-revalidate");
+    return c.json(getApplicationAnalytics(c.var.user.id));
+  })
+  .get("/jobs/comp-analysis", (c) => {
+    c.header("Cache-Control", "private, no-cache, no-store, must-revalidate");
+    return c.json(getSalaryCompAnalysis(c.var.user.id));
+  })
+  .get(
+    "/applications/follow-up-template",
+    validate(
+      "query",
+      z.object({
+        applicationId: z.string().min(1),
+        locale: z.enum(["en", "ar", "es"]).default("en"),
+      }),
+    ),
+    (c) => {
+      c.header("Cache-Control", "private, no-cache, no-store, must-revalidate");
+      const { applicationId, locale } = c.req.valid("query");
+      return c.json(buildFollowUpDraft(c.var.user.id, applicationId, locale));
+    },
+  )
   .post(
     "/applications/prepare",
     validate("json", createApplicationPayloadSchema),
@@ -830,6 +891,7 @@ export const nextjobRouter = new Hono()
   // -------------------------------------------------------------------------
   .post(
     "/notifications/register",
+    enforceUserRateLimit(),
     validate("json", registerPushDevicePayloadSchema),
     async (c) => {
       const userId = c.var.user.id;

@@ -9,7 +9,7 @@ import { logger } from "@workspace/shared/logger";
 import { Button } from "@workspace/ui-web/button";
 
 import "~/assets/styles/globals.css";
-import { getApiBaseUrl } from "~/config/app";
+import { appConfig, getApiBaseUrl } from "~/config/app";
 import { Message, sendMessage } from "~/lib/messaging";
 import {
   createAshbyConnector,
@@ -143,37 +143,46 @@ const ContentScriptUI = ({ platform, detectedCount }: ContentScriptUIProps) => {
         idempotencyKey: `ext-${Date.now()}`,
         profile,
       };
-      const result = await connector.fill(document, payload);
-      const messages: string[] = [];
-      if (result.success) {
-        messages.push(
-          `NextJob Autofilled ${result.filledFieldCount} fields (${result.skippedFieldCount} unchanged)`,
-        );
-        if (result.unfilledRequired.length > 0) {
+      try {
+        const result = await connector.fill(document, payload);
+        const messages: string[] = [];
+        if (result.success) {
           messages.push(
-            formatRequiredFieldsNotice(result.unfilledRequired.length),
+            `NextJob Autofilled ${result.filledFieldCount} fields (${result.skippedFieldCount} unchanged)`,
           );
+          if (result.unfilledRequired.length > 0) {
+            messages.push(
+              formatRequiredFieldsNotice(result.unfilledRequired.length),
+            );
+          }
+        } else {
+          messages.push(result.error ?? "No matching fields filled");
         }
-      } else {
-        messages.push(result.error ?? "No matching fields filled");
-      }
-      if (fileNotice) {
-        messages.push(fileNotice);
-      }
-      setStatusText(messages.join(" — "));
+        if (fileNotice) {
+          messages.push(fileNotice);
+        }
+        setStatusText(messages.join(" — "));
 
-      // Record submission intent after a clean fill (results are shown above)
-      // so duplicate detection can block accidental resubmission on retry.
-      if (result.success && result.fields.every((field) => field.success)) {
-        try {
-          await connector.recordSubmission(
-            payload.jobId,
-            payload.idempotencyKey,
-            result.submissionHash,
-          );
-        } catch (e) {
-          logger.warn("Failed to record submission intent", e);
+        // Record submission intent after a clean fill (results are shown above)
+        // so duplicate detection can block accidental resubmission on retry.
+        if (result.success && result.fields.every((field) => field.success)) {
+          try {
+            await connector.recordSubmission(
+              payload.jobId,
+              payload.idempotencyKey,
+              result.submissionHash,
+            );
+          } catch (e) {
+            logger.warn("Failed to record submission intent", e);
+          }
         }
+      } catch (e) {
+        logger.error("Autofill failed", e);
+        setStatusText(
+          fileNotice
+            ? `Autofill failed — ${fileNotice}`
+            : "Autofill failed on this page.",
+        );
       }
       return;
     }
@@ -223,7 +232,7 @@ const ContentScriptUI = ({ platform, detectedCount }: ContentScriptUIProps) => {
       }
       if (response.status === 401) {
         setStatusText("Sign in to NextJob web app first.");
-        window.open(getApiBaseUrl(), "_blank");
+        window.open(appConfig.url || getApiBaseUrl(), "_blank");
         return;
       }
       setStatusText(

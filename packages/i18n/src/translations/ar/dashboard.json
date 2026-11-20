@@ -189,7 +189,22 @@
           "freelance": "عمل حر",
           "permanent": "دائم",
           "other": "أخرى"
-        }
+        },
+        "sponsorshipFilter": "كفالة/رعاية تأشيرة",
+        "sponsorshipBadge": "رعاية تأشيرة متاحة"
+      },
+      "salaryInsights": {
+        "title": "مؤشرات الرواتب",
+        "basis": "من {{count}} وظيفة محفوظة أو مقدَّمة · تم تخطي {{skipped}} (بدون راتب أو بعملة أخرى)",
+        "min": "الحد الأدنى للسوق",
+        "median": "الوسيط",
+        "max": "الحد الأعلى للسوق",
+        "preference": {
+          "within": "طلبك يتناسب مع السوق",
+          "below": "طلبك أقل من السوق",
+          "above": "طلبك أعلى من السوق"
+        },
+        "leverageTitle": "نقاط قوتك الموثقة"
       }
     },
     "applications": {
@@ -298,7 +313,31 @@
           "approvalReady": "الاعتماد والجاهزية",
           "submittedConfirmed": "المقدمة والمؤكدة",
           "interviewOutcome": "المقابلات والنتائج"
-        }
+        },
+        "aiDisclosureToggle": "تضمين إفصاح استخدام الذكاء الاصطناعي"
+      },
+      "charts": {
+        "pipelineTitle": "المسار",
+        "pipelineAria": "توزيع التقديمات حسب مجموعة المرحلة"
+      },
+      "analytics": {
+        "analyticsTitle": "تحليلات المسار",
+        "analyticsAria": "قمع الطلبات وزمن استجابة أصحاب العمل ومعدل التجاهل",
+        "stages": {
+          "captured": "محفوظ",
+          "prepared": "مُجهَّز",
+          "submitted": "مُرسَل",
+          "interview": "مقابلة",
+          "offer": "عرض"
+        },
+        "avgResponse": "متوسط استجابة صاحب العمل",
+        "days": "{{count}} أيام",
+        "noResponses": "لا ردود بعد",
+        "ghostRate": "معدل التجاهل",
+        "ghosted": "{{count}} بلا رد",
+        "replies": "ردود أصحاب العمل",
+        "ofSubmitted": "تم إرسال {{count}}",
+        "analyticsError": "التحليلات غير متاحة حالياً."
       }
     },
     "career": {
@@ -377,7 +416,7 @@
         "statuses": {
           "verified": "معتمد",
           "pending_review": "بانتظار المراجعة",
-          "unverified": "بانتظار المراجعة",
+          "unverified": "غير موثقة",
           "disputed": "تعارض",
           "rejected": "مرفوض",
           "archived": "مؤرشف"
@@ -497,6 +536,13 @@
         "claims": "السجل المهني",
         "import": "الاستيراد",
         "preferences": "التفضيلات"
+      },
+      "charts": {
+        "claimsTitle": "تركيب السجل",
+        "claimsDescription": "البيانات حسب حالة التحقق.",
+        "claimsAria": "البيانات حسب حالة التحقق واكتمال الملف",
+        "claimsEmpty": "لا توجد بيانات بعد.",
+        "completeness": "الملف مكتمل {{value}}%"
       }
     },
     "onboarding": {
@@ -706,6 +752,14 @@
         "answersHeading": "الإجابات المسجّلة",
         "noAnswers": "لم تُسجَّل أي إجابات في هذه الجلسة.",
         "inProgress": "قيد التقدم"
+      },
+      "charts": {
+        "rubricTitle": "متوسط المعايير",
+        "rubricDescription": "متوسط درجات جلسات التدريب.",
+        "rubricAria": "متوسط درجات المحاكاة في مخطط أعمدة",
+        "axisStar": "اكتمال STAR",
+        "axisSpecificity": "الخصوصية",
+        "axisStructure": "البنية"
       }
     },
     "network": {
@@ -853,16 +907,18 @@
       "title": "التذكيرات",
       "followUpsTitle": "متابعات مستحقة",
       "interviewsTitle": "المقابلات القادمة",
-      "daysWaiting": "منتظر منذ {{count}} يومًا",
       "dueLabel": "يستحق في {{date}}",
       "scheduledLabel": "مجدولة في {{date}}",
       "openApplicationAria": "فتح طلب الوظيفة لدور {{role}} في {{company}}",
       "emptyHint": "ستظهر المتابعات والمقابلات هنا.",
-      "daysWaiting_one": "منتظر منذ يومًا واحدًا",
-      "daysWaiting_two": "منتظر منذ يومين",
-      "daysWaiting_few": "منتظر منذ {{count}} أيام",
-      "daysWaiting_many": "منتظر منذ {{count}} يومًا",
-      "daysWaiting_other": "منتظر منذ {{count}} يومًا"
+      "stages": {
+        "confirmed": "استفسار عن الحالة",
+        "interview": "رسالة شكر",
+        "uncertain": "تأكيد الاستلام"
+      },
+      "draftCopied": "تم نسخ مسودة المتابعة إلى الحافظة",
+      "draftFailed": "تعذّر إنشاء المسودة. حاول مجدداً.",
+      "copyDraftAria": "نسخ مسودة متابعة لوظيفة {{role}} في {{company}}"
     },
     "digest": {
       "email": {

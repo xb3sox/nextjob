@@ -260,6 +260,8 @@ export const syncUserWorkspaceWithPostgres = async (
               archived: claim.verificationStatus === "archived",
               updatedAt: new Date(),
             },
+            // Collision-safe: never overwrite another account's row on an id conflict.
+            setWhere: eq(careerClaim.userId, userId),
           });
       }
 
@@ -309,6 +311,7 @@ export const syncUserWorkspaceWithPostgres = async (
           coverLetter: doc.coverLetter,
           status: doc.status,
           approvedAt: doc.approvedAt,
+          aiRefined: doc.aiRefined ?? false,
         };
         const sectionsPayload: Array<Record<string, unknown>> =
           doc.statements.map((s) => ({ ...s }));
@@ -337,6 +340,7 @@ export const syncUserWorkspaceWithPostgres = async (
               evidenceTraceability: [traceabilityEntry],
               sourceSnapshotHash: doc.payloadHash,
             },
+            setWhere: eq(tailoredDocument.userId, userId),
           });
       }
 
@@ -372,16 +376,17 @@ export const syncUserWorkspaceWithPostgres = async (
           .onConflictDoUpdate({
             target: jobApplication.id,
             set: {
-              documentId: app.tailoredDocumentId ?? undefined,
+              // Explicit null: Drizzle skips `undefined`, which would resurrect
+              // the old value from Postgres instead of persisting the clear.
+              documentId: app.tailoredDocumentId ?? null,
               status: app.uiStatus,
               machineState: app.internalState,
               sourceSnapshot,
-              notes: app.notes ?? undefined,
-              submittedAt: app.submittedAt
-                ? new Date(app.submittedAt)
-                : undefined,
+              notes: app.notes ?? null,
+              submittedAt: app.submittedAt ? new Date(app.submittedAt) : null,
               updatedAt: new Date(),
             },
+            setWhere: eq(jobApplication.userId, userId),
           });
 
         if (app.receipt) {
@@ -463,6 +468,7 @@ export const syncUserWorkspaceWithPostgres = async (
                 sourceClaimIds: story.sourceClaimIds,
                 updatedAt: new Date(),
               },
+              setWhere: eq(interviewStory.userId, userId),
             });
         }
         await tx
@@ -505,11 +511,12 @@ export const syncUserWorkspaceWithPostgres = async (
                 questions: session.questions,
                 answers: session.answers,
                 rubricScores: session.rubricScores,
-                aiFeedback: session.aiFeedback ?? undefined,
+                aiFeedback: session.aiFeedback ?? null,
                 completedAt: session.completedAt
                   ? new Date(session.completedAt)
-                  : undefined,
+                  : null,
               },
+              setWhere: eq(interviewSession.userId, userId),
             });
         }
         await tx
@@ -548,14 +555,15 @@ export const syncUserWorkspaceWithPostgres = async (
               target: networkContact.id,
               set: {
                 name: contact.name,
-                company: contact.company ?? undefined,
-                role: contact.role ?? undefined,
-                email: contact.email ?? undefined,
+                company: contact.company ?? null,
+                role: contact.role ?? null,
+                email: contact.email ?? null,
                 relationship: contact.relationship,
-                notes: contact.notes ?? undefined,
+                notes: contact.notes ?? null,
                 linkedApplicationIds: contact.linkedApplicationIds,
                 updatedAt: new Date(),
               },
+              setWhere: eq(networkContact.userId, userId),
             });
         }
         await tx
@@ -595,17 +603,18 @@ export const syncUserWorkspaceWithPostgres = async (
             .onConflictDoUpdate({
               target: referralRequest.id,
               set: {
-                applicationId: referral.applicationId ?? undefined,
+                applicationId: referral.applicationId ?? null,
                 status: referral.status,
-                outreachDraft: referral.outreachDraft ?? undefined,
-                jobTitle: referral.jobTitle ?? undefined,
-                company: referral.company ?? undefined,
-                sentAt: referral.sentAt ? new Date(referral.sentAt) : undefined,
+                outreachDraft: referral.outreachDraft ?? null,
+                jobTitle: referral.jobTitle ?? null,
+                company: referral.company ?? null,
+                sentAt: referral.sentAt ? new Date(referral.sentAt) : null,
                 respondedAt: referral.respondedAt
                   ? new Date(referral.respondedAt)
-                  : undefined,
+                  : null,
                 updatedAt: new Date(),
               },
+              setWhere: eq(referralRequest.userId, userId),
             });
         }
         await tx
@@ -679,6 +688,7 @@ export const syncUserWorkspaceWithPostgres = async (
       syncedAt,
     };
   } catch (err) {
+    logger.error("PostgreSQL workspace sync failed", { userId, error: err });
     return {
       connected: false,
       mode: "in_memory_fallback",
@@ -902,6 +912,7 @@ export const hydrateWorkspaceFromPostgres = async (
             ? traceMeta.approvedAt
             : null,
         updatedAt: row.createdAt.toISOString(),
+        aiRefined: traceMeta.aiRefined === true,
       });
     }
 

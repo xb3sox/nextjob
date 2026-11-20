@@ -23,6 +23,10 @@ vi.mock("../../../middleware", () => ({
     createMiddleware(async (_, next) => {
       await next();
     }),
+  enforceGuestIpRateLimit: () =>
+    createMiddleware(async (_, next) => {
+      await next();
+    }),
   validate: (
     target: "json" | "query",
     schema: Parameters<typeof zValidator>[1],

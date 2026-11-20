@@ -176,7 +176,7 @@ export const DashboardSidebar = memo<DashboardSidebarProps>(
                                 )}
                               </SidebarMenuButton>
                               {!item.menu && badgeCount > 0 && (
-                                <SidebarMenuBadge className="bg-emerald-500/15 text-emerald-700 tabular-nums dark:text-emerald-300">
+                                <SidebarMenuBadge className="bg-success/10 text-success tabular-nums">
                                   {badgeCount}
                                 </SidebarMenuBadge>
                               )}
