@@ -1,12 +1,11 @@
 import type { TodayActionKind } from "@workspace/api/nextjob";
 
 /** The mobile screens a Today action can open. */
-export type TodayDestination = "applications" | "jobs" | "claims";
+export type TodayDestination = "applications" | "jobs" | "claims" | "interview";
 
 /**
- * Where each Today action is done on mobile. `null` means the app has no
- * screen for it yet (interview prep is web-only), so the action is listed
- * without a link.
+ * Where each Today action is done on mobile. `null` would mean the app
+ * has no screen for it, so the action is listed without a link.
  */
 export const TODAY_DESTINATION: Record<
   TodayActionKind,
@@ -15,7 +14,7 @@ export const TODAY_DESTINATION: Record<
   verifySubmission: "applications",
   approveApplication: "applications",
   submitApplication: "applications",
-  prepareInterview: null,
+  prepareInterview: "interview",
   followUp: "applications",
   reviewClaim: "claims",
   newMatches: "jobs",

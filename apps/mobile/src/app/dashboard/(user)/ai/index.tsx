@@ -1,6 +1,8 @@
 import { router, useLocalSearchParams } from "expo-router";
+import { View } from "react-native";
 
 import { useTranslation } from "@workspace/i18n";
+import { Button } from "@workspace/ui-mobile/button";
 import {
   Tabs,
   TabsContent,
@@ -9,6 +11,7 @@ import {
 } from "@workspace/ui-mobile/tabs";
 import { Text } from "@workspace/ui-mobile/text";
 
+import { pathsConfig } from "~/config/paths";
 import { TabSafeAreaView } from "~/modules/common/styled";
 import { ClaimsTab } from "~/modules/nextjob/career/claims-tab";
 import { CopilotTab } from "~/modules/nextjob/career/copilot-tab";
@@ -45,6 +48,27 @@ export default function AI() {
 
   return (
     <TabSafeAreaView className="flex-1" edges={{ bottom: true }}>
+      {/* Interview prep and Networking, as on the web's sidebar. */}
+      <View className="flex-row gap-2 px-4 pt-2">
+        <Button
+          variant="outline"
+          size="sm"
+          className="flex-1"
+          testID="career-open-interview"
+          onPress={() => router.navigate(pathsConfig.dashboard.user.interview)}
+        >
+          <Text>{t("nextjob.interview.workspace.pageTitle")}</Text>
+        </Button>
+        <Button
+          variant="outline"
+          size="sm"
+          className="flex-1"
+          testID="career-open-network"
+          onPress={() => router.navigate(pathsConfig.dashboard.user.network)}
+        >
+          <Text>{t("nextjob.network.workspace.pageTitle")}</Text>
+        </Button>
+      </View>
       <Tabs
         value={activeTab}
         onValueChange={(value) => {

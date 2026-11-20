@@ -1,6 +1,7 @@
-import { Platform, View } from "react-native";
+import { I18nManager, Platform, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
+import { useTranslation } from "@workspace/i18n";
 import { Button } from "@workspace/ui-mobile/button";
 import { Icons } from "@workspace/ui-mobile/icons";
 import { Text } from "@workspace/ui-mobile/text";
@@ -15,6 +16,9 @@ interface BaseHeaderProps {
 
 export const BaseHeader = ({ onBack, title }: BaseHeaderProps) => {
   const insets = useSafeAreaInsets();
+  const { t } = useTranslation("common");
+  // Back sits at the start edge and points toward it, in either direction.
+  const BackIcon = I18nManager.isRTL ? Icons.ChevronRight : Icons.ChevronLeft;
 
   return (
     <View
@@ -31,10 +35,12 @@ export const BaseHeader = ({ onBack, title }: BaseHeaderProps) => {
           <Button
             size="icon"
             variant="outline"
+            aria-label={t("back")}
             onPress={() => onBack()}
-            className="absolute bottom-2 left-6"
+            className="absolute bottom-2"
+            style={{ start: 24 }}
           >
-            <Icons.ChevronLeft
+            <BackIcon
               width={22}
               height={22}
               className="text-muted-foreground"

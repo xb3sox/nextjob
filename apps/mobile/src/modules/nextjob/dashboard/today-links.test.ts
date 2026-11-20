@@ -7,9 +7,9 @@ import {
 } from "./today-links";
 
 describe("Today links on mobile", () => {
-  it("sends claim reviews to the Claims tab and leaves interview prep unlinked", () => {
+  it("sends claim reviews to the Claims tab and interview prep to its screen", () => {
     expect(TODAY_DESTINATION.reviewClaim).toBe("claims");
-    expect(TODAY_DESTINATION.prepareInterview).toBeNull();
+    expect(TODAY_DESTINATION.prepareInterview).toBe("interview");
   });
 
   it("shows the same dates as the web queue", () => {
