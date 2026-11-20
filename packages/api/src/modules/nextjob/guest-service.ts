@@ -172,9 +172,88 @@ const STOPWORDS: ReadonlySet<string> = new Set([
   "three",
   "five",
   "ten",
+  // Job-ad verbs and filler that are not requirements.
+  "build",
+  "built",
+  "own",
+  "ship",
+  "create",
+  "deliver",
+  "drive",
+  "excellent",
+  "written",
+  "required",
+  "exposure",
+  "understanding",
+  // Arabic, as normalizeTerm leaves them: alef forms unified, no
+  // diacritics, a leading "ال" dropped ("الذين" becomes "ذين"; "التي" and
+  // "الذي" shrink below the length floor on their own).
+  "في",
+  "من",
+  "علي",
+  "الي",
+  "عن",
+  "مع",
+  "هذا",
+  "هذه",
+  "ذلك",
+  "تلك",
+  "ذين",
+  "كما",
+  "او",
+  "ان",
+  "لدي",
+  "عند",
+  "بين",
+  "كل",
+  "اي",
+  "قد",
+  "لقد",
+  "ثم",
+  "حتي",
+  "نحن",
+  "انت",
+  "هو",
+  "هي",
+  "هم",
+  "كان",
+  "تكون",
+  "يكون",
+  "غير",
+  "بعد",
+  "قبل",
+  "خلال",
+  "حول",
+  "ضمن",
+  "عبر",
+  "مثل",
+  "ايضا",
+  "نبحث",
+  "تبحث",
 ]);
 
-const WORD_PATTERN = /[a-zA-Z][a-zA-Z+#.]{1,}/g;
+// Any script's letters, so Arabic postings and resumes tokenize too.
+const WORD_PATTERN = /\p{L}[\p{L}\p{M}\p{N}+#.]{1,}/gu;
+
+/**
+ * One key per word across spellings: lowercase, Arabic diacritics and
+ * tatweel removed, alef/yaa/taa-marbuta forms unified, and a leading
+ * definite article ("ال", "وال", "بال", "لل") dropped so "الخبرة" and
+ * "خبرة" match.
+ */
+const normalizeTerm = (word: string): string =>
+  word
+    .toLowerCase()
+    .replace(/[\u064B-\u065F\u0670\u0640]/g, "")
+    .replace(/[أإآ]/g, "ا")
+    .replace(/ى/g, "ي")
+    .replace(/ة/g, "ه")
+    .replace(/^(?:وال|بال|فال|كال|ال|لل)(?=\p{L}{2})/u, "")
+    .replace(/[^\p{L}\p{N}+#]+$/u, "");
+
+// English plural to singular ("components" = "component"); "-ss" stays.
+const singularize = (term: string): string =>
+  term.replace(/(?<=[a-z]{3}[^s])s$/, "");
 
 const tokenizeWords = (
   text: string,
@@ -184,19 +263,40 @@ const tokenizeWords = (
     // as one term (mid-word dots like Node.js survive); keep the
     // posting's own casing for display so brands don't degrade.
     return {
-      term: word.toLowerCase().replace(/[^a-z0-9+#]+$/, ""),
+      term: normalizeTerm(word),
       // Trailing dots are sentence punctuation, not part of the term; the
       // dot is kept only mid-word (Node.js).
-      display: word.replace(/[^a-zA-Z0-9+#.]+$/, "").replace(/\.+$/, ""),
+      display: word.replace(/[^\p{L}\p{M}\p{N}+#.]+$/u, "").replace(/\.+$/, ""),
     };
   });
+
+/** Real requirements shorter than the three-character floor. */
+const SHORT_SKILLS: ReadonlySet<string> = new Set([
+  "c#",
+  "f#",
+  "go",
+  "js",
+  "ts",
+  "ui",
+  "ux",
+  "ai",
+  "ml",
+  "qa",
+  "bi",
+]);
 
 const buildTermFrequency = (
   text: string,
 ): Map<string, { count: number; display: string }> => {
   const frequencies = new Map<string, { count: number; display: string }>();
-  for (const { term, display } of tokenizeWords(text)) {
-    if (STOPWORDS.has(term) || term.length < 3) continue;
+  for (const { term: word, display } of tokenizeWords(text)) {
+    // Stopwords are listed as written ("requirements"), so check before
+    // folding plurals, and again after ("tools" -> "tool").
+    const term = singularize(word);
+    const isTooShort = term.length < 3 && !SHORT_SKILLS.has(term);
+    if (STOPWORDS.has(word) || STOPWORDS.has(term) || isTooShort) {
+      continue;
+    }
     const existing = frequencies.get(term);
     if (existing) {
       existing.count += 1;
@@ -238,11 +338,17 @@ export const buildGuestPreview = (
   const matched: Array<{ term: string; count: number; display: string }> = [];
   const missing: Array<{ count: number; display: string }> = [];
 
+  // Every requirement counts toward fit, weighted by how often the posting
+  // repeats it. Frequency only orders what is shown; it never hides a
+  // requirement from the score.
+  let matchedWeight = 0;
+  let totalWeight = 0;
   for (const [term, entry] of jobFrequencies) {
+    totalWeight += entry.count;
     if (resumeFrequencies.has(term)) {
+      matchedWeight += entry.count;
       matched.push({ term, count: entry.count, display: entry.display });
-    } else if (entry.count >= 2) {
-      // Emphasized in the posting but absent from the resume.
+    } else {
       missing.push({ count: entry.count, display: entry.display });
     }
   }
@@ -253,8 +359,8 @@ export const buildGuestPreview = (
   const matchedKeywords = matched.slice(0, 12).map((entry) => entry.display);
   const missingKeywords = missing.slice(0, 12).map((entry) => entry.display);
 
-  const total = matched.length + missing.length;
-  const matchPct = total > 0 ? Math.round((matched.length / total) * 100) : 0;
+  const matchPct =
+    totalWeight > 0 ? Math.round((matchedWeight / totalWeight) * 100) : 0;
 
   const matchedTerms = new Set(matched.map((entry) => entry.term));
   const provenBullets = payload.resumeText
