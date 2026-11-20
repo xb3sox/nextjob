@@ -26,8 +26,10 @@ const PLAIN_MESSAGES: Record<string, PlainMessages> = {
   en: {
     required: "Required",
     min: (count) => `Must be at least ${count} characters`,
-    max: (count) => `Must be at most ${count} characters`,
-    exact: (count) => `Must be exactly ${count} characters`,
+    max: (count) =>
+      `Must be at most ${count} ${count === 1 ? "character" : "characters"}`,
+    exact: (count) =>
+      `Must be exactly ${count} ${count === 1 ? "character" : "characters"}`,
     email: "Enter a valid email address",
     minValue: (value) => `Must be at least ${value}`,
     maxValue: (value) => `Must be at most ${value}`,
@@ -35,8 +37,10 @@ const PLAIN_MESSAGES: Record<string, PlainMessages> = {
   es: {
     required: "Obligatorio",
     min: (count) => `Debe tener al menos ${count} caracteres`,
-    max: (count) => `Debe tener como máximo ${count} caracteres`,
-    exact: (count) => `Debe tener exactamente ${count} caracteres`,
+    max: (count) =>
+      `Debe tener como máximo ${count} ${count === 1 ? "carácter" : "caracteres"}`,
+    exact: (count) =>
+      `Debe tener exactamente ${count} ${count === 1 ? "carácter" : "caracteres"}`,
     email: "Introduce un correo electrónico válido",
     minValue: (value) => `Debe ser al menos ${value}`,
     maxValue: (value) => `Debe ser como máximo ${value}`,
@@ -80,8 +84,10 @@ const getPlainMessage = (
 
   if (issue.code === "too_small") {
     const minimum = Number(issue.minimum);
+    if (issue.exact) return messages.exact(minimum);
+    // An empty value against .min(1) (or .nonempty()) means it is missing.
     if (minimum <= 1) return messages.required;
-    return issue.exact ? messages.exact(minimum) : messages.min(minimum);
+    return messages.min(minimum);
   }
 
   if (issue.code === "too_big") {
