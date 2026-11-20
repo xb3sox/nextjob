@@ -1,7 +1,11 @@
 import { createHash, timingSafeEqual } from "node:crypto";
 
-import { runDailyDigest } from "@workspace/api/nextjob";
+import {
+  backfillLegacyWebhookMatchKeys,
+  runDailyDigest,
+} from "@workspace/api/nextjob";
 import { HttpStatusCode } from "@workspace/shared/constants";
+import { logger } from "@workspace/shared/logger";
 
 import envConfig from "../../../../../env.config";
 
@@ -42,5 +46,15 @@ export async function GET(request: Request) {
   }
 
   const result = await runDailyDigest();
-  return Response.json({ ok: true, ...result });
+
+  // Housekeeping, bounded per run: keys application rows written before the
+  // webhook match keys existed, so webhook lookups take the exact keyed path.
+  let webhookKeyBackfill: { scanned: number; updated: number } | null = null;
+  try {
+    webhookKeyBackfill = await backfillLegacyWebhookMatchKeys();
+  } catch (error) {
+    logger.error("Webhook match key backfill failed", { error });
+  }
+
+  return Response.json({ ok: true, ...result, webhookKeyBackfill });
 }

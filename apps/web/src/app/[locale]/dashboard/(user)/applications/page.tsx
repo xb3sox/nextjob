@@ -6,6 +6,7 @@ import { getUserStore, listApplicationsForUser } from "@workspace/api/nextjob";
 import { pathsConfig } from "~/config/paths";
 import { getSession } from "~/lib/auth/server";
 import { getMetadata } from "~/lib/metadata";
+import { withRequestWorkspace } from "~/lib/nextjob/workspace";
 import {
   ApplicationsWorkspace,
   ApplicationsWorkspaceSkeleton,
@@ -24,14 +25,20 @@ export default async function ApplicationsPage() {
     return redirect(pathsConfig.auth.login);
   }
 
-  const store = getUserStore(session.user.id);
-  const initialApplications = listApplicationsForUser(session.user.id);
+  const userId = session.user.id;
+  const { initialApplications, initialDocuments } = await withRequestWorkspace(
+    userId,
+    () => ({
+      initialApplications: listApplicationsForUser(userId),
+      initialDocuments: getUserStore(userId).tailoredDocuments,
+    }),
+  );
 
   return (
     <Suspense fallback={<ApplicationsWorkspaceSkeleton />}>
       <ApplicationsWorkspace
         initialApplications={initialApplications}
-        initialDocuments={store.tailoredDocuments}
+        initialDocuments={initialDocuments}
       />
     </Suspense>
   );

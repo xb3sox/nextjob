@@ -1,4 +1,5 @@
 import { Hono } from "hono";
+import { createMiddleware } from "hono/factory";
 import * as z from "zod";
 
 import { getActivePlan, checkPlanLimit } from "@workspace/billing";
@@ -123,6 +124,9 @@ import {
   updateTailoredStatement,
 } from "./tailoring-service";
 import { atsWebhookRouter } from "./webhook-router";
+import { runWithWorkspace } from "./workspace-context";
+
+import type { User } from "@workspace/auth";
 
 /**
  * Fire-and-forget product analytics. Resolves the server analytics provider
@@ -193,11 +197,16 @@ const consentPayloadSchema = z.object({
   autoApplyConsent: z.boolean().optional(),
 });
 
-const ensureStoreHydrated = async (userId: string): Promise<void> => {
-  if (!getUserStore(userId).postgresHydrated) {
-    await hydrateWorkspaceFromPostgres(userId);
-  }
-};
+/**
+ * Every authenticated route runs inside the caller's workspace scope: services
+ * read and write a store hydrated from PostgreSQL for this request (see
+ * `runWithWorkspace`), never a per-process cache.
+ */
+const withWorkspace = createMiddleware<{ Variables: { user: User } }>(
+  async (c, next) => {
+    await runWithWorkspace(c.var.user.id, () => next());
+  },
+);
 
 /**
  * Throttle for routes that run a full Postgres sync or hydrate. Its own
@@ -233,6 +242,7 @@ export const nextjobRouter = new Hono()
     },
   )
   .use(enforceAuth)
+  .use(withWorkspace)
   .get("/today", (c) => {
     c.header("Cache-Control", "private, no-cache, no-store, must-revalidate");
     return c.json(getTodayDashboardForUser(c.var.user.id));
@@ -740,7 +750,6 @@ export const nextjobRouter = new Hono()
   // Interview Prep (P1 wave)
   // -------------------------------------------------------------------------
   .get("/interview/stories", async (c) => {
-    await ensureStoreHydrated(c.var.user.id);
     return c.json({ stories: listInterviewStories(c.var.user.id) });
   })
   .post(
@@ -749,24 +758,20 @@ export const nextjobRouter = new Hono()
     validate("json", upsertInterviewStoryPayloadSchema),
     async (c) => {
       await ensureDataProcessingConsent(c.var.user.id);
-      await ensureStoreHydrated(c.var.user.id);
       const result = upsertInterviewStory(c.var.user.id, c.req.valid("json"));
       await requireDurableSync(c.var.user.id);
       return c.json(result);
     },
   )
   .delete("/interview/stories/:id", async (c) => {
-    await ensureStoreHydrated(c.var.user.id);
     const removed = deleteInterviewStory(c.var.user.id, c.req.param("id"));
     await requireDurableSync(c.var.user.id);
     return c.json({ removed });
   })
   .get("/interview/suggestions", async (c) => {
-    await ensureStoreHydrated(c.var.user.id);
     return c.json({ suggestions: suggestStoriesFromClaims(c.var.user.id) });
   })
   .get("/interview/questions", async (c) => {
-    await ensureStoreHydrated(c.var.user.id);
     // Deterministic bank only — unmetered read for page loads; the
     // rate-limited POST remains the AI-augmented variant.
     return c.json(
@@ -787,7 +792,6 @@ export const nextjobRouter = new Hono()
       if (payload.useAi) {
         await ensureDataProcessingConsent(c.var.user.id);
       }
-      await ensureStoreHydrated(c.var.user.id);
       return c.json(await generateQuestionBank(c.var.user.id, payload));
     },
   )
@@ -797,7 +801,6 @@ export const nextjobRouter = new Hono()
     validate("json", startMockSessionPayloadSchema),
     async (c) => {
       await ensureDataProcessingConsent(c.var.user.id);
-      await ensureStoreHydrated(c.var.user.id);
       const session = startMockSession(c.var.user.id, c.req.valid("json"));
       await requireDurableSync(c.var.user.id);
       return c.json(session);
@@ -809,7 +812,6 @@ export const nextjobRouter = new Hono()
     validate("json", mockInterviewAnswerPayloadSchema),
     async (c) => {
       await ensureDataProcessingConsent(c.var.user.id);
-      await ensureStoreHydrated(c.var.user.id);
       const result = await submitMockAnswer(c.var.user.id, c.req.valid("json"));
       await requireDurableSync(c.var.user.id);
       return c.json(result);
@@ -819,7 +821,6 @@ export const nextjobRouter = new Hono()
     "/interview/mock/complete",
     validate("json", z.object({ sessionId: z.string().min(1) })),
     async (c) => {
-      await ensureStoreHydrated(c.var.user.id);
       const { sessionId } = c.req.valid("json");
       const session = completeMockSession(c.var.user.id, sessionId);
       await requireDurableSync(c.var.user.id);
@@ -827,14 +828,12 @@ export const nextjobRouter = new Hono()
     },
   )
   .get("/interview/sessions", async (c) => {
-    await ensureStoreHydrated(c.var.user.id);
     return c.json({ sessions: listMockSessions(c.var.user.id) });
   })
   // -------------------------------------------------------------------------
   // Networking CRM (P1 wave)
   // -------------------------------------------------------------------------
   .get("/network/contacts", async (c) => {
-    await ensureStoreHydrated(c.var.user.id);
     return c.json({ contacts: listContacts(c.var.user.id) });
   })
   .post(
@@ -843,26 +842,22 @@ export const nextjobRouter = new Hono()
     async (c) => {
       // Contacts hold third-party PII: processing consent required.
       await ensureDataProcessingConsent(c.var.user.id);
-      await ensureStoreHydrated(c.var.user.id);
       const result = upsertContact(c.var.user.id, c.req.valid("json"));
       await requireDurableSync(c.var.user.id);
       return c.json(result);
     },
   )
   .delete("/network/contacts/:id", async (c) => {
-    await ensureStoreHydrated(c.var.user.id);
     const removed = deleteContact(c.var.user.id, c.req.param("id"));
     await requireDurableSync(c.var.user.id);
     return c.json({ removed });
   })
   .get("/network/contacts/:id/vouch", async (c) => {
-    await ensureStoreHydrated(c.var.user.id);
     return c.json({
       matches: findVouchMatches(c.var.user.id, c.req.param("id")),
     });
   })
   .get("/network/referrals", async (c) => {
-    await ensureStoreHydrated(c.var.user.id);
     return c.json({ referrals: listReferrals(c.var.user.id) });
   })
   .post(
@@ -870,7 +865,6 @@ export const nextjobRouter = new Hono()
     validate("json", createReferralRequestPayloadSchema),
     async (c) => {
       await ensureDataProcessingConsent(c.var.user.id);
-      await ensureStoreHydrated(c.var.user.id);
       const result = createReferralRequest(c.var.user.id, c.req.valid("json"));
       await requireDurableSync(c.var.user.id);
       return c.json(result);
@@ -880,7 +874,6 @@ export const nextjobRouter = new Hono()
     "/network/referrals/transition",
     validate("json", transitionReferralPayloadSchema),
     async (c) => {
-      await ensureStoreHydrated(c.var.user.id);
       const result = transitionReferral(c.var.user.id, c.req.valid("json"));
       await requireDurableSync(c.var.user.id);
       return c.json(result);
@@ -892,7 +885,6 @@ export const nextjobRouter = new Hono()
     validate("json", generateOutreachDraftPayloadSchema),
     async (c) => {
       await ensureDataProcessingConsent(c.var.user.id);
-      await ensureStoreHydrated(c.var.user.id);
       const result = await generateOutreachDraft(
         c.var.user.id,
         c.req.valid("json"),
@@ -912,7 +904,6 @@ export const nextjobRouter = new Hono()
     async (c) => {
       const userId = c.var.user.id;
       await ensureDataProcessingConsent(userId);
-      await ensureStoreHydrated(userId);
       const payload = c.req.valid("json");
       const existingOwner = await findPushTokenOwnerInPostgres(
         payload.expoToken,
@@ -929,7 +920,6 @@ export const nextjobRouter = new Hono()
     },
   )
   .get("/notifications/preferences", async (c) => {
-    await ensureStoreHydrated(c.var.user.id);
     c.header("Cache-Control", "private, no-cache, no-store, must-revalidate");
     return c.json(getNotificationState(c.var.user.id));
   })
@@ -937,7 +927,6 @@ export const nextjobRouter = new Hono()
     "/notifications/preferences",
     validate("json", updateNotificationPreferencesPayloadSchema),
     async (c) => {
-      await ensureStoreHydrated(c.var.user.id);
       const result = updateNotificationPreferences(
         c.var.user.id,
         c.req.valid("json"),
@@ -947,7 +936,6 @@ export const nextjobRouter = new Hono()
     },
   )
   .get("/reminders", async (c) => {
-    await ensureStoreHydrated(c.var.user.id);
     c.header("Cache-Control", "private, no-cache, no-store, must-revalidate");
     return c.json(listFollowUpsAndInterviews(c.var.user.id));
   });

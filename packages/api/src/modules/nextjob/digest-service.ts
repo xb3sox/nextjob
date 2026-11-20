@@ -486,6 +486,60 @@ const persistLastDigestSentAt = async (
 // deployment needs a shared lock (e.g. Postgres advisory lock).
 let digestRunInFlight = false;
 
+/**
+ * Digest for one durably enumerated candidate. Runs inside that candidate's
+ * workspace scope and records its outcome on `result`.
+ */
+const sendDurableCandidateDigest = async (
+  candidate: DigestCandidate,
+  result: DailyDigestRunResult,
+): Promise<void> => {
+  const store = storeFor(candidate.userId);
+
+  const consent = await getCandidateConsent(candidate.userId);
+  if (!consent.dataProcessingConsent) {
+    result.skipped += 1;
+    return;
+  }
+
+  const now = new Date();
+  const notification = store?.notificationState;
+  const quietStart = notification?.quietHoursStart ?? "22:00";
+  const quietEnd = notification?.quietHoursEnd ?? "07:00";
+  if (isWithinQuietHours(formatUtcHm(now), quietStart, quietEnd)) {
+    result.skipped += 1;
+    return;
+  }
+
+  const digest = buildDigestForUser(candidate.userId);
+  if (!digest.hasContent) {
+    result.skipped += 1;
+    return;
+  }
+
+  const body = `${digest.newMatches.length} new strong matches, ${digest.followUpsDue.length} follow-ups due`;
+  const push = await sendExpoPush(candidate.devices, DIGEST_PUSH_TITLE, body, {
+    channelId: "default",
+  });
+
+  if (push.delivered === 0) {
+    result.errors += 1;
+    return;
+  }
+
+  result.sent += 1;
+  const sentAt = now.toISOString();
+  if (store) {
+    store.notificationState.lastDigestSentAt = sentAt;
+  }
+  const persisted = await persistLastDigestSentAt(candidate.userId, sentAt);
+  // Delivery happened but the dedupe window is stale — signal it so the
+  // next run's re-send risk is visible in the run result.
+  if (!persisted) {
+    result.errors += 1;
+  }
+};
+
 const runDailyDigestInner = async (
   result: DailyDigestRunResult,
 ): Promise<DailyDigestRunResult> => {
@@ -504,63 +558,21 @@ const runDailyDigestInner = async (
   }
 
   if (durableEnumeration) {
+    const { runWithWorkspace } = await import("./workspace-context");
     for (const candidate of candidates) {
-      const store = storeFor(candidate.userId);
-      if (store) {
-        // Digest reads live job/application state: hydrate the cold store
-        // from PostgreSQL before evaluating content windows.
-        if (!store.postgresHydrated) {
-          const { hydrateWorkspaceFromPostgres } =
-            await import("./db-persistence");
-          await hydrateWorkspaceFromPostgres(candidate.userId);
-        }
-      }
-
-      const consent = await getCandidateConsent(candidate.userId);
-      if (!consent.dataProcessingConsent) {
-        result.skipped += 1;
-        continue;
-      }
-
-      const now = new Date();
-      const notification = store?.notificationState;
-      const quietStart = notification?.quietHoursStart ?? "22:00";
-      const quietEnd = notification?.quietHoursEnd ?? "07:00";
-      if (isWithinQuietHours(formatUtcHm(now), quietStart, quietEnd)) {
-        result.skipped += 1;
-        continue;
-      }
-
-      const digest = buildDigestForUser(candidate.userId);
-      if (!digest.hasContent) {
-        result.skipped += 1;
-        continue;
-      }
-
-      const body = `${digest.newMatches.length} new strong matches, ${digest.followUpsDue.length} follow-ups due`;
-      const push = await sendExpoPush(
-        candidate.devices,
-        DIGEST_PUSH_TITLE,
-        body,
-        { channelId: "default" },
-      );
-
-      if (push.delivered > 0) {
-        result.sent += 1;
-        const sentAt = now.toISOString();
-        if (store) {
-          store.notificationState.lastDigestSentAt = sentAt;
-        }
-        const persisted = await persistLastDigestSentAt(
-          candidate.userId,
-          sentAt,
+      try {
+        // Each candidate is evaluated in a workspace hydrated from
+        // PostgreSQL for this run, so a cold serverless invocation sees the
+        // same jobs and applications as the instance that wrote them.
+        await runWithWorkspace(candidate.userId, () =>
+          sendDurableCandidateDigest(candidate, result),
         );
-        // Delivery happened but the dedupe window is stale — signal it so
-        // the next run's re-send risk is visible in the run result.
-        if (!persisted) {
-          result.errors += 1;
-        }
-      } else {
+      } catch (error) {
+        // One unloadable workspace must not stop the rest of the run.
+        logger.error("Digest candidate workspace could not be loaded", {
+          userId: candidate.userId,
+          error,
+        });
         result.errors += 1;
       }
     }

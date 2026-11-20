@@ -10,6 +10,7 @@ import { pathsConfig } from "~/config/paths";
 import { getSession } from "~/lib/auth/server";
 import { getLocale } from "~/lib/i18n";
 import { getMetadata } from "~/lib/metadata";
+import { withRequestWorkspace } from "~/lib/nextjob/workspace";
 import {
   FindJobsWorkspace,
   FindJobsWorkspaceSkeleton,
@@ -47,20 +48,24 @@ async function FindJobsWorkspaceStream({
   const salaryMax = parseOptionalNumber(params.salaryMax);
   const maxExperienceYears = parseOptionalNumber(params.maxExperienceYears);
 
-  const initialJobs = listJobsWithFitForUser(userId, {
-    search: parseSingleString(params.search),
-    workMode: parseSingleString(params.workMode),
-    employmentType: parseSingleString(params.employmentType),
-    salaryMin: salaryMin && salaryMin > 0 ? salaryMin : undefined,
-    salaryMax: salaryMax && salaryMax < 300_000 ? salaryMax : undefined,
-    maxExperienceYears,
-    sponsorshipOnly: parseSingleString(params.sponsorshipOnly) === "true",
-    eligibility: parseSingleString(params.eligibility),
-    savedOnly: parseSingleString(params.savedOnly) === "true",
-  });
-
-  const unverifiedClaimsCount =
-    getTodayDashboardForUser(userId).metrics.claimsNeedingVerificationCount;
+  const { initialJobs, unverifiedClaimsCount } = await withRequestWorkspace(
+    userId,
+    () => ({
+      initialJobs: listJobsWithFitForUser(userId, {
+        search: parseSingleString(params.search),
+        workMode: parseSingleString(params.workMode),
+        employmentType: parseSingleString(params.employmentType),
+        salaryMin: salaryMin && salaryMin > 0 ? salaryMin : undefined,
+        salaryMax: salaryMax && salaryMax < 300_000 ? salaryMax : undefined,
+        maxExperienceYears,
+        sponsorshipOnly: parseSingleString(params.sponsorshipOnly) === "true",
+        eligibility: parseSingleString(params.eligibility),
+        savedOnly: parseSingleString(params.savedOnly) === "true",
+      }),
+      unverifiedClaimsCount:
+        getTodayDashboardForUser(userId).metrics.claimsNeedingVerificationCount,
+    }),
+  );
 
   return (
     <FindJobsWorkspace

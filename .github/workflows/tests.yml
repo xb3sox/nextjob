@@ -26,6 +26,24 @@ jobs:
     name: verify
     runs-on: ubuntu-latest
 
+    # Disposable database for the PostgreSQL integration suite
+    # (NEXTJOB_TEST_DATABASE_URL). Reachable on the runner's loopback only,
+    # no password, discarded with the job.
+    services:
+      postgres:
+        image: postgres:18-alpine
+        env:
+          POSTGRES_USER: nextjob
+          POSTGRES_DB: nextjob_test
+          POSTGRES_HOST_AUTH_METHOD: trust
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U nextjob -d nextjob_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 12
+
     steps:
       - name: ✅ Checkout code
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -51,8 +69,15 @@ jobs:
       - name: 🗃️ DB migration check
         run: SKIP_ENV_VALIDATION=1 pnpm --filter @workspace/db db:check
 
+      - name: 🐘 Migrate test database
+        run: pnpm --filter @workspace/db db:migrate
+        env:
+          DATABASE_URL: postgres://nextjob@localhost:5432/nextjob_test
+
       - name: 🧪 Test
         run: node --run test
+        env:
+          NEXTJOB_TEST_DATABASE_URL: postgres://nextjob@localhost:5432/nextjob_test
 
   # Repo is private on GitHub Pro: no secret scanning / push protection.
   # gitleaks over git history replaces them. Baseline: .gitleaksignore.

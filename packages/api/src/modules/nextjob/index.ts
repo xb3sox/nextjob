@@ -14,4 +14,5 @@ export * from "./webhook-router";
 export * from "./interview-service";
 export * from "./network-service";
 export * from "./digest-service";
+export * from "./workspace-context";
 export * from "./router";

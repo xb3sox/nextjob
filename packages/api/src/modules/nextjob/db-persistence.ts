@@ -1,4 +1,4 @@
-import { and, eq, notInArray } from "@workspace/db";
+import { and, asc, eq, gt, inArray, notInArray, sql } from "@workspace/db";
 import {
   careerClaim,
   careerPreference,
@@ -29,7 +29,12 @@ import {
   computeJobFingerprint,
   getGlobalJobCatalog,
   getUserStore,
-  upsertGlobalJobListings,
+  isJobCatalogFresh,
+  listUnpersistedJobListings,
+  markJobCatalogRefreshed,
+  markJobListingsPersisted,
+  mergePersistedJobListings,
+  normalizeToken,
 } from "./store";
 
 import type {
@@ -37,6 +42,7 @@ import type {
   RawJobListing,
   TailoredDocumentItem,
 } from "./store";
+import type { SQL } from "@workspace/db";
 import type { CareerClaimType } from "@workspace/db/schema";
 
 const readStringArray = (value: unknown): string[] =>
@@ -140,6 +146,11 @@ export const syncUserWorkspaceWithPostgres = async (
         throw new Error("Workspace hydration from PostgreSQL failed");
       }
     }
+
+    // Catalog rows this process has not written or read back yet. Every
+    // other listing is already in PostgreSQL, so a write no longer re-inserts
+    // the whole catalog one statement per job.
+    const unpersistedJobs = listUnpersistedJobListings();
 
     // Atomic durability: every step commits together or rolls back
     // together — a mid-sync failure must never leave half-persisted state
@@ -265,37 +276,39 @@ export const syncUserWorkspaceWithPostgres = async (
           });
       }
 
-      // 4. Upsert global job listings
-      for (const job of catalog) {
+      // 4. Insert catalog listings not yet in PostgreSQL (one statement)
+      if (unpersistedJobs.length > 0) {
         await tx
           .insert(jobListing)
-          .values({
-            id: job.id,
-            sourceName: job.sourceName,
-            externalId: job.externalId,
-            fingerprint: computeJobFingerprint(
-              job.company,
-              job.title,
-              job.location,
-            ),
-            title: job.title,
-            companyName: job.company,
-            locationCountry: job.location,
-            remote: job.workMode === "remote",
-            workMode: job.workMode,
-            employmentType: job.employmentType,
-            salaryMin: job.salaryMin ?? undefined,
-            salaryMax: job.salaryMax ?? undefined,
-            salaryCurrency: job.salaryCurrency ?? "USD",
-            description: job.description,
-            requiredSkills: job.requiredSkills,
-            preferredSkills: job.preferredSkills,
-            minimumYearsExperience: job.requiredExperienceYears ?? undefined,
-            minimumDegree: job.requiredEducation ?? undefined,
-            visaSponsorship: job.sponsorshipAvailable ?? false,
-            sourceUrl: job.sourceUrl,
-            status: job.status,
-          })
+          .values(
+            unpersistedJobs.map((job) => ({
+              id: job.id,
+              sourceName: job.sourceName,
+              externalId: job.externalId,
+              fingerprint: computeJobFingerprint(
+                job.company,
+                job.title,
+                job.location,
+              ),
+              title: job.title,
+              companyName: job.company,
+              locationCountry: job.location,
+              remote: job.workMode === "remote",
+              workMode: job.workMode,
+              employmentType: job.employmentType,
+              salaryMin: job.salaryMin ?? undefined,
+              salaryMax: job.salaryMax ?? undefined,
+              salaryCurrency: job.salaryCurrency ?? "USD",
+              description: job.description,
+              requiredSkills: job.requiredSkills,
+              preferredSkills: job.preferredSkills,
+              minimumYearsExperience: job.requiredExperienceYears ?? undefined,
+              minimumDegree: job.requiredEducation ?? undefined,
+              visaSponsorship: job.sponsorshipAvailable ?? false,
+              sourceUrl: job.sourceUrl,
+              status: job.status,
+            })),
+          )
           .onConflictDoNothing();
       }
 
@@ -349,6 +362,11 @@ export const syncUserWorkspaceWithPostgres = async (
         const sourceSnapshot: Record<string, unknown> = {
           company: app.company,
           roleTitle: app.roleTitle,
+          // Match keys for inbound webhooks, normalized here in JavaScript
+          // so the SQL lookup compares them exactly, independent of the
+          // database locale (see findWebhookCandidateOwnersInPostgres).
+          companyKey: normalizeToken(app.company),
+          roleTitleKey: normalizeToken(app.roleTitle),
           sourceUrl: app.sourceUrl,
           approvedPayloadHash: app.approvedPayloadHash,
           approvedAt: app.approvedAt,
@@ -678,6 +696,8 @@ export const syncUserWorkspaceWithPostgres = async (
           },
         });
     });
+    // Only after commit: a rolled-back insert must be retried next time.
+    markJobListingsPersisted(unpersistedJobs.map((job) => job.id));
 
     return {
       connected: true,
@@ -704,6 +724,38 @@ export const syncUserWorkspaceWithPostgres = async (
   }
 };
 
+type JobListingRow = typeof jobListing.$inferSelect;
+
+const toRawJobListing = (j: JobListingRow): RawJobListing => ({
+  id: j.id,
+  externalId: j.externalId ?? j.id,
+  sourceName: j.sourceName,
+  sourceUrl: j.sourceUrl,
+  title: j.title,
+  company: j.companyName,
+  location: j.locationCountry,
+  workMode:
+    j.workMode === "remote" ||
+    j.workMode === "hybrid" ||
+    j.workMode === "on-site"
+      ? j.workMode
+      : "remote",
+  employmentType: "full-time",
+  seniorityLevel: "Senior",
+  salaryMin: j.salaryMin ?? null,
+  salaryMax: j.salaryMax ?? null,
+  salaryCurrency: j.salaryCurrency,
+  description: j.description,
+  requiredSkills: j.requiredSkills,
+  preferredSkills: j.preferredSkills,
+  requiredExperienceYears: j.minimumYearsExperience ?? null,
+  requiredEducation: j.minimumDegree ?? null,
+  sponsorshipAvailable: j.visaSponsorship,
+  allowedCountries: ["Global"],
+  status: j.status === "expired" ? "expired" : "active",
+  postedAt: j.postedAt.toISOString(),
+});
+
 /**
  * Hydrates in-memory store from PostgreSQL when a database connection is active.
  */
@@ -718,10 +770,59 @@ export const hydrateWorkspaceFromPostgres = async (
     const { db } = await import("@workspace/db/server");
     const store = getUserStore(userId);
 
-    const dbProfiles = await db
-      .select()
-      .from(careerProfile)
-      .where(eq(careerProfile.userId, userId));
+    // All user-scoped reads run in parallel: this runs once per request, so
+    // its latency is the slowest query rather than the sum of all of them.
+    const [
+      dbProfiles,
+      dbPrefs,
+      dbClaims,
+      dbDocs,
+      dbReceipts,
+      dbApps,
+      dbSavedJobs,
+      dbStories,
+      dbSessions,
+      dbContacts,
+      dbReferrals,
+      dbDevices,
+      dbNotificationState,
+      dbCatalogJobs,
+    ] = await Promise.all([
+      db.select().from(careerProfile).where(eq(careerProfile.userId, userId)),
+      db
+        .select()
+        .from(careerPreference)
+        .where(eq(careerPreference.userId, userId)),
+      db.select().from(careerClaim).where(eq(careerClaim.userId, userId)),
+      db
+        .select()
+        .from(tailoredDocument)
+        .where(eq(tailoredDocument.userId, userId)),
+      db
+        .select()
+        .from(submissionReceiptTable)
+        .where(eq(submissionReceiptTable.userId, userId)),
+      db.select().from(jobApplication).where(eq(jobApplication.userId, userId)),
+      db.select().from(savedJob).where(eq(savedJob.userId, userId)),
+      db.select().from(interviewStory).where(eq(interviewStory.userId, userId)),
+      db
+        .select()
+        .from(interviewSession)
+        .where(eq(interviewSession.userId, userId)),
+      db.select().from(networkContact).where(eq(networkContact.userId, userId)),
+      db
+        .select()
+        .from(referralRequest)
+        .where(eq(referralRequest.userId, userId)),
+      db.select().from(pushDevice).where(eq(pushDevice.userId, userId)),
+      db
+        .select()
+        .from(notificationState)
+        .where(eq(notificationState.userId, userId)),
+      // Full public catalog at most once per refresh window per process.
+      isJobCatalogFresh() ? null : db.select().from(jobListing),
+    ]);
+
     const dbProfile = dbProfiles[0];
     if (dbProfile) {
       store.profile.headline = dbProfile.headline ?? store.profile.headline;
@@ -733,10 +834,6 @@ export const hydrateWorkspaceFromPostgres = async (
       store.preferences.requiresSponsorship = dbProfile.needsSponsorship;
     }
 
-    const dbPrefs = await db
-      .select()
-      .from(careerPreference)
-      .where(eq(careerPreference.userId, userId));
     const dbPref = dbPrefs[0];
     if (dbPref) {
       store.preferences.targetRoles = dbPref.targetRoles;
@@ -756,11 +853,6 @@ export const hydrateWorkspaceFromPostgres = async (
       store.preferences.excludedCompanies = dbPref.excludedCompanies;
       store.preferences.excludedKeywords = dbPref.excludedKeywords;
     }
-
-    const dbClaims = await db
-      .select()
-      .from(careerClaim)
-      .where(eq(careerClaim.userId, userId));
 
     if (dbClaims.length > 0) {
       store.claims = store.claims.filter((c) => !c.id.endsWith(`-${userId}`));
@@ -823,44 +915,36 @@ export const hydrateWorkspaceFromPostgres = async (
       }
     }
 
-    const dbJobs = await db.select().from(jobListing);
-    const normalizedJobs: RawJobListing[] = dbJobs.map((j) => ({
-      id: j.id,
-      externalId: j.externalId ?? j.id,
-      sourceName: j.sourceName,
-      sourceUrl: j.sourceUrl,
-      title: j.title,
-      company: j.companyName,
-      location: j.locationCountry,
-      workMode:
-        j.workMode === "remote" ||
-        j.workMode === "hybrid" ||
-        j.workMode === "on-site"
-          ? j.workMode
-          : "remote",
-      employmentType: "full-time",
-      seniorityLevel: "Senior",
-      salaryMin: j.salaryMin ?? null,
-      salaryMax: j.salaryMax ?? null,
-      salaryCurrency: j.salaryCurrency,
-      description: j.description,
-      requiredSkills: j.requiredSkills,
-      preferredSkills: j.preferredSkills,
-      requiredExperienceYears: j.minimumYearsExperience ?? null,
-      requiredEducation: j.minimumDegree ?? null,
-      sponsorshipAvailable: j.visaSponsorship,
-      allowedCountries: ["Global"],
-      status: j.status === "expired" ? "expired" : "active",
-      postedAt: j.postedAt.toISOString(),
-    }));
-
-    const hydratedJobs = upsertGlobalJobListings(normalizedJobs);
+    // Listings this user references (saved, applied to, tailored for) are
+    // always loaded, even between full catalog refreshes, so the user's own
+    // jobs never go missing from a fresh instance.
+    const catalogRows = dbCatalogJobs ?? [];
+    const knownJobIds = new Set([
+      ...getGlobalJobCatalog().map((job) => job.id),
+      ...catalogRows.map((row) => row.id),
+    ]);
+    const missingJobIds = [
+      ...new Set([
+        ...dbSavedJobs.map((row) => row.jobId),
+        ...dbApps.map((row) => row.jobId),
+        ...dbDocs.flatMap((row) => (row.jobId ? [row.jobId] : [])),
+      ]),
+    ].filter((jobId) => !knownJobIds.has(jobId));
+    const referencedRows =
+      missingJobIds.length > 0
+        ? await db
+            .select()
+            .from(jobListing)
+            .where(inArray(jobListing.id, missingJobIds))
+        : [];
+    const hydratedJobs = mergePersistedJobListings(
+      [...catalogRows, ...referencedRows].map(toRawJobListing),
+    );
+    if (dbCatalogJobs) {
+      markJobCatalogRefreshed();
+    }
     const jobMap = new Map(getGlobalJobCatalog().map((j) => [j.id, j]));
 
-    const dbDocs = await db
-      .select()
-      .from(tailoredDocument)
-      .where(eq(tailoredDocument.userId, userId));
     const existingDocIds = new Set(store.tailoredDocuments.map((d) => d.id));
 
     for (const row of dbDocs) {
@@ -916,16 +1000,8 @@ export const hydrateWorkspaceFromPostgres = async (
       });
     }
 
-    const dbReceipts = await db
-      .select()
-      .from(submissionReceiptTable)
-      .where(eq(submissionReceiptTable.userId, userId));
     const receiptByAppId = new Map(dbReceipts.map((r) => [r.applicationId, r]));
 
-    const dbApps = await db
-      .select()
-      .from(jobApplication)
-      .where(eq(jobApplication.userId, userId));
     const existingAppIds = new Set(store.applications.map((a) => a.id));
 
     for (const row of dbApps) {
@@ -984,19 +1060,11 @@ export const hydrateWorkspaceFromPostgres = async (
       });
     }
 
-    const dbSavedJobs = await db
-      .select()
-      .from(savedJob)
-      .where(eq(savedJob.userId, userId));
     for (const row of dbSavedJobs) {
       store.savedJobIds.add(row.jobId);
     }
 
     // P1 wave: interview prep, networking, notification state
-    const dbStories = await db
-      .select()
-      .from(interviewStory)
-      .where(eq(interviewStory.userId, userId));
     const existingStoryIds = new Set(store.interviewStories.map((s) => s.id));
     for (const row of dbStories) {
       if (existingStoryIds.has(row.id)) continue;
@@ -1014,10 +1082,6 @@ export const hydrateWorkspaceFromPostgres = async (
       });
     }
 
-    const dbSessions = await db
-      .select()
-      .from(interviewSession)
-      .where(eq(interviewSession.userId, userId));
     const existingSessionIds = new Set(
       store.interviewSessions.map((s) => s.id),
     );
@@ -1044,10 +1108,6 @@ export const hydrateWorkspaceFromPostgres = async (
       });
     }
 
-    const dbContacts = await db
-      .select()
-      .from(networkContact)
-      .where(eq(networkContact.userId, userId));
     const existingContactIds = new Set(store.contacts.map((c) => c.id));
     for (const row of dbContacts) {
       if (existingContactIds.has(row.id)) continue;
@@ -1066,10 +1126,6 @@ export const hydrateWorkspaceFromPostgres = async (
       });
     }
 
-    const dbReferrals = await db
-      .select()
-      .from(referralRequest)
-      .where(eq(referralRequest.userId, userId));
     const existingReferralIds = new Set(store.referrals.map((r) => r.id));
     for (const row of dbReferrals) {
       if (existingReferralIds.has(row.id)) continue;
@@ -1089,10 +1145,6 @@ export const hydrateWorkspaceFromPostgres = async (
       });
     }
 
-    const dbDevices = await db
-      .select()
-      .from(pushDevice)
-      .where(eq(pushDevice.userId, userId));
     const knownTokens = new Set(store.pushDevices.map((d) => d.expoToken));
     for (const row of dbDevices) {
       if (knownTokens.has(row.expoToken)) continue;
@@ -1105,10 +1157,6 @@ export const hydrateWorkspaceFromPostgres = async (
       });
     }
 
-    const dbNotificationState = await db
-      .select()
-      .from(notificationState)
-      .where(eq(notificationState.userId, userId));
     const dbNotif = dbNotificationState[0];
     if (dbNotif) {
       // A PUT that landed pre-hydration already mutated the in-memory state;
@@ -1183,4 +1231,249 @@ export const requireDurableSync = async (userId: string): Promise<void> => {
         "Your change was received but could not be saved durably. Please try again in a moment.",
     });
   }
+};
+
+/** Upper bound on workspaces one inbound webhook may inspect. */
+export const MAX_WEBHOOK_CANDIDATE_OWNERS = 5;
+
+/** Page size for scanning application rows written before the match keys. */
+export const LEGACY_WEBHOOK_SCAN_PAGE_SIZE = 500;
+
+/**
+ * Most legacy rows one webhook lookup reads. Past this budget the lookup is
+ * deferred with a retryable 503 instead of acknowledging an incomplete
+ * search; the daily backfill shrinks the legacy set between retries.
+ */
+export const MAX_LEGACY_WEBHOOK_SCAN_ROWS = 5000;
+
+/** Legacy rows the daily backfill keys per run. */
+export const LEGACY_BACKFILL_ROWS_PER_RUN = 5000;
+
+/** Company and title as the in-memory application carries them. */
+const legacyCompanySql = sql<string>`coalesce(${jobApplication.sourceSnapshot}->>'company', ${jobListing.companyName})`;
+const legacyTitleSql = sql<string>`coalesce(${jobApplication.sourceSnapshot}->>'roleTitle', ${jobListing.title})`;
+const isLegacyRowSql = sql`${jobApplication.sourceSnapshot}->>'companyKey' is null`;
+
+interface LegacyApplicationRow {
+  id: string;
+  userId: string;
+  company: string;
+  title: string;
+}
+
+const readLegacyApplicationPage = async (
+  afterId: string | undefined,
+  pageSize: number,
+): Promise<LegacyApplicationRow[]> => {
+  const { db } = await import("@workspace/db/server");
+  return db
+    .select({
+      id: jobApplication.id,
+      userId: jobApplication.userId,
+      company: legacyCompanySql,
+      title: legacyTitleSql,
+    })
+    .from(jobApplication)
+    .innerJoin(jobListing, eq(jobListing.id, jobApplication.jobId))
+    .where(
+      and(
+        isLegacyRowSql,
+        afterId === undefined ? undefined : gt(jobApplication.id, afterId),
+      ),
+    )
+    .orderBy(asc(jobApplication.id))
+    .limit(pageSize);
+};
+
+/**
+ * Writes JavaScript-normalized match keys onto legacy rows. Conditional per
+ * row: only a row that is still unkeyed and whose company and title still
+ * equal what was read is updated, so a concurrent sync that rewrote the
+ * snapshot (with its own, fresher keys) is never overwritten. Returns the
+ * number of rows updated.
+ */
+export const applyWebhookMatchKeyBackfill = async (
+  rows: Pick<LegacyApplicationRow, "id" | "company" | "title">[],
+): Promise<number> => {
+  if (rows.length === 0) {
+    return 0;
+  }
+  const { db } = await import("@workspace/db/server");
+  const values = sql.join(
+    rows.map(
+      (row) =>
+        sql`(${row.id}, ${row.company}, ${row.title}, ${normalizeToken(row.company)}, ${normalizeToken(row.title)})`,
+    ),
+    sql`, `,
+  );
+  const updated = await db.execute<{ id: string }>(
+    sql`update ${jobApplication} as ja
+        set source_snapshot = ja.source_snapshot || jsonb_build_object('companyKey', v.company_key, 'roleTitleKey', v.role_title_key)
+        from (values ${values}) as v(id, company, title, company_key, role_title_key), ${jobListing} as jl
+        where ja.id = v.id
+          and jl.id = ja.job_id
+          and ja.source_snapshot->>'companyKey' is null
+          and coalesce(ja.source_snapshot->>'company', jl.company_name) = v.company
+          and coalesce(ja.source_snapshot->>'roleTitle', jl.title) = v.title
+        returning ja.id`,
+  );
+  return updated.length;
+};
+
+/**
+ * Background job (daily cron): keys up to `maxRows` legacy application rows
+ * so webhook lookups can use the exact keyed path. Bounded per run.
+ */
+export const backfillLegacyWebhookMatchKeys = async ({
+  maxRows = LEGACY_BACKFILL_ROWS_PER_RUN,
+  pageSize = LEGACY_WEBHOOK_SCAN_PAGE_SIZE,
+}: { maxRows?: number; pageSize?: number } = {}): Promise<{
+  scanned: number;
+  updated: number;
+}> => {
+  if (!process.env.DATABASE_URL) {
+    return { scanned: 0, updated: 0 };
+  }
+  let scanned = 0;
+  let updated = 0;
+  let afterId: string | undefined;
+  while (scanned < maxRows) {
+    const page = await readLegacyApplicationPage(
+      afterId,
+      Math.min(pageSize, maxRows - scanned),
+    );
+    if (page.length === 0) {
+      break;
+    }
+    scanned += page.length;
+    updated += await applyWebhookMatchKeyBackfill(page);
+    afterId = page.at(-1)?.id;
+  }
+  return { scanned, updated };
+};
+
+/**
+ * Same rule as `hintMatchesApplicationField`, on already normalized values:
+ * either string contains the other, and an empty field never matches.
+ */
+const matchesAnyHintSql = (field: SQL, hints: string[]): SQL =>
+  sql`(length(${field}) > 0 and (${sql.join(
+    hints.map(
+      (hint) =>
+        sql`position(${hint} in ${field}) > 0 or position(${field} in ${hint}) > 0`,
+    ),
+    sql` or `,
+  )}))`;
+
+const matchesAnyHint = (rawField: string, hints: string[]): boolean => {
+  const field = normalizeToken(rawField);
+  return (
+    field.length > 0 &&
+    hints.some((hint) => field.includes(hint) || hint.includes(field))
+  );
+};
+
+/**
+ * Owners whose applications could be the target of an inbound ATS webhook,
+ * which carries no session. An explicit application id resolves to its one
+ * owner. Otherwise every owner with an application whose company AND title
+ * both match a hint is returned, using the same rule as the in-memory
+ * matcher: after `normalizeToken`, either string contains the other and an
+ * empty value never matches. The caller re-checks each owner inside that
+ * owner's workspace. At most `MAX_WEBHOOK_CANDIDATE_OWNERS + 1` ids come
+ * back, so the caller can tell "too many to attribute" from "at the cap".
+ */
+export const findWebhookCandidateOwnersInPostgres = async (
+  input: {
+    applicationId?: string;
+    companies: string[];
+    titles: string[];
+  },
+  {
+    legacyPageSize = LEGACY_WEBHOOK_SCAN_PAGE_SIZE,
+    maxLegacyRows = MAX_LEGACY_WEBHOOK_SCAN_ROWS,
+  }: { legacyPageSize?: number; maxLegacyRows?: number } = {},
+): Promise<string[]> => {
+  const { db } = await import("@workspace/db/server");
+
+  if (input.applicationId) {
+    const rows = await db
+      .select({ userId: jobApplication.userId })
+      .from(jobApplication)
+      .where(eq(jobApplication.id, input.applicationId))
+      .limit(1);
+    return rows.map((row) => row.userId);
+  }
+
+  const companies = input.companies.map(normalizeToken).filter(Boolean);
+  const titles = input.titles.map(normalizeToken).filter(Boolean);
+  if (companies.length === 0 || titles.length === 0) {
+    return [];
+  }
+
+  // Rows with stored keys: the keys and the hints went through the same
+  // `normalizeToken`, so `position()` (an exact substring test) matches what
+  // the in-memory matcher would, whatever the database locale.
+  const keyed = await db
+    .selectDistinct({ userId: jobApplication.userId })
+    .from(jobApplication)
+    .where(
+      and(
+        matchesAnyHintSql(
+          sql`${jobApplication.sourceSnapshot}->>'companyKey'`,
+          companies,
+        ),
+        matchesAnyHintSql(
+          sql`${jobApplication.sourceSnapshot}->>'roleTitleKey'`,
+          titles,
+        ),
+      ),
+    )
+    .limit(MAX_WEBHOOK_CANDIDATE_OWNERS + 1);
+
+  const owners = new Set(keyed.map((row) => row.userId));
+
+  // Rows written before the keys existed are compared in JavaScript (SQL
+  // lower-casing and character classes depend on the database locale).
+  // Read-only and bounded: the daily backfill keys these rows, and the scan
+  // stops as soon as the answer is known to be "too many owners".
+  let afterId: string | undefined;
+  let scanned = 0;
+  while (owners.size <= MAX_WEBHOOK_CANDIDATE_OWNERS) {
+    const page = await readLegacyApplicationPage(afterId, legacyPageSize);
+    scanned += page.length;
+    for (const row of page) {
+      if (
+        matchesAnyHint(row.company, companies) &&
+        matchesAnyHint(row.title, titles)
+      ) {
+        owners.add(row.userId);
+      }
+    }
+    if (page.length < legacyPageSize) {
+      break;
+    }
+    afterId = page.at(-1)?.id;
+    if (scanned >= maxLegacyRows) {
+      // A full last page does not prove more rows exist: check one more
+      // before deferring, so a scan that ended exactly on the budget is
+      // still treated as complete.
+      const remaining = await readLegacyApplicationPage(afterId, 1);
+      if (remaining.length === 0) {
+        break;
+      }
+      // An incomplete search must not be acknowledged as "no match": the
+      // provider retries on 503, by when the backfill has made progress.
+      logger.warn("Webhook lookup deferred: legacy scan budget exhausted", {
+        scanned,
+      });
+      throw new HttpException(HttpStatusCode.SERVICE_UNAVAILABLE, {
+        code: "error.webhookLookupDeferred",
+        message:
+          "The application lookup is still indexing older applications. Retry later.",
+      });
+    }
+  }
+
+  return [...owners].slice(0, MAX_WEBHOOK_CANDIDATE_OWNERS + 1);
 };
