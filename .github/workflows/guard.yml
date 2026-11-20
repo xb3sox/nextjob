@@ -23,10 +23,14 @@ jobs:
           SHA: ${{ github.sha }}
         run: |
           set -euo pipefail
-          count="$(gh api "repos/$REPO/commits/$SHA/pulls" --jq 'length')"
+          # Only a PR into main that GitHub merged as this exact commit counts.
+          # An open PR is not enough: its head commit can be pushed to main
+          # directly and would still list the PR.
+          landed='[.[] | select(.base.ref == "main" and .merged_at != null and .merge_commit_sha == $ENV.SHA)]'
+          count="$(gh api "repos/$REPO/commits/$SHA/pulls" --jq "$landed | length")"
           if [ "$count" -eq 0 ]; then
-            echo "::error::Commit $SHA landed on main without a pull request."
+            echo "::error::Commit $SHA landed on main without a merged pull request."
             echo "This bypassed the gate. Revert it or re-land it through a PR."
             exit 1
           fi
-          gh api "repos/$REPO/commits/$SHA/pulls" --jq '.[] | "#\(.number) \(.title)"'
+          gh api "repos/$REPO/commits/$SHA/pulls" --jq "$landed | .[] | \"#\(.number) \(.title)\""

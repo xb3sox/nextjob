@@ -9,11 +9,16 @@ const command = String(input?.tool_input?.command ?? "");
 const rules = [
   [/--no-verify\b/, "skipping git hooks"],
   [/\bALLOW_MAIN_(PUSH|COMMIT)=/, "hook bypass variable"],
+  // `git` options may sit before the subcommand (`git -c x=y push ...`).
   [
-    /\bgit\s+push\b[^\n]*\b(main|HEAD:main|refs\/heads\/main)\b/,
+    /\bgit\b[^\n;&|]*?\spush\b[^\n]*\b(main|HEAD:main|refs\/heads\/main)\b/,
     "pushing to main",
   ],
-  [/\bgit\s+push\b[^\n]*(\s-f\b|--force)/, "force push"],
+  [/\bgit\b[^\n;&|]*?\spush\b[^\n]*(\s-f\b|--force|\s\+\S)/, "force push"],
+  // Hooks can be switched off per command (`git -c core.hooksPath=...`) or
+  // through the environment, not only with `git config`.
+  [/core\.hookspath/i, "changing hooks path"],
+  [/\bGIT_CONFIG_(PARAMETERS|COUNT|KEY_\d+)=/, "git config via environment"],
   [
     /\bgh\s+pr\s+merge\b/,
     "merging PRs (only the owner merges, via scripts/merge-pr.sh)",
@@ -23,7 +28,6 @@ const rules = [
     /(^|[;&|]\s*|\b(?:bash|sh)\s+)(\.\/)?scripts\/merge-pr\.sh\b/,
     "merging PRs (owner only)",
   ],
-  [/\bgit\s+config\b[^\n]*core\.hooksPath/, "changing hooks path"],
   [/\blefthook\s+uninstall\b/, "removing git hooks"],
 ];
 

@@ -17,6 +17,12 @@ const blocked = [
   "ALLOW_MAIN_PUSH=1 git push",
   "bash scripts/merge-pr.sh 1",
   "./scripts/merge-pr.sh 1",
+  "git -c core.hooksPath=/dev/null push origin HEAD:main",
+  "git -c core.hooksPath=/dev/null push origin feat",
+  "git -C . push origin main",
+  "git config core.hooksPath x",
+  "GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=core.hookspath git push",
+  "git push origin +feat",
 ];
 const allowed = [
   "git push -u origin chore/factory-hardening",
@@ -24,6 +30,9 @@ const allowed = [
   "gh pr create",
   "git status",
   "bash -n scripts/merge-pr.sh",
+  "git -C . push -u origin fix/maintenance",
+  "git log --oneline main",
+  "git status && git push origin feat/x",
 ];
 
 for (const command of blocked) assert.equal(run(command), 2, command);
