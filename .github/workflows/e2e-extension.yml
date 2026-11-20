@@ -16,6 +16,9 @@ env:
   TURBO_TEAM: ${{ secrets.TURBO_TEAM }}
   TURBO_TOKEN: ${{ secrets.TURBO_TOKEN }}
 
+permissions:
+  contents: read
+
 jobs:
   e2e:
     name: 🌐 Chrome
@@ -38,6 +41,15 @@ jobs:
           cp .env.example .env
           cp apps/web/.env.example apps/web/.env.local
           cp apps/extension/.env.example apps/extension/.env
+
+      - name: 🔐 Generate per-run secrets
+        run: |
+          auth_secret="$(openssl rand -base64 32)"
+          seed_password="$(openssl rand -hex 16)"
+          echo "::add-mask::$auth_secret"
+          echo "::add-mask::$seed_password"
+          echo "BETTER_AUTH_SECRET=$auth_secret" >> "$GITHUB_ENV"
+          echo "SEED_PASSWORD=$seed_password" >> "$GITHUB_ENV"
 
       - name: 🏷️ Store Playwright version
         run: |

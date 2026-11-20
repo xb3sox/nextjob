@@ -66,7 +66,8 @@
     "TRUSTED_CLIENT_IP_HEADER",
     "RECEIPT_HMAC_SECRET",
     "RECEIPT_HMAC_PREVIOUS_SECRETS",
-    "CSP_REPORT_ONLY"
+    "CSP_REPORT_ONLY",
+    "NEXT_PHASE"
   ],
   "globalPassThroughEnv": [
     "NODE_ENV",

@@ -74,7 +74,7 @@ export default defineConfig({
         command: `pnpm with-env pnpm turbo build --filter=web && pnpm --filter web start -H localhost -p ${PORT}`,
         cwd: repoRoot,
         reuseExistingServer: !isCI,
-        url: `${baseURL}/api/status`,
+        url: `${baseURL}/api/health`,
         timeout: 300_000,
       },
 });

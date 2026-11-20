@@ -19,6 +19,7 @@ import { customerInfoSchema } from "../schema/customer-info";
 import { webhookEventSchema } from "../schema/webhook-event";
 import { revenuecat } from "../sdk";
 import { RELEVANT_EVENTS } from "./constants";
+import { isAuthorizedWebhook } from "./verify";
 
 import type { WebhookCallbacks } from "../../../types";
 
@@ -29,7 +30,7 @@ export const webhookHandler = async (
   const body = await req.text();
   const authorization = req.headers.get("Authorization");
 
-  if (authorization !== env.REVENUECAT_WEBHOOK_SECRET) {
+  if (!isAuthorizedWebhook(authorization, env.REVENUECAT_WEBHOOK_SECRET)) {
     throw new HttpException(HttpStatusCode.UNAUTHORIZED, {
       code: "billing:error.webhook.unauthorized",
     });

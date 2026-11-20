@@ -65,7 +65,7 @@ export default defineConfig({
           "../..",
         ),
         reuseExistingServer: !isCI,
-        url: `${baseURL}/api/status`,
+        url: `${baseURL}/api/health`,
         timeout: 300_000,
       },
 });
