@@ -21,6 +21,8 @@ const blocked = [
   "git config core.hooksPath x",
   "GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=core.hookspath git push",
   "git push origin +feat",
+  "gh api --method PUT repos/o/r/pulls/317/merge",
+  "gh api -X POST repos/o/r/merges -f base=main -f head=feat",
 ];
 const allowed = [
   "git push -u origin chore/factory-hardening",
@@ -30,6 +32,8 @@ const allowed = [
   "bash -n scripts/merge-pr.sh",
   "bash scripts/merge-pr.sh 1",
   "./scripts/merge-pr.sh 1",
+  "gh api repos/o/r/pulls/317 --jq .mergeable",
+  "gh pr view 317 --json mergeable",
   "git -C . push -u origin fix/maintenance",
   "git log --oneline main",
   "git status && git push origin feat/x",

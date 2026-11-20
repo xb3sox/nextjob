@@ -29,7 +29,7 @@ echo "mergeable: $mergeable"
 
 # A PR runs CI with its own workflows and gate files, so it can weaken the
 # checks it is judged by. Changes to them need an explicit owner review.
-policy="$(gh pr diff "$pr" --name-only | grep -E '^(\.github/|\.gitleaksignore$|\.gate-checks$|scripts/merge-pr\.sh$|tooling/scripts/src/agent-guard|\.claude/settings\.json$|lefthook\.yml$)' || true)"
+policy="$(gh pr diff "$pr" --name-only | grep -E '^(\.github/|\.gitleaksignore$|\.gitleaks\.toml$|\.gate-checks$|scripts/merge-pr\.sh$|tooling/scripts/src/agent-guard|\.claude/settings\.json$|lefthook\.yml$)' || true)"
 if [[ -n "$policy" && "$policy_ok" != "--policy-ok" ]]; then
   echo "REFUSE: this PR changes gate policy files:" >&2
   echo "$policy" >&2

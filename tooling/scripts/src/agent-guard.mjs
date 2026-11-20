@@ -22,6 +22,12 @@ const rules = [
   // Merges go through scripts/merge-pr.sh, which checks CI, freshness and
   // gate-policy changes first. Calling the merge directly skips all that.
   [/\bgh\s+pr\s+merge\b/, "merging outside scripts/merge-pr.sh"],
+  // The REST merge endpoints do the same: PUT .../pulls/<n>/merge and
+  // POST .../merges (merges a branch straight into another).
+  [
+    /\/pulls\/[^\s/]+\/merge\b|(^|[\s/])repos\/\S+\/merges\b/,
+    "merging outside scripts/merge-pr.sh",
+  ],
   [/\blefthook\s+uninstall\b/, "removing git hooks"],
 ];
 
