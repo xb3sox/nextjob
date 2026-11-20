@@ -58,6 +58,7 @@ import {
 } from "./store";
 
 import type {
+  CandidateContact,
   CareerClaimItem,
   CareerPreferences,
   RawJobListing,
@@ -66,6 +67,14 @@ import type {
 } from "./store";
 import type { SQL } from "@workspace/db";
 import type { CareerClaimType } from "@workspace/db/schema";
+
+/** Contact details as career_profile columns; "" is stored as NULL. */
+const contactColumns = (contact: CandidateContact) => ({
+  phone: contact.phone || null,
+  linkedinUrl: contact.linkedinUrl || null,
+  githubUrl: contact.githubUrl || null,
+  portfolioUrl: contact.portfolioUrl || null,
+});
 
 const readStringArray = (value: unknown): string[] =>
   Array.isArray(value)
@@ -240,6 +249,7 @@ export const syncUserWorkspaceWithPostgres = async (
           headline: store.profile.headline,
           summary: store.profile.summary,
           locationCountry: store.profile.location,
+          ...contactColumns(store.profile.contact),
           workAuthorizations: store.preferences.workAuthorizationCountries,
           needsSponsorship: store.preferences.requiresSponsorship,
           automationMode: store.preferences.requireApprovalBeforeSubmit
@@ -252,6 +262,7 @@ export const syncUserWorkspaceWithPostgres = async (
             headline: store.profile.headline,
             summary: store.profile.summary,
             locationCountry: store.profile.location,
+            ...contactColumns(store.profile.contact),
             workAuthorizations: store.preferences.workAuthorizationCountries,
             needsSponsorship: store.preferences.requiresSponsorship,
             automationMode: store.preferences.requireApprovalBeforeSubmit
@@ -1123,6 +1134,12 @@ export const hydrateWorkspaceFromPostgres = async (
       store.profile.summary = dbProfile.summary ?? store.profile.summary;
       store.profile.location =
         dbProfile.locationCountry ?? store.profile.location;
+      store.profile.contact = {
+        phone: dbProfile.phone ?? "",
+        linkedinUrl: dbProfile.linkedinUrl ?? "",
+        githubUrl: dbProfile.githubUrl ?? "",
+        portfolioUrl: dbProfile.portfolioUrl ?? "",
+      };
       store.preferences.workAuthorizationCountries =
         dbProfile.workAuthorizations;
       store.preferences.requiresSponsorship = dbProfile.needsSponsorship;

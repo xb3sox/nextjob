@@ -233,6 +233,27 @@ export const conversationalUpdatePayloadSchema = z.object({
   message: z.string().min(3),
 });
 
+/** An http(s) link, or "" for none. */
+const optionalProfileUrl = z.union([
+  z.literal(""),
+  z.url({ protocol: /^https?$/, normalize: true }).max(300),
+]);
+
+/**
+ * Contact details the candidate shares with application forms. Each is
+ * optional ("" when not given); the extension fills only what is set.
+ */
+export const candidateContactSchema = z.object({
+  phone: z
+    .string()
+    .trim()
+    .max(40)
+    .regex(/^[+\d\s().-]*$/, "Digits, spaces and + ( ) . - only."),
+  linkedinUrl: optionalProfileUrl,
+  githubUrl: optionalProfileUrl,
+  portfolioUrl: optionalProfileUrl,
+});
+
 /** Bounds for one reusable application answer. */
 export const REUSABLE_ANSWER_LIMITS = {
   questionCategory: 80,
@@ -556,6 +577,7 @@ export const careerWorkspaceResponseSchema = z.object({
     location: z.string(),
     yearsOfExperience: z.number(),
     completenessScore: z.number(),
+    contact: candidateContactSchema,
   }),
   claims: z.array(careerClaimItemSchema),
   evidence: z.array(careerEvidenceItemSchema),

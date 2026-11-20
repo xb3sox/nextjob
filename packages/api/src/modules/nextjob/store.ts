@@ -78,6 +78,21 @@ export interface RawJobListing {
   capturedByUserId?: string | null;
 }
 
+/** Contact details shared with application forms; "" when not given. */
+export interface CandidateContact {
+  phone: string;
+  linkedinUrl: string;
+  githubUrl: string;
+  portfolioUrl: string;
+}
+
+export const EMPTY_CONTACT: Readonly<CandidateContact> = {
+  phone: "",
+  linkedinUrl: "",
+  githubUrl: "",
+  portfolioUrl: "",
+};
+
 export interface UserCareerStore {
   userId: string;
   profile: {
@@ -87,6 +102,7 @@ export interface UserCareerStore {
     summary: string;
     location: string;
     yearsOfExperience: number;
+    contact: CandidateContact;
   };
   claims: CareerClaimItem[];
   evidence: CareerEvidenceItem[];
@@ -914,6 +930,8 @@ const createSeedStoreForUser = (userId: string): UserCareerStore => {
         "Senior Full-Stack Engineer with 6+ years building TypeScript, Next.js, Hono, and PostgreSQL platforms with evidence-backed AI workflows and WCAG 2.2 AA accessible interfaces.",
       location: "Remote / Dubai, UAE",
       yearsOfExperience: 6,
+      // No sample phone or links: autofill must never submit invented data.
+      contact: { ...EMPTY_CONTACT },
     },
     claims,
     evidence,
@@ -948,6 +966,7 @@ const createEmptyStoreForUser = (userId: string): UserCareerStore => {
       summary: "",
       location: "",
       yearsOfExperience: 0,
+      contact: { ...EMPTY_CONTACT },
     },
     claims: [],
     evidence: [],

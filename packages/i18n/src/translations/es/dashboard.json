@@ -600,6 +600,35 @@
           "whyThisCompany": "Por qué esta empresa"
         },
         "badgeConfirm": "La confirmas cada vez"
+      },
+      "contact": {
+        "title": "Datos de contacto",
+        "description": "La extensión los rellena en los formularios de solicitud. No se rellena nada hasta que lo añadas aquí.",
+        "add": "Añadir",
+        "edit": "Editar",
+        "notSet": "Sin definir",
+        "dialogTitle": "Datos de contacto",
+        "dialogDesc": "Deja un campo vacío si no quieres que los formularios lo reciban.",
+        "labels": {
+          "phone": "Teléfono",
+          "linkedinUrl": "Perfil de LinkedIn",
+          "githubUrl": "Perfil de GitHub",
+          "portfolioUrl": "Portafolio o sitio web"
+        },
+        "placeholders": {
+          "phone": "+34 600 123 456",
+          "linkedinUrl": "https://www.linkedin.com/in/tu-perfil",
+          "githubUrl": "https://github.com/tu-usuario",
+          "portfolioUrl": "https://tu-sitio.example.com"
+        },
+        "privacyHint": "Solo se comparten con los formularios que rellenas y se borran con tu cuenta.",
+        "phoneError": "Usa solo dígitos, espacios y + ( ) . -, hasta 40 caracteres.",
+        "urlError": "Introduce un enlace completo que empiece por https://, o déjalo vacío.",
+        "save": "Guardar",
+        "cancel": "Cancelar",
+        "saved": "Datos de contacto guardados.",
+        "saveFailed": "No se pudieron guardar tus datos de contacto. Inténtalo de nuevo.",
+        "networkError": "No se puede conectar con el servidor. Comprueba tu conexión e inténtalo de nuevo."
       }
     },
     "onboarding": {

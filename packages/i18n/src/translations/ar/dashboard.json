@@ -600,6 +600,35 @@
           "whyThisCompany": "لماذا هذه الشركة"
         },
         "badgeConfirm": "تؤكدها في كل مرة"
+      },
+      "contact": {
+        "title": "بيانات التواصل",
+        "description": "تملؤها الإضافة في نماذج التقديم. لا يُملأ شيء حتى تضيفه هنا.",
+        "add": "إضافة",
+        "edit": "تعديل",
+        "notSet": "غير محدد",
+        "dialogTitle": "بيانات التواصل",
+        "dialogDesc": "اترك الحقل فارغًا إذا كنت لا تريد إرساله في النماذج.",
+        "labels": {
+          "phone": "الهاتف",
+          "linkedinUrl": "ملف LinkedIn",
+          "githubUrl": "ملف GitHub",
+          "portfolioUrl": "معرض الأعمال أو الموقع"
+        },
+        "placeholders": {
+          "phone": "+971 50 123 4567",
+          "linkedinUrl": "https://www.linkedin.com/in/you",
+          "githubUrl": "https://github.com/you",
+          "portfolioUrl": "https://you.example.com"
+        },
+        "privacyHint": "تُشارك فقط مع نماذج التقديم التي تملؤها، وتُحذف مع حسابك.",
+        "phoneError": "استخدم الأرقام والمسافات و + ( ) . - فقط، بحد أقصى 40 حرفًا.",
+        "urlError": "أدخل رابطًا كاملًا يبدأ بـ https://، أو اتركه فارغًا.",
+        "save": "حفظ",
+        "cancel": "إلغاء",
+        "saved": "تم حفظ بيانات التواصل.",
+        "saveFailed": "تعذّر حفظ بيانات التواصل. حاول مرة أخرى.",
+        "networkError": "تعذّر الوصول إلى الخادم. تحقق من اتصالك وحاول مرة أخرى."
       }
     },
     "onboarding": {

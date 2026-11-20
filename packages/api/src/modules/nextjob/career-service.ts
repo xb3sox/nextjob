@@ -11,6 +11,7 @@ import {
 } from "./store";
 
 import type {
+  candidateContactSchema,
   conversationalUpdatePayloadSchema,
   createManualClaimPayloadSchema,
   importCareerPayloadSchema,
@@ -973,6 +974,16 @@ export const upsertReusableAnswer = (
   };
   store.reusableAnswers.unshift(created);
   return created;
+};
+
+/** Replaces the contact details the extension may fill into forms. */
+export const updateCandidateContact = (
+  userId: string,
+  contact: z.infer<typeof candidateContactSchema>,
+): z.infer<typeof candidateContactSchema> => {
+  const store = getUserStore(userId);
+  store.profile.contact = { ...contact };
+  return store.profile.contact;
 };
 
 /** Removes one of the candidate's reusable answers. */

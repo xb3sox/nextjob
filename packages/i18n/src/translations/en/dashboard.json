@@ -600,6 +600,35 @@
           "whyThisCompany": "Why this company"
         },
         "badgeConfirm": "You confirm each time"
+      },
+      "contact": {
+        "title": "Contact details",
+        "description": "Filled into application forms by the extension. Nothing is filled until you add it here.",
+        "add": "Add",
+        "edit": "Edit",
+        "notSet": "Not set",
+        "dialogTitle": "Contact details",
+        "dialogDesc": "Leave a field empty if you don't want forms to receive it.",
+        "labels": {
+          "phone": "Phone",
+          "linkedinUrl": "LinkedIn profile",
+          "githubUrl": "GitHub profile",
+          "portfolioUrl": "Portfolio or website"
+        },
+        "placeholders": {
+          "phone": "+1 415 555 0100",
+          "linkedinUrl": "https://www.linkedin.com/in/you",
+          "githubUrl": "https://github.com/you",
+          "portfolioUrl": "https://you.example.com"
+        },
+        "privacyHint": "Shared only with the application forms you fill, and erased with your account.",
+        "phoneError": "Use digits, spaces and + ( ) . - only, up to 40 characters.",
+        "urlError": "Enter a full link starting with https://, or leave it empty.",
+        "save": "Save",
+        "cancel": "Cancel",
+        "saved": "Contact details saved.",
+        "saveFailed": "Your contact details could not be saved. Try again.",
+        "networkError": "Can't reach the server. Check your connection and try again."
       }
     },
     "onboarding": {

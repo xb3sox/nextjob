@@ -19,6 +19,7 @@ import {
   verifySubmissionReceipt,
 } from "../applications-service";
 import {
+  updateCandidateContact,
   updateCareerPreferences,
   upsertReusableAnswer,
 } from "../career-service";
@@ -79,6 +80,33 @@ describe.skipIf(!TEST_DATABASE_URL)(
         await db.delete(user).where(inArray(user.id, userIds));
       }
       delete process.env.DATABASE_URL;
+    });
+
+    it("keeps the contact details, and clears one that is removed (M3b)", async () => {
+      const userId = await createTestUser();
+      const contact = {
+        phone: "+971 50 123 4567",
+        linkedinUrl: "https://www.linkedin.com/in/example",
+        githubUrl: "https://github.com/example",
+        portfolioUrl: "",
+      };
+      await runWithWorkspace(userId, () =>
+        commitWorkspaceChange(userId, () =>
+          updateCandidateContact(userId, contact),
+        ),
+      );
+      expect(
+        await readCold(userId, () => getUserStore(userId).profile.contact),
+      ).toEqual(contact);
+
+      await runWithWorkspace(userId, () =>
+        commitWorkspaceChange(userId, () =>
+          updateCandidateContact(userId, { ...contact, phone: "" }),
+        ),
+      );
+      expect(
+        await readCold(userId, () => getUserStore(userId).profile.contact),
+      ).toEqual({ ...contact, phone: "" });
     });
 
     it("keeps every work mode, the automation limits and the pause flag", async () => {
