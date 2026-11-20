@@ -7,6 +7,7 @@ import {
   claimDigestSend,
   isDigestStillWanted,
   loadCurrentDigestSettings,
+  giveBackUnsentClaim,
   releaseDeviceDigestClaim,
   releaseDigestClaim,
   releasingClaimOnFailure,
@@ -354,17 +355,106 @@ describe.skipIf(!TEST_DATABASE_URL)(
         .insert(pushDevice)
         .values({ userId, expoToken: token, lastDigestSentAt: newer });
 
-      await releaseDeviceDigestClaim(
-        userId,
-        token,
-        null,
-        new Date(newer.getTime() - 60_000).toISOString(),
-      );
+      // Nothing of the older run's is left to give back: done, not a failure.
+      expect(
+        await releaseDeviceDigestClaim(
+          userId,
+          token,
+          null,
+          new Date(newer.getTime() - 60_000).toISOString(),
+        ),
+      ).toBe(true);
       const [row] = await db
         .select({ sentAt: pushDevice.lastDigestSentAt })
         .from(pushDevice)
         .where(eq(pushDevice.expoToken, token));
       expect(row?.sentAt?.toISOString()).toBe(newer.toISOString());
+    });
+
+    it("counts a release as done only once no claim of its own is left", async () => {
+      const userId = await createTestUser();
+      const { db } = await import("@workspace/db/server");
+      const { notificationState, pushDevice } =
+        await import("@workspace/db/schema");
+      const { eq } = await import("@workspace/db");
+
+      // A phone removed after the claim: nothing to give back.
+      const removed = `ExponentPushToken[removed-${randomUUID()}]`;
+      const claimedAt = new Date().toISOString();
+      await db.insert(pushDevice).values({
+        userId,
+        expoToken: removed,
+        lastDigestSentAt: new Date(claimedAt),
+      });
+      await db.delete(pushDevice).where(eq(pushDevice.expoToken, removed));
+      expect(
+        await releaseDeviceDigestClaim(userId, removed, null, claimedAt),
+      ).toBe(true);
+
+      // The account claim, released for real.
+      await db.insert(notificationState).values({
+        userId,
+        digestEnabled: true,
+        emailEnabled: true,
+        lastDigestSentAt: new Date(claimedAt),
+      });
+      expect(await releaseDigestClaim(userId, null, claimedAt)).toBe(true);
+      const [state] = await db
+        .select({ sentAt: notificationState.lastDigestSentAt })
+        .from(notificationState)
+        .where(eq(notificationState.userId, userId));
+      expect(state?.sentAt).toBeNull();
+    });
+
+    it("reports a release whose update matched nothing while the claim is still in place", async () => {
+      const userId = await createTestUser();
+      const { db } = await import("@workspace/db/server");
+      const { pushDevice } = await import("@workspace/db/schema");
+      const { eq, sql } = await import("@workspace/db");
+      const token = `ExponentPushToken[blocked-${randomUUID()}]`;
+      const claimedAt = new Date().toISOString();
+      await db.insert(pushDevice).values({
+        userId,
+        expoToken: token,
+        lastDigestSentAt: new Date(claimedAt),
+      });
+
+      // The database silently drops updates to this one phone, so the
+      // compare-and-set matches no row while the claim stays.
+      await db.execute(sql`
+        create or replace function it_drop_blocked_update() returns trigger
+        language plpgsql as $fn$
+        begin
+          if new.expo_token like 'ExponentPushToken[blocked-%' then
+            return null;
+          end if;
+          return new;
+        end $fn$`);
+      await db.execute(
+        sql`create trigger it_drop_blocked_update before update on push_device for each row execute function it_drop_blocked_update()`,
+      );
+      try {
+        expect(
+          await releaseDeviceDigestClaim(userId, token, null, claimedAt),
+        ).toBe(false);
+        expect(
+          await giveBackUnsentClaim(
+            userId,
+            () => releaseDeviceDigestClaim(userId, token, null, claimedAt),
+            0,
+          ),
+        ).toBe(false);
+      } finally {
+        await db.execute(
+          sql`drop trigger if exists it_drop_blocked_update on push_device`,
+        );
+        await db.execute(sql`drop function if exists it_drop_blocked_update()`);
+      }
+      const [row] = await db
+        .select({ sentAt: pushDevice.lastDigestSentAt })
+        .from(pushDevice)
+        .where(eq(pushDevice.expoToken, token));
+      expect(row?.sentAt?.toISOString()).toBe(claimedAt);
     });
 
     it("sends with the quiet hours, zone and language saved after the claim", async () => {
