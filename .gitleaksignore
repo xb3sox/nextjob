@@ -1,0 +1,10 @@
+# Known TurboStarter kit defaults and doc samples (audited 2026-11-17). Not real secrets.
+ac7e62df3e518f9dcea0ae597fe7b4093b77b8af:apps/mobile/google-services.json:gcp-api-key:18
+ac7e62df3e518f9dcea0ae597fe7b4093b77b8af:apps/web/.env.example:generic-api-key:40
+ac7e62df3e518f9dcea0ae597fe7b4093b77b8af:apps/web/.env.example:generic-api-key:69
+ac7e62df3e518f9dcea0ae597fe7b4093b77b8af:apps/web/.env.example:generic-api-key:75
+997ed96e37cd97591e5309d29015a458d6a55778:packages/api/src/observability/observability.test.ts:generic-api-key:43
+37158adc3488c1cdb1d7d72da77b886f7e2c9cd6:docs/api/auth.md:generic-api-key:52
+37158adc3488c1cdb1d7d72da77b886f7e2c9cd6:docs/api/auth.md:generic-api-key:90
+37158adc3488c1cdb1d7d72da77b886f7e2c9cd6:docs/api/auth.md:generic-api-key:168
+37158adc3488c1cdb1d7d72da77b886f7e2c9cd6:docs/api/auth.md:generic-api-key:191

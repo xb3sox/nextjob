@@ -187,6 +187,53 @@ describe("Today queue", () => {
     expect(followUp?.items).toHaveLength(TODAY_ITEMS_PER_ACTION);
   });
 
+  it.each(["Offer", "Rejected", "Withdrawn", "Failed"] as const)(
+    "drops an interview once the application moved on to %s",
+    (uiStatus) => {
+      getUserStore(USER).applications.push(
+        application("moved-on", {
+          uiStatus,
+          interviewScheduledAt: new Date(Date.now() + 24 * HOUR).toISOString(),
+        }),
+      );
+      expect(kinds()).not.toContain("prepareInterview");
+    },
+  );
+
+  it("shows the oldest submissions to verify and approvals to submit first", () => {
+    const store = getUserStore(USER);
+    for (const daysAgo of [1, 6, 3, 9, 2]) {
+      const at = new Date(Date.now() - daysAgo * 24 * HOUR).toISOString();
+      store.applications.push(
+        application(`u${daysAgo}`, {
+          uiStatus: "Submission Uncertain",
+          internalState: "SUBMITTED_UNVERIFIED",
+          submittedAt: at,
+        }),
+        application(`r${daysAgo}`, {
+          uiStatus: "Ready",
+          internalState: "APPROVED_TO_SUBMIT",
+          submittedAt: null,
+          approvedAt: at,
+        }),
+      );
+    }
+    // A missing or unreadable date goes last.
+    store.applications.push(
+      application("r-undated", {
+        uiStatus: "Ready",
+        internalState: "APPROVED_TO_SUBMIT",
+        submittedAt: null,
+        approvedAt: "not a date",
+      }),
+    );
+    const queue = getTodayActionQueue(USER);
+    const ids = (kind: string) =>
+      queue.find((entry) => entry.kind === kind)?.items.map((item) => item.id);
+    expect(ids("verifySubmission")).toEqual(["u9", "u6", "u3"]);
+    expect(ids("submitApplication")).toEqual(["r9", "r6", "r3"]);
+  });
+
   it("never suggests a job the candidate already applied to", () => {
     const store = getUserStore(USER);
     const before = getTodayActionQueue(USER).find(
