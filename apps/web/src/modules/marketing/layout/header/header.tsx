@@ -14,9 +14,14 @@ import { Navigation } from "./navigation/navigation";
 import type { Session } from "~/lib/auth/client";
 
 const links = [
+  // Visitors explore the page first; the dashboard is behind sign-in.
   {
-    label: "common:findJobs",
-    href: pathsConfig.dashboard.user.jobs,
+    label: "marketing:nav.features",
+    href: `${pathsConfig.index}#features`,
+  },
+  {
+    label: "marketing:nav.howItWorks",
+    href: `${pathsConfig.index}#how-it-works`,
   },
   {
     label: "billing:pricing.label",
