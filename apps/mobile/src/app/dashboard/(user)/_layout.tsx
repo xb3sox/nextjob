@@ -19,7 +19,8 @@ export default function UserLayout() {
       {/* Asked once, over every tab, until a privacy choice is stored. */}
       <ConsentStep />
       <ConsentRefusedNotice />
-      <NativeTabs {...theme}>
+      {/* Android hides inactive labels with five tabs; keep every label visible. */}
+      <NativeTabs {...theme} labelVisibilityMode="labeled">
         <NativeTabs.Trigger name="index">
           <NativeTabs.Trigger.Icon
             sf={{ default: "house", selected: "house.fill" }}
@@ -35,7 +36,7 @@ export default function UserLayout() {
         >
           <NativeTabs.Trigger.Icon
             sf={{ default: "briefcase", selected: "briefcase.fill" }}
-            drawable="ic_menu_star"
+            drawable="ic_menu_search"
           />
           <NativeTabs.Trigger.Label>{t("jobs")}</NativeTabs.Trigger.Label>
         </NativeTabs.Trigger>
@@ -43,7 +44,7 @@ export default function UserLayout() {
         <NativeTabs.Trigger name="applications">
           <NativeTabs.Trigger.Icon
             sf={{ default: "doc.text", selected: "doc.text.fill" }}
-            drawable="ic_menu_star"
+            drawable="ic_menu_agenda"
           />
           <NativeTabs.Trigger.Label>
             {t("applications")}

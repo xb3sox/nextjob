@@ -34,7 +34,8 @@ export const RegisterForm = ({
   const form = useForm({
     resolver: standardSchemaResolver(registerSchema),
     defaultValues: {
-      email,
+      email: email ?? "",
+      password: "",
     },
   });
 

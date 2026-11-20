@@ -1,8 +1,7 @@
 import { useEffect } from "react";
-import { Platform } from "react-native";
 import Purchases, { LOG_LEVEL } from "react-native-purchases";
 
-import { env } from "./env";
+import { isRevenueCatEnabled, revenueCatApiKey } from "./config";
 
 export const Provider = ({
   children,
@@ -12,23 +11,25 @@ export const Provider = ({
   locale?: string;
 }) => {
   useEffect(() => {
+    if (!isRevenueCatEnabled) {
+      return;
+    }
+
     if (__DEV__) {
       void Purchases.setLogLevel(LOG_LEVEL.DEBUG);
     }
 
-    const apiKey = Platform.select({
-      ios: env.EXPO_PUBLIC_REVENUECAT_APPLE_API_KEY,
-      android: env.EXPO_PUBLIC_REVENUECAT_GOOGLE_API_KEY,
+    Purchases.configure({
+      apiKey: revenueCatApiKey,
+      preferredUILocaleOverride: locale,
     });
-
-    if (!apiKey) {
-      return;
-    }
-
-    Purchases.configure({ apiKey, preferredUILocaleOverride: locale });
   }, []);
 
   useEffect(() => {
+    if (!isRevenueCatEnabled) {
+      return;
+    }
+
     void Purchases.overridePreferredLocale(locale ?? null);
   }, [locale]);
 

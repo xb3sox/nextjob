@@ -7,8 +7,13 @@ import Purchases from "react-native-purchases";
 import { MOBILE_STORE_LINKS, MobileStore } from "@workspace/billing";
 
 import { BillingProvider } from "../../types";
+import { isRevenueCatEnabled } from "../config";
 
 const identify = (userId: string, traits?: Record<string, string | null>) => {
+  if (!isRevenueCatEnabled) {
+    return;
+  }
+
   void Purchases.logIn(userId);
 
   if (traits) {
@@ -17,6 +22,10 @@ const identify = (userId: string, traits?: Record<string, string | null>) => {
 };
 
 const reset = () => {
+  if (!isRevenueCatEnabled) {
+    return;
+  }
+
   void (async () => {
     const isAnonymous = await Purchases.isAnonymous();
     if (isAnonymous) {
@@ -55,7 +64,11 @@ const linkToPortal = async ({
 export const useCustomer = () => {
   const customer = useQuery({
     queryKey: [BillingProvider.REVENUECAT, "customer"],
-    queryFn: () => Purchases.getCustomerInfo(),
+    // `enabled` stops automatic fetches, but refetch() still runs queryFn,
+    // so the guard lives here too: no SDK call while billing is off.
+    queryFn: () =>
+      isRevenueCatEnabled ? Purchases.getCustomerInfo() : Promise.resolve(null),
+    enabled: isRevenueCatEnabled,
     gcTime: 0,
     staleTime: 0,
   });
