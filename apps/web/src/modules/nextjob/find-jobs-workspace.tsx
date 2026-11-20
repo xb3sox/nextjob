@@ -64,6 +64,7 @@ import {
 import { TurboLink } from "~/modules/common/turbo-link";
 import { TrustBadge, TrustScoreCard } from "~/modules/nextjob/trust-badge";
 
+import { InlineNotice } from "./inline-notice";
 import { OnboardingChecklist } from "./onboarding-checklist";
 import { ReceiptEmpty } from "./receipt-empty";
 import { getSafeExternalUrl } from "./safe-url";
@@ -537,62 +538,46 @@ export const FindJobsWorkspace = ({
       <SalaryInsightsCard />
 
       {errorMessage && (
-        <Alert variant="destructive" role="alert">
-          <Icons.AlertCircle />
-          <AlertDescription className="flex w-full items-center justify-between gap-3">
-            <span>{errorMessage}</span>
-            <div className="flex shrink-0 items-center gap-1.5">
-              {showUpgradeCta && (
-                <Button
-                  size="sm"
-                  variant="outline"
-                  nativeButton={false}
-                  render={
-                    <TurboLink
-                      href={pathsConfig.dashboard.user.settings.billing}
-                    />
-                  }
-                >
-                  {t("nextjob.findJobs.workspace.upgradeCta")}
-                </Button>
-              )}
-              {/* Derived query errors self-clear on the next successful
-                  fetch; only mutation errors are dismissible. */}
-              {mutationErrorMessage && (
-                <Button
-                  type="button"
-                  size="icon-xs"
-                  variant="ghost"
-                  onClick={() => {
-                    setMutationErrorMessage(null);
-                    setShowUpgradeCta(false);
-                  }}
-                  aria-label={t("nextjob.findJobs.workspace.dismissError")}
-                >
-                  <Icons.X />
-                </Button>
-              )}
-            </div>
-          </AlertDescription>
-        </Alert>
+        <InlineNotice
+          tone="error"
+          message={errorMessage}
+          actions={
+            showUpgradeCta ? (
+              <Button
+                size="sm"
+                variant="outline"
+                nativeButton={false}
+                render={
+                  <TurboLink
+                    href={pathsConfig.dashboard.user.settings.billing}
+                  />
+                }
+              >
+                {t("nextjob.findJobs.workspace.upgradeCta")}
+              </Button>
+            ) : null
+          }
+          // Derived query errors self-clear on the next successful fetch;
+          // only mutation errors are dismissible.
+          onDismiss={
+            mutationErrorMessage
+              ? () => {
+                  setMutationErrorMessage(null);
+                  setShowUpgradeCta(false);
+                }
+              : undefined
+          }
+          dismissLabel={t("nextjob.findJobs.workspace.dismissError")}
+        />
       )}
 
       {bannerMessage && (
-        <Alert role="status">
-          <Icons.Info />
-          <AlertDescription className="flex w-full items-center justify-between gap-3">
-            <span>{bannerMessage}</span>
-            <Button
-              type="button"
-              size="icon-xs"
-              variant="ghost"
-              onClick={() => setBannerMessage(null)}
-              aria-label={t("nextjob.findJobs.workspace.dismiss")}
-            >
-              <Icons.X />
-            </Button>
-          </AlertDescription>
-        </Alert>
+        <InlineNotice
+          tone="info"
+          message={bannerMessage}
+          onDismiss={() => setBannerMessage(null)}
+          dismissLabel={t("nextjob.findJobs.workspace.dismiss")}
+        />
       )}
 
       {/* Compact Top Filter Bar */}

@@ -6,7 +6,6 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 
 import { useTranslation } from "@workspace/i18n";
-import { Alert, AlertDescription } from "@workspace/ui-web/alert";
 import { Badge } from "@workspace/ui-web/badge";
 import { Button } from "@workspace/ui-web/button";
 import { Card, CardContent, CardHeader } from "@workspace/ui-web/card";
@@ -24,6 +23,7 @@ import { ClaimsLedger } from "./career/claims-ledger";
 import { ContactDetailsCard } from "./career/contact-details-card";
 import { ReusableAnswersCard } from "./career/reusable-answers-card";
 import { WorkPreferencesForm } from "./career/work-preferences-form";
+import { InlineNotice } from "./inline-notice";
 
 import type {
   CareerClaimItem,
@@ -411,39 +411,21 @@ export function MyCareerWorkspace({ initialData }: MyCareerWorkspaceProps) {
       </DashboardHeader>
 
       {errorMessage ? (
-        <Alert variant="destructive" role="alert">
-          <Icons.AlertCircle />
-          <AlertDescription className="flex w-full items-center justify-between gap-3">
-            <span>{errorMessage}</span>
-            <Button
-              type="button"
-              size="icon-xs"
-              variant="ghost"
-              onClick={() => setErrorMessage(null)}
-              aria-label={t("nextjob.career.workspace.dismissError")}
-            >
-              <Icons.X />
-            </Button>
-          </AlertDescription>
-        </Alert>
+        <InlineNotice
+          tone="error"
+          message={errorMessage}
+          onDismiss={() => setErrorMessage(null)}
+          dismissLabel={t("nextjob.career.workspace.dismissError")}
+        />
       ) : null}
 
       {statusMessage ? (
-        <Alert variant="success" role="status">
-          <Icons.CheckCircle2 />
-          <AlertDescription className="flex w-full items-center justify-between gap-3">
-            <span>{statusMessage}</span>
-            <Button
-              type="button"
-              size="icon-xs"
-              variant="ghost"
-              onClick={() => setStatusMessage(null)}
-              aria-label={t("nextjob.career.workspace.dismissNotice")}
-            >
-              <Icons.X />
-            </Button>
-          </AlertDescription>
-        </Alert>
+        <InlineNotice
+          tone="success"
+          message={statusMessage}
+          onDismiss={() => setStatusMessage(null)}
+          dismissLabel={t("nextjob.career.workspace.dismissNotice")}
+        />
       ) : null}
 
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
@@ -453,8 +435,7 @@ export function MyCareerWorkspace({ initialData }: MyCareerWorkspaceProps) {
             onImportOpenChange={setIsImportOpen}
             onSuccessMessage={(message) => {
               setErrorMessage(null);
-              // A toast, not inline status: the refresh after an import
-              // remounts this workspace and would drop inline state (#355).
+              // Import confirmations are toasts.
               toast.add({ title: message, type: "success" });
             }}
             onErrorMessage={(message) => {

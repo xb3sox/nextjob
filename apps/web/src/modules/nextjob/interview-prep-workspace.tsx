@@ -78,6 +78,8 @@ import {
   DashboardHeaderTitle,
 } from "~/modules/common/layout/dashboard/header";
 
+import { InlineNotice } from "./inline-notice";
+
 import type {
   interviewRubricScoresSchema,
   interviewSessionItemSchema,
@@ -947,39 +949,21 @@ export const InterviewPrepWorkspace = ({
       </DashboardHeader>
 
       {errorBanner && (
-        <Alert variant="destructive" role="alert">
-          <Icons.AlertCircle />
-          <AlertDescription className="flex w-full items-center justify-between gap-3">
-            <span>{errorBanner}</span>
-            <Button
-              type="button"
-              size="icon-xs"
-              variant="ghost"
-              onClick={() => setErrorBanner(null)}
-              aria-label={t("nextjob.interview.workspace.dismissError")}
-            >
-              <Icons.X />
-            </Button>
-          </AlertDescription>
-        </Alert>
+        <InlineNotice
+          tone="error"
+          message={errorBanner}
+          onDismiss={() => setErrorBanner(null)}
+          dismissLabel={t("nextjob.interview.workspace.dismissError")}
+        />
       )}
 
       {statusBanner && (
-        <Alert role="status">
-          <Icons.CheckCircle2 />
-          <AlertDescription className="flex w-full items-center justify-between gap-3">
-            <span>{statusBanner}</span>
-            <Button
-              type="button"
-              size="icon-xs"
-              variant="ghost"
-              onClick={() => setStatusBanner(null)}
-              aria-label={t("nextjob.interview.workspace.dismiss")}
-            >
-              <Icons.X />
-            </Button>
-          </AlertDescription>
-        </Alert>
+        <InlineNotice
+          tone="success"
+          message={statusBanner}
+          onDismiss={() => setStatusBanner(null)}
+          dismissLabel={t("nextjob.interview.workspace.dismiss")}
+        />
       )}
 
       {/* STAR Stories */}
