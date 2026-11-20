@@ -57,9 +57,16 @@ const action = (
 });
 
 /** Earliest first; items without a time last. */
-const byTime = (a: TodayActionItem, b: TodayActionItem) =>
-  (a.at ? new Date(a.at).getTime() : Number.POSITIVE_INFINITY) -
-  (b.at ? new Date(b.at).getTime() : Number.POSITIVE_INFINITY);
+const timeOf = (iso: string | null): number => {
+  const ms = iso ? Date.parse(iso) : Number.NaN;
+  return Number.isFinite(ms) ? ms : Number.POSITIVE_INFINITY;
+};
+
+const byTime = (a: TodayActionItem, b: TodayActionItem): number => {
+  const first = timeOf(a.at);
+  const second = timeOf(b.at);
+  return first === second ? 0 : first < second ? -1 : 1;
+};
 
 /**
  * The candidate's Today queue: only actions with something in them, in
@@ -81,12 +88,15 @@ export const getTodayActionQueue = (userId: string): TodayAction[] => {
   const actions: TodayAction[] = [
     action(
       "verifySubmission",
-      uncertain.map((application) => ({
-        id: application.id,
-        title: application.roleTitle,
-        subtitle: application.company,
-        at: application.submittedAt,
-      })),
+      uncertain
+        .map((application) => ({
+          id: application.id,
+          title: application.roleTitle,
+          subtitle: application.company,
+          at: application.submittedAt,
+        }))
+        // Oldest first: the longest unconfirmed is the most at risk.
+        .sort(byTime),
     ),
     action(
       "approveApplication",
@@ -108,7 +118,9 @@ export const getTodayActionQueue = (userId: string): TodayAction[] => {
           title: application.roleTitle,
           subtitle: application.company,
           at: application.approvedAt,
-        })),
+        }))
+        // Oldest approval first.
+        .sort(byTime),
     ),
     action(
       "prepareInterview",
