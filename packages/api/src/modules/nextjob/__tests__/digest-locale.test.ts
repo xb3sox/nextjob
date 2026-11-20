@@ -402,6 +402,20 @@ describe("notification preferences and devices", () => {
     resetStoreForTesting();
   });
 
+  it("keeps the digest email off until the candidate turns it on", () => {
+    expect(getUserStore("email-user").notificationState.emailEnabled).toBe(
+      false,
+    );
+    updateNotificationPreferences(
+      "email-user",
+      updateNotificationPreferencesPayloadSchema.parse({ emailEnabled: true }),
+    );
+    expect(getUserStore("email-user").notificationState).toMatchObject({
+      emailEnabled: true,
+      pushEnabled: true,
+    });
+  });
+
   it("stores the zone and language chosen in settings", () => {
     updateNotificationPreferences(
       "prefs-user",

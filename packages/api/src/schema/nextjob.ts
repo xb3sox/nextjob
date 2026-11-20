@@ -781,8 +781,11 @@ export const isValidTimeZone = (value: string): boolean => {
 
 export const notificationStateSchema = z.object({
   userId: z.string(),
+  /** The daily digest at all; push and email are its channels. */
   digestEnabled: z.boolean(),
   pushEnabled: z.boolean(),
+  /** The digest by email to the verified account address (opt-in). */
+  emailEnabled: z.boolean(),
   quietHoursStart: z.string(),
   quietHoursEnd: z.string(),
   /** Zone chosen in settings; null if never chosen. */
@@ -795,6 +798,7 @@ export const notificationStateSchema = z.object({
 export const updateNotificationPreferencesPayloadSchema = z.object({
   digestEnabled: z.boolean().optional(),
   pushEnabled: z.boolean().optional(),
+  emailEnabled: z.boolean().optional(),
   quietHoursStart: z
     .string()
     .regex(/^([01]\d|2[0-3]):[0-5]\d$/)

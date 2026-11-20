@@ -38,6 +38,7 @@ export default function NotificationsSettings() {
     mutationFn: async (patch: {
       digestEnabled?: boolean;
       pushEnabled?: boolean;
+      emailEnabled?: boolean;
     }) => {
       const res = await api.nextjob.notifications.preferences.$put({
         json: patch,
@@ -141,9 +142,22 @@ export default function NotificationsSettings() {
                 <Switch
                   aria-label={t("dashboard:nextjob.notifications.push")}
                   checked={prefs.pushEnabled}
-                  disabled={prefsMutation.isPending}
+                  disabled={prefsMutation.isPending || !prefs.digestEnabled}
                   onCheckedChange={(checked) =>
                     prefsMutation.mutate({ pushEnabled: checked })
+                  }
+                />
+              </View>
+              <View className="flex-row items-center justify-between">
+                <Text className="text-muted-foreground flex-1 text-sm">
+                  {t("dashboard:nextjob.notifications.email")}
+                </Text>
+                <Switch
+                  aria-label={t("dashboard:nextjob.notifications.email")}
+                  checked={prefs.emailEnabled}
+                  disabled={prefsMutation.isPending || !prefs.digestEnabled}
+                  onCheckedChange={(checked) =>
+                    prefsMutation.mutate({ emailEnabled: checked })
                   }
                 />
               </View>

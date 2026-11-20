@@ -560,6 +560,9 @@ export const updateNotificationPreferences = (
   if (payload.pushEnabled !== undefined) {
     state.pushEnabled = payload.pushEnabled;
   }
+  if (payload.emailEnabled !== undefined) {
+    state.emailEnabled = payload.emailEnabled;
+  }
   if (payload.quietHoursStart !== undefined) {
     state.quietHoursStart = payload.quietHoursStart;
   }

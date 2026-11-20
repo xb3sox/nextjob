@@ -1010,6 +1010,7 @@ const createDefaultNotificationState = (userId: string): NotificationState => ({
   userId,
   digestEnabled: true,
   pushEnabled: true,
+  emailEnabled: false,
   quietHoursStart: "22:00",
   quietHoursEnd: "07:00",
   timeZone: null,

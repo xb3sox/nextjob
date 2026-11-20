@@ -35,6 +35,7 @@ import {
 interface NotificationPrefs {
   digestEnabled: boolean;
   pushEnabled: boolean;
+  emailEnabled: boolean;
   quietHoursStart: string;
   quietHoursEnd: string;
 }
@@ -94,6 +95,7 @@ export const NotificationsCard = () => {
         body: JSON.stringify({
           digestEnabled: prefs.digestEnabled,
           pushEnabled: prefs.pushEnabled,
+          emailEnabled: prefs.emailEnabled,
           quietHoursStart: prefs.quietHoursStart,
           quietHoursEnd: prefs.quietHoursEnd,
           ...(timeZone ? { timeZone } : {}),
@@ -173,11 +175,35 @@ export const NotificationsCard = () => {
                 <Switch
                   aria-label={t("nextjob.notifications.push")}
                   checked={prefs.pushEnabled}
+                  disabled={!prefs.digestEnabled}
                   id="notif-push-switch"
                   onCheckedChange={(checked) =>
                     setPrefs((previous) =>
                       previous
                         ? { ...previous, pushEnabled: checked }
+                        : previous,
+                    )
+                  }
+                />
+              </Field>
+              <Field orientation="horizontal">
+                <div className="flex flex-col gap-0.5">
+                  <FieldLabel htmlFor="notif-email-switch">
+                    {t("nextjob.notifications.email")}
+                  </FieldLabel>
+                  <FieldDescription>
+                    {t("nextjob.notifications.emailDesc")}
+                  </FieldDescription>
+                </div>
+                <Switch
+                  aria-label={t("nextjob.notifications.email")}
+                  checked={prefs.emailEnabled}
+                  disabled={!prefs.digestEnabled}
+                  id="notif-email-switch"
+                  onCheckedChange={(checked) =>
+                    setPrefs((previous) =>
+                      previous
+                        ? { ...previous, emailEnabled: checked }
                         : previous,
                     )
                   }

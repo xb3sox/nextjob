@@ -882,6 +882,7 @@ export const syncUserWorkspaceWithPostgres = async (
           userId,
           digestEnabled: store.notificationState.digestEnabled,
           pushEnabled: store.notificationState.pushEnabled,
+          emailEnabled: store.notificationState.emailEnabled,
           quietHoursStart: store.notificationState.quietHoursStart,
           quietHoursEnd: store.notificationState.quietHoursEnd,
           timeZone: store.notificationState.timeZone,
@@ -895,6 +896,7 @@ export const syncUserWorkspaceWithPostgres = async (
           set: {
             digestEnabled: store.notificationState.digestEnabled,
             pushEnabled: store.notificationState.pushEnabled,
+            emailEnabled: store.notificationState.emailEnabled,
             quietHoursStart: store.notificationState.quietHoursStart,
             quietHoursEnd: store.notificationState.quietHoursEnd,
             timeZone: store.notificationState.timeZone,
@@ -1621,6 +1623,7 @@ export const hydrateWorkspaceFromPostgres = async (
           userId,
           digestEnabled: dbNotif.digestEnabled,
           pushEnabled: dbNotif.pushEnabled,
+          emailEnabled: dbNotif.emailEnabled,
           quietHoursStart: dbNotif.quietHoursStart,
           quietHoursEnd: dbNotif.quietHoursEnd,
           // Unknown stored values fall back to UTC and English.
