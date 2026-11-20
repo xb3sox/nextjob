@@ -12,8 +12,8 @@
   },
   "dependencies": {
     "@openfeature/react-sdk": "1.4.1",
-    "@openfeature/server-sdk": "1.22.0",
-    "@openfeature/web-sdk": "1.9.0"
+    "@openfeature/server-sdk": "1.23.0",
+    "@openfeature/web-sdk": "1.10.0"
   },
   "devDependencies": {
     "@types/react": "catalog:react19",
