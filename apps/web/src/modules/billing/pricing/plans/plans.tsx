@@ -1,4 +1,4 @@
-import { memo } from "react";
+import { type FC } from "react";
 
 import { Skeleton } from "@workspace/ui-web/skeleton";
 
@@ -10,7 +10,7 @@ interface PlansProps {
   readonly plans: BillingConfigPlan[];
 }
 
-export const Plans = memo<PlansProps>(({ plans }) => {
+export const Plans: FC<PlansProps> = ({ plans }) => {
   return (
     <div className="flex w-full flex-wrap items-stretch justify-center gap-8 md:gap-6 lg:gap-4">
       {plans.map((plan) => (
@@ -18,7 +18,7 @@ export const Plans = memo<PlansProps>(({ plans }) => {
       ))}
     </div>
   );
-});
+};
 
 export const PlansSkeleton = () => {
   return (

@@ -1,7 +1,7 @@
 "use client";
 
 import { ThemeProvider as NextThemeProvider } from "next-themes";
-import { memo, useEffect } from "react";
+import { useEffect, type FC } from "react";
 
 import { THEME_RADIUS_VALUES } from "@workspace/ui";
 
@@ -19,7 +19,7 @@ interface ThemeProviderProps {
   readonly children: React.ReactNode;
 }
 
-export const ThemeProvider = memo<ThemeProviderProps>(({ children }) => {
+export const ThemeProvider: FC<ThemeProviderProps> = ({ children }) => {
   useEffect(() => {
     const root = document.documentElement;
     root.dataset.theme = brand.color;
@@ -44,6 +44,6 @@ export const ThemeProvider = memo<ThemeProviderProps>(({ children }) => {
       {children}
     </NextThemeProvider>
   );
-});
+};
 
 ThemeProvider.displayName = "ThemeProvider";
