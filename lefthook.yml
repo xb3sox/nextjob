@@ -18,6 +18,12 @@ pre-commit:
       glob:
         - "*.{js,ts,tsx,jsx,mjs,cjs,json,jsonc,md,mdx,yml,yaml,sql,sh,env,txt,toml,pem,key,p12}"
 
+pre-push:
+  commands:
+    no-main:
+      run: node tooling/scripts/src/no-main-push.mjs
+      use_stdin: true
+
 commit-msg:
   commands:
     conventional:
