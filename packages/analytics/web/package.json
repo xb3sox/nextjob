@@ -12,16 +12,16 @@
     "clean": "git clean -xdf .cache .turbo dist node_modules"
   },
   "dependencies": {
-    "@openpanel/nextjs": "1.5.0",
-    "@vemetric/node": "0.2.0",
-    "@vemetric/react": "0.6.1",
+    "@openpanel/nextjs": "1.5.4",
+    "@vemetric/node": "0.3.0",
+    "@vemetric/react": "0.7.0",
     "@vercel/analytics": "2.0.1",
     "@workspace/analytics": "workspace:*",
     "@workspace/shared": "workspace:*",
-    "mixpanel": "0.23.0",
-    "mixpanel-browser": "2.81.0",
-    "posthog-js": "1.414.0",
-    "posthog-node": "5.48.1",
+    "mixpanel": "0.24.0",
+    "mixpanel-browser": "2.86.0",
+    "posthog-js": "1.450.1",
+    "posthog-node": "5.74.0",
     "zod": "catalog:"
   },
   "devDependencies": {

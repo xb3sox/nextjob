@@ -12,7 +12,7 @@
     "dev": "content-collections watch"
   },
   "dependencies": {
-    "@content-collections/core": "0.15.2",
+    "@content-collections/core": "0.15.3",
     "@workspace/shared": "workspace:*",
     "reading-time": "1.5.0",
     "remark-gfm": "4.0.1"
@@ -20,7 +20,7 @@
   "devDependencies": {
     "@content-collections/cli": "0.1.9",
     "@content-collections/mdx": "0.2.2",
-    "@shikijs/rehype": "4.0.2",
+    "@shikijs/rehype": "4.6.0",
     "@types/node": "catalog:node24",
     "@workspace/tsconfig": "workspace:*",
     "typescript": "catalog:"
