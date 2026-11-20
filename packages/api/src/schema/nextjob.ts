@@ -461,13 +461,20 @@ export const approveApplicationPayloadSchema = z.object({
   applicationId: z.string().min(1),
 });
 
+/** Employer evidence for a submission recorded earlier as unverified. */
+export const confirmSubmissionEvidencePayloadSchema = z.object({
+  applicationId: z.string().min(1),
+  confirmationCode: z.string().max(200).optional(),
+  confirmationText: z.string().max(2000).optional(),
+});
+
 export const submitApplicationPayloadSchema = z.object({
   applicationId: z.string().min(1),
   hasConfirmationSignal: z.boolean(),
-  confirmationCode: z.string().optional(),
-  confirmationText: z.string().optional(),
-  submittedUrl: z.string().optional(),
-  uncertaintyReason: z.string().optional(),
+  confirmationCode: z.string().max(200).optional(),
+  confirmationText: z.string().max(2000).optional(),
+  submittedUrl: z.string().max(2048).optional(),
+  uncertaintyReason: z.string().max(2000).optional(),
 });
 
 export const transitionApplicationPayloadSchema = z.object({

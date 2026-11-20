@@ -12,6 +12,7 @@ import {
 
 import {
   approveApplicationForSubmission,
+  confirmSubmissionWithEvidence,
   createOrPrepareApplication,
   recordApplicationSubmission,
   transitionApplicationStatus,
@@ -254,6 +255,51 @@ describe.skipIf(!TEST_DATABASE_URL)(
       expect(receipt).toEqual(issued);
       expect(receipt?.hashAlgorithm).toBe("hmac-sha256");
       expect(receipt?.keyId).toMatch(/^[0-9a-f]{16}$/);
+      expect(receipt && verifySubmissionReceipt(receipt)).toEqual({
+        verified: true,
+        integrity: "keyed",
+      });
+    });
+
+    it("persists a receipt re-issued with later employer evidence", async () => {
+      vi.stubEnv("RECEIPT_HMAC_SECRET", "e".repeat(40));
+      const userId = await createTestUser();
+      const applicationId = await runWithWorkspace(userId, async () => {
+        const { application } = createOrPrepareApplication(userId, {
+          jobId: "job-remotive-101",
+          language: "en",
+        });
+        approveApplicationForSubmission(userId, {
+          applicationId: application.id,
+        });
+        await commitWorkspaceChange(userId, () =>
+          recordApplicationSubmission(userId, {
+            applicationId: application.id,
+            hasConfirmationSignal: false,
+          }),
+        );
+        return application.id;
+      });
+
+      simulateColdInstance();
+      await runWithWorkspace(userId, () =>
+        commitWorkspaceChange(userId, () =>
+          confirmSubmissionWithEvidence(userId, {
+            applicationId,
+            confirmationText: "Reference RT-77 received.",
+          }),
+        ),
+      );
+
+      const receipt = await readCold(
+        userId,
+        () =>
+          getUserStore(userId).applications.find(
+            (app) => app.id === applicationId,
+          )?.receipt,
+      );
+      expect(receipt?.verificationStatus).toBe("SUBMITTED_VERIFIED");
+      expect(receipt?.confirmationText).toBe("Reference RT-77 received.");
       expect(receipt && verifySubmissionReceipt(receipt)).toEqual({
         verified: true,
         integrity: "keyed",

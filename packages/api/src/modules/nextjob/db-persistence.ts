@@ -519,7 +519,23 @@ export const syncUserWorkspaceWithPostgres = async (
               submittedUrl: app.receipt.submittedUrl,
               submittedAt: new Date(app.receipt.submittedAt),
             })
-            .onConflictDoNothing();
+            // A receipt is re-issued in place when the employer's evidence
+            // arrives later (confirmSubmissionWithEvidence).
+            .onConflictDoUpdate({
+              target: submissionReceiptTable.id,
+              set: {
+                verificationStatus:
+                  app.receipt.verificationStatus === "SUBMITTED_VERIFIED"
+                    ? "verified"
+                    : "unverified",
+                confirmationEvidenceId: app.receipt.confirmationCode ?? null,
+                confirmationText: app.receipt.confirmationText,
+                contentHash: app.receipt.receiptHash,
+                hashAlgorithm: app.receipt.hashAlgorithm,
+                keyId: app.receipt.keyId,
+              },
+              setWhere: eq(submissionReceiptTable.userId, userId),
+            });
         }
       }
 

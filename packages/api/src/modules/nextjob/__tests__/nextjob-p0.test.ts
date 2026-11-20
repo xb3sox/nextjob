@@ -453,7 +453,7 @@ Skills: TypeScript, Rust, PostgreSQL`,
         targetUiStatus: "Confirmed",
         reason: "Attempted unverified confirmation bypass",
       }),
-    ).toThrow(/without a recorded submission/i);
+    ).toThrow(/employer's confirmation/i);
 
     const interviewed = transitionApplicationStatus(userA, {
       applicationId: application.id,
