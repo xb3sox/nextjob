@@ -1,5 +1,6 @@
 import { Icons } from "@workspace/ui-web/icons";
 
+import { appConfig } from "~/config/app";
 import { pathsConfig } from "~/config/paths";
 import { getTranslation } from "~/lib/i18n";
 import { TurboLink } from "~/modules/common/turbo-link";
@@ -11,7 +12,6 @@ export default async function AuthLayout({
 }: {
   children: React.ReactNode;
 }) {
-  const { t } = await getTranslation({ ns: "common" });
   const { t: tm } = await getTranslation({ ns: "marketing" });
 
   return (
@@ -21,7 +21,7 @@ export default async function AuthLayout({
           <TurboLink
             href={pathsConfig.index}
             className="flex shrink-0 items-center gap-3"
-            aria-label={t("home")}
+            aria-label={appConfig.name}
           >
             <Icons.Logo className="text-primary h-8" />
             <Icons.LogoText className="text-foreground h-4" />

@@ -1,8 +1,8 @@
 "use client";
 
-import { useTranslation } from "@workspace/i18n";
 import { Icons } from "@workspace/ui-web/icons";
 
+import { appConfig } from "~/config/app";
 import { pathsConfig } from "~/config/paths";
 import { ThemeControls } from "~/modules/common/theme";
 import { TurboLink } from "~/modules/common/turbo-link";
@@ -33,14 +33,13 @@ export const Header = ({
 }: {
   initialSession: Session | null;
 }) => {
-  const { t } = useTranslation("common");
   return (
     <header className="bg-background border-border/60 sticky inset-0 top-(--banner-height,0px) z-40 w-full border-b py-3">
       <div className="flex items-center justify-between px-6 pe-4 sm:container">
         <TurboLink
           href={pathsConfig.index}
           className="flex shrink-0 items-center gap-3"
-          aria-label={t("home")}
+          aria-label={appConfig.name}
         >
           <Icons.Logo className="text-primary h-8" />
           <Icons.LogoText className="text-foreground h-4" />

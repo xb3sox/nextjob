@@ -27,7 +27,7 @@ export const Platforms = async () => {
             {platform}
           </span>
         ))}
-        <p className="text-muted-foreground/80 ms-auto hidden text-xs lg:block">
+        <p className="text-muted-foreground ms-auto hidden text-xs lg:block">
           {t("platforms.note")}
         </p>
       </div>

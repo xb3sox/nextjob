@@ -77,6 +77,7 @@
         "CI",
         "URL",
         "PORT",
+        "E2E_ALLOW_DATABASE_WRITES",
         "E2E_BASE_URL",
         "E2E_USER_EMAIL",
         "E2E_USER_PASSWORD",

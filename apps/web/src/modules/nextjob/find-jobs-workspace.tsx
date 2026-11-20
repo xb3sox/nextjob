@@ -251,8 +251,16 @@ export const FindJobsWorkspace = ({
 
   // Filter changes are debounced so typing fires one request, not one per key.
   const [debouncedQueryParams, setDebouncedQueryParams] = useState(queryParams);
+  // The server rendered `initialJobs` for the first query only. Offering it
+  // to any later cache entry (another filter, or the first one recreated
+  // after garbage collection) showed that page-load snapshot, with saves
+  // made since, as fresh data until the next request or a full reload.
+  const [canSeedFromServer, setCanSeedFromServer] = useState(true);
   useEffect(() => {
-    const timer = setTimeout(() => setDebouncedQueryParams(queryParams), 180);
+    const timer = setTimeout(() => {
+      setDebouncedQueryParams(queryParams);
+      setCanSeedFromServer(false);
+    }, 180);
     return () => clearTimeout(timer);
   }, [queryParams]);
 
@@ -269,7 +277,7 @@ export const FindJobsWorkspace = ({
       if (!nextJobs) throw new Error("jobs-list-fetch-failed");
       return nextJobs;
     },
-    initialData: initialJobs,
+    initialData: canSeedFromServer ? initialJobs : undefined,
     refetchOnMount: "always",
     placeholderData: (previous) => previous,
     retry: false,
@@ -400,7 +408,10 @@ export const FindJobsWorkspace = ({
   // Loading chrome only on the genuine cold start (initialData shown, no
   // server data yet) — never on mount/filter background refetches, which
   // kept the old list dimmed and the Tailor CTAs disabled.
-  const isLoading = jobsQuery.isFetching && jobsQuery.dataUpdatedAt === 0;
+  const isLoading =
+    jobsQuery.isFetching &&
+    jobsQuery.dataUpdatedAt === 0 &&
+    !jobsQuery.isPlaceholderData;
   const isSyncing = syncMutation.isPending;
 
   const handlePrepareApplication = async (jobId: string) => {

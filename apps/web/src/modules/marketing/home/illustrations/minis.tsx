@@ -8,7 +8,7 @@ import { Icons } from "@workspace/ui-web/icons";
  */
 
 const BRASS =
-  "text-brass dark:text-brass-bright border-brass/30 dark:border-brass-bright/30 bg-brass/15 dark:bg-brass-bright/15";
+  "text-brass-ink dark:text-brass-bright border-brass/30 dark:border-brass-bright/30 bg-brass/15 dark:bg-brass-bright/15";
 
 interface LedgerMiniProps {
   head: string;
@@ -27,7 +27,7 @@ export const LedgerMini = ({ head, count, rows }: LedgerMiniProps) => (
   >
     <div className="text-muted-foreground text-2xs flex items-center justify-between gap-4 border-b px-4.5 py-3 font-mono">
       <span>{head}</span>
-      <span className="opacity-80">{count}</span>
+      <span>{count}</span>
     </div>
     {rows.map((row, rowIndex) => (
       <div
@@ -107,7 +107,7 @@ export const TailorMini = ({ segments, stamp }: TailorMiniProps) => (
             key={segment.text}
             className={cn(
               "text-2xs mx-0.5 rounded-sm border-b px-1 py-px font-mono",
-              "border-brass dark:border-brass-bright text-brass dark:text-brass-bright bg-brass/15 dark:bg-brass-bright/15",
+              "border-brass dark:border-brass-bright text-brass-ink dark:text-brass-bright bg-brass/15 dark:bg-brass-bright/15",
             )}
           >
             {segment.text}
@@ -191,7 +191,7 @@ export const FitMini = ({ score, chips }: FitMiniProps) => {
               "bg-background text-2xs rounded-full border px-2.5 py-0.5 font-mono",
               chip.tone === "plus"
                 ? "border-success/40 text-success"
-                : "border-brass/35 dark:border-brass-bright/35 text-brass dark:text-brass-bright",
+                : "border-brass/35 dark:border-brass-bright/35 text-brass-ink dark:text-brass-bright",
             )}
           >
             {chip.text}

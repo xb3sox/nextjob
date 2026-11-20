@@ -8,7 +8,6 @@ import { Icons } from "@workspace/ui-web/icons";
 import {
   SidebarGroup,
   SidebarGroupLabel,
-  SidebarMenuAction,
   SidebarMenuBadge,
   SidebarMenuButton,
   SidebarMenuItem,
@@ -170,9 +169,10 @@ export const DashboardSidebar = memo<DashboardSidebarProps>(
                                 {item.icon}
                                 <span>{title}</span>
                                 {item.menu && (
-                                  <SidebarMenuAction>
-                                    <Icons.ChevronRight className="rtl:rotate-180" />
-                                  </SidebarMenuAction>
+                                  <Icons.ChevronRight
+                                    aria-hidden
+                                    className="ms-auto rtl:rotate-180"
+                                  />
                                 )}
                               </SidebarMenuButton>
                               {!item.menu && badgeCount > 0 && (

@@ -10,12 +10,11 @@ export class DashboardPage {
     await expect(this.page).toHaveURL(/\/dashboard/);
   }
 
+  /** The dashboard opens on Today: its page heading is the ready signal. */
   async waitForReady() {
     await expect(this.page).toHaveURL(/\/dashboard/);
     await expect(
-      this.page
-        .getByRole("navigation", { name: "breadcrumb" })
-        .getByRole("link", { name: "Home" }),
+      this.page.getByRole("main").getByRole("heading", { level: 1 }),
     ).toBeVisible();
   }
 }

@@ -10,6 +10,8 @@
 :root {
   --brass: oklch(0.66 0.1 78);
   --brass-bright: oklch(0.72 0.1 80);
+  /* Brass for text on light surfaces (>= 4.5:1 on paper and card). */
+  --brass-ink: oklch(0.5 0.1 74);
 }
 
 :root {
@@ -91,6 +93,7 @@
   --color-surface-pastel-sky-border: var(--surface-pastel-sky-border);
   --color-brass: var(--brass);
   --color-brass-bright: var(--brass-bright);
+  --color-brass-ink: var(--brass-ink);
 
   --radius-sm: calc(var(--radius) - 4px);
   --radius-md: calc(var(--radius) - 2px);
