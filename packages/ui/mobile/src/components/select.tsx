@@ -6,6 +6,7 @@ import { FullWindowOverlay as RNFullWindowOverlay } from "react-native-screens";
 
 import { cn } from "@workspace/ui";
 
+import { DirectionRoot } from "./direction";
 import { Icons } from "./icons";
 import { TextClassContext } from "./text";
 
@@ -69,8 +70,16 @@ function SelectTrigger({
   );
 }
 
-const FullWindowOverlay =
-  Platform.OS === "ios" ? RNFullWindowOverlay : React.Fragment;
+// iOS draws overlays in a separate window, so the layout direction is
+// applied again inside it. Android renders them in the root portal host.
+const FullWindowOverlay = ({ children }: { children: React.ReactNode }) =>
+  Platform.OS === "ios" ? (
+    <RNFullWindowOverlay>
+      <DirectionRoot fill>{children}</DirectionRoot>
+    </RNFullWindowOverlay>
+  ) : (
+    children
+  );
 
 function SelectContent({
   className,

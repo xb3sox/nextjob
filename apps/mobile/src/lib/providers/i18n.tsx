@@ -1,7 +1,6 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { getLocales } from "expo-localization";
 import { memo } from "react";
-import { View } from "react-native";
 import { create } from "zustand";
 import { createJSONStorage, persist } from "zustand/middleware";
 
@@ -10,6 +9,10 @@ import {
   I18nProvider as I18nClientProvider,
   isRTL,
 } from "@workspace/i18n";
+import {
+  DirectionProvider,
+  DirectionRoot,
+} from "@workspace/ui-mobile/direction";
 
 import { appConfig } from "~/config/app";
 
@@ -53,10 +56,11 @@ export const I18nProvider = memo<I18nProviderProps>(({ children }) => {
 
   return (
     <I18nClientProvider locale={config.locale} defaultLocale={appConfig.locale}>
-      {/* Lays every screen out in the language's direction, without a reload. */}
-      <View style={{ flex: 1, direction: isRightToLeft ? "rtl" : "ltr" }}>
-        {children}
-      </View>
+      {/* Lays every screen out in the language's direction, without a reload.
+          Modals and overlays read the same direction from the provider. */}
+      <DirectionProvider value={isRightToLeft ? "rtl" : "ltr"}>
+        <DirectionRoot>{children}</DirectionRoot>
+      </DirectionProvider>
     </I18nClientProvider>
   );
 });

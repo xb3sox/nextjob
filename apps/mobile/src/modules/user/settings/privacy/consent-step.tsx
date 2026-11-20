@@ -5,6 +5,7 @@ import { Modal, View } from "react-native";
 import { useTranslation } from "@workspace/i18n";
 import { Button } from "@workspace/ui-mobile/button";
 import { Checkbox } from "@workspace/ui-mobile/checkbox";
+import { DirectionRoot } from "@workspace/ui-mobile/direction";
 import { Field, FieldLabel } from "@workspace/ui-mobile/field";
 import { Text } from "@workspace/ui-mobile/text";
 
@@ -70,94 +71,97 @@ export function ConsentStep() {
       // A choice is required: there is no dismiss without saving.
       onRequestClose={() => undefined}
     >
-      <SafeAreaView className="bg-background flex-1 px-6">
-        <ScrollView
-          bounces={false}
-          showsVerticalScrollIndicator={false}
-          className="py-6"
-        >
-          <View className="gap-6">
-            <View className="gap-2">
-              <Text
-                role="heading"
-                aria-level={1}
-                className="text-2xl font-bold tracking-tight"
-              >
-                {t(`${PREFIX}.title`)}
+      {/* A modal is a separate native root: apply the language's direction. */}
+      <DirectionRoot>
+        <SafeAreaView className="bg-background flex-1 px-6">
+          <ScrollView
+            bounces={false}
+            showsVerticalScrollIndicator={false}
+            className="py-6"
+          >
+            <View className="gap-6">
+              <View className="gap-2">
+                <Text
+                  role="heading"
+                  aria-level={1}
+                  className="text-2xl font-bold tracking-tight"
+                >
+                  {t(`${PREFIX}.title`)}
+                </Text>
+                <Text className="text-muted-foreground leading-snug">
+                  {t(`${PREFIX}.description`)}
+                </Text>
+              </View>
+
+              <Field orientation="horizontal">
+                <Checkbox
+                  testID="consent-step-data-processing"
+                  aria-label={t(`${PREFIX}.dataProcessingLabel`)}
+                  checked={dataProcessing}
+                  onCheckedChange={setDataProcessing}
+                  disabled={isLocked}
+                />
+                <View className="flex-1 gap-1">
+                  <FieldLabel
+                    onPress={() => {
+                      if (!isLocked) setDataProcessing((value) => !value);
+                    }}
+                  >
+                    {t(`${PREFIX}.dataProcessingLabel`)}
+                  </FieldLabel>
+                  <Text className="text-muted-foreground text-xs">
+                    {t(`${PREFIX}.dataProcessingHint`)}
+                  </Text>
+                </View>
+              </Field>
+
+              <Field orientation="horizontal">
+                <Checkbox
+                  testID="consent-step-ai-analysis"
+                  aria-label={t(`${PREFIX}.aiAnalysisLabel`)}
+                  checked={dataProcessing && aiAnalysis}
+                  onCheckedChange={setAiAnalysis}
+                  disabled={isLocked || !dataProcessing}
+                />
+                <View className="flex-1 gap-1">
+                  <FieldLabel
+                    onPress={() => {
+                      if (!isLocked && dataProcessing) {
+                        setAiAnalysis((value) => !value);
+                      }
+                    }}
+                  >
+                    {t(`${PREFIX}.aiAnalysisLabel`)}
+                  </FieldLabel>
+                  <Text className="text-muted-foreground text-xs">
+                    {t(`${PREFIX}.aiAnalysisHint`)}
+                  </Text>
+                </View>
+              </Field>
+
+              <Text className="text-muted-foreground text-sm">
+                {t(`${PREFIX}.changeLater`)}
               </Text>
-              <Text className="text-muted-foreground leading-snug">
-                {t(`${PREFIX}.description`)}
-              </Text>
+
+              {save.isError ? (
+                <Text role="alert" className="text-destructive text-sm">
+                  {t(`${PREFIX}.saveFailed`)}
+                </Text>
+              ) : null}
             </View>
+          </ScrollView>
 
-            <Field orientation="horizontal">
-              <Checkbox
-                testID="consent-step-data-processing"
-                aria-label={t(`${PREFIX}.dataProcessingLabel`)}
-                checked={dataProcessing}
-                onCheckedChange={setDataProcessing}
-                disabled={isLocked}
-              />
-              <View className="flex-1 gap-1">
-                <FieldLabel
-                  onPress={() => {
-                    if (!isLocked) setDataProcessing((value) => !value);
-                  }}
-                >
-                  {t(`${PREFIX}.dataProcessingLabel`)}
-                </FieldLabel>
-                <Text className="text-muted-foreground text-xs">
-                  {t(`${PREFIX}.dataProcessingHint`)}
-                </Text>
-              </View>
-            </Field>
-
-            <Field orientation="horizontal">
-              <Checkbox
-                testID="consent-step-ai-analysis"
-                aria-label={t(`${PREFIX}.aiAnalysisLabel`)}
-                checked={dataProcessing && aiAnalysis}
-                onCheckedChange={setAiAnalysis}
-                disabled={isLocked || !dataProcessing}
-              />
-              <View className="flex-1 gap-1">
-                <FieldLabel
-                  onPress={() => {
-                    if (!isLocked && dataProcessing) {
-                      setAiAnalysis((value) => !value);
-                    }
-                  }}
-                >
-                  {t(`${PREFIX}.aiAnalysisLabel`)}
-                </FieldLabel>
-                <Text className="text-muted-foreground text-xs">
-                  {t(`${PREFIX}.aiAnalysisHint`)}
-                </Text>
-              </View>
-            </Field>
-
-            <Text className="text-muted-foreground text-sm">
-              {t(`${PREFIX}.changeLater`)}
-            </Text>
-
-            {save.isError ? (
-              <Text role="alert" className="text-destructive text-sm">
-                {t(`${PREFIX}.saveFailed`)}
-              </Text>
-            ) : null}
-          </View>
-        </ScrollView>
-
-        <Button
-          size="lg"
-          className="mb-4"
-          testID="consent-step-save"
-          disabled={save.isPending}
-          onPress={() => save.mutate()}
-        >
-          <Text>{t(`${PREFIX}.save`)}</Text>
-        </Button>
-      </SafeAreaView>
+          <Button
+            size="lg"
+            className="mb-4"
+            testID="consent-step-save"
+            disabled={save.isPending}
+            onPress={() => save.mutate()}
+          >
+            <Text>{t(`${PREFIX}.save`)}</Text>
+          </Button>
+        </SafeAreaView>
+      </DirectionRoot>
     </Modal>
   );
 }
