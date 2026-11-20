@@ -77,3 +77,7 @@ dist/
 apps/mobile/.expo-export-check/
 gui-test-screenshots/
 .zcode/
+/*.png
+
+# agent-local state
+.claude/settings.local.json
