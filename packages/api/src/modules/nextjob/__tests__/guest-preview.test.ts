@@ -74,6 +74,60 @@ describe("Guest preview (pre-signup, deterministic)", () => {
     }
   });
 
+  it("counts requirements the posting names only once", () => {
+    const preview = buildGuestPreview({
+      jobDescription:
+        "Requirements: React, TypeScript, GraphQL and Kubernetes experience.",
+      resumeText: "I build interfaces with React every day at my company.",
+    });
+
+    expect(preview.matchedKeywords.map((k) => k.toLowerCase())).toContain(
+      "react",
+    );
+    const lowerMissing = preview.missingKeywords.map((k) => k.toLowerCase());
+    expect(lowerMissing).toEqual(
+      expect.arrayContaining(["typescript", "graphql", "kubernetes"]),
+    );
+    expect(preview.matchPct).toBe(25);
+  });
+
+  it("keeps short skills such as C# and Go", () => {
+    const preview = buildGuestPreview({
+      jobDescription: "We need C# and React. Go is a plus.",
+      resumeText: "Five years of React on large dashboards.",
+    });
+
+    expect(preview.missingKeywords).toEqual(
+      expect.arrayContaining(["C#", "Go"]),
+    );
+    expect(preview.matchPct).toBeLessThan(100);
+  });
+
+  it("matches Arabic postings and resumes", () => {
+    const jobDescription =
+      "مطلوب مهندس برمجيات خبرة في تطوير الواجهات باستخدام React وتصميم قواعد البيانات وإدارة الفريق";
+    const exact = buildGuestPreview({
+      jobDescription,
+      resumeText: jobDescription,
+    });
+    expect(exact.matchPct).toBe(100);
+    expect(exact.missingKeywords).toEqual([]);
+
+    // The definite article and alef forms do not block a match.
+    const variant = buildGuestPreview({
+      jobDescription,
+      resumeText: "مهندس البرمجيات، الخبرة في التطوير والواجهات وتصميم القواعد",
+    });
+    expect(variant.matchPct).toBeGreaterThan(0);
+    expect(variant.matchPct).toBeLessThan(100);
+    expect(variant.matchedKeywords).toEqual(
+      expect.arrayContaining(["مهندس", "برمجيات", "خبرة", "الواجهات"]),
+    );
+    expect(variant.missingKeywords).toEqual(
+      expect.arrayContaining(["React", "الفريق"]),
+    );
+  });
+
   it("rejects payloads below the minimum length", () => {
     // Length limits live in the route-level payload schema.
     const parsed = guestPreviewPayloadSchema.safeParse({
