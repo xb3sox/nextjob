@@ -91,7 +91,7 @@ Status badges write their color as text on a tint of itself (10% in light mode, 
 - **Sans (`Geist`)**: Used for all UI controls, data tables, metrics, navigation, and body copy.
 - **Editorial Display (`Source Serif 4`)**: Reserved for document titles and CV headings. Marketing and app chrome are all-sans (Geist) by decision (Nov 2026): the serif no longer appears on marketing surfaces.
 - **Monospace (`Geist Mono`)**: Used for SHA-256 hashes, submission receipt codes, dates, and tabular numbers.
-- **Arabic Typography**: Full native directionality (`dir="rtl"`) with natural line heights and aligned text flows. Use logical properties (`ps-`/`pe-`, `ms-`/`me-`, `start`/`end`) and mirror directional icons (`rtl:rotate-180`). Brand artwork with Latin text (the wordmark) sets `direction="ltr"` explicitly.
+- **Arabic Typography**: Full native directionality (`dir="rtl"`) with natural line heights and aligned text flows. Use logical properties (`ps-`/`pe-`, `ms-`/`me-`, `start`/`end`) and mirror directional icons (`rtl:rotate-180`). The wordmark is outlined Geist (paths, not text), so it renders the same in either direction and on every platform; regenerate it from the font rather than typing text into the SVG.
 
 ## Elevation
 
