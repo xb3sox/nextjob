@@ -55,6 +55,7 @@
   "globalEnv": [
     "DATABASE_URL",
     "DATABASE_PREPARED_STATEMENTS",
+    "LOG_LEVEL",
     "PRODUCT_NAME",
     "URL",
     "DEFAULT_LOCALE",
