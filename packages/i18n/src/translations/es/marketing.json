@@ -387,7 +387,7 @@
           "title": "Confirmación obligatoria",
           "description": "Completa los requisitos de privacidad para habilitar la búsqueda.",
           "fields": {
-            "data": "Entiendo que mi historial profesional es privado y está protegido",
+            "data": "Entiendo que mi perfil profesional es privado y está bajo mi control",
             "privacy": "He leído y acepto la <a>Política de Privacidad</a>"
           }
         },

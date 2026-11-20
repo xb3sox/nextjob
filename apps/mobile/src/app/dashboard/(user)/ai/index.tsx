@@ -12,6 +12,7 @@ import {
 import { Text } from "@workspace/ui-mobile/text";
 
 import { pathsConfig } from "~/config/paths";
+import { UserHeader } from "~/modules/common/layout/header";
 import { TabSafeAreaView } from "~/modules/common/styled";
 import { ClaimsTab } from "~/modules/nextjob/career/claims-tab";
 import { CopilotTab } from "~/modules/nextjob/career/copilot-tab";
@@ -47,56 +48,63 @@ export default function AI() {
     CAREER_TAB_VALUES.find((value) => value === tab) ?? "copilot";
 
   return (
-    <TabSafeAreaView className="flex-1" edges={{ bottom: true }}>
-      {/* Interview prep and Networking, as on the web's sidebar. */}
-      <View className="flex-row gap-2 px-4 pt-2">
-        <Button
-          variant="outline"
-          size="sm"
-          className="flex-1"
-          testID="career-open-interview"
-          onPress={() => router.navigate(pathsConfig.dashboard.user.interview)}
+    // Same frame as the other tabs: the header keeps content clear of the
+    // status bar.
+    <View className="bg-background flex-1">
+      <UserHeader />
+      <TabSafeAreaView className="flex-1" edges={{ bottom: true }}>
+        {/* Interview prep and Networking, as on the web's sidebar. */}
+        <View className="flex-row gap-2 px-4 pt-2">
+          <Button
+            variant="outline"
+            size="sm"
+            className="flex-1"
+            testID="career-open-interview"
+            onPress={() =>
+              router.navigate(pathsConfig.dashboard.user.interview)
+            }
+          >
+            <Text>{t("nextjob.interview.workspace.pageTitle")}</Text>
+          </Button>
+          <Button
+            variant="outline"
+            size="sm"
+            className="flex-1"
+            testID="career-open-network"
+            onPress={() => router.navigate(pathsConfig.dashboard.user.network)}
+          >
+            <Text>{t("nextjob.network.workspace.pageTitle")}</Text>
+          </Button>
+        </View>
+        <Tabs
+          value={activeTab}
+          onValueChange={(value) => {
+            const next = CAREER_TAB_VALUES.find((item) => item === value);
+            if (next) router.setParams({ tab: next });
+          }}
+          className="flex-1 px-4 pt-2 pb-4"
         >
-          <Text>{t("nextjob.interview.workspace.pageTitle")}</Text>
-        </Button>
-        <Button
-          variant="outline"
-          size="sm"
-          className="flex-1"
-          testID="career-open-network"
-          onPress={() => router.navigate(pathsConfig.dashboard.user.network)}
-        >
-          <Text>{t("nextjob.network.workspace.pageTitle")}</Text>
-        </Button>
-      </View>
-      <Tabs
-        value={activeTab}
-        onValueChange={(value) => {
-          const next = CAREER_TAB_VALUES.find((item) => item === value);
-          if (next) router.setParams({ tab: next });
-        }}
-        className="flex-1 px-4 pt-2 pb-4"
-      >
-        <TabsList className="w-full flex-row">
-          {CAREER_TAB_VALUES.map((value) => (
-            <TabsTrigger key={value} className="flex-1" value={value}>
-              <Text className="text-xs">{t(TAB_TITLE_KEYS[value])}</Text>
-            </TabsTrigger>
-          ))}
-        </TabsList>
-        <TabsContent className="flex-1" value="copilot">
-          <CopilotTab />
-        </TabsContent>
-        <TabsContent className="flex-1" value="claims">
-          <ClaimsTab />
-        </TabsContent>
-        <TabsContent className="flex-1" value="import">
-          <ImportTab />
-        </TabsContent>
-        <TabsContent className="flex-1" value="preferences">
-          <PreferencesTab />
-        </TabsContent>
-      </Tabs>
-    </TabSafeAreaView>
+          <TabsList className="w-full flex-row">
+            {CAREER_TAB_VALUES.map((value) => (
+              <TabsTrigger key={value} className="flex-1" value={value}>
+                <Text className="text-xs">{t(TAB_TITLE_KEYS[value])}</Text>
+              </TabsTrigger>
+            ))}
+          </TabsList>
+          <TabsContent className="flex-1" value="copilot">
+            <CopilotTab />
+          </TabsContent>
+          <TabsContent className="flex-1" value="claims">
+            <ClaimsTab />
+          </TabsContent>
+          <TabsContent className="flex-1" value="import">
+            <ImportTab />
+          </TabsContent>
+          <TabsContent className="flex-1" value="preferences">
+            <PreferencesTab />
+          </TabsContent>
+        </Tabs>
+      </TabSafeAreaView>
+    </View>
   );
 }

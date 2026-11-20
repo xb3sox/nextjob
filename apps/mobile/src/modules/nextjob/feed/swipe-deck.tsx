@@ -68,7 +68,10 @@ export function SwipeDeck() {
         throw new Error(
           res.status === HttpStatusCode.PAYMENT_REQUIRED
             ? t("nextjob.dashboard.paymentRequired")
-            : t("nextjob.dashboard.actionFailed"),
+            : // Tailoring needs at least one verified claim to draw from.
+              res.status === HttpStatusCode.UNPROCESSABLE_ENTITY
+              ? t("nextjob.dashboard.verifiedClaimRequired")
+              : t("nextjob.dashboard.actionFailed"),
         );
       }
       return res.json();
@@ -297,28 +300,30 @@ export function SwipeDeck() {
     currentIndex < deck.length - 1 ? deck[currentIndex + 1] : undefined;
 
   return (
-    <BottomSheet>
-      <View className="flex-1 items-center justify-center p-4">
-        {nextJob && (
-          <Animated.View
-            style={[
-              { position: "absolute", width: "100%", paddingHorizontal: 16 },
-              nextCardStyle,
-            ]}
-          >
-            <JobCard job={nextJob} />
-          </Animated.View>
-        )}
-
-        {currentJob && (
-          <GestureDetector gesture={panGesture}>
-            <Animated.View style={[{ width: "100%" }, cardStyle]}>
-              <JobCard job={currentJob} onInspectFit={handleInspectFit} />
+    // The sheet root is a plain View: it must fill the screen, or the deck
+    // has no height to centre in and the cards spill over the header.
+    <BottomSheet className="flex-1">
+      <View className="flex-1 gap-6 p-4">
+        {/* The next card sits exactly under the current one. */}
+        <View className="flex-1 items-center justify-center">
+          {nextJob && (
+            <Animated.View
+              style={[{ position: "absolute", width: "100%" }, nextCardStyle]}
+            >
+              <JobCard job={nextJob} />
             </Animated.View>
-          </GestureDetector>
-        )}
+          )}
 
-        <View className="mt-10 w-full flex-row justify-between px-8">
+          {currentJob && (
+            <GestureDetector gesture={panGesture}>
+              <Animated.View style={[{ width: "100%" }, cardStyle]}>
+                <JobCard job={currentJob} onInspectFit={handleInspectFit} />
+              </Animated.View>
+            </GestureDetector>
+          )}
+        </View>
+
+        <View className="w-full flex-row justify-between px-8">
           <Pressable
             accessibilityRole="button"
             accessibilityLabel={t("nextjob.dashboard.pass")}

@@ -208,7 +208,8 @@ export function ClaimsTab() {
   };
 
   return (
-    <BottomSheet>
+    // Fills the tab so the list scrolls inside it.
+    <BottomSheet className="flex-1">
       <FlatList
         data={claims}
         keyExtractor={(item) => item.id}
