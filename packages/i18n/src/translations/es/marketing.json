@@ -430,10 +430,6 @@
     "description": "Un perfil. Cada oportunidad. Menos trabajo.",
     "link": "Explorar empleos"
   },
-  "status": {
-    "operational": "Todos los sistemas en funcionamiento",
-    "degraded": "Sistemas degradados"
-  },
   "featureFlags": {
     "demo": {
       "banner": "Feature flag \"{{flag}}\" está activado"
