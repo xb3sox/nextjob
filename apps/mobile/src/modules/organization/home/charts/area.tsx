@@ -196,7 +196,7 @@ export function AreaChart() {
           }}
           onValueChange={(option) => setTimeRange(option?.value ?? "90d")}
         >
-          <SelectTrigger className="w-[160px] rounded-lg sm:ml-auto">
+          <SelectTrigger className="w-[160px] rounded-lg sm:ms-auto">
             <SelectValue
               placeholder={
                 options.find((option) => option.value === timeRange)?.label ??

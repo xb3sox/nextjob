@@ -77,7 +77,7 @@ const Search = () => {
   return (
     <View className="flex-1 flex-row items-center">
       <Input
-        className="flex-1 pr-10"
+        className="flex-1 pe-10"
         placeholder={`${t("search")}...`}
         value={value}
         onChangeText={(text) => {
@@ -88,7 +88,7 @@ const Search = () => {
         <Button
           variant="ghost"
           size="icon"
-          className="absolute right-1 z-10"
+          className="absolute end-1 z-10"
           onPress={() => setFilter("email", null)}
           accessibilityLabel={t("clear")}
         >
@@ -117,7 +117,7 @@ const AdvancedFilters = () => {
         >
           <Icons.ListFilter size={18} className="text-muted-foreground" />
           {advancedFilterCount > 0 && (
-            <View className="bg-primary absolute -top-1.5 -right-1.5 size-4 items-center justify-center rounded-full">
+            <View className="bg-primary absolute -end-1.5 -top-1.5 size-4 items-center justify-center rounded-full">
               <Text className="text-primary-foreground text-xs">
                 {advancedFilterCount}
               </Text>

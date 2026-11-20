@@ -175,7 +175,7 @@ export default function NotificationsSettings() {
               variant="ghost"
               onPress={() => copy(pushToken.token ?? "")}
               disabled={copied || !pushToken.token}
-              className="-mr-1 h-8"
+              className="-me-1 h-8"
             >
               {copied ? (
                 <>

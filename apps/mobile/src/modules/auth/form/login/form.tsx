@@ -94,7 +94,7 @@ export const LoginForm = ({
             {authClient.isLastUsedLoginMethod(
               LOGIN_OPTIONS_DETAILS[provider].lastUsedMethodId,
             ) && (
-              <Badge className="absolute -top-3 -right-4 shadow-sm">
+              <Badge className="absolute -end-4 -top-3 shadow-sm">
                 <Text>{t("lastUsed")}</Text>
               </Badge>
             )}
@@ -135,7 +135,7 @@ export const LoginCta = () => {
         </Text>
         <Link
           href={`${pathsConfig.setup.auth.login}?${searchParams.toString()}`}
-          className="text-muted-foreground hover:text-primary pl-2 font-sans text-sm underline"
+          className="text-muted-foreground hover:text-primary ps-2 font-sans text-sm underline"
         >
           {t("login.cta")}
         </Link>

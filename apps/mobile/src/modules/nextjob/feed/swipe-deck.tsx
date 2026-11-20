@@ -29,10 +29,13 @@ import { Spinner } from "@workspace/ui-mobile/spinner";
 import { Text } from "@workspace/ui-mobile/text";
 
 import { api } from "~/lib/api";
+import { useIsRTL } from "~/lib/providers/i18n";
 
 import { JobCard } from "./job-card";
 
 import type { Job } from "./job-card";
+
+type SwipeAction = "pass" | "stage";
 
 function formatSalary(
   min: number | null,
@@ -51,6 +54,9 @@ export function SwipeDeck() {
   const { t } = useTranslation("dashboard");
   const queryClient = useQueryClient();
   const { width: screenWidth } = useWindowDimensions();
+  // The stage button sits at the end edge: right in English, left in Arabic.
+  // Cards fly toward the button for their action, and swipes follow suit.
+  const STAGE_SIGN = useIsRTL() ? -1 : 1;
   const swipeThreshold = screenWidth * 0.25;
 
   const stageMutation = useMutation({
@@ -139,9 +145,9 @@ export function SwipeDeck() {
   const startX = useSharedValue(0);
   const startY = useSharedValue(0);
 
-  const handleSwipeComplete = (direction: "left" | "right") => {
+  const handleSwipeComplete = (action: SwipeAction) => {
     const swiped = deck[currentIndex];
-    if (direction === "right" && swiped) {
+    if (action === "stage" && swiped) {
       stageMutation.mutate(swiped.id);
     }
     setCurrentIndex((prev) => prev + 1);
@@ -149,13 +155,13 @@ export function SwipeDeck() {
     translateY.value = 0;
   };
 
-  const flyOut = (direction: "left" | "right") => {
+  const flyOut = (action: SwipeAction) => {
     translateX.value = withSpring(
-      direction === "right" ? screenWidth * 1.5 : -screenWidth * 1.5,
+      (action === "stage" ? STAGE_SIGN : -STAGE_SIGN) * screenWidth * 1.5,
       {},
       (finished) => {
         if (finished) {
-          runOnJS(handleSwipeComplete)(direction);
+          runOnJS(handleSwipeComplete)(action);
         }
       },
     );
@@ -179,18 +185,28 @@ export function SwipeDeck() {
     })
     .onEnd((event) => {
       "worklet";
-      if (event.translationX > swipeThreshold) {
-        translateX.value = withSpring(screenWidth * 1.5, {}, (finished) => {
-          if (finished) {
-            runOnJS(handleSwipeComplete)("right");
-          }
-        });
-      } else if (event.translationX < -swipeThreshold) {
-        translateX.value = withSpring(-screenWidth * 1.5, {}, (finished) => {
-          if (finished) {
-            runOnJS(handleSwipeComplete)("left");
-          }
-        });
+      // Positive when the card moves toward the stage button.
+      const towardStage = event.translationX * STAGE_SIGN;
+      if (towardStage > swipeThreshold) {
+        translateX.value = withSpring(
+          STAGE_SIGN * screenWidth * 1.5,
+          {},
+          (finished) => {
+            if (finished) {
+              runOnJS(handleSwipeComplete)("stage");
+            }
+          },
+        );
+      } else if (towardStage < -swipeThreshold) {
+        translateX.value = withSpring(
+          -STAGE_SIGN * screenWidth * 1.5,
+          {},
+          (finished) => {
+            if (finished) {
+              runOnJS(handleSwipeComplete)("pass");
+            }
+          },
+        );
       } else {
         translateX.value = withSpring(0);
         translateY.value = withSpring(0);
@@ -307,7 +323,7 @@ export function SwipeDeck() {
             accessibilityRole="button"
             accessibilityLabel={t("nextjob.dashboard.pass")}
             disabled={stageMutation.isPending}
-            onPress={() => flyOut("left")}
+            onPress={() => flyOut("pass")}
             className="items-center"
           >
             <View className="h-16 w-16 items-center justify-center rounded-full border-2 border-red-500 bg-red-500/10">
@@ -322,7 +338,7 @@ export function SwipeDeck() {
             accessibilityRole="button"
             accessibilityLabel={t("nextjob.dashboard.stageDraft")}
             disabled={stageMutation.isPending}
-            onPress={() => flyOut("right")}
+            onPress={() => flyOut("stage")}
             className="items-center"
           >
             <View className="h-16 w-16 items-center justify-center rounded-full border-2 border-emerald-500 bg-emerald-500/10">

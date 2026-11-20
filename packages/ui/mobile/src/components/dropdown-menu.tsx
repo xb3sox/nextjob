@@ -49,7 +49,7 @@ function DropdownMenuSubTrigger({
         className={cn(
           "active:bg-accent group flex flex-row items-center rounded-sm px-2 py-2 sm:py-1.5",
           open && "bg-accent",
-          inset && "pl-8",
+          inset && "ps-8",
           className,
         )}
         {...props}
@@ -58,7 +58,7 @@ function DropdownMenuSubTrigger({
         <Icon
           size={16}
           className={cn(
-            "text-foreground ml-auto size-4 shrink-0",
+            "text-foreground ms-auto size-4 shrink-0",
             iconClassName,
           )}
         />
@@ -156,7 +156,7 @@ function DropdownMenuItem({
           variant === "destructive" &&
             "active:bg-destructive/10 dark:active:bg-destructive/20",
           props.disabled && "opacity-50",
-          inset && "pl-8",
+          inset && "ps-8",
           className,
         )}
         {...props}
@@ -177,13 +177,13 @@ function DropdownMenuCheckboxItem({
     <TextClassContext.Provider value="text-sm text-popover-foreground select-none group-active:text-accent-foreground">
       <DropdownMenuPrimitive.CheckboxItem
         className={cn(
-          "active:bg-accent group relative flex flex-row items-center gap-2 rounded-sm py-2 pr-2 pl-8 sm:py-1.5",
+          "active:bg-accent group relative flex flex-row items-center gap-2 rounded-sm py-2 ps-8 pe-2 sm:py-1.5",
           props.disabled && "opacity-50",
           className,
         )}
         {...props}
       >
-        <View className="absolute left-2 flex h-3.5 w-3.5 items-center justify-center">
+        <View className="absolute start-2 flex h-3.5 w-3.5 items-center justify-center">
           <DropdownMenuPrimitive.ItemIndicator>
             <Icons.Check className={cn("text-foreground size-4")} />
           </DropdownMenuPrimitive.ItemIndicator>
@@ -206,13 +206,13 @@ function DropdownMenuRadioItem({
     <TextClassContext.Provider value="text-sm text-popover-foreground select-none group-active:text-accent-foreground">
       <DropdownMenuPrimitive.RadioItem
         className={cn(
-          "active:bg-accent group relative flex flex-row items-center gap-2 rounded-sm py-2 pr-2 pl-8 sm:py-1.5",
+          "active:bg-accent group relative flex flex-row items-center gap-2 rounded-sm py-2 ps-8 pe-2 sm:py-1.5",
           props.disabled && "opacity-50",
           className,
         )}
         {...props}
       >
-        <View className="absolute left-2 flex h-3.5 w-3.5 items-center justify-center">
+        <View className="absolute start-2 flex h-3.5 w-3.5 items-center justify-center">
           <DropdownMenuPrimitive.ItemIndicator>
             <View className="bg-foreground h-2 w-2 rounded-xl" />
           </DropdownMenuPrimitive.ItemIndicator>
@@ -236,7 +236,7 @@ function DropdownMenuLabel({
     <DropdownMenuPrimitive.Label
       className={cn(
         "text-foreground px-2 py-2 font-sans text-xs font-medium sm:py-1.5",
-        inset && "pl-8",
+        inset && "ps-8",
         className,
       )}
       {...props}
@@ -261,7 +261,7 @@ function DropdownMenuShortcut({ className, ...props }: TextProps) {
   return (
     <Text
       className={cn(
-        "text-muted-foreground ml-auto text-xs tracking-widest",
+        "text-muted-foreground ms-auto text-xs tracking-widest",
         className,
       )}
       {...props}

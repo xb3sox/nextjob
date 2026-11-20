@@ -35,6 +35,7 @@ const nativeGesture = () => Gesture.Native();
 
 const Carousel = ({
   className,
+  style,
   threshold = Dimensions.get("window").width,
   ...props
 }: ViewProps & { threshold?: number }) => {
@@ -48,7 +49,14 @@ const Carousel = ({
 
   return (
     <CarouselContext.Provider value={{ scrollX, onScroll, threshold }}>
-      <View {...props} className={cn("flex-1 items-center gap-4", className)} />
+      <View
+        {...props}
+        className={cn("flex-1 items-center gap-4", className)}
+        // Android's horizontal list ignores a right-to-left layout set from
+        // JS and scrolls its slides out of view, so the carousel (slides,
+        // scroll offsets and dots) stays left to right in every language.
+        style={[{ direction: "ltr" }, style]}
+      />
     </CarouselContext.Provider>
   );
 };

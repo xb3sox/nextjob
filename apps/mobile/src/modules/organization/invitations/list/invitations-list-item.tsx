@@ -156,7 +156,7 @@ export const InvitationListItem = ({
               })}
             </Text>
           </View>
-          <View className="ml-auto flex-row items-center gap-1">
+          <View className="ms-auto flex-row items-center gap-1">
             <Badge variant="secondary">
               <Text>{t(invitation.status)}</Text>
             </Badge>
@@ -177,7 +177,7 @@ export const InvitationListItemSkeleton = () => {
         <Skeleton className="h-3 w-32" />
         <Skeleton className="h-4 w-40" />
       </View>
-      <View className="ml-auto flex-row items-center gap-1">
+      <View className="ms-auto flex-row items-center gap-1">
         <Skeleton className="h-5 w-12" />
         <Skeleton className="h-5 w-12" />
       </View>

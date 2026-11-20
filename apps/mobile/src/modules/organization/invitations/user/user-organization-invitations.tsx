@@ -63,12 +63,12 @@ export const UserOrganizationInvitationsBanner = memo(() => {
     >
       <Pressable>
         <AlertBox variant="primary">
-          <AlertTitle className="pl-0">
+          <AlertTitle className="ps-0">
             {t("invitations.user.banner.title", {
               count: pendingInvitations.length,
             })}
           </AlertTitle>
-          <AlertDescription className="pl-0">
+          <AlertDescription className="ps-0">
             {t("invitations.user.banner.description")}
           </AlertDescription>
         </AlertBox>

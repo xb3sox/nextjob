@@ -256,7 +256,7 @@ const AvatarFormUploadButton = ({
       variant="outline"
       size="icon"
       className={cn(
-        "dark:bg-background active:bg-muted absolute -right-2 -bottom-2.5 rounded-full",
+        "dark:bg-background active:bg-muted absolute -end-2 -bottom-2.5 rounded-full",
         className,
       )}
       onPress={handlePick}
@@ -357,7 +357,7 @@ const AvatarFormRemoveButton = ({
       variant="outline"
       size="icon"
       className={cn(
-        "dark:bg-background active:bg-muted absolute -top-2 -right-2 rounded-full",
+        "dark:bg-background active:bg-muted absolute -end-2 -top-2 rounded-full",
         className,
       )}
       disabled={remove.isPending}

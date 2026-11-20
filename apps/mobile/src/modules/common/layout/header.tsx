@@ -1,4 +1,4 @@
-import { I18nManager, Platform, View } from "react-native";
+import { Platform, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { useTranslation } from "@workspace/i18n";
@@ -6,6 +6,7 @@ import { Button } from "@workspace/ui-mobile/button";
 import { Icons } from "@workspace/ui-mobile/icons";
 import { Text } from "@workspace/ui-mobile/text";
 
+import { useIsRTL } from "~/lib/providers/i18n";
 import { AccountSwitcher } from "~/modules/organization/account-switcher";
 import { ThemeSettings } from "~/modules/user/settings/theme";
 
@@ -18,7 +19,7 @@ export const BaseHeader = ({ onBack, title }: BaseHeaderProps) => {
   const insets = useSafeAreaInsets();
   const { t } = useTranslation("common");
   // Back sits at the start edge and points toward it, in either direction.
-  const BackIcon = I18nManager.isRTL ? Icons.ChevronRight : Icons.ChevronLeft;
+  const BackIcon = useIsRTL() ? Icons.ChevronRight : Icons.ChevronLeft;
 
   return (
     <View
@@ -61,7 +62,7 @@ export const UserHeader = () => {
 
   return (
     <View
-      className="bg-background w-full flex-row items-center justify-between pr-6 pb-1 pl-4"
+      className="bg-background w-full flex-row items-center justify-between ps-4 pe-6 pb-1"
       style={{
         paddingTop: Platform.select({
           ios: insets.top,
