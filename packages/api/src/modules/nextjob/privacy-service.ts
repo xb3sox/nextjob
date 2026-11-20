@@ -318,11 +318,17 @@ export const eraseCandidateData = async (
   };
 };
 
+/**
+ * No choice made yet: nothing is consented. Processing a candidate's data,
+ * and sending it to the model provider, needs an explicit opt-in (#326);
+ * the dashboard asks once (`hasChosen: false`).
+ */
 const DEFAULT_CONSENT = (userId: string): ConsentRecord => ({
   userId,
-  dataProcessingConsent: true,
-  aiAnalysisConsent: true,
+  dataProcessingConsent: false,
+  aiAnalysisConsent: false,
   autoApplyConsent: false,
+  hasChosen: false,
   updatedAt: new Date().toISOString(),
 });
 
@@ -337,6 +343,8 @@ const UNKNOWN_CONSENT_FAIL_CLOSED = (userId: string): ConsentRecord => ({
   dataProcessingConsent: false,
   aiAnalysisConsent: false,
   autoApplyConsent: false,
+  // Not a request to choose: the stored choice is unknown, not missing.
+  hasChosen: true,
   updatedAt: new Date().toISOString(),
 });
 
@@ -363,6 +371,7 @@ const loadConsentFromDb = async (
     dataProcessingConsent: row.dataProcessingConsent,
     aiAnalysisConsent: row.aiAnalysisConsent,
     autoApplyConsent: row.autoApplyConsent,
+    hasChosen: true,
     updatedAt: row.updatedAt.toISOString(),
   };
 };
@@ -445,6 +454,8 @@ export const updateCandidateConsent = async (
       consents.dataProcessingConsent ?? base.dataProcessingConsent,
     aiAnalysisConsent: consents.aiAnalysisConsent ?? base.aiAnalysisConsent,
     autoApplyConsent: consents.autoApplyConsent ?? base.autoApplyConsent,
+    // Saving any choice, even "no" to everything, is the explicit decision.
+    hasChosen: true,
     updatedAt: new Date().toISOString(),
   };
 

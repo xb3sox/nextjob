@@ -89,7 +89,11 @@ describe("nextjob router guards (M0.1)", () => {
   });
 
   it("rate limits /tailoring/generate on the shared AI budget", async () => {
-    useFreshUser("tailoring-limit");
+    const userId = useFreshUser("tailoring-limit");
+    await updateCandidateConsent(userId, {
+      dataProcessingConsent: true,
+      aiAnalysisConsent: true,
+    });
     const app = createTestApp();
 
     for (let i = 0; i < 20; i++) {
@@ -108,7 +112,9 @@ describe("nextjob router guards (M0.1)", () => {
   });
 
   it("throttles sync and hydrate in their own bucket", async () => {
-    useFreshUser("sync-limit");
+    await updateCandidateConsent(useFreshUser("sync-limit"), {
+      dataProcessingConsent: true,
+    });
     const app = createTestApp();
 
     for (let i = 0; i < 5; i++) {
@@ -126,7 +132,11 @@ describe("nextjob router guards (M0.1)", () => {
   });
 
   it("keeps sync working after the AI budget is spent", async () => {
-    useFreshUser("buckets-apart");
+    const userId = useFreshUser("buckets-apart");
+    await updateCandidateConsent(userId, {
+      dataProcessingConsent: true,
+      aiAnalysisConsent: true,
+    });
     const app = createTestApp();
 
     // Spend the whole AI budget (20 per window). With a single shared bucket
@@ -145,7 +155,9 @@ describe("nextjob router guards (M0.1)", () => {
   });
 
   it("rejects career import content over the cap", async () => {
-    useFreshUser("import-cap");
+    await updateCandidateConsent(useFreshUser("import-cap"), {
+      dataProcessingConsent: true,
+    });
 
     const res = await createTestApp().request(
       "/career/import",

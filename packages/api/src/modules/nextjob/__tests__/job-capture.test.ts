@@ -7,6 +7,7 @@ import { HttpStatusCode } from "@workspace/shared/constants";
 import { getStatusCode, HttpException } from "@workspace/shared/utils";
 
 import { jobWithFitSchema } from "../../../schema/nextjob";
+import { updateCandidateConsent } from "../privacy-service";
 import { nextjobRouter } from "../router";
 import {
   getGlobalJobCatalog,
@@ -64,8 +65,12 @@ We offer 5+ years of relevant experience building full-time production platforms
 describe("Job Capture From Any Page (POST /jobs/capture)", () => {
   const userId = "user-capture-test";
 
-  beforeEach(() => {
+  beforeEach(async () => {
     resetStoreForTesting();
+    await updateCandidateConsent("user-capture-test", {
+      dataProcessingConsent: true,
+      aiAnalysisConsent: true,
+    });
     delete process.env.OPENAI_API_KEY;
   });
 

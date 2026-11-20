@@ -265,6 +265,13 @@ describe.skipIf(!TEST_DATABASE_URL)(
         digestEnabled: true,
         pushEnabled: true,
       });
+      // An explicit choice to allow processing (none is the default).
+      await db.insert(privacyConsent).values({
+        userId,
+        dataProcessingConsent: true,
+        aiAnalysisConsent: false,
+        autoApplyConsent: false,
+      });
       expect(
         await claimDigestSend(userId, null, new Date().toISOString()),
       ).toBe(true);
@@ -282,12 +289,10 @@ describe.skipIf(!TEST_DATABASE_URL)(
         .update(notificationState)
         .set({ pushEnabled: true })
         .where(eq(notificationState.userId, userId));
-      await db.insert(privacyConsent).values({
-        userId,
-        dataProcessingConsent: false,
-        aiAnalysisConsent: false,
-        autoApplyConsent: false,
-      });
+      await db
+        .update(privacyConsent)
+        .set({ dataProcessingConsent: false })
+        .where(eq(privacyConsent.userId, userId));
       expect(await isDigestStillWanted(userId)).toBe(false);
     });
 

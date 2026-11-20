@@ -203,8 +203,45 @@ const consentPayloadSchema = z.object({
  * read and write a store hydrated from PostgreSQL for this request (see
  * `runWithWorkspace`), never a per-process cache.
  */
+/**
+ * Routes that work without data-processing consent: making the choice
+ * itself, and the data-subject rights (export, erasure).
+ */
+const CONSENT_FREE_ROUTES = [
+  "/privacy/consent",
+  "/privacy/export",
+  "/privacy/delete",
+] as const;
+
+/**
+ * Default deny (#326): without data-processing consent no route touches the
+ * candidate's data, and their workspace is not even loaded. Mounted before
+ * `withWorkspace`.
+ */
+const requireProcessingConsent = createMiddleware<{
+  Variables: { user: User };
+}>(async (c, next) => {
+  const path = c.req.path;
+  if (!CONSENT_FREE_ROUTES.some((route) => path.endsWith(route))) {
+    await ensureDataProcessingConsent(c.var.user.id);
+  }
+  await next();
+});
+
+/**
+ * Routes that never read the workspace: making the consent choice, and
+ * erasure. Loading it would process the data of someone who may just have
+ * said no.
+ */
+const WORKSPACE_FREE_ROUTES = ["/privacy/consent", "/privacy/delete"] as const;
+
 const withWorkspace = createMiddleware<{ Variables: { user: User } }>(
   async (c, next) => {
+    const path = c.req.path;
+    if (WORKSPACE_FREE_ROUTES.some((route) => path.endsWith(route))) {
+      await next();
+      return;
+    }
     await runWithWorkspace(c.var.user.id, () => next(), {
       isAnonymous: c.var.user.isAnonymous === true,
     });
@@ -248,6 +285,7 @@ export const nextjobRouter = new Hono()
     },
   )
   .use(enforceAuth)
+  .use(requireProcessingConsent)
   .use(withWorkspace)
   .get("/today", (c) => {
     c.header("Cache-Control", "private, no-cache, no-store, must-revalidate");

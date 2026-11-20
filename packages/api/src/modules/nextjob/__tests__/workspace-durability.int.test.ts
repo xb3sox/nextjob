@@ -225,6 +225,8 @@ describe.skipIf(!TEST_DATABASE_URL)(
     it("attributes and persists a webhook for an Arabic company and title", async () => {
       resetWebhookDedupForTesting();
       const userId = await createTestUser();
+      // Webhooks only change the workspace of an owner who consented.
+      await updateCandidateConsent(userId, { dataProcessingConsent: true });
       const company = "شركة الأفق للتقنية";
       const title = "مهندس برمجيات أول";
       const jobId = await createTestJob(company, title);
@@ -263,6 +265,8 @@ describe.skipIf(!TEST_DATABASE_URL)(
     it("records a delivery once even when another instance replays it", async () => {
       resetWebhookDedupForTesting();
       const userId = await createTestUser();
+      // Webhooks only change the workspace of an owner who consented.
+      await updateCandidateConsent(userId, { dataProcessingConsent: true });
       const company = `Replay Robotics ${randomUUID().slice(0, 8)}`;
       const title = "Staff Platform Engineer";
       const jobId = await createTestJob(company, title);

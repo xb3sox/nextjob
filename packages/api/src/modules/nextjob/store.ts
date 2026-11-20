@@ -143,6 +143,11 @@ export interface ConsentRecord {
   dataProcessingConsent: boolean;
   aiAnalysisConsent: boolean;
   autoApplyConsent: boolean;
+  /**
+   * The user has made a choice (a stored record exists). Until then every
+   * consent is off and the app asks once.
+   */
+  hasChosen: boolean;
   updatedAt: string;
 }
 
@@ -928,6 +933,10 @@ const createSeedStoreForUser = (userId: string): UserCareerStore => {
     automationPaused: false,
   };
 };
+
+/** A workspace with nothing in it: no stored data, no sample data. */
+export const createEmptyWorkspaceStore = (userId: string): UserCareerStore =>
+  createEmptyStoreForUser(userId);
 
 const createEmptyStoreForUser = (userId: string): UserCareerStore => {
   return {

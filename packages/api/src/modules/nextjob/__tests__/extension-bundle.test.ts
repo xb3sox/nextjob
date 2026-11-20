@@ -3,6 +3,7 @@ import { Hono } from "hono";
 import { createMiddleware } from "hono/factory";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
+import { updateCandidateConsent } from "../privacy-service";
 import { nextjobRouter } from "../router";
 import { getUserStore, resetStoreForTesting } from "../store";
 
@@ -39,8 +40,11 @@ const createTestApp = () =>
 describe("Extension autofill bundle & pause semantics", () => {
   const userId = "user-extension-test";
 
-  beforeEach(() => {
+  beforeEach(async () => {
     resetStoreForTesting();
+    await updateCandidateConsent("user-extension-test", {
+      dataProcessingConsent: true,
+    });
     delete process.env.OPENAI_API_KEY;
   });
 

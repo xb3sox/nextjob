@@ -72,14 +72,18 @@ describe("GDPR Privacy & Data Subject Rights (SEC-04)", () => {
 
   it("records and updates candidate consent preferences", async () => {
     const initial = await getCandidateConsent(userId);
-    expect(initial.dataProcessingConsent).toBe(true);
+    expect(initial.dataProcessingConsent).toBe(false);
+    expect(initial.aiAnalysisConsent).toBe(false);
     expect(initial.autoApplyConsent).toBe(false);
+    expect(initial.hasChosen).toBe(false);
 
     const updated = await updateCandidateConsent(userId, {
+      dataProcessingConsent: true,
       autoApplyConsent: true,
       aiAnalysisConsent: true,
     });
 
+    expect(updated.hasChosen).toBe(true);
     expect(updated.autoApplyConsent).toBe(true);
     expect(updated.dataProcessingConsent).toBe(true);
 

@@ -13,6 +13,7 @@ import { DashboardActionBar } from "~/modules/common/layout/dashboard/action-bar
 import { DashboardInset } from "~/modules/common/layout/dashboard/inset";
 import { DashboardSidebar } from "~/modules/common/layout/dashboard/sidebar/index";
 import { DashboardSidebarSkeleton } from "~/modules/common/layout/dashboard/sidebar/skeleton";
+import { ConsentStep } from "~/modules/nextjob/consent-step";
 
 import type {
   Menu,
@@ -99,7 +100,11 @@ export default function DashboardLayout({
       </Suspense>
       <SidebarInset>
         <DashboardActionBar menu={menu} />
-        <DashboardInset>{children}</DashboardInset>
+        <DashboardInset>
+          {/* First, so a "processing is off" notice sits above the page. */}
+          <ConsentStep />
+          {children}
+        </DashboardInset>
       </SidebarInset>
     </SidebarProvider>
   );
