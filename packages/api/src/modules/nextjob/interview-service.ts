@@ -9,7 +9,7 @@ import { getCandidateConsent } from "./privacy-service";
 import {
   assertResourceOwnership,
   createId,
-  getGlobalJobCatalog,
+  findVisibleJob,
   getUserStore,
 } from "./store";
 
@@ -365,7 +365,7 @@ export const generateQuestionBank = async (
       });
     }
     assertResourceOwnership(userId, application.userId, "application");
-    job = getGlobalJobCatalog().find((item) => item.id === application.jobId);
+    job = findVisibleJob(userId, application.jobId);
   }
 
   if (job) {

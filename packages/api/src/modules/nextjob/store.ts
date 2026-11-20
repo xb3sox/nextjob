@@ -69,6 +69,11 @@ export interface RawJobListing {
    * Advisory only: flags inform the human reviewer, never block.
    */
   postingFlags?: PostingFlag[];
+  /**
+   * The user who captured this listing from a job page. Captured listings are
+   * private to that user; `null`/absent means a public catalog listing.
+   */
+  capturedByUserId?: string | null;
 }
 
 export interface UserCareerStore {
@@ -842,17 +847,56 @@ export const assertResourceOwnership = (
   }
 };
 
+/**
+ * Every listing this process holds, including other users' private captures.
+ * For internal bookkeeping only; user-facing reads use
+ * `getVisibleJobCatalog` / `findVisibleJob`.
+ */
 export const getGlobalJobCatalog = (): RawJobListing[] => {
   return getGlobalStoreState().globalJobCatalog;
 };
+
+/**
+ * The one visibility rule for job listings: public listings, plus the ones
+ * this user captured. Applied by every user-facing catalog read.
+ */
+export const isJobVisibleTo = (job: RawJobListing, userId: string): boolean =>
+  !job.capturedByUserId || job.capturedByUserId === userId;
+
+/** The catalog as `userId` may see it. */
+export const getVisibleJobCatalog = (userId: string): RawJobListing[] =>
+  getGlobalStoreState().globalJobCatalog.filter((job) =>
+    isJobVisibleTo(job, userId),
+  );
+
+/** A listing by id, or undefined when it does not exist for `userId`. */
+export const findVisibleJob = (
+  userId: string,
+  jobId: string,
+): RawJobListing | undefined =>
+  getGlobalStoreState().globalJobCatalog.find(
+    (job) => job.id === jobId && isJobVisibleTo(job, userId),
+  );
+
+/**
+ * Stable id for a listing `userId` captured from `url`. Two instances
+ * capturing the same page for the same user produce the same row.
+ */
+export const capturedJobId = (userId: string, url: string): string =>
+  `job-cap-${computeSha256(`${userId}\n${url}`).slice(0, 32)}`;
 
 export const upsertGlobalJobListings = (listings: RawJobListing[]): number => {
   const { globalJobCatalog } = getGlobalStoreState();
   let addedCount = 0;
   for (const listing of listings) {
+    // The same external posting is one listing per owner: another user's
+    // private capture of a URL is never overwritten by this one.
     const existingIndex = globalJobCatalog.findIndex(
       (item) =>
-        item.id === listing.id || item.externalId === listing.externalId,
+        item.id === listing.id ||
+        (item.externalId === listing.externalId &&
+          (item.capturedByUserId ?? null) ===
+            (listing.capturedByUserId ?? null)),
     );
     if (existingIndex >= 0) {
       globalJobCatalog[existingIndex] = listing;

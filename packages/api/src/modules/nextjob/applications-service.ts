@@ -6,7 +6,7 @@ import {
   assertResourceOwnership,
   computeSha256,
   createId,
-  getGlobalJobCatalog,
+  findVisibleJob,
   getUserStore,
 } from "./store";
 import { generateTailoredDocumentForJob } from "./tailoring-service";
@@ -93,7 +93,7 @@ export const createOrPrepareApplication = (
   isDuplicate: boolean;
 } => {
   const store = getUserStore(userId);
-  const job = getGlobalJobCatalog().find((j) => j.id === payload.jobId);
+  const job = findVisibleJob(userId, payload.jobId);
 
   if (!job) {
     throw new HttpException(HttpStatusCode.NOT_FOUND, {

@@ -308,11 +308,17 @@ export const jobListing = pgTable(
     freshnessScore: real("freshness_score").notNull().default(1.0),
     postedAt: timestamp("posted_at").notNull().defaultNow(),
     expiresAt: timestamp("expires_at"),
+    // Set for a listing a user captured from a job page: private to that
+    // user. Null for public catalog listings.
+    capturedByUserId: text("captured_by_user_id").references(() => user.id, {
+      onDelete: "cascade",
+    }),
     createdAt: timestamp("created_at").notNull().defaultNow(),
   },
   (t) => [
     index("job_listing_fingerprint_idx").on(t.fingerprint),
     index("job_listing_status_idx").on(t.status),
+    index("job_listing_captured_by_user_id_idx").on(t.capturedByUserId),
   ],
 );
 
