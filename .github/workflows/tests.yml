@@ -2,7 +2,7 @@ name: CI / Tests
 
 on:
   pull_request:
-    branches: ["*"]
+    branches: ["**"]
   push:
     branches: ["main"]
   merge_group:
@@ -78,3 +78,41 @@ jobs:
         run: node --run test
         env:
           NEXTJOB_TEST_DATABASE_URL: postgres://nextjob@localhost:5432/nextjob_test
+
+  # Repo is private on GitHub Pro: no secret scanning / push protection.
+  # gitleaks over git history replaces them. Baseline: .gitleaksignore.
+  secrets-history:
+    name: secrets-history
+    runs-on: ubuntu-latest
+    steps:
+      - name: ✅ Checkout code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+
+      # Binary + pinned checksum: repo allowlist blocks third-party actions.
+      - name: 🕵️ gitleaks
+        env:
+          VERSION: 8.30.1
+          SHA256: 551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb
+        run: |
+          set -euo pipefail
+          f="gitleaks_${VERSION}_linux_x64.tar.gz"
+          curl -fsSLo "$RUNNER_TEMP/$f" "https://github.com/gitleaks/gitleaks/releases/download/v${VERSION}/$f"
+          echo "$SHA256  $RUNNER_TEMP/$f" | sha256sum -c -
+          tar -xzf "$RUNNER_TEMP/$f" -C "$RUNNER_TEMP" gitleaks
+          # A PR must not be able to allowlist its own secret. Scan with the
+          # base branch's baseline and config: the base's .gitleaksignore
+          # when it has one, and the base's .gitleaks.toml or none (gitleaks
+          # would otherwise load a config the PR adds and use its rules).
+          if [ "$GITHUB_EVENT_NAME" = "pull_request" ]; then
+            base="origin/$GITHUB_BASE_REF"
+            if git cat-file -e "$base:.gitleaksignore" 2>/dev/null; then
+              git show "$base:.gitleaksignore" > .gitleaksignore
+            fi
+            rm -f .gitleaks.toml
+            if git cat-file -e "$base:.gitleaks.toml" 2>/dev/null; then
+              git show "$base:.gitleaks.toml" > .gitleaks.toml
+            fi
+          fi
+          "$RUNNER_TEMP/gitleaks" git . --redact --no-banner --log-opts="--all"
