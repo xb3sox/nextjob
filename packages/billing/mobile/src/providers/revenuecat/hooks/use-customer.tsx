@@ -64,7 +64,10 @@ const linkToPortal = async ({
 export const useCustomer = () => {
   const customer = useQuery({
     queryKey: [BillingProvider.REVENUECAT, "customer"],
-    queryFn: () => Purchases.getCustomerInfo(),
+    // `enabled` stops automatic fetches, but refetch() still runs queryFn,
+    // so the guard lives here too: no SDK call while billing is off.
+    queryFn: () =>
+      isRevenueCatEnabled ? Purchases.getCustomerInfo() : Promise.resolve(null),
     enabled: isRevenueCatEnabled,
     gcTime: 0,
     staleTime: 0,

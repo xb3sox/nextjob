@@ -4,7 +4,12 @@
   "tasks": {
     "dev": {
       "interactive": true,
-      "env": ["ANDROID_HOME", "GOOGLE_SERVICES_JSON"]
+      "env": [
+        "ANDROID_HOME",
+        "GOOGLE_SERVICES_JSON",
+        "APP_ENV",
+        "EAS_BUILD_PLATFORM"
+      ]
     },
     "test:e2e": {
       "cache": false
