@@ -200,7 +200,8 @@ const createGuestApp = (options?: { limit: number; windowMs: number }) =>
 const guestRequest = (app: Hono, ip: string) =>
   app.request("/guest/preview", {
     method: "POST",
-    headers: { "x-forwarded-for": ip },
+    // The edge-set client IP header (TRUSTED_CLIENT_IP_HEADER, x-real-ip).
+    headers: { "x-real-ip": ip },
   });
 
 describe("Guest IP Sliding-Window Rate Limiter", () => {
@@ -221,7 +222,7 @@ describe("Guest IP Sliding-Window Rate Limiter", () => {
       // Saturate the cap with unique spoofed IPs.
       for (let i = 0; i < 12_000; i += 1) {
         vi.advanceTimersByTime(60);
-        await guestRequest(app, `198.51.100.${i % 254}.${(i >> 8) % 254}`);
+        await guestRequest(app, `198.51.${(i >> 8) % 254}.${i % 254}`);
       }
       // Every entry is now expired (windowMs 50ms << last advance).
       vi.advanceTimersByTime(60);

@@ -15,4 +15,5 @@ export * from "./interview-service";
 export * from "./network-service";
 export * from "./digest-service";
 export * from "./workspace-context";
+export { purgeExpiredSharedCounters } from "../../lib/shared-counter";
 export * from "./router";

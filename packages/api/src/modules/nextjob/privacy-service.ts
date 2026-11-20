@@ -1,4 +1,4 @@
-import { eq } from "@workspace/db";
+import { eq, sql } from "@workspace/db";
 import {
   applicationEvent,
   approvalCheckpoint,
@@ -15,6 +15,9 @@ import {
   networkContact,
   notificationState,
   privacyConsent,
+  rateLimitCounter,
+  captureClaim,
+  jobListing,
   pushDevice,
   referralRequest,
   reusableAnswer,
@@ -30,6 +33,7 @@ import {
   computeSha256,
   createId,
   deleteUserCaptureBudget,
+  dropCapturedListingsFromProcess,
   deleteUserStore,
   discardActiveWorkspace,
   getActiveWorkspaceScope,
@@ -176,6 +180,7 @@ export const eraseCandidateData = async (
   deleteUserStore(userId);
   userConsents.delete(userId);
   deleteUserCaptureBudget(userId);
+  dropCapturedListingsFromProcess(userId);
   discardActiveWorkspace(userId);
 
   // 2. Cascade delete from PostgreSQL atomically if connected
@@ -183,7 +188,27 @@ export const eraseCandidateData = async (
     try {
       const { db } = await import("@workspace/db/server");
       await db.transaction(async (tx) => {
+        // Fence: a request that hydrated this workspace before the erasure
+        // (on any instance) holds the old version, so its version claim
+        // fails (409) and it cannot write erased data back. The profile row
+        // is replaced by an empty one at the next version instead of just
+        // deleted: a missing row would let a writer expecting version 0
+        // create it again.
+        // Upsert first: it takes the row lock whether or not the row exists
+        // (waiting out a concurrent first insert, then bumping it), so no
+        // writer can slip a profile in while the rest is deleted.
+        const [fence] = await tx
+          .insert(careerProfile)
+          .values({ userId, version: 1 })
+          .onConflictDoUpdate({
+            target: careerProfile.userId,
+            set: { version: sql`${careerProfile.version} + 1` },
+          })
+          .returning({ version: careerProfile.version });
         await tx.delete(careerProfile).where(eq(careerProfile.userId, userId));
+        await tx
+          .insert(careerProfile)
+          .values({ userId, version: fence?.version ?? 1 });
         await tx.delete(careerClaim).where(eq(careerClaim.userId, userId));
         await tx
           .delete(careerEvidence)
@@ -236,6 +261,16 @@ export const eraseCandidateData = async (
         await tx
           .delete(notificationState)
           .where(eq(notificationState.userId, userId));
+        // The user's rate-limit and capture counters (no userId-keyed
+        // residue, as for the in-memory budget above).
+        await tx
+          .delete(rateLimitCounter)
+          .where(eq(rateLimitCounter.userId, userId));
+        await tx.delete(captureClaim).where(eq(captureClaim.userId, userId));
+        // Pages the user captured are their data too (private listings).
+        await tx
+          .delete(jobListing)
+          .where(eq(jobListing.capturedByUserId, userId));
       });
       dbRecordsRemoved = true;
     } catch (error) {
