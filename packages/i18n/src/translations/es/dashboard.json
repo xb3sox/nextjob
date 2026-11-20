@@ -162,10 +162,9 @@
         "matchScoreAria": "Compatibilidad {{score}}%",
         "fitLabel": "Ajuste {{score}} %",
         "whyThisFits": "Por qué encaja",
-        "saveAria": "Guardar vacante",
-        "unsaveAria": "Quitar de guardadas",
         "saved": "Guardada",
         "save": "Guardar",
+        "saveJobAria": "Guardar {{title}}",
         "preparing": "Preparando...",
         "tailorAndApply": "Adaptar y postular",
         "eligibilityHeading": "Elegibilidad",
@@ -192,7 +191,8 @@
           "other": "Otro"
         },
         "sponsorshipFilter": "Patrocinio",
-        "sponsorshipBadge": "Patrocinio de visa"
+        "sponsorshipBadge": "Patrocinio de visa",
+        "workModeAria": "Modalidad de trabajo"
       },
       "salaryInsights": {
         "title": "Perspectivas salariales",
@@ -323,7 +323,9 @@
         "confirmEvidenceLabel": "Confirmación del empleador (opcional)",
         "confirmEvidenceHint": "Pega el código o el mensaje de confirmación que recibiste. Sin él, la candidatura se registra como enviada pero sin verificar.",
         "submittedUnverifiedBanner": "Registrada como enviada, sin verificar. Añade la confirmación del empleador cuando la recibas.",
-        "confirmEvidenceRequiredHint": "Esta candidatura se registró como enviada pero sin verificar. Pega el código o el mensaje de confirmación del empleador para marcarla como confirmada."
+        "confirmEvidenceRequiredHint": "Esta candidatura se registró como enviada pero sin verificar. Pega el código o el mensaje de confirmación del empleador para marcarla como confirmada.",
+        "filterGroupAria": "Filtrar postulaciones",
+        "layoutAria": "Diseño"
       },
       "charts": {
         "pipelineTitle": "Flujo",
@@ -496,7 +498,8 @@
         "saveExperience": "Guardar experiencia",
         "missingFieldsError": "El título y la descripción son obligatorios.",
         "editFailedError": "No se pudieron guardar los cambios. Revisa los datos e inténtalo de nuevo.",
-        "createFailedError": "No se pudo agregar la experiencia. Revisa los datos e inténtalo de nuevo."
+        "createFailedError": "No se pudo agregar la experiencia. Revisa los datos e inténtalo de nuevo.",
+        "categoryFilterAria": "Filtrar datos por categoría"
       },
       "preferences": {
         "cardTitle": "Preferencias laborales",
@@ -639,6 +642,8 @@
         "dismissAria": "Descartar la lista de inicio",
         "progressAria": "Progreso de configuración",
         "progressCount": "{{done}} de {{total}}",
+        "stepDone": "hecho",
+        "stepTodo": "pendiente",
         "importHistory": "Importa tu historial profesional",
         "reviewClaims": "Revisa los elementos de tu perfil",
         "setPreferences": "Configura tus preferencias laborales",
@@ -718,7 +723,8 @@
         "parseFail": "Fallido",
         "parseIssuesLabel": "Problemas de análisis",
         "matchedSkillsLabel": "Coincide",
-        "missingSkillsLabel": "Falta"
+        "missingSkillsLabel": "Falta",
+        "viewModeAria": "Vista del documento"
       }
     },
     "interview": {

@@ -852,6 +852,7 @@ export const ApplicationsWorkspace = ({
 
       <div className="flex flex-wrap items-center justify-between gap-3">
         <ToggleGroup
+          aria-label={t("nextjob.applications.workspace.filterGroupAria")}
           variant="outline"
           size="sm"
           multiple={false}
@@ -886,6 +887,7 @@ export const ApplicationsWorkspace = ({
         </ToggleGroup>
 
         <ToggleGroup
+          aria-label={t("nextjob.applications.workspace.layoutAria")}
           variant="outline"
           size="sm"
           multiple={false}
@@ -1220,10 +1222,14 @@ export const ApplicationsWorkspace = ({
 
               <CardContent className="flex flex-col gap-6 pt-6">
                 <div className="flex flex-wrap items-center gap-2">
-                  <span className="text-muted-foreground text-xs font-medium">
+                  <span
+                    id="application-stage-label"
+                    className="text-muted-foreground text-xs font-medium"
+                  >
                     {t("nextjob.applications.workspace.stageLabel")}
                   </span>
                   <ToggleGroup
+                    aria-labelledby="application-stage-label"
                     variant="outline"
                     size="sm"
                     multiple={false}

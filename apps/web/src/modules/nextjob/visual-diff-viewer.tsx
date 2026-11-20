@@ -150,6 +150,7 @@ export const VisualDiffViewer = ({
 
         <div className="flex flex-wrap items-center gap-2">
           <ToggleGroup
+            aria-label={t(`${DIFF_PREFIX}.viewModeAria`)}
             variant="outline"
             size="sm"
             multiple={false}
