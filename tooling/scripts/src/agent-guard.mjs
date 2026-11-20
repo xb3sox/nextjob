@@ -19,22 +19,16 @@ const rules = [
   // through the environment, not only with `git config`.
   [/core\.hookspath/i, "changing hooks path"],
   [/\bGIT_CONFIG_(PARAMETERS|COUNT|KEY_\d+)=/, "git config via environment"],
-  [
-    /\bgh\s+pr\s+merge\b/,
-    "merging PRs (only the owner merges, via scripts/merge-pr.sh)",
-  ],
-  // Running it is blocked; reading or syntax-checking it is not.
-  [
-    /(^|[;&|]\s*|\b(?:bash|sh)\s+)(\.\/)?scripts\/merge-pr\.sh\b/,
-    "merging PRs (owner only)",
-  ],
+  // Merges go through scripts/merge-pr.sh, which checks CI, freshness and
+  // gate-policy changes first. Calling the merge directly skips all that.
+  [/\bgh\s+pr\s+merge\b/, "merging outside scripts/merge-pr.sh"],
   [/\blefthook\s+uninstall\b/, "removing git hooks"],
 ];
 
 const hit = rules.find(([pattern]) => pattern.test(command));
 if (hit) {
   console.error(
-    `BLOCKED by agent-guard: ${hit[1]}. Push a branch and open a PR; the owner merges.`,
+    `BLOCKED by agent-guard: ${hit[1]}. Push a branch, open a PR, and merge it with scripts/merge-pr.sh.`,
   );
   process.exit(2);
 }
