@@ -45,10 +45,14 @@ const assertProductionBillingKeys = () => {
   }
 
   const platform = process.env.EAS_BUILD_PLATFORM;
+  // Literal keys: in CI type-aware lint sees this env value as `any`,
+  // which cannot index BILLING_KEYS.
   const required =
-    platform === "ios" || platform === "android"
-      ? [BILLING_KEYS[platform]]
-      : Object.values(BILLING_KEYS);
+    platform === "ios"
+      ? [BILLING_KEYS.ios]
+      : platform === "android"
+        ? [BILLING_KEYS.android]
+        : Object.values(BILLING_KEYS);
   const missing = required.filter((name) => !process.env[name]);
 
   if (missing.length > 0) {
