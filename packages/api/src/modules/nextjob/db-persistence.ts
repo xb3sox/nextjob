@@ -61,8 +61,27 @@ const parseDocStatus = (value: unknown): TailoredDocumentItem["status"] =>
     ? value
     : "pending_review";
 
+const WORKSPACE_CONFLICT_ERROR = "WorkspaceConflictError";
+
+/** API error code for a lost optimistic version race (HTTP 409). */
+export const WORKSPACE_CONFLICT_CODE = "error.workspaceConflict";
+
+const createWorkspaceConflictError = (): Error =>
+  Object.assign(new Error("Workspace changed since it was loaded"), {
+    name: WORKSPACE_CONFLICT_ERROR,
+  });
+
+const isWorkspaceConflictError = (error: unknown): boolean =>
+  error instanceof Error && error.name === WORKSPACE_CONFLICT_ERROR;
+
+/** True for the 409 `requireDurableSync` throws after a lost version race. */
+export const isWorkspaceConflict = (error: unknown): boolean =>
+  error instanceof HttpException && error.code === WORKSPACE_CONFLICT_CODE;
+
 export interface PostgresSyncSummary {
   connected: boolean;
+  /** Another writer persisted this workspace after it was hydrated. */
+  conflict?: boolean;
   mode: "postgres_drizzle" | "in_memory_fallback";
   syncedClaimsCount: number;
   syncedJobsCount: number;
@@ -151,11 +170,42 @@ export const syncUserWorkspaceWithPostgres = async (
     // other listing is already in PostgreSQL, so a write no longer re-inserts
     // the whole catalog one statement per job.
     const unpersistedJobs = listUnpersistedJobListings();
+    let claimedVersion = 0;
 
     // Atomic durability: every step commits together or rolls back
     // together — a mid-sync failure must never leave half-persisted state
     // behind (the 503 gate then makes the retry fully idempotent).
     await db.transaction(async (tx) => {
+      // 0. Optimistic concurrency guard: claim the next workspace version
+      // first. No row back means another writer persisted this workspace
+      // after this store was hydrated; writing this snapshot would overwrite
+      // that writer's rows, or delete them in the mirror-delete steps below.
+      // A concurrent claim on the same row waits for the first to commit and
+      // then matches nothing, so exactly one of two racing writers wins.
+      const expectedVersion = store.workspaceVersion ?? 0;
+      const claimed =
+        expectedVersion === 0
+          ? await tx
+              .insert(careerProfile)
+              .values({ userId })
+              .onConflictDoNothing({ target: careerProfile.userId })
+              .returning({ version: careerProfile.version })
+          : await tx
+              .update(careerProfile)
+              .set({ version: sql`${careerProfile.version} + 1` })
+              .where(
+                and(
+                  eq(careerProfile.userId, userId),
+                  eq(careerProfile.version, expectedVersion),
+                ),
+              )
+              .returning({ version: careerProfile.version });
+      const claimedRow = claimed[0];
+      if (!claimedRow) {
+        throw createWorkspaceConflictError();
+      }
+      claimedVersion = claimedRow.version;
+
       // 1. Upsert career profile
       await tx
         .insert(careerProfile)
@@ -689,8 +739,11 @@ export const syncUserWorkspaceWithPostgres = async (
             pushEnabled: store.notificationState.pushEnabled,
             quietHoursStart: store.notificationState.quietHoursStart,
             quietHoursEnd: store.notificationState.quietHoursEnd,
+            // Never move the digest timestamp backwards: the digest cron
+            // claims it directly in the row (outside the workspace version),
+            // so a writer whose snapshot predates that claim must not undo it.
             lastDigestSentAt: store.notificationState.lastDigestSentAt
-              ? new Date(store.notificationState.lastDigestSentAt)
+              ? sql`greatest(${notificationState.lastDigestSentAt}, excluded.last_digest_sent_at)`
               : undefined,
             updatedAt: new Date(),
           },
@@ -698,6 +751,8 @@ export const syncUserWorkspaceWithPostgres = async (
     });
     // Only after commit: a rolled-back insert must be retried next time.
     markJobListingsPersisted(unpersistedJobs.map((job) => job.id));
+    // The next write in this request builds on the version just claimed.
+    store.workspaceVersion = claimedVersion;
 
     return {
       connected: true,
@@ -708,6 +763,20 @@ export const syncUserWorkspaceWithPostgres = async (
       syncedAt,
     };
   } catch (err) {
+    if (isWorkspaceConflictError(err)) {
+      logger.warn("Workspace sync lost an optimistic version race", {
+        userId,
+      });
+      return {
+        connected: false,
+        conflict: true,
+        mode: "postgres_drizzle",
+        syncedClaimsCount: store.claims.length,
+        syncedJobsCount: catalog.length,
+        syncedApplicationsCount: store.applications.length,
+        syncedAt,
+      };
+    }
     logger.error("PostgreSQL workspace sync failed", { userId, error: err });
     return {
       connected: false,
@@ -824,6 +893,7 @@ export const hydrateWorkspaceFromPostgres = async (
     ]);
 
     const dbProfile = dbProfiles[0];
+    store.workspaceVersion = dbProfile?.version ?? 0;
     if (dbProfile) {
       store.profile.headline = dbProfile.headline ?? store.profile.headline;
       store.profile.summary = dbProfile.summary ?? store.profile.summary;
@@ -1224,6 +1294,13 @@ export const findPushTokenOwnerInPostgres = async (
  */
 export const requireDurableSync = async (userId: string): Promise<void> => {
   const summary = await syncUserWorkspaceWithPostgres(userId);
+  if (summary.conflict) {
+    throw new HttpException(HttpStatusCode.CONFLICT, {
+      code: WORKSPACE_CONFLICT_CODE,
+      message:
+        "Your workspace changed on another device or tab. Refresh and try again.",
+    });
+  }
   if (!summary.connected && process.env.DATABASE_URL) {
     throw new HttpException(HttpStatusCode.SERVICE_UNAVAILABLE, {
       code: "error.persistenceUnavailable",

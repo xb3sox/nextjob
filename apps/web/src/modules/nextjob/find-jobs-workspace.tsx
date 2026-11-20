@@ -311,19 +311,26 @@ export const FindJobsWorkspace = ({
     },
   });
 
-  // Optimistic save toggle: flip the row instantly, reconcile with the
-  // server's { isSaved } truth, roll back on failure.
+  // One save request per job at a time: a save and an unsave racing each
+  // other could otherwise land in the wrong order and keep the stale state.
+  const [pendingSaveJobIds, setPendingSaveJobIds] = useState<
+    ReadonlySet<string>
+  >(() => new Set());
+
+  // Optimistic save: show the desired state instantly, reconcile with the
+  // server's { isSaved } truth, roll back on failure. The desired state is
+  // sent (not a toggle) so a retried request can never undo itself.
   const toggleSaveMutation = useMutation({
-    mutationFn: async (jobId: string) => {
+    mutationFn: async ({ jobId, saved }: { jobId: string; saved: boolean }) => {
       const res = await fetch("/api/nextjob/jobs/save", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ jobId }),
+        body: JSON.stringify({ jobId, saved }),
       });
       if (!res.ok) throw new Error("jobs-save-failed");
       return (await res.json()) as { jobId: string; isSaved: boolean };
     },
-    onMutate: async (jobId) => {
+    onMutate: async ({ jobId, saved }) => {
       await queryClient.cancelQueries({ queryKey: ["nextjob", "jobs"] });
       // Snapshot + write every cached filter-variant of the list, not the
       // render-closed key: the 180ms debounce may have changed
@@ -336,13 +343,13 @@ export const FindJobsWorkspace = ({
         queryClient.setQueryData<JobWithFit[]>(
           key,
           data.map((job) =>
-            job.id === jobId ? { ...job, isSaved: !job.isSaved } : job,
+            job.id === jobId ? { ...job, isSaved: saved } : job,
           ),
         );
       }
       return { snapshots };
     },
-    onError: (error, _jobId, context) => {
+    onError: (error, _variables, context) => {
       if (context?.snapshots) {
         for (const [key, data] of context.snapshots) {
           queryClient.setQueryData(key, data);
@@ -373,7 +380,20 @@ export const FindJobsWorkspace = ({
       // Purge un-saved rows from a savedOnly view and refresh counts.
       void queryClient.invalidateQueries({ queryKey: ["nextjob", "jobs"] });
     },
+    onSettled: (_result, _error, { jobId }) => {
+      setPendingSaveJobIds((prev) => {
+        const next = new Set(prev);
+        next.delete(jobId);
+        return next;
+      });
+    },
   });
+
+  const requestSave = (jobId: string, saved: boolean) => {
+    if (pendingSaveJobIds.has(jobId)) return;
+    setPendingSaveJobIds((prev) => new Set(prev).add(jobId));
+    toggleSaveMutation.mutate({ jobId, saved });
+  };
 
   const jobs = jobsQuery.data ?? initialJobs;
   // Loading chrome only on the genuine cold start (initialData shown, no
@@ -811,8 +831,9 @@ export const FindJobsWorkspace = ({
                         size="sm"
                         variant="outline"
                         pressed={job.isSaved}
+                        disabled={pendingSaveJobIds.has(job.id)}
                         onPressedChange={() =>
-                          toggleSaveMutation.mutate(job.id)
+                          requestSave(job.id, !job.isSaved)
                         }
                         aria-label={
                           job.isSaved
@@ -1153,7 +1174,10 @@ export const FindJobsWorkspace = ({
                 </Button>
                 <Button
                   variant="outline"
-                  onClick={() => toggleSaveMutation.mutate(inspectJob.id)}
+                  disabled={pendingSaveJobIds.has(inspectJob.id)}
+                  onClick={() =>
+                    requestSave(inspectJob.id, !inspectJob.isSaved)
+                  }
                 >
                   {inspectJob.isSaved && (
                     <Icons.Check data-icon="inline-start" />
