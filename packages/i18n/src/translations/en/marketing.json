@@ -1,5 +1,8 @@
 {
-  "nav": { "features": "Features", "howItWorks": "How it works" },
+  "nav": {
+    "features": "Features",
+    "howItWorks": "How it works"
+  },
   "home": {
     "seo": {
       "title": "NextJob: AI job-search assistant with verifiable submissions"
@@ -265,8 +268,15 @@
       }
     }
   },
+  "pricingTeaser": {
+    "kicker": "Entry 06: Plans",
+    "title": "Start free, upgrade when you apply more",
+    "description": "Every plan keeps the same guarantees: claims you verified, nothing sent without your approval, and a receipt for each submission.",
+    "cta": "Compare plans",
+    "start": "Start here"
+  },
   "faq": {
-    "label": "Entry 06: Questions",
+    "label": "Entry 07: Questions",
     "title": "Frequently asked questions",
     "description": "How NextJob protects your data, prevents fabrication, and keeps you in control.",
     "cta": "Contact us",
