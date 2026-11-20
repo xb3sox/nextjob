@@ -51,6 +51,26 @@ describe("conversational career proposals", () => {
     });
   });
 
+  it.each([
+    "I earned the AWS Solutions Architect certification",
+    "Promoted to Kubernetes Platform Lead at Acme",
+  ])("claims no skill that was only named, in %j", (message) => {
+    withCurrentEmployer("Acme");
+    expect(propose(message).skills).toEqual([]);
+  });
+
+  it("claims the skills listed as learned", () => {
+    withCurrentEmployer("Acme");
+    expect(propose("I learned Rust and Go").skills).toEqual(["Rust", "Go"]);
+  });
+
+  it("stores the message with contact details removed", () => {
+    withCurrentEmployer("Acme");
+    const claim = propose("Promoted to Lead. Reach me on +34 612 345 678");
+    expect(claim.description).not.toContain("612");
+    expect(getUserStore(USER).evidence[0]?.title).not.toContain("612");
+  });
+
   it("places a promotion at the current employer when none is named", () => {
     withCurrentEmployer("Acme");
     expect(propose("Promoted to Staff Engineer")).toMatchObject({
