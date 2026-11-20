@@ -76,4 +76,9 @@ jobs:
           curl -fsSLo "$RUNNER_TEMP/$f" "https://github.com/gitleaks/gitleaks/releases/download/v${VERSION}/$f"
           echo "$SHA256  $RUNNER_TEMP/$f" | sha256sum -c -
           tar -xzf "$RUNNER_TEMP/$f" -C "$RUNNER_TEMP" gitleaks
+          # A PR must not be able to allowlist its own secret: scan with the
+          # base branch's baseline when the base has one.
+          if [ "$GITHUB_EVENT_NAME" = "pull_request" ] && git cat-file -e "origin/$GITHUB_BASE_REF:.gitleaksignore" 2>/dev/null; then
+            git show "origin/$GITHUB_BASE_REF:.gitleaksignore" > .gitleaksignore
+          fi
           "$RUNNER_TEMP/gitleaks" git . --redact --no-banner --log-opts="--all"

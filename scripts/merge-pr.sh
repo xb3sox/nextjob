@@ -11,7 +11,8 @@ cd "$(dirname "$0")/.."
 mapfile -t REQUIRED < <(grep -vE '^\s*(#|$)' .gate-checks)
 
 pr="${1:-}"
-[[ -n "$pr" ]] || { echo "usage: $0 <pr-number>" >&2; exit 2; }
+[[ -n "$pr" ]] || { echo "usage: $0 <pr-number> [--policy-ok]" >&2; exit 2; }
+policy_ok="${2:-}"
 
 repo="$(gh repo view --json nameWithOwner -q .nameWithOwner)"
 sha="$(gh pr view "$pr" --json headRefOid -q .headRefOid)"
@@ -25,6 +26,16 @@ echo "mergeable: $mergeable"
 
 [[ "$draft" == "false" ]] || { echo "REFUSE: PR is a draft" >&2; exit 1; }
 [[ "$mergeable" == "MERGEABLE" ]] || { echo "REFUSE: mergeable=$mergeable" >&2; exit 1; }
+
+# A PR runs CI with its own workflows and gate files, so it can weaken the
+# checks it is judged by. Changes to them need an explicit owner review.
+policy="$(gh pr diff "$pr" --name-only | grep -E '^(\.github/|\.gitleaksignore$|\.gate-checks$|scripts/merge-pr\.sh$|tooling/scripts/src/agent-guard|\.claude/settings\.json$|lefthook\.yml$)' || true)"
+if [[ -n "$policy" && "$policy_ok" != "--policy-ok" ]]; then
+  echo "REFUSE: this PR changes gate policy files:" >&2
+  echo "$policy" >&2
+  echo "Review those changes, then re-run: $0 $pr --policy-ok" >&2
+  exit 1
+fi
 
 # Strict mode: branch must contain current main, so checks ran on what lands.
 base_sha="$(gh api "repos/$repo/branches/main" --jq .commit.sha)"
