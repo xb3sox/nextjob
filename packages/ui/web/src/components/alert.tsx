@@ -18,6 +18,8 @@ const alertVariants = cva(
           "border-primary/20 bg-primary/5 text-primary [&_[data-slot=alert-description]]:text-primary/90",
         success:
           "border-success/20 bg-success/5 text-success *:data-[slot=alert-description]:text-success/90",
+        warning:
+          "border-warning/30 bg-warning/5 text-warning *:data-[slot=alert-description]:text-warning/90",
       },
     },
     defaultVariants: {

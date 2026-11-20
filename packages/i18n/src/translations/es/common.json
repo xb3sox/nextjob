@@ -231,7 +231,9 @@
       "label": "Modo",
       "system": "Sistema",
       "light": "Claro",
-      "dark": "Oscuro"
+      "dark": "Oscuro",
+      "switchToLight": "Cambiar al tema claro",
+      "switchToDark": "Cambiar al tema oscuro"
     },
     "radius": {
       "label": "Radio",

@@ -231,7 +231,9 @@
       "label": "Mode",
       "system": "System",
       "light": "Light",
-      "dark": "Dark"
+      "dark": "Dark",
+      "switchToLight": "Switch to light theme",
+      "switchToDark": "Switch to dark theme"
     },
     "radius": {
       "label": "Radius",

@@ -1,133 +1,99 @@
 "use client";
 
 import { useTheme } from "next-themes";
-import { useCallback } from "react";
+import { useCallback, useSyncExternalStore } from "react";
 
 import { useTranslation } from "@workspace/i18n";
-import { useBreakpoint } from "@workspace/ui-web";
+import { ThemeMode } from "@workspace/ui";
 import { Button } from "@workspace/ui-web/button";
-import { Drawer, DrawerTrigger, DrawerContent } from "@workspace/ui-web/drawer";
-import { Icons } from "@workspace/ui-web/icons";
 import {
-  Popover,
-  PopoverTrigger,
-  PopoverContent,
-} from "@workspace/ui-web/popover";
+  DropdownMenuRadioGroup,
+  DropdownMenuRadioItem,
+} from "@workspace/ui-web/dropdown-menu";
+import { Icons } from "@workspace/ui-web/icons";
 import { useThemeModeShortcut } from "@workspace/ui-web/theme";
-import { ThemeCustomizer } from "@workspace/ui-web/theme";
 
 import { appConfig } from "~/config/app";
-import { useThemeConfig } from "~/lib/providers/theme";
 
-import type { ThemeConfig, ThemeMode } from "@workspace/ui";
+import type { ThemeConfig } from "@workspace/ui";
 
-const Trigger = (props: React.ComponentProps<typeof Button>) => {
-  const { t } = useTranslation("common");
-  return (
-    <Button
-      variant="ghost"
-      size="icon"
-      aria-label={t("theme.customization.label")}
-      {...props}
-    >
-      <Icons.PaintBucket className="text-primary size-5" />
-    </Button>
+/**
+ * NextJob has one brand (DESIGN.md): its palette, radius and font are not
+ * user settings. People choose only between light, dark and the system's.
+ */
+
+const subscribeToNothing = () => () => undefined;
+
+/** False while rendering on the server, so the icon matches after load. */
+const useIsClient = () =>
+  useSyncExternalStore(
+    subscribeToNothing,
+    () => true,
+    () => false,
   );
-};
 
-const Customizer = () => {
-  const { t } = useTranslation("common");
-  const { config, setConfig } = useThemeConfig();
-  const { setTheme: setMode, theme: mode } = useTheme();
+const MODES = [ThemeMode.LIGHT, ThemeMode.DARK, ThemeMode.SYSTEM] as const;
 
-  const onChange = (config: ThemeConfig) => {
-    setConfig(config);
-    setMode(config.mode);
-  };
+const isThemeMode = (value: string): value is ThemeMode =>
+  MODES.some((mode) => mode === value);
 
-  return (
-    <>
-      <div className="flex items-start">
-        <div className="space-y-1 pe-2">
-          <div className="text-base leading-none font-semibold tracking-tight">
-            {t("theme.customization.title")}
-          </div>
-          <div className="text-muted-foreground text-xs">
-            {t("theme.customization.description")}
-          </div>
-        </div>
-
-        <Button
-          variant="ghost"
-          size="icon"
-          className="ms-auto"
-          onClick={() => {
-            onChange(appConfig.theme);
-          }}
-        >
-          <Icons.Undo2 className="size-4" />
-          <span className="sr-only">{t("reset")}</span>
-        </Button>
-      </div>
-      <ThemeCustomizer
-        defaultConfig={appConfig.theme}
-        config={{
-          ...config,
-          mode: (mode as ThemeMode | undefined) ?? appConfig.theme.mode,
-        }}
-        onChange={onChange}
-      />
-    </>
-  );
-};
-
-const ThemeControlsProvider = ({ render }: { render: React.ReactElement }) => {
-  const isDesktop = useBreakpoint("md");
-
-  if (isDesktop) {
-    return (
-      <Popover>
-        <PopoverTrigger render={render} />
-        <PopoverContent align="end" className="w-88 rounded-lg p-6">
-          <Customizer />
-        </PopoverContent>
-      </Popover>
-    );
-  }
-
-  return (
-    <Drawer>
-      <DrawerTrigger render={render} />
-      <DrawerContent className="p-6 pt-0">
-        <div className="space-y-4 pt-4">
-          <Customizer />
-        </div>
-      </DrawerContent>
-    </Drawer>
-  );
-};
-
+/** Light/dark toggle for the header and action bar, with its shortcut. */
 const ThemeControls = () => {
-  const { config, setConfig } = useThemeConfig();
-  const { setTheme, theme } = useTheme();
+  const { t } = useTranslation("common");
+  const { setTheme, resolvedTheme, theme } = useTheme();
+  const isClient = useIsClient();
+  const isDark = isClient && resolvedTheme === ThemeMode.DARK;
 
   const onChange = useCallback(
-    (config: ThemeConfig) => {
-      setConfig(config);
-      setTheme(config.mode);
-    },
-    [setConfig, setTheme],
+    (config: ThemeConfig) => setTheme(config.mode),
+    [setTheme],
   );
-
   useThemeModeShortcut(
     {
-      ...config,
-      mode: (theme as ThemeMode | undefined) ?? appConfig.theme.mode,
+      ...appConfig.theme,
+      mode: theme && isThemeMode(theme) ? theme : appConfig.theme.mode,
     },
     onChange,
   );
 
-  return <ThemeControlsProvider render={<Trigger />} />;
+  return (
+    <Button
+      variant="ghost"
+      size="icon"
+      aria-label={t(
+        isDark ? "theme.mode.switchToLight" : "theme.mode.switchToDark",
+      )}
+      onClick={() => setTheme(isDark ? ThemeMode.LIGHT : ThemeMode.DARK)}
+    >
+      {isDark ? (
+        <Icons.Sun className="size-5" aria-hidden />
+      ) : (
+        <Icons.Moon className="size-5" aria-hidden />
+      )}
+    </Button>
+  );
 };
 
-export { ThemeControls, Customizer, ThemeControlsProvider };
+/** Light, dark or system, for the user menu. */
+const ThemeModeChoice = () => {
+  const { t } = useTranslation("common");
+  const { setTheme, theme } = useTheme();
+  const isClient = useIsClient();
+
+  return (
+    <DropdownMenuRadioGroup
+      value={isClient && theme ? theme : appConfig.theme.mode}
+      onValueChange={(value: string) => {
+        if (isThemeMode(value)) setTheme(value);
+      }}
+    >
+      {MODES.map((mode) => (
+        <DropdownMenuRadioItem key={mode} value={mode}>
+          {t(`theme.mode.${mode}`)}
+        </DropdownMenuRadioItem>
+      ))}
+    </DropdownMenuRadioGroup>
+  );
+};
+
+export { ThemeControls, ThemeModeChoice };
