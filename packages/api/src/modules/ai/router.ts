@@ -83,6 +83,15 @@ export const aiRouter = new Hono().post(
   async (c) => {
     const { messages } = c.req.valid("json");
 
+    // Anonymous guests never reach a model: each anonymous account is free
+    // to create, so per-user limits would not bound the cost.
+    if (c.var.user.isAnonymous === true) {
+      throw new HttpException(HttpStatusCode.FORBIDDEN, {
+        code: "error.signUpRequired",
+        message: "Create an account to use the AI assistant.",
+      });
+    }
+
     // Chat text goes to an LLM, so it needs the same consent as every other
     // AI feature. Fails closed when the consent record cannot be read.
     const consent = await getCandidateConsent(c.var.user.id);

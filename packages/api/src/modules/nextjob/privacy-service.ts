@@ -473,6 +473,20 @@ export const getCandidateConsent = async (
 };
 
 /**
+ * Whether a model may be called for this candidate: AI analysis consent,
+ * and not an anonymous guest session. Anonymous accounts cost nothing to
+ * create, so each one would otherwise be a fresh AI budget. Every AI path
+ * falls back to its deterministic result when this is false.
+ */
+export const canUseAiAnalysis = async (userId: string): Promise<boolean> => {
+  const scope = getActiveWorkspaceScope();
+  if (scope?.userId === userId && scope.isAnonymous) {
+    return false;
+  }
+  return (await getCandidateConsent(userId)).aiAnalysisConsent;
+};
+
+/**
  * Consent as stored at this moment, bypassing the request cache. For the
  * last check right before an irreversible action (sending a push), where a
  * revocation made earlier in the same request must still win. Fails closed

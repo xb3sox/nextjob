@@ -5,7 +5,7 @@ import {
   generateInterviewFeedback,
   generateInterviewQuestionSuggestions,
 } from "./ai-provider";
-import { getCandidateConsent } from "./privacy-service";
+import { canUseAiAnalysis } from "./privacy-service";
 import {
   assertResourceOwnership,
   createId,
@@ -402,8 +402,7 @@ export const generateQuestionBank = async (
   if (payload.useAi) {
     // Consent gate: AI augmentation requires explicit aiAnalysisConsent. It
     // never blocks or mutates the deterministic bank; failures are swallowed.
-    const consent = await getCandidateConsent(userId);
-    if (consent.aiAnalysisConsent && process.env.OPENAI_API_KEY) {
+    if ((await canUseAiAnalysis(userId)) && process.env.OPENAI_API_KEY) {
       const verifiedClaims = store.claims.filter(
         (claim) => claim.verificationStatus === "verified",
       );
@@ -551,8 +550,7 @@ export const submitMockAnswer = async (
   );
 
   let aiFeedback: string | null = null;
-  const consent = await getCandidateConsent(userId);
-  if (consent.aiAnalysisConsent && process.env.OPENAI_API_KEY) {
+  if ((await canUseAiAnalysis(userId)) && process.env.OPENAI_API_KEY) {
     aiFeedback = await generateInterviewFeedback({
       locale: payload.locale ?? "en",
       question: payload.question,

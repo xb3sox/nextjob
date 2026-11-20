@@ -203,7 +203,9 @@ const consentPayloadSchema = z.object({
  */
 const withWorkspace = createMiddleware<{ Variables: { user: User } }>(
   async (c, next) => {
-    await runWithWorkspace(c.var.user.id, () => next());
+    await runWithWorkspace(c.var.user.id, () => next(), {
+      isAnonymous: c.var.user.isAnonymous === true,
+    });
   },
 );
 
