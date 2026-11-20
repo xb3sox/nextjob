@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
+import { isFinalStepSubmit } from "./frame-watch";
 import {
   isGenuineSubmission,
   readSubmissionOutcome,
@@ -152,5 +153,32 @@ describe("reading the server's answer", () => {
     [false, { outcome: "recorded" }, "failed"],
   ])("ok=%s %j → %s", (ok, data, expected) => {
     expect(readSubmissionOutcome(ok, data)).toBe(expected);
+  });
+});
+
+describe("multi-step applications", () => {
+  beforeEach(() => {
+    setUserActivation(true);
+  });
+
+  it("reports the final Submit, not a submit that moves to the next step", async () => {
+    document.body.innerHTML = `
+      <form id="apply" action="about:blank"><input name="email" value="ada@example.org" />
+        <button type="submit" id="next">Next</button>
+        <button type="submit" id="final">Submit application</button></form>`;
+    const form = document.querySelector<HTMLFormElement>("#apply");
+    const next = document.querySelector<HTMLButtonElement>("#next");
+    const final = document.querySelector<HTMLButtonElement>("#final");
+    if (!form || !next || !final) throw new Error("fixture missing");
+    const onSubmit = vi.fn<(pageUrl: string) => void>();
+    watchFormSubmission(form, onSubmit, { isFinal: isFinalStepSubmit });
+
+    form.requestSubmit(next);
+    await settle();
+    expect(onSubmit).not.toHaveBeenCalled();
+
+    form.requestSubmit(final);
+    await settle();
+    expect(onSubmit).toHaveBeenCalledOnce();
   });
 });

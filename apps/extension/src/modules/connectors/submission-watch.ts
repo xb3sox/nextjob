@@ -46,6 +46,16 @@ const hasTransientUserActivation = (): boolean => {
 export const watchFormSubmission = (
   form: HTMLFormElement,
   onSubmit: (pageUrl: string) => void,
+  {
+    isFinal,
+  }: {
+    /**
+     * For multi-step applications: whether the button that submitted the
+     * form ends the application. A submit that only moves to the next step
+     * is not a submission, and the form stays watched.
+     */
+    isFinal?: (submitter: Element | null) => boolean;
+  } = {},
 ): void => {
   if (watchedForms.has(form)) return;
   watchedForms.add(form);
@@ -54,6 +64,13 @@ export const watchFormSubmission = (
     "submit",
     (event) => {
       if (reported) return;
+      if (isFinal) {
+        const submitter =
+          "submitter" in event && event.submitter instanceof Element
+            ? event.submitter
+            : null;
+        if (!isFinal(submitter)) return;
+      }
       // Read activation and the URL now. Activation can expire, and a
       // submit handler can rewrite history (pushState) before the check
       // below; the report must name the page the form was submitted on.

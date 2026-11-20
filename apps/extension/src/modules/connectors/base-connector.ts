@@ -22,6 +22,17 @@ export interface AtsConnectorOptions {
   allowDuplicates?: boolean;
 }
 
+/**
+ * A continuation fill is a later step of an application the candidate
+ * already asked NextJob to fill (Workday's next page, the next screen of
+ * LinkedIn Easy Apply). It runs without a click, so it fills only empty
+ * fields, never changing what the candidate typed, and it is not a new
+ * application, so the duplicate check does not apply.
+ */
+export interface ConnectorFillOptions {
+  isContinuation?: boolean;
+}
+
 export interface AtsConnectorConfig {
   platform: AtsPlatform;
   defaultStorageKey: string;
@@ -37,6 +48,7 @@ export interface AtsConnectorInstance {
   fill: (
     root: ParentNode,
     payload: ConnectorFillPayload,
+    options?: ConnectorFillOptions,
   ) => Promise<ConnectorFillResult>;
   recordSubmission: (
     jobId: string,
@@ -104,11 +116,26 @@ const resolveProfileFieldValue = (
   }
 };
 
+/** Whether a control already holds an answer: checked for a choice, else a value. */
+const hasCandidateInput = (element: DetectedField["element"]): boolean =>
+  element instanceof HTMLInputElement &&
+  (element.type === "checkbox" || element.type === "radio")
+    ? element.checked
+    : element.value !== "";
+
+const isFormElement = (node: ParentNode): node is HTMLFormElement =>
+  (node as Node).nodeType === 1 &&
+  (node as Element).tagName.toLowerCase() === "form";
+
 export const detectConfiguredForm = (
   config: AtsConnectorConfig,
   root: ParentNode = document,
 ): ConnectorDetectionResult => {
-  const form = root.querySelector<HTMLFormElement>(config.formSelector);
+  // A step form can be passed as the root itself.
+  const form =
+    isFormElement(root) && root.matches(config.formSelector)
+      ? root
+      : root.querySelector<HTMLFormElement>(config.formSelector);
   const hasHostname =
     typeof window !== "undefined" &&
     Boolean(window.location) &&
@@ -175,7 +202,9 @@ export const createParameterizedAtsConnector = (
   const fill = async (
     root: ParentNode,
     payload: ConnectorFillPayload,
+    options: ConnectorFillOptions = {},
   ): Promise<ConnectorFillResult> => {
+    const isContinuation = options.isContinuation ?? false;
     const detection = detectConfiguredForm(config, root);
     if (!detection.isDetected || !detection.formElement) {
       return {
@@ -193,7 +222,10 @@ export const createParameterizedAtsConnector = (
     }
 
     const targetJobId = payload.jobId || detection.jobId || "unknown-job";
-    if (await isDuplicate(targetJobId, payload.idempotencyKey)) {
+    if (
+      !isContinuation &&
+      (await isDuplicate(targetJobId, payload.idempotencyKey))
+    ) {
       return {
         success: false,
         detected: true,
@@ -215,6 +247,8 @@ export const createParameterizedAtsConnector = (
 
     for (const field of detectedFields) {
       if (isFillExcludedField(field)) continue;
+      // Never change what the candidate typed on a step filled unasked.
+      if (isContinuation && hasCandidateInput(field.element)) continue;
 
       const value = resolveProfileFieldValue(
         field,
