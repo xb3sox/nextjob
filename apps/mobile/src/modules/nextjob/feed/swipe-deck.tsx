@@ -59,6 +59,19 @@ export function SwipeDeck() {
   const STAGE_SIGN = useIsRTL() ? -1 : 1;
   const swipeThreshold = screenWidth * 0.25;
 
+  /*
+   * The deck snapshot decouples swiping from the live query cache: swipes and
+   * staging advance over a stable array captured when the feed loads, so a
+   * background refetch (e.g. after staging) can never reorder unseen jobs or
+   * desync `currentIndex`. The snapshot is refreshed only while the user is
+   * still on the first card (or the deck ran out and was restarted).
+   */
+  const [deck, setDeck] = useState<Job[]>([]);
+  const [renderedJobs, setRenderedJobs] = useState<Job[] | undefined>(
+    undefined,
+  );
+  const [currentIndex, setCurrentIndex] = useState(0);
+
   const stageMutation = useMutation({
     mutationFn: async (jobId: string) => {
       const res = await api.nextjob.applications.prepare.$post({
@@ -83,6 +96,20 @@ export function SwipeDeck() {
       void queryClient.invalidateQueries({
         queryKey: ["nextjob", "today"],
       });
+    },
+    // The card left the deck when the swipe finished, before the request
+    // failed. Put it back on top so the job is not lost. (onSettled, not
+    // onError: a hook-level onError would replace the app-wide error alert.)
+    onSettled: (_data, error, jobId) => {
+      if (!error) return;
+      const from = deck.findIndex((job) => job.id === jobId);
+      if (from < 0 || from >= currentIndex) return;
+      const next = [...deck];
+      const [job] = next.splice(from, 1);
+      if (!job) return;
+      next.splice(currentIndex - 1, 0, job);
+      setDeck(next);
+      setCurrentIndex(currentIndex - 1);
     },
   });
 
@@ -121,18 +148,6 @@ export function SwipeDeck() {
     },
   });
 
-  /*
-   * The deck snapshot decouples swiping from the live query cache: swipes and
-   * staging advance over a stable array captured when the feed loads, so a
-   * background refetch (e.g. after staging) can never reorder unseen jobs or
-   * desync `currentIndex`. The snapshot is refreshed only while the user is
-   * still on the first card (or the deck ran out and was restarted).
-   */
-  const [deck, setDeck] = useState<Job[]>([]);
-  const [renderedJobs, setRenderedJobs] = useState<Job[] | undefined>(
-    undefined,
-  );
-  const [currentIndex, setCurrentIndex] = useState(0);
   const [inspectedJob, setInspectedJob] = useState<Job | null>(null);
   const { ref: fitSheetRef, open: openFitSheet } = useBottomSheet();
 
