@@ -269,7 +269,8 @@ describe("global API body limit (M0.1)", () => {
         return typeof value === "function" ? value.bind(target) : value;
       },
     });
-    expect(() => new Request(foreign)).toThrow(/parse URL|Invalid URL/i);
+    // The message differs between runtimes; both throw a TypeError.
+    expect(() => new Request(foreign)).toThrow(TypeError);
 
     const app = createLimitedApp(1024).delete("/items/:id", (c) =>
       c.json({ deleted: c.req.param("id") }),
