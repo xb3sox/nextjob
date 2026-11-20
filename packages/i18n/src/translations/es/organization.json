@@ -51,6 +51,7 @@
     "user": {
       "banner": {
         "title_one": "Tienes una invitación pendiente",
+        "title_many": "Tienes {{count}} invitaciones pendientes",
         "title_other": "Tienes {{count}} invitaciones pendientes",
         "description": "Haz clic para revisar los detalles y aceptar o rechazar la invitación."
       },
@@ -72,6 +73,7 @@
       "info": "Puedes invitar múltiples miembros a la vez.",
       "missingPermission": "Necesitas permisos adicionales para invitar miembros a esta organización.",
       "success_one": "¡Miembro invitado exitosamente!",
+      "success_many": "¡Miembros invitados exitosamente!",
       "success_other": "¡Miembros invitados exitosamente!",
       "email": {
         "subject": "Has sido invitado a unirte a una organización",
@@ -129,8 +131,10 @@
       "missingPermission": "Necesitas permisos adicionales para eliminar esta organización.",
       "subscriptions": {
         "title_one": "Suscripción activa",
+        "title_many": "Suscripciones activas",
         "title_other": "Suscripciones activas",
         "description_one": "Esta organización tiene 1 suscripción activa. Por favor cancela todas las suscripciones antes de eliminar.",
+        "description_many": "Esta organización tiene {{count}} suscripciones activas. Por favor cancela todas las suscripciones antes de eliminar.",
         "description_other": "Esta organización tiene {{count}} suscripciones activas. Por favor cancela todas las suscripciones antes de eliminar."
       }
     }
