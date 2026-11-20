@@ -63,10 +63,8 @@ const config: NextConfig = {
    */
   typescript: { ignoreBuildErrors: true },
 
-  // Content-Security-Policy ships in Report-Only mode: the full policy is
-  // configured (violations surface in the console) but enforcement waits for
-  // a script/asset inventory (Next inline bootstraps, analytics providers).
-  // Flip the key to "Content-Security-Policy" once that inventory lands.
+  // Content-Security-Policy is set per request in src/proxy.ts (nonce for
+  // the dynamic areas, a static policy elsewhere; see src/lib/csp.ts).
   async headers() {
     return [
       {
@@ -75,21 +73,6 @@ const config: NextConfig = {
           {
             key: "Strict-Transport-Security",
             value: "max-age=63115200; includeSubDomains",
-          },
-          {
-            key: "Content-Security-Policy-Report-Only",
-            value: [
-              "default-src 'self'",
-              "script-src 'self' 'unsafe-inline' 'unsafe-eval' https://*.google-analytics.com https://*.googletagmanager.com https://*.posthog.com https://*.mixpanel.com https://*.openpanel.dev https://a.ui.shadcn.com",
-              "style-src 'self' 'unsafe-inline'",
-              "img-src 'self' data: blob: https:",
-              "font-src 'self' data:",
-              "connect-src 'self' https://*.google-analytics.com https://*.googletagmanager.com https://*.posthog.com https://*.mixpanel.com https://*.openpanel.dev https://exp.host/--/api/v2/push/send",
-              "frame-ancestors 'none'",
-              "object-src 'none'",
-              "base-uri 'self'",
-              "form-action 'self'",
-            ].join("; "),
           },
           { key: "X-Frame-Options", value: "DENY" },
           { key: "X-Content-Type-Options", value: "nosniff" },
