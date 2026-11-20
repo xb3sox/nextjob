@@ -133,6 +133,7 @@ export const careerClaim = pgTable(
     index("career_claim_userId_idx").on(t.userId),
     index("career_claim_type_idx").on(t.type),
     index("career_claim_status_idx").on(t.verificationStatus),
+    index("career_claim_evidenceId_idx").on(t.evidenceId),
   ],
 );
 
@@ -319,6 +320,7 @@ export const jobListing = pgTable(
     index("job_listing_fingerprint_idx").on(t.fingerprint),
     index("job_listing_status_idx").on(t.status),
     index("job_listing_captured_by_user_id_idx").on(t.capturedByUserId),
+    index("job_listing_sourceId_idx").on(t.sourceId),
   ],
 );
 
@@ -338,6 +340,7 @@ export const savedJob = pgTable(
   (t) => [
     unique("saved_job_user_job_unique").on(t.userId, t.jobId),
     index("saved_job_userId_idx").on(t.userId),
+    index("saved_job_jobId_idx").on(t.jobId),
   ],
 );
 
@@ -381,6 +384,7 @@ export const matchEvaluation = pgTable(
     evaluatedAt: timestamp("evaluated_at").notNull().defaultNow(),
   },
   (t) => [
+    unique("match_evaluation_user_job_unique").on(t.userId, t.jobId),
     index("match_evaluation_userId_idx").on(t.userId),
     index("match_evaluation_jobId_idx").on(t.jobId),
   ],
@@ -412,7 +416,10 @@ export const tailoredDocument = pgTable(
     version: integer().notNull().default(1),
     createdAt: timestamp("created_at").notNull().defaultNow(),
   },
-  (t) => [index("tailored_document_userId_idx").on(t.userId)],
+  (t) => [
+    index("tailored_document_userId_idx").on(t.userId),
+    index("tailored_document_jobId_idx").on(t.jobId),
+  ],
 );
 
 export const applicationTrackerStatuses = [
@@ -456,6 +463,11 @@ export const jobApplication = pgTable(
       .$type<Record<string, unknown>>()
       .notNull()
       .default({}),
+    // Webhook match words for the company and role title (`toMatchTokens`
+    // in the API). Null until a sync or the backfill writes them; such rows
+    // take the bounded legacy lookup path.
+    companyTokens: text("company_tokens").array(),
+    roleTitleTokens: text("role_title_tokens").array(),
     answers: jsonb().$type<Record<string, string>>().notNull().default({}),
     notes: text(),
     submittedAt: timestamp("submitted_at"),
@@ -469,6 +481,13 @@ export const jobApplication = pgTable(
     unique("job_application_user_job_unique").on(t.userId, t.jobId),
     index("job_application_userId_idx").on(t.userId),
     index("job_application_status_idx").on(t.status),
+    index("job_application_jobId_idx").on(t.jobId),
+    index("job_application_company_tokens_idx").using("gin", t.companyTokens),
+    index("job_application_role_title_tokens_idx").using(
+      "gin",
+      t.roleTitleTokens,
+    ),
+    index("job_application_documentId_idx").on(t.documentId),
   ],
 );
 
@@ -529,7 +548,10 @@ export const submissionReceiptTable = pgTable(
     contentHash: text("content_hash").notNull(),
     submittedAt: timestamp("submitted_at").notNull().defaultNow(),
   },
-  (t) => [index("submission_receipt_applicationId_idx").on(t.applicationId)],
+  (t) => [
+    index("submission_receipt_applicationId_idx").on(t.applicationId),
+    index("submission_receipt_userId_idx").on(t.userId),
+  ],
 );
 
 export const reusableAnswer = pgTable(
@@ -585,7 +607,10 @@ export const approvalCheckpoint = pgTable(
     decidedAt: timestamp("decided_at"),
     createdAt: timestamp("created_at").notNull().defaultNow(),
   },
-  (t) => [index("approval_checkpoint_userId_idx").on(t.userId)],
+  (t) => [
+    index("approval_checkpoint_userId_idx").on(t.userId),
+    index("approval_checkpoint_applicationId_idx").on(t.applicationId),
+  ],
 );
 
 export const auditEvent = pgTable(
@@ -669,7 +694,10 @@ export const interviewSession = pgTable(
     completedAt: timestamp("completed_at"),
     createdAt: timestamp("created_at").notNull().defaultNow(),
   },
-  (t) => [index("interview_session_userId_idx").on(t.userId)],
+  (t) => [
+    index("interview_session_userId_idx").on(t.userId),
+    index("interview_session_applicationId_idx").on(t.applicationId),
+  ],
 );
 
 export const networkContact = pgTable(
@@ -729,6 +757,7 @@ export const referralRequest = pgTable(
   (t) => [
     index("referral_request_userId_idx").on(t.userId),
     index("referral_request_contactId_idx").on(t.contactId),
+    index("referral_request_applicationId_idx").on(t.applicationId),
   ],
 );
 

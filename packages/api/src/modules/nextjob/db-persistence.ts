@@ -48,10 +48,12 @@ import {
   markJobCatalogRefreshed,
   markJobListingsPersisted,
   mergePersistedJobListings,
+  matchTokenSetsOverlapFully,
   normalizeToken,
   SEED_JOB_IDS,
   createFreshUserStore,
   seedMarkersFor,
+  toMatchTokens,
 } from "./store";
 
 import type {
@@ -461,6 +463,8 @@ export const syncUserWorkspaceWithPostgres = async (
             status: app.uiStatus,
             machineState: app.internalState,
             sourceSnapshot,
+            companyTokens: toMatchTokens(app.company),
+            roleTitleTokens: toMatchTokens(app.roleTitle),
             notes: app.notes ?? undefined,
             submittedAt: app.submittedAt
               ? new Date(app.submittedAt)
@@ -475,6 +479,8 @@ export const syncUserWorkspaceWithPostgres = async (
               status: app.uiStatus,
               machineState: app.internalState,
               sourceSnapshot,
+              companyTokens: toMatchTokens(app.company),
+              roleTitleTokens: toMatchTokens(app.roleTitle),
               notes: app.notes ?? null,
               submittedAt: app.submittedAt ? new Date(app.submittedAt) : null,
               updatedAt: new Date(),
@@ -1622,7 +1628,7 @@ export const LEGACY_BACKFILL_ROWS_PER_RUN = 5000;
 /** Company and title as the in-memory application carries them. */
 const legacyCompanySql = sql<string>`coalesce(${jobApplication.sourceSnapshot}->>'company', ${jobListing.companyName})`;
 const legacyTitleSql = sql<string>`coalesce(${jobApplication.sourceSnapshot}->>'roleTitle', ${jobListing.title})`;
-const isLegacyRowSql = sql`${jobApplication.sourceSnapshot}->>'companyKey' is null`;
+const isLegacyRowSql = sql`${jobApplication.companyTokens} is null`;
 
 interface LegacyApplicationRow {
   id: string;
@@ -1672,17 +1678,18 @@ export const applyWebhookMatchKeyBackfill = async (
   const values = sql.join(
     rows.map(
       (row) =>
-        sql`(${row.id}, ${row.company}, ${row.title}, ${normalizeToken(row.company)}, ${normalizeToken(row.title)})`,
+        sql`(${row.id}, ${row.company}, ${row.title}, ${toMatchTokens(row.company).join(" ")}, ${toMatchTokens(row.title).join(" ")})`,
     ),
     sql`, `,
   );
   const updated = await db.execute<{ id: string }>(
     sql`update ${jobApplication} as ja
-        set source_snapshot = ja.source_snapshot || jsonb_build_object('companyKey', v.company_key, 'roleTitleKey', v.role_title_key)
-        from (values ${values}) as v(id, company, title, company_key, role_title_key), ${jobListing} as jl
+        set company_tokens = array_remove(string_to_array(v.company_tokens, ' '), ''),
+            role_title_tokens = array_remove(string_to_array(v.role_title_tokens, ' '), '')
+        from (values ${values}) as v(id, company, title, company_tokens, role_title_tokens), ${jobListing} as jl
         where ja.id = v.id
           and jl.id = ja.job_id
-          and ja.source_snapshot->>'companyKey' is null
+          and ja.company_tokens is null
           and coalesce(ja.source_snapshot->>'company', jl.company_name) = v.company
           and coalesce(ja.source_snapshot->>'roleTitle', jl.title) = v.title
         returning ja.id`,
@@ -1723,24 +1730,25 @@ export const backfillLegacyWebhookMatchKeys = async ({
 };
 
 /**
- * Same rule as `hintMatchesApplicationField`, on already normalized values:
- * either string contains the other, and an empty field never matches.
+ * Same rule as `hintMatchesApplicationField`, on word sets: the field's
+ * words contain the hint's or are contained in them, and an empty field
+ * never matches. `@>` and `<@` on `text[]` can use the GIN indexes.
  */
-const matchesAnyHintSql = (field: SQL, hints: string[]): SQL =>
-  sql`(length(${field}) > 0 and (${sql.join(
-    hints.map(
-      (hint) =>
-        sql`position(${hint} in ${field}) > 0 or position(${field} in ${hint}) > 0`,
-    ),
+const matchesAnyHintSql = (field: SQL, hints: string[][]): SQL =>
+  sql`(cardinality(${field}) > 0 and (${sql.join(
+    hints.map((hint) => {
+      const words = sql`array[${sql.join(
+        hint.map((token) => sql`${token}`),
+        sql`, `,
+      )}]::text[]`;
+      return sql`${field} @> ${words} or ${field} <@ ${words}`;
+    }),
     sql` or `,
   )}))`;
 
-const matchesAnyHint = (rawField: string, hints: string[]): boolean => {
-  const field = normalizeToken(rawField);
-  return (
-    field.length > 0 &&
-    hints.some((hint) => field.includes(hint) || hint.includes(field))
-  );
+const matchesAnyHint = (rawField: string, hints: string[][]): boolean => {
+  const field = toMatchTokens(rawField);
+  return hints.some((hint) => matchTokenSetsOverlapFully(field, hint));
 };
 
 /**
@@ -1775,28 +1783,26 @@ export const findWebhookCandidateOwnersInPostgres = async (
     return rows.map((row) => row.userId);
   }
 
-  const companies = input.companies.map(normalizeToken).filter(Boolean);
-  const titles = input.titles.map(normalizeToken).filter(Boolean);
+  const companies = input.companies
+    .map(toMatchTokens)
+    .filter((tokens) => tokens.length > 0);
+  const titles = input.titles
+    .map(toMatchTokens)
+    .filter((tokens) => tokens.length > 0);
   if (companies.length === 0 || titles.length === 0) {
     return [];
   }
 
-  // Rows with stored keys: the keys and the hints went through the same
-  // `normalizeToken`, so `position()` (an exact substring test) matches what
-  // the in-memory matcher would, whatever the database locale.
+  // Rows with stored words: words and hints went through the same
+  // `toMatchTokens`, so array containment matches what the in-memory matcher
+  // would, whatever the database locale, and can use the GIN indexes.
   const keyed = await db
     .selectDistinct({ userId: jobApplication.userId })
     .from(jobApplication)
     .where(
       and(
-        matchesAnyHintSql(
-          sql`${jobApplication.sourceSnapshot}->>'companyKey'`,
-          companies,
-        ),
-        matchesAnyHintSql(
-          sql`${jobApplication.sourceSnapshot}->>'roleTitleKey'`,
-          titles,
-        ),
+        matchesAnyHintSql(sql`${jobApplication.companyTokens}`, companies),
+        matchesAnyHintSql(sql`${jobApplication.roleTitleTokens}`, titles),
       ),
     )
     .limit(MAX_WEBHOOK_CANDIDATE_OWNERS + 1);

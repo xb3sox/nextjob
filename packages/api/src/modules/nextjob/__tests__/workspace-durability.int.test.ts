@@ -125,15 +125,18 @@ describe.skipIf(!TEST_DATABASE_URL)(
         .update(jobApplication)
         .set({
           sourceSnapshot: sql`${jobApplication.sourceSnapshot} - 'companyKey' - 'roleTitleKey'`,
+          companyTokens: null,
+          roleTitleTokens: null,
         })
         .where(eq(jobApplication.userId, userId));
       const snapshots = async () =>
-        (
-          await db
-            .select({ snapshot: jobApplication.sourceSnapshot })
-            .from(jobApplication)
-            .where(eq(jobApplication.userId, userId))
-        ).map((row) => row.snapshot);
+        db
+          .select({
+            companyTokens: jobApplication.companyTokens,
+            roleTitleTokens: jobApplication.roleTitleTokens,
+          })
+          .from(jobApplication)
+          .where(eq(jobApplication.userId, userId));
       return { userId, company, title, snapshots };
     };
 
@@ -147,9 +150,9 @@ describe.skipIf(!TEST_DATABASE_URL)(
           { legacyPageSize: 1 },
         ),
       ).toEqual([userId]);
-      // The request path is read-only: keys are the backfill's job.
+      // The request path is read-only: match words are the backfill's job.
       for (const snapshot of await snapshots()) {
-        expect(snapshot.companyKey).toBeUndefined();
+        expect(snapshot.companyTokens).toBeNull();
       }
     });
 
@@ -172,7 +175,7 @@ describe.skipIf(!TEST_DATABASE_URL)(
       const [count] = await db
         .select({ legacyRows: sql<number>`count(*)::int` })
         .from(jobApplication)
-        .where(sql`${jobApplication.sourceSnapshot}->>'companyKey' is null`);
+        .where(sql`${jobApplication.companyTokens} is null`);
 
       // One row per page and a budget of exactly every legacy row: the last
       // page is full, yet nothing remains, so this must not defer.
@@ -206,8 +209,8 @@ describe.skipIf(!TEST_DATABASE_URL)(
       const run = await backfillLegacyWebhookMatchKeys();
       expect(run.updated).toBeGreaterThanOrEqual(3);
       for (const snapshot of await snapshots()) {
-        expect(typeof snapshot.companyKey).toBe("string");
-        expect(typeof snapshot.roleTitleKey).toBe("string");
+        expect(snapshot.companyTokens?.length).toBeGreaterThan(0);
+        expect(snapshot.roleTitleTokens?.length).toBeGreaterThan(0);
       }
 
       // The keyed path alone now resolves the owner, with no legacy budget.
