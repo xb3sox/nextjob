@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 
+import { useTranslation } from "@workspace/i18n";
 import { Badge } from "@workspace/ui-web/badge";
 import { Button } from "@workspace/ui-web/button";
 import {
@@ -28,17 +29,15 @@ const SUPPORTED_PLATFORMS = [
 
 type ConnectionStatus = "connected" | "signed-out" | "offline";
 
-const CONNECTION_LABELS: Record<ConnectionStatus, string> = {
-  connected: "Connected",
-  "signed-out": "Signed out",
-  offline: "Offline",
-};
+const PREFIX = "nextjob.extension.options";
 
 interface BundleStatusResponse {
   automationPaused?: boolean;
 }
 
-const Options = () => {
+// Hooks (React Query, translations) need Layout's providers above them.
+const OptionsContent = () => {
+  const { t } = useTranslation("dashboard");
   const [connection, setConnection] = useState<ConnectionStatus>("offline");
   const [isPaused, setIsPaused] = useState(false);
   const [isPausePending, setIsPausePending] = useState(false);
@@ -108,7 +107,7 @@ const Options = () => {
       if (!response.ok) {
         setIsPaused(previous);
         setPauseError(
-          `Failed to ${checked ? "pause" : "resume"} autofill (status ${response.status}).`,
+          t(checked ? `${PREFIX}.pauseFailed` : `${PREFIX}.resumeFailed`),
         );
         return;
       }
@@ -116,22 +115,22 @@ const Options = () => {
       setIsPaused(checked);
     } catch {
       setIsPaused(previous);
-      setPauseError("Network error while updating autofill pause state.");
+      setPauseError(t(`${PREFIX}.networkError`));
     } finally {
       setIsPausePending(false);
     }
   };
 
   return (
-    <Layout className="p-6">
+    <>
       <div className="flex w-96 max-w-full flex-col gap-3">
         <Card>
           <CardHeader className="pb-2">
             <CardTitle className="text-sm font-semibold">
-              NextJob Autofill Settings
+              {t(`${PREFIX}.title`)}
             </CardTitle>
             <CardDescription className="text-xs">
-              Connection and pause state sync with the NextJob web app.
+              {t(`${PREFIX}.description`)}
             </CardDescription>
           </CardHeader>
           <CardContent className="flex flex-col gap-3 text-xs">
@@ -140,11 +139,13 @@ const Options = () => {
               role="status"
               aria-live="polite"
             >
-              <span className="text-muted-foreground">Connection</span>
+              <span className="text-muted-foreground">
+                {t(`${PREFIX}.connection`)}
+              </span>
               <Badge
                 variant={connection === "connected" ? "default" : "destructive"}
               >
-                {CONNECTION_LABELS[connection]}
+                {t(`${PREFIX}.status.${connection}`)}
               </Badge>
             </div>
             <Separator />
@@ -153,7 +154,7 @@ const Options = () => {
                 htmlFor="options-pause-toggle"
                 className="cursor-pointer font-medium"
               >
-                Pause extension autofill
+                {t(`${PREFIX}.pause`)}
               </label>
               <Switch
                 id="options-pause-toggle"
@@ -176,7 +177,7 @@ const Options = () => {
               onClick={handleRefresh}
             >
               <Icons.Undo2 data-icon="inline-start" />
-              Refresh status
+              {t(`${PREFIX}.refresh`)}
             </Button>
           </CardContent>
         </Card>
@@ -184,7 +185,7 @@ const Options = () => {
         <Card>
           <CardHeader className="pb-2">
             <CardTitle className="text-xs font-semibold">
-              Supported ATS platforms
+              {t(`${PREFIX}.platforms`)}
             </CardTitle>
           </CardHeader>
           <CardContent className="flex flex-wrap gap-1.5">
@@ -205,16 +206,22 @@ const Options = () => {
               href={appConfig.url}
               target="_blank"
               rel="noopener noreferrer"
-              aria-label="Sign in to NextJob"
+              aria-label={t(`${PREFIX}.openWebApp`)}
             />
           }
         >
-          <span>Sign in to NextJob</span>
+          <span>{t(`${PREFIX}.openWebApp`)}</span>
           <Icons.ArrowUpRight data-icon="inline-end" />
         </Button>
       </div>
-    </Layout>
+    </>
   );
 };
+
+const Options = () => (
+  <Layout className="p-6">
+    <OptionsContent />
+  </Layout>
+);
 
 render("root", <Options />);

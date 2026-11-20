@@ -1081,6 +1081,90 @@
       "declinedTitle": "El procesamiento de datos está desactivado",
       "declinedDescription": "NextJob no puede guardar ni analizar tus datos profesionales hasta que lo permitas.",
       "declinedAction": "Cambiar en Ajustes"
+    },
+    "extension": {
+      "popup": {
+        "title": "Asistente de NextJob",
+        "subtitle": "Rellena solicitudes de empleo con tu perfil profesional verificado. Tú siempre envías.",
+        "active": "Activo",
+        "paused": "En pausa",
+        "sync": {
+          "syncing": "Cargando tu perfil…",
+          "synced": "Perfil actualizado.",
+          "signed-out": "Inicia sesión en NextJob para usar el autorrelleno.",
+          "offline": "No se puede conectar con NextJob. Comprueba tu conexión e inténtalo de nuevo."
+        },
+        "signIn": "Iniciar sesión en NextJob",
+        "refresh": "Actualizar",
+        "pause": "Pausar autorrelleno",
+        "resume": "Reanudar autorrelleno",
+        "pauseFailed": "No se pudo pausar el autorrelleno. Inténtalo de nuevo.",
+        "resumeFailed": "No se pudo reanudar el autorrelleno. Inténtalo de nuevo.",
+        "networkError": "No se puede conectar con NextJob. Comprueba tu conexión e inténtalo de nuevo.",
+        "policyHeading": "Cómo se tratan los campos",
+        "policy": {
+          "fields": {
+            "contact": "Nombre, correo, teléfono, enlaces",
+            "compensation": "Salario, fecha de inicio",
+            "protected": "Discapacidad, género, datos demográficos",
+            "verification": "CAPTCHA, códigos de verificación"
+          },
+          "actions": {
+            "autoFill": "Se rellena por ti",
+            "approval": "Lo confirmas tú",
+            "userOnly": "Lo respondes tú",
+            "blocked": "Nunca se automatiza"
+          }
+        }
+      },
+      "options": {
+        "title": "Ajustes de autorrelleno de NextJob",
+        "description": "La conexión y la pausa se sincronizan con la aplicación web de NextJob.",
+        "connection": "Conexión",
+        "status": {
+          "connected": "Conectado",
+          "signed-out": "Sesión cerrada",
+          "offline": "Sin conexión"
+        },
+        "pause": "Pausar autorrelleno",
+        "refresh": "Actualizar estado",
+        "platforms": "Sitios de solicitud compatibles",
+        "openWebApp": "Abrir NextJob",
+        "pauseFailed": "No se pudo pausar el autorrelleno. Inténtalo de nuevo.",
+        "resumeFailed": "No se pudo reanudar el autorrelleno. Inténtalo de nuevo.",
+        "networkError": "No se puede conectar con NextJob. Comprueba tu conexión e inténtalo de nuevo."
+      },
+      "sidepanel": {
+        "title": "NextJob",
+        "subtitle": "Asistente de solicitudes",
+        "sync": {
+          "live": "Actualizado",
+          "loading": "Sincronizando",
+          "offline": "Sin conexión"
+        },
+        "refresh": "Actualizar",
+        "pause": "Pausar autorrelleno",
+        "pauseHint": "El envío siempre espera tu clic.",
+        "autofillPaused": "Autorrelleno en pausa",
+        "autofilling": "Rellenando el formulario…",
+        "autofilled": "Rellenado. Revisa el formulario antes de enviarlo.",
+        "autofill": "Rellenar esta solicitud",
+        "tabs": {
+          "fields": "Campos",
+          "answers": "Respuestas",
+          "receipts": "Recibos"
+        },
+        "signInHint": "Inicia sesión en la aplicación web de NextJob para cargar tu perfil y cómo se trata cada campo.",
+        "summary": "Tu resumen verificado",
+        "copy": "Copiar",
+        "copied": "Copiado",
+        "queueMode": "Modo",
+        "queueAssisted": "Cola asistida, requiere aprobación",
+        "queueReviewFirst": "Revisar primero",
+        "finalSubmit": "Envío final",
+        "finalSubmitValue": "Siempre tuyo",
+        "openApplications": "Abrir solicitudes y recibos"
+      }
     }
   }
 }

@@ -1081,6 +1081,90 @@
       "declinedTitle": "Data processing is off",
       "declinedDescription": "NextJob cannot save or analyse your career data until you allow it.",
       "declinedAction": "Change in Settings"
+    },
+    "extension": {
+      "popup": {
+        "title": "NextJob assistant",
+        "subtitle": "Fills job applications from your verified career profile. You always submit.",
+        "active": "Active",
+        "paused": "Paused",
+        "sync": {
+          "syncing": "Loading your profile…",
+          "synced": "Profile up to date.",
+          "signed-out": "Sign in to NextJob to use autofill.",
+          "offline": "Can't reach NextJob. Check your connection and try again."
+        },
+        "signIn": "Sign in to NextJob",
+        "refresh": "Refresh",
+        "pause": "Pause autofill",
+        "resume": "Resume autofill",
+        "pauseFailed": "Autofill could not be paused. Try again.",
+        "resumeFailed": "Autofill could not be resumed. Try again.",
+        "networkError": "Can't reach NextJob. Check your connection and try again.",
+        "policyHeading": "How fields are handled",
+        "policy": {
+          "fields": {
+            "contact": "Name, email, phone, links",
+            "compensation": "Salary, start date",
+            "protected": "Disability, gender, demographics",
+            "verification": "CAPTCHA, verification codes"
+          },
+          "actions": {
+            "autoFill": "Filled for you",
+            "approval": "You confirm",
+            "userOnly": "You answer",
+            "blocked": "Never automated"
+          }
+        }
+      },
+      "options": {
+        "title": "NextJob autofill settings",
+        "description": "Connection and pause state stay in sync with the NextJob web app.",
+        "connection": "Connection",
+        "status": {
+          "connected": "Connected",
+          "signed-out": "Signed out",
+          "offline": "Offline"
+        },
+        "pause": "Pause autofill",
+        "refresh": "Refresh status",
+        "platforms": "Supported application sites",
+        "openWebApp": "Open NextJob",
+        "pauseFailed": "Autofill could not be paused. Try again.",
+        "resumeFailed": "Autofill could not be resumed. Try again.",
+        "networkError": "Can't reach NextJob. Check your connection and try again."
+      },
+      "sidepanel": {
+        "title": "NextJob",
+        "subtitle": "Application assistant",
+        "sync": {
+          "live": "Up to date",
+          "loading": "Syncing",
+          "offline": "Offline"
+        },
+        "refresh": "Refresh",
+        "pause": "Pause autofill",
+        "pauseHint": "Submitting always waits for your click.",
+        "autofillPaused": "Autofill paused",
+        "autofilling": "Filling the form…",
+        "autofilled": "Filled. Check the form before you submit.",
+        "autofill": "Fill this application",
+        "tabs": {
+          "fields": "Fields",
+          "answers": "Answers",
+          "receipts": "Receipts"
+        },
+        "signInHint": "Sign in to the NextJob web app to load your profile and how each field is handled.",
+        "summary": "Your verified summary",
+        "copy": "Copy",
+        "copied": "Copied",
+        "queueMode": "Mode",
+        "queueAssisted": "Assisted queue, approval required",
+        "queueReviewFirst": "Review first",
+        "finalSubmit": "Final submit",
+        "finalSubmitValue": "Always yours",
+        "openApplications": "Open applications and receipts"
+      }
     }
   }
 }
