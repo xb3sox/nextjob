@@ -1,4 +1,7 @@
+import { createHmac, timingSafeEqual } from "node:crypto";
+
 import { HttpStatusCode } from "@workspace/shared/constants";
+import { logger } from "@workspace/shared/logger";
 import { HttpException } from "@workspace/shared/utils";
 
 import { listJobsWithFitForUser } from "./jobs-service";
@@ -43,36 +46,174 @@ const UI_STATUS_TO_INTERNAL: Record<
   Failed: "FAILED",
 };
 
-const computeReceiptHash = (params: {
+interface ReceiptFields {
   applicationId: string;
   userId: string;
   jobId: string;
   tailoredDocumentId: string | null;
   verificationStatus: "SUBMITTED_VERIFIED" | "SUBMITTED_UNVERIFIED";
   confirmationCode: string | null;
+  confirmationText: string | null;
+  submittedUrl: string | null;
   payloadHash: string;
   submittedAt: string;
-}): string => {
-  return computeSha256(
-    `${params.applicationId}|${params.userId}|${params.jobId}|${params.tailoredDocumentId ?? ""}|${params.verificationStatus}|${params.confirmationCode ?? ""}|${params.payloadHash}|${params.submittedAt}`,
-  );
+}
+
+/**
+ * What a legacy (unkeyed) receipt hash covers. Kept only to check receipts
+ * issued before signing: fields are joined with "|", which is ambiguous
+ * when a field contains one, so it is never used for new receipts.
+ */
+const legacyReceiptContent = (fields: ReceiptFields): string =>
+  `${fields.applicationId}|${fields.userId}|${fields.jobId}|${fields.tailoredDocumentId ?? ""}|${fields.verificationStatus}|${fields.confirmationCode ?? ""}|${fields.payloadHash}|${fields.submittedAt}`;
+
+/**
+ * What a signed receipt covers: every field it presents as evidence, as a
+ * JSON array in fixed order, so no field can bleed into its neighbour.
+ */
+const signedReceiptContent = (fields: ReceiptFields): string =>
+  JSON.stringify([
+    "nextjob-receipt-v1",
+    fields.applicationId,
+    fields.userId,
+    fields.jobId,
+    fields.tailoredDocumentId,
+    fields.verificationStatus,
+    fields.confirmationCode,
+    fields.confirmationText,
+    fields.submittedUrl,
+    fields.payloadHash,
+    fields.submittedAt,
+  ]);
+
+/** Short public id of a signing secret, stored with each receipt. */
+const receiptKeyId = (secret: string): string =>
+  computeSha256(`nextjob-receipt-key\n${secret}`).slice(0, 16);
+
+interface ReceiptSigningKeys {
+  active: { id: string; secret: string } | null;
+  /** Every key that may verify, the active one included, by id. */
+  verifying: ReadonlyMap<string, string>;
+}
+
+/**
+ * Keys from the environment: `RECEIPT_HMAC_SECRET` signs; retired secrets in
+ * `RECEIPT_HMAC_PREVIOUS_SECRETS` (comma-separated) still verify, so a key
+ * can rotate without invalidating the receipts it signed.
+ */
+const readReceiptSigningKeys = (): ReceiptSigningKeys => {
+  // Typed explicitly: some consumers (the web app) type process.env as any.
+  const rawActive: string = process.env.RECEIPT_HMAC_SECRET ?? "";
+  const rawPrevious: string = process.env.RECEIPT_HMAC_PREVIOUS_SECRETS ?? "";
+  const activeSecret = rawActive.trim();
+  const previous = rawPrevious
+    .split(",")
+    .map((secret: string) => secret.trim())
+    .filter((secret: string) => secret.length > 0);
+  const verifying = new Map<string, string>();
+  for (const secret of [activeSecret, ...previous]) {
+    if (secret.length > 0) {
+      verifying.set(receiptKeyId(secret), secret);
+    }
+  }
+  return {
+    active:
+      activeSecret.length > 0
+        ? { id: receiptKeyId(activeSecret), secret: activeSecret }
+        : null,
+    verifying,
+  };
+};
+
+const hmacSha256 = (secret: string, content: string): string =>
+  createHmac("sha256", secret).update(content).digest("hex");
+
+const sameHex = (a: string, b: string): boolean => {
+  const left = Buffer.from(a, "hex");
+  const right = Buffer.from(b, "hex");
+  return left.length === right.length && timingSafeEqual(left, right);
+};
+
+let warnedUnkeyedReceipts = false;
+
+/**
+ * Signs a new receipt with the active key. Without one it falls back to the
+ * legacy unkeyed hash, labelled as such, so a missing secret degrades the
+ * receipt's strength (to what it was before keys existed) rather than
+ * blocking submissions; production logs it as an error.
+ */
+const signReceipt = (
+  fields: ReceiptFields,
+): Pick<SubmissionReceiptItem, "receiptHash" | "hashAlgorithm" | "keyId"> => {
+  const { active } = readReceiptSigningKeys();
+  if (active) {
+    return {
+      receiptHash: hmacSha256(active.secret, signedReceiptContent(fields)),
+      hashAlgorithm: "hmac-sha256",
+      keyId: active.id,
+    };
+  }
+  if (process.env.NODE_ENV === "production" && !warnedUnkeyedReceipts) {
+    warnedUnkeyedReceipts = true;
+    logger.error(
+      "RECEIPT_HMAC_SECRET is not set: issuing unkeyed (legacy) submission receipts",
+    );
+  }
+  return {
+    receiptHash: computeSha256(legacyReceiptContent(fields)),
+    hashAlgorithm: "sha256",
+    keyId: null,
+  };
+};
+
+/**
+ * - `keyed`: a valid signature by a known key.
+ * - `legacy_unkeyed`: an unkeyed receipt. Anyone able to write the
+ *   database can make one, so once a signing key is configured it no longer
+ *   counts as verified (a keyed receipt rewritten as legacy must not pass);
+ *   without any key it is checked as an integrity hash only.
+ * - `tampered`: the content does not match.
+ * - `unknown_key`: signed by a key this deployment no longer has.
+ */
+export type ReceiptIntegrity =
+  | "keyed"
+  | "legacy_unkeyed"
+  | "tampered"
+  | "unknown_key";
+
+export const verifySubmissionReceipt = (
+  receipt: SubmissionReceiptItem,
+): { verified: boolean; integrity: ReceiptIntegrity } => {
+  const keys = readReceiptSigningKeys();
+  if (receipt.hashAlgorithm === "hmac-sha256") {
+    const secret = receipt.keyId
+      ? keys.verifying.get(receipt.keyId)
+      : undefined;
+    if (!secret) {
+      return { verified: false, integrity: "unknown_key" };
+    }
+    return sameHex(
+      hmacSha256(secret, signedReceiptContent(receipt)),
+      receipt.receiptHash,
+    )
+      ? { verified: true, integrity: "keyed" }
+      : { verified: false, integrity: "tampered" };
+  }
+  if (receipt.hashAlgorithm !== "sha256") {
+    // Fail closed on anything this code does not know.
+    return { verified: false, integrity: "tampered" };
+  }
+  if (
+    !sameHex(computeSha256(legacyReceiptContent(receipt)), receipt.receiptHash)
+  ) {
+    return { verified: false, integrity: "tampered" };
+  }
+  return { verified: keys.verifying.size === 0, integrity: "legacy_unkeyed" };
 };
 
 export const verifySubmissionReceiptIntegrity = (
   receipt: SubmissionReceiptItem,
-): boolean => {
-  const expected = computeReceiptHash({
-    applicationId: receipt.applicationId,
-    userId: receipt.userId,
-    jobId: receipt.jobId,
-    tailoredDocumentId: receipt.tailoredDocumentId,
-    verificationStatus: receipt.verificationStatus,
-    confirmationCode: receipt.confirmationCode,
-    payloadHash: receipt.payloadHash,
-    submittedAt: receipt.submittedAt,
-  });
-  return expected === receipt.receiptHash;
-};
+): boolean => verifySubmissionReceipt(receipt).verified;
 
 export const listApplicationsForUser = (userId: string): ApplicationItem[] => {
   const store = getUserStore(userId);
@@ -307,13 +448,15 @@ export const recordApplicationSubmission = (
     ? "SUBMITTED_VERIFIED"
     : "SUBMITTED_UNVERIFIED";
 
-  const receiptHash = computeReceiptHash({
+  const signature = signReceipt({
     applicationId: app.id,
     userId,
     jobId: app.jobId,
     tailoredDocumentId: app.tailoredDocumentId,
     verificationStatus,
     confirmationCode: payload.confirmationCode ?? null,
+    confirmationText: payload.confirmationText ?? null,
+    submittedUrl: payload.submittedUrl ?? app.sourceUrl,
     payloadHash: app.approvedPayloadHash,
     submittedAt: now,
   });
@@ -329,7 +472,7 @@ export const recordApplicationSubmission = (
     confirmationText: payload.confirmationText ?? null,
     submittedUrl: payload.submittedUrl ?? app.sourceUrl,
     payloadHash: app.approvedPayloadHash,
-    receiptHash,
+    ...signature,
     submittedAt: now,
   });
 
@@ -348,7 +491,7 @@ export const recordApplicationSubmission = (
       fromState: previousState,
       toState: "SUBMITTED_VERIFIED",
       actor: userId,
-      reason: `Confirmed submission with cryptographic receipt ${receipt.id} (SHA-256: ${receipt.receiptHash.slice(0, 16)}).`,
+      reason: `Confirmed submission with cryptographic receipt ${receipt.id} (${receipt.hashAlgorithm === "hmac-sha256" ? "HMAC-SHA256" : "SHA-256"}: ${receipt.receiptHash.slice(0, 16)}).`,
       createdAt: now,
     });
   } else {

@@ -228,9 +228,13 @@ interface ReceiptVerificationResult {
   readonly appId: string;
   readonly verified: boolean;
   readonly receiptHash: string | null;
+  /** How the receipt was checked; see verifySubmissionReceipt in the API. */
+  readonly integrity: ReceiptIntegrity | null;
   readonly detail: string | null;
   readonly hasError: boolean;
 }
+
+type ReceiptIntegrity = "keyed" | "legacy_unkeyed" | "tampered" | "unknown_key";
 
 interface ApplicationsWorkspaceProps {
   readonly initialApplications: ApplicationItem[];
@@ -420,6 +424,7 @@ export const ApplicationsWorkspace = ({
           appId: app.id,
           verified: false,
           receiptHash: null,
+          integrity: null,
           detail: null,
           hasError: true,
         });
@@ -427,6 +432,7 @@ export const ApplicationsWorkspace = ({
       }
       const data = (await res.json()) as {
         verified: boolean;
+        integrity?: ReceiptIntegrity;
         receiptHash?: string;
         reason?: string;
       };
@@ -435,6 +441,7 @@ export const ApplicationsWorkspace = ({
         appId: app.id,
         verified: data.verified,
         receiptHash: data.receiptHash ?? null,
+        integrity: data.integrity ?? null,
         detail: data.reason ?? null,
         hasError: false,
       });
@@ -443,6 +450,7 @@ export const ApplicationsWorkspace = ({
         appId: app.id,
         verified: false,
         receiptHash: null,
+        integrity: null,
         detail: null,
         hasError: true,
       });
@@ -1259,11 +1267,42 @@ export const ApplicationsWorkspace = ({
                                 : {activeReceiptVerification.receiptHash}
                               </span>
                             )}
+                            {activeReceiptVerification.integrity ===
+                              "legacy_unkeyed" && (
+                              <span className="text-muted-foreground text-[11px]">
+                                {t(
+                                  "nextjob.applications.workspace.receiptLegacy",
+                                )}
+                              </span>
+                            )}
                           </>
                         )}
 
                         {!activeReceiptVerification.verified &&
-                          !activeReceiptVerification.hasError && (
+                          !activeReceiptVerification.hasError &&
+                          activeReceiptVerification.integrity ===
+                            "legacy_unkeyed" && (
+                            <>
+                              <Badge variant="outline" className="text-xs">
+                                <Icons.AlertCircle data-icon="inline-start" />
+                                <span>
+                                  {t(
+                                    "nextjob.applications.workspace.receiptUnproven",
+                                  )}
+                                </span>
+                              </Badge>
+                              <span className="text-muted-foreground text-[11px]">
+                                {t(
+                                  "nextjob.applications.workspace.receiptLegacyUnproven",
+                                )}
+                              </span>
+                            </>
+                          )}
+
+                        {!activeReceiptVerification.verified &&
+                          !activeReceiptVerification.hasError &&
+                          activeReceiptVerification.integrity !==
+                            "legacy_unkeyed" && (
                             <>
                               <Badge variant="destructive" className="text-xs">
                                 <Icons.AlertCircle data-icon="inline-start" />
@@ -1273,6 +1312,14 @@ export const ApplicationsWorkspace = ({
                                   )}
                                 </span>
                               </Badge>
+                              {activeReceiptVerification.integrity ===
+                                "unknown_key" && (
+                                <span className="text-muted-foreground text-[11px]">
+                                  {t(
+                                    "nextjob.applications.workspace.receiptUnknownKey",
+                                  )}
+                                </span>
+                              )}
                               {activeReceiptVerification.detail && (
                                 <span className="text-muted-foreground text-[11px]">
                                   {activeReceiptVerification.detail}

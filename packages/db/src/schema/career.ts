@@ -1,6 +1,7 @@
-import { relations } from "drizzle-orm";
+import { relations, sql } from "drizzle-orm";
 import {
   boolean,
+  check,
   index,
   integer,
   jsonb,
@@ -546,10 +547,24 @@ export const submissionReceiptTable = pgTable(
       .$type<"unverified" | "verified">()
       .notNull(),
     contentHash: text("content_hash").notNull(),
+    // How content_hash was made: "sha256" (legacy, unkeyed) or
+    // "hmac-sha256" with the signing key named by key_id.
+    hashAlgorithm: text("hash_algorithm")
+      .$type<"sha256" | "hmac-sha256">()
+      .notNull()
+      .default("sha256"),
+    keyId: text("key_id"),
+    // Receipt evidence kept verbatim (and signed, for keyed receipts).
+    confirmationText: text("confirmation_text"),
+    submittedUrl: text("submitted_url"),
     submittedAt: timestamp("submitted_at").notNull().defaultNow(),
   },
   (t) => [
     index("submission_receipt_applicationId_idx").on(t.applicationId),
+    check(
+      "submission_receipt_hash_algorithm_check",
+      sql`${t.hashAlgorithm} in ('sha256', 'hmac-sha256')`,
+    ),
     index("submission_receipt_userId_idx").on(t.userId),
   ],
 );

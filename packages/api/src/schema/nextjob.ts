@@ -388,6 +388,9 @@ export const submissionReceiptSchema = z.object({
   submittedUrl: z.string().nullable(),
   payloadHash: z.string(),
   receiptHash: z.string(),
+  /** "sha256": legacy, unkeyed. "hmac-sha256": signed with `keyId`. */
+  hashAlgorithm: z.enum(["sha256", "hmac-sha256"]).default("sha256"),
+  keyId: z.string().nullable().default(null),
   submittedAt: z.string(),
 });
 

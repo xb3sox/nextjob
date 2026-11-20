@@ -498,7 +498,14 @@ export const syncUserWorkspaceWithPostgres = async (
               applicationId: app.id,
               userId,
               jobVersion: "1",
-              fieldHashes: { payloadHash: app.receipt.payloadHash },
+              // The receipt's own copy: the application's document link can
+              // later be cleared (ON DELETE SET NULL).
+              fieldHashes: {
+                payloadHash: app.receipt.payloadHash,
+                ...(app.receipt.tailoredDocumentId
+                  ? { tailoredDocumentId: app.receipt.tailoredDocumentId }
+                  : {}),
+              },
               answerHashes: [],
               confirmationEvidenceId: app.receipt.confirmationCode ?? undefined,
               verificationStatus:
@@ -506,6 +513,10 @@ export const syncUserWorkspaceWithPostgres = async (
                   ? "verified"
                   : "unverified",
               contentHash: app.receipt.receiptHash,
+              hashAlgorithm: app.receipt.hashAlgorithm,
+              keyId: app.receipt.keyId,
+              confirmationText: app.receipt.confirmationText,
+              submittedUrl: app.receipt.submittedUrl,
               submittedAt: new Date(app.receipt.submittedAt),
             })
             .onConflictDoNothing();
@@ -1371,16 +1382,25 @@ export const hydrateWorkspaceFromPostgres = async (
               applicationId: row.id,
               userId,
               jobId: row.jobId,
-              tailoredDocumentId: row.documentId ?? null,
+              tailoredDocumentId:
+                dbReceipt.fieldHashes.tailoredDocumentId ??
+                row.documentId ??
+                null,
               verificationStatus:
                 dbReceipt.verificationStatus === "verified"
                   ? "SUBMITTED_VERIFIED"
                   : "SUBMITTED_UNVERIFIED",
               confirmationCode: dbReceipt.confirmationEvidenceId ?? null,
-              confirmationText: null,
-              submittedUrl: job?.sourceUrl ?? null,
+              // Verbatim; rows from before these columns fall back as before.
+              confirmationText: dbReceipt.confirmationText ?? null,
+              submittedUrl: dbReceipt.submittedUrl ?? job?.sourceUrl ?? null,
               payloadHash: dbReceipt.fieldHashes.payloadHash ?? "",
               receiptHash: dbReceipt.contentHash,
+              hashAlgorithm:
+                dbReceipt.hashAlgorithm === "hmac-sha256"
+                  ? "hmac-sha256"
+                  : "sha256",
+              keyId: dbReceipt.keyId ?? null,
               submittedAt: dbReceipt.submittedAt.toISOString(),
             }
           : null,
