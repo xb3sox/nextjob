@@ -21,6 +21,11 @@ export const preset = {
     GREENHOUSE_WEBHOOK_SECRET: z.string().optional(),
     LEVER_WEBHOOK_SECRET: z.string().optional(),
     ATS_WEBHOOK_SECRET: z.string().optional(),
+    // Submission receipt signing (applications-service.ts). The active key;
+    // retired keys go in RECEIPT_HMAC_PREVIOUS_SECRETS (comma-separated) and
+    // only verify. Without it receipts are unkeyed SHA-256, labelled legacy.
+    RECEIPT_HMAC_SECRET: z.string().min(32).optional(),
+    RECEIPT_HMAC_PREVIOUS_SECRETS: z.string().optional(),
   },
   extends: [auth, billingWeb, billingMobile, db, email, storage, monitoring],
 } as const satisfies Preset;

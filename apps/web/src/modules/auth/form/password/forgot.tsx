@@ -63,6 +63,7 @@ export const ForgotPasswordForm = () => {
         </motion.div>
       ) : (
         <motion.form
+          method="post"
           id="forgot-password-form"
           onSubmit={onPromise(
             form.handleSubmit((data) =>

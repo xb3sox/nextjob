@@ -64,7 +64,7 @@ export const ThemeSettings = ({ children }: { children?: React.ReactNode }) => {
             <Button
               variant="ghost"
               size="icon"
-              className="ml-auto rounded-[0.5rem]"
+              className="ms-auto rounded-[0.5rem]"
               onPress={() => onChange(appConfig.theme)}
             >
               <Icons.Undo2 className="text-foreground" width={20} height={20} />

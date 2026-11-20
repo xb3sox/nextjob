@@ -1,10 +1,11 @@
 "use client";
 
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import dynamic from "next/dynamic";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 
 import { useTranslation } from "@workspace/i18n";
-import { Alert, AlertDescription } from "@workspace/ui-web/alert";
 import { Badge } from "@workspace/ui-web/badge";
 import { Button } from "@workspace/ui-web/button";
 import { Card, CardContent, CardHeader } from "@workspace/ui-web/card";
@@ -19,7 +20,10 @@ import {
 
 import { CareerImportPanel } from "./career/career-import-panel";
 import { ClaimsLedger } from "./career/claims-ledger";
+import { ContactDetailsCard } from "./career/contact-details-card";
+import { ReusableAnswersCard } from "./career/reusable-answers-card";
 import { WorkPreferencesForm } from "./career/work-preferences-form";
+import { InlineNotice } from "./inline-notice";
 
 import type {
   CareerClaimItem,
@@ -28,29 +32,222 @@ import type {
   ClaimActionPayload,
 } from "./career/types";
 
+// recharts is a large client bundle: loaded on demand, with a skeleton.
+const ClaimsChart = dynamic(
+  () => import("./charts/claims-chart").then((m) => m.ClaimsChart),
+  {
+    loading: () => <Skeleton className="h-48 w-full rounded-md" />,
+  },
+);
+
 interface MyCareerWorkspaceProps {
   readonly initialData: CareerWorkspaceData;
 }
 
+const CAREER_QUERY_KEY = ["nextjob", "career", "workspace"] as const;
+
 export function MyCareerWorkspace({ initialData }: MyCareerWorkspaceProps) {
   const router = useRouter();
   const { t } = useTranslation("dashboard");
-  const [data, setData] = useState<CareerWorkspaceData>(initialData);
+  const queryClient = useQueryClient();
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
-  const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [errorMessageState, setErrorMessage] = useState<string | null>(null);
   const [isImportOpen, setIsImportOpen] = useState(false);
   const [isAddClaimOpen, setIsAddClaimOpen] = useState(false);
   const [isExporting, setIsExporting] = useState(false);
 
+  const careerQuery = useQuery({
+    queryKey: CAREER_QUERY_KEY,
+    queryFn: async () => {
+      const response = await fetch("/api/nextjob/career", {
+        cache: "no-store",
+      });
+      if (!response.ok) {
+        throw new Error("career-fetch-failed");
+      }
+      return (await response.json()) as CareerWorkspaceData;
+    },
+    initialData: initialData,
+    refetchOnMount: "always",
+    retry: false,
+  });
+
+  const data = careerQuery.data ?? initialData;
+  // Background-refetch failure keeps stale data but must not stay silent —
+  // parity with the find-jobs workspace's derived error banner.
+  const queryErrorMessage = careerQuery.isError
+    ? t("nextjob.career.workspace.refreshFailed")
+    : null;
+  const errorMessage = errorMessageState ?? queryErrorMessage;
+
   async function refreshWorkspace() {
-    const response = await fetch("/api/nextjob/career", { cache: "no-store" });
-    if (!response.ok) {
-      throw new Error(t("nextjob.career.workspace.refreshFailed"));
-    }
-    const next = (await response.json()) as CareerWorkspaceData;
-    setData(next);
+    await queryClient.invalidateQueries({ queryKey: ["nextjob", "career"] });
     router.refresh();
   }
+
+  const verifyClaimMutation = useMutation({
+    mutationFn: async (payload: ClaimActionPayload) => {
+      const response = await fetch("/api/nextjob/career/claims/verify", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+      });
+      if (!response.ok) {
+        throw new Error("claim-verify-failed");
+      }
+      return (await response.json()) as { claim: CareerClaimItem };
+    },
+    onSuccess: (result) => {
+      queryClient.setQueryData<CareerWorkspaceData>(CAREER_QUERY_KEY, (old) => {
+        if (!old) return old;
+        const claims = old.claims.map((claim) =>
+          claim.id === result.claim.id ? result.claim : claim,
+        );
+        // Server mirrors a verified summary claim into the profile.
+        const profile =
+          result.claim.category === "summary" &&
+          result.claim.verificationStatus === "verified"
+            ? {
+                ...old.profile,
+                headline: result.claim.title,
+                summary: result.claim.description,
+              }
+            : old.profile;
+        return { ...old, claims, profile };
+      });
+      // The "edit" action also archives the conflicting claim server-side;
+      // the background refetch reconciles that counterpart.
+      void queryClient.invalidateQueries({ queryKey: ["nextjob", "career"] });
+      router.refresh();
+      setStatusMessage(t("nextjob.career.workspace.profileUpdated"));
+    },
+    onError: (error) => {
+      setErrorMessage(
+        error instanceof TypeError
+          ? t("nextjob.career.workspace.updateNetworkError")
+          : t("nextjob.career.workspace.updateFailed"),
+      );
+    },
+  });
+
+  const createManualClaimMutation = useMutation({
+    mutationFn: async (payload: {
+      category: CareerClaimItem["category"];
+      title: string;
+      organization?: string;
+      location?: string;
+      startDate?: string;
+      endDate?: string;
+      description: string;
+      skills: string[];
+    }) => {
+      const response = await fetch("/api/nextjob/career/claims/manual", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+      });
+      if (!response.ok) {
+        throw new Error("claim-create-failed");
+      }
+      return (await response.json()) as { claim: CareerClaimItem };
+    },
+    onSuccess: (result) => {
+      queryClient.setQueryData<CareerWorkspaceData>(CAREER_QUERY_KEY, (old) =>
+        old ? { ...old, claims: [result.claim, ...old.claims] } : old,
+      );
+      void queryClient.invalidateQueries({ queryKey: ["nextjob", "career"] });
+      router.refresh();
+      setStatusMessage(t("nextjob.career.workspace.experienceAdded"));
+    },
+    onError: (error) => {
+      setErrorMessage(
+        error instanceof TypeError
+          ? t("nextjob.career.workspace.addNetworkError")
+          : t("nextjob.career.workspace.addFailed"),
+      );
+    },
+  });
+
+  // Preferences save optimistically applies the user's typed values, then
+  // reconciles with the server's enforced defaults.
+  const savePreferencesMutation = useMutation({
+    mutationFn: async (next: CareerPreferences) => {
+      const response = await fetch("/api/nextjob/career/preferences", {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(next),
+      });
+      if (!response.ok) {
+        throw new Error("prefs-save-failed");
+      }
+      return (await response.json()) as CareerPreferences;
+    },
+    onMutate: async (next) => {
+      await queryClient.cancelQueries({ queryKey: CAREER_QUERY_KEY });
+      const previous =
+        queryClient.getQueryData<CareerWorkspaceData>(CAREER_QUERY_KEY);
+      queryClient.setQueryData<CareerWorkspaceData>(CAREER_QUERY_KEY, (old) =>
+        old ? { ...old, preferences: next } : old,
+      );
+      return { previous };
+    },
+    onError: (error, _next, context) => {
+      if (context?.previous) {
+        queryClient.setQueryData(CAREER_QUERY_KEY, context.previous);
+      }
+      setErrorMessage(
+        error instanceof TypeError
+          ? t("nextjob.career.workspace.prefsNetworkError")
+          : t("nextjob.career.workspace.prefsSaveFailed"),
+      );
+    },
+    onSuccess: (enforced) => {
+      queryClient.setQueryData<CareerWorkspaceData>(CAREER_QUERY_KEY, (old) =>
+        old ? { ...old, preferences: enforced } : old,
+      );
+      void queryClient.invalidateQueries({ queryKey: ["nextjob", "career"] });
+      router.refresh();
+      setStatusMessage(t("nextjob.career.workspace.prefsSaved"));
+    },
+  });
+
+  const resetPreferencesMutation = useMutation({
+    mutationFn: async () => {
+      const response = await fetch("/api/nextjob/career/preferences/reset", {
+        method: "POST",
+      });
+      if (!response.ok) {
+        throw new Error("prefs-reset-failed");
+      }
+      return (await response.json()) as CareerPreferences;
+    },
+    onMutate: async () => {
+      await queryClient.cancelQueries({ queryKey: CAREER_QUERY_KEY });
+      const previous =
+        queryClient.getQueryData<CareerWorkspaceData>(CAREER_QUERY_KEY);
+      return { previous };
+    },
+    onError: (error, _vars, context) => {
+      if (context?.previous) {
+        queryClient.setQueryData(CAREER_QUERY_KEY, context.previous);
+      }
+      toast.add({
+        title: t("nextjob.career.workspace.prefsResetFailed"),
+        type: "error",
+      });
+    },
+    onSuccess: (defaults) => {
+      queryClient.setQueryData<CareerWorkspaceData>(CAREER_QUERY_KEY, (old) =>
+        old ? { ...old, preferences: defaults } : old,
+      );
+      void queryClient.invalidateQueries({ queryKey: ["nextjob", "career"] });
+      router.refresh();
+      toast.add({
+        title: t("nextjob.career.workspace.prefsReset"),
+        type: "success",
+      });
+    },
+  });
 
   async function handleVerifyAction(
     payload: ClaimActionPayload,
@@ -58,20 +255,9 @@ export function MyCareerWorkspace({ initialData }: MyCareerWorkspaceProps) {
     setErrorMessage(null);
     setStatusMessage(null);
     try {
-      const response = await fetch("/api/nextjob/career/claims/verify", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(payload),
-      });
-      if (!response.ok) {
-        setErrorMessage(t("nextjob.career.workspace.updateFailed"));
-        return false;
-      }
-      await refreshWorkspace();
-      setStatusMessage(t("nextjob.career.workspace.profileUpdated"));
+      await verifyClaimMutation.mutateAsync(payload);
       return true;
     } catch {
-      setErrorMessage(t("nextjob.career.workspace.updateNetworkError"));
       return false;
     }
   }
@@ -89,20 +275,9 @@ export function MyCareerWorkspace({ initialData }: MyCareerWorkspaceProps) {
     setErrorMessage(null);
     setStatusMessage(null);
     try {
-      const response = await fetch("/api/nextjob/career/claims/manual", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(payload),
-      });
-      if (!response.ok) {
-        setErrorMessage(t("nextjob.career.workspace.addFailed"));
-        return false;
-      }
-      await refreshWorkspace();
-      setStatusMessage(t("nextjob.career.workspace.experienceAdded"));
+      await createManualClaimMutation.mutateAsync(payload);
       return true;
     } catch {
-      setErrorMessage(t("nextjob.career.workspace.addNetworkError"));
       return false;
     }
   }
@@ -144,20 +319,9 @@ export function MyCareerWorkspace({ initialData }: MyCareerWorkspaceProps) {
     setErrorMessage(null);
     setStatusMessage(null);
     try {
-      const response = await fetch("/api/nextjob/career/preferences", {
-        method: "PUT",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(next),
-      });
-      if (!response.ok) {
-        setErrorMessage(t("nextjob.career.workspace.prefsSaveFailed"));
-        return false;
-      }
-      await refreshWorkspace();
-      setStatusMessage(t("nextjob.career.workspace.prefsSaved"));
+      await savePreferencesMutation.mutateAsync(next);
       return true;
     } catch {
-      setErrorMessage(t("nextjob.career.workspace.prefsNetworkError"));
       return false;
     }
   }
@@ -166,28 +330,8 @@ export function MyCareerWorkspace({ initialData }: MyCareerWorkspaceProps) {
     setErrorMessage(null);
     setStatusMessage(null);
     try {
-      const response = await fetch("/api/nextjob/career/preferences/reset", {
-        method: "POST",
-      });
-      if (!response.ok) {
-        toast.add({
-          title: t("nextjob.career.workspace.prefsResetFailed"),
-          type: "error",
-        });
-        return null;
-      }
-      const next = (await response.json()) as CareerPreferences;
-      await refreshWorkspace();
-      toast.add({
-        title: t("nextjob.career.workspace.prefsReset"),
-        type: "success",
-      });
-      return next;
+      return await resetPreferencesMutation.mutateAsync();
     } catch {
-      toast.add({
-        title: t("nextjob.career.workspace.prefsResetFailed"),
-        type: "error",
-      });
       return null;
     }
   }
@@ -267,39 +411,21 @@ export function MyCareerWorkspace({ initialData }: MyCareerWorkspaceProps) {
       </DashboardHeader>
 
       {errorMessage ? (
-        <Alert variant="destructive" role="alert">
-          <Icons.AlertCircle />
-          <AlertDescription className="flex w-full items-center justify-between gap-3">
-            <span>{errorMessage}</span>
-            <Button
-              type="button"
-              size="icon-xs"
-              variant="ghost"
-              onClick={() => setErrorMessage(null)}
-              aria-label={t("nextjob.career.workspace.dismissError")}
-            >
-              <Icons.X />
-            </Button>
-          </AlertDescription>
-        </Alert>
+        <InlineNotice
+          tone="error"
+          message={errorMessage}
+          onDismiss={() => setErrorMessage(null)}
+          dismissLabel={t("nextjob.career.workspace.dismissError")}
+        />
       ) : null}
 
       {statusMessage ? (
-        <Alert variant="success" role="status">
-          <Icons.CheckCircle2 />
-          <AlertDescription className="flex w-full items-center justify-between gap-3">
-            <span>{statusMessage}</span>
-            <Button
-              type="button"
-              size="icon-xs"
-              variant="ghost"
-              onClick={() => setStatusMessage(null)}
-              aria-label={t("nextjob.career.workspace.dismissNotice")}
-            >
-              <Icons.X />
-            </Button>
-          </AlertDescription>
-        </Alert>
+        <InlineNotice
+          tone="success"
+          message={statusMessage}
+          onDismiss={() => setStatusMessage(null)}
+          dismissLabel={t("nextjob.career.workspace.dismissNotice")}
+        />
       ) : null}
 
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
@@ -309,13 +435,38 @@ export function MyCareerWorkspace({ initialData }: MyCareerWorkspaceProps) {
             onImportOpenChange={setIsImportOpen}
             onSuccessMessage={(message) => {
               setErrorMessage(null);
-              setStatusMessage(message);
+              // Import confirmations are toasts.
+              toast.add({ title: message, type: "success" });
             }}
             onErrorMessage={(message) => {
               setStatusMessage(null);
               setErrorMessage(message);
             }}
             onRefresh={refreshWorkspace}
+          />
+
+          <ClaimsChart
+            counts={{
+              verified: data.claims.filter(
+                (c) => c.verificationStatus === "verified",
+              ).length,
+              pending_review: data.claims.filter(
+                (c) => c.verificationStatus === "pending_review",
+              ).length,
+              unverified: data.claims.filter(
+                (c) => c.verificationStatus === "unverified",
+              ).length,
+              disputed: data.claims.filter(
+                (c) => c.verificationStatus === "disputed",
+              ).length,
+              rejected: data.claims.filter(
+                (c) => c.verificationStatus === "rejected",
+              ).length,
+              archived: data.claims.filter(
+                (c) => c.verificationStatus === "archived",
+              ).length,
+            }}
+            completeness={data.profile.completenessScore}
           />
 
           <ClaimsLedger
@@ -332,6 +483,14 @@ export function MyCareerWorkspace({ initialData }: MyCareerWorkspaceProps) {
             preferences={data.preferences}
             onSavePreferences={handleSavePreferences}
             onResetPreferences={handleResetPreferences}
+          />
+          <ContactDetailsCard
+            contact={data.profile.contact}
+            onChanged={refreshWorkspace}
+          />
+          <ReusableAnswersCard
+            answers={data.reusableAnswers}
+            onChanged={refreshWorkspace}
           />
         </aside>
       </div>

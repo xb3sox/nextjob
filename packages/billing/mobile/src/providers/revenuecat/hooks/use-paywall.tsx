@@ -3,6 +3,7 @@ import Purchases from "react-native-purchases";
 import RevenueCatUI, { PAYWALL_RESULT } from "react-native-purchases-ui";
 
 import { PaywallResult } from "../../../types";
+import { isRevenueCatEnabled } from "../config";
 
 import type { PaywallCallbacks } from "../../../types";
 import type { Override } from "@workspace/shared/types";
@@ -41,6 +42,13 @@ export const usePaywall = (args?: UsePaywallArgs) => {
     trigger,
     ...params
   }: PresentPaywallParams & { trigger: string }) => {
+    // Billing is off without a RevenueCat key: there is no paywall to show.
+    if (!isRevenueCatEnabled) {
+      setResult(PaywallResult.SKIPPED);
+      args?.onSkip?.();
+      return;
+    }
+
     try {
       await Purchases.setAttributes({ trigger });
       args?.onPresent?.({ params });

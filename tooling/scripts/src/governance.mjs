@@ -6,6 +6,8 @@ import { existsSync, readFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
+import { findOverrideProblems } from "./lockfile-overrides.mjs";
+
 const scriptDir = dirname(fileURLToPath(import.meta.url));
 const repoRoot = resolve(scriptDir, "../../..");
 
@@ -149,6 +151,17 @@ check("CI: typecheck step", /Typecheck/.test(tests));
 check("CI: db migration check step", /db:check/.test(tests));
 check("CI: secrets scan step", /verify:secrets/.test(tests));
 check("CI: governance step", /verify:governance/.test(tests));
+
+// Security overrides must take effect (see lockfile-overrides.mjs).
+const overrideProblems = findOverrideProblems(
+  readRepo("pnpm-workspace.yaml") ?? "",
+  readRepo("pnpm-lock.yaml") ?? "",
+);
+check(
+  "lockfile: security overrides took effect",
+  overrideProblems.length === 0,
+  overrideProblems.join("; "),
+);
 
 // Report.
 const failed = results.filter((r) => !r.ok);

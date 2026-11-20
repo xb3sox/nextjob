@@ -1,6 +1,7 @@
-import { relations } from "drizzle-orm";
+import { relations, sql } from "drizzle-orm";
 import {
   boolean,
+  check,
   index,
   integer,
   jsonb,
@@ -64,6 +65,12 @@ export const careerProfile = pgTable(
       .default([]),
     needsSponsorship: boolean("needs_sponsorship").notNull().default(false),
     securityClearance: text("security_clearance"),
+    // Contact details the extension fills into application forms. Nullable:
+    // a candidate shares only what they choose.
+    phone: text(),
+    linkedinUrl: text("linkedin_url"),
+    githubUrl: text("github_url"),
+    portfolioUrl: text("portfolio_url"),
     automationMode: text("automation_mode")
       .$type<"assist" | "approve_and_apply" | "bounded_autopilot">()
       .notNull()
@@ -133,6 +140,7 @@ export const careerClaim = pgTable(
     index("career_claim_userId_idx").on(t.userId),
     index("career_claim_type_idx").on(t.type),
     index("career_claim_status_idx").on(t.verificationStatus),
+    index("career_claim_evidenceId_idx").on(t.evidenceId),
   ],
 );
 
@@ -208,6 +216,35 @@ export const careerPreference = pgTable(
       .$type<string[]>()
       .notNull()
       .default([]),
+    // Every selected work mode. `work_mode` keeps the first one for older
+    // readers; an empty array means "use work_mode" (rows written before
+    // this column existed).
+    workModes: jsonb("work_modes")
+      .$type<("remote" | "hybrid" | "on-site" | "any")[]>()
+      .notNull()
+      .default([]),
+    requireApprovalBeforeSubmit: boolean("require_approval_before_submit")
+      .notNull()
+      .default(true),
+    requireApprovalForProfileChanges: boolean(
+      "require_approval_for_profile_changes",
+    )
+      .notNull()
+      .default(true),
+    autopilotMode: text("autopilot_mode")
+      .$type<"review_first" | "auto_apply">()
+      .notNull()
+      .default("review_first"),
+    autoApplyMinMatchScore: integer("auto_apply_min_match_score")
+      .notNull()
+      .default(85),
+    dailyApplicationCap: integer("daily_application_cap").notNull().default(15),
+    autoApplyKeywords: jsonb("auto_apply_keywords")
+      .$type<string[]>()
+      .notNull()
+      .default([]),
+    /** Extension automation pause; never rewrites the daily cap. */
+    automationPaused: boolean("automation_paused").notNull().default(false),
     version: integer().notNull().default(1),
     updatedAt: timestamp("updated_at")
       .notNull()
@@ -279,11 +316,18 @@ export const jobListing = pgTable(
     freshnessScore: real("freshness_score").notNull().default(1.0),
     postedAt: timestamp("posted_at").notNull().defaultNow(),
     expiresAt: timestamp("expires_at"),
+    // Set for a listing a user captured from a job page: private to that
+    // user. Null for public catalog listings.
+    capturedByUserId: text("captured_by_user_id").references(() => user.id, {
+      onDelete: "cascade",
+    }),
     createdAt: timestamp("created_at").notNull().defaultNow(),
   },
   (t) => [
     index("job_listing_fingerprint_idx").on(t.fingerprint),
     index("job_listing_status_idx").on(t.status),
+    index("job_listing_captured_by_user_id_idx").on(t.capturedByUserId),
+    index("job_listing_sourceId_idx").on(t.sourceId),
   ],
 );
 
@@ -303,6 +347,7 @@ export const savedJob = pgTable(
   (t) => [
     unique("saved_job_user_job_unique").on(t.userId, t.jobId),
     index("saved_job_userId_idx").on(t.userId),
+    index("saved_job_jobId_idx").on(t.jobId),
   ],
 );
 
@@ -346,6 +391,7 @@ export const matchEvaluation = pgTable(
     evaluatedAt: timestamp("evaluated_at").notNull().defaultNow(),
   },
   (t) => [
+    unique("match_evaluation_user_job_unique").on(t.userId, t.jobId),
     index("match_evaluation_userId_idx").on(t.userId),
     index("match_evaluation_jobId_idx").on(t.jobId),
   ],
@@ -377,7 +423,10 @@ export const tailoredDocument = pgTable(
     version: integer().notNull().default(1),
     createdAt: timestamp("created_at").notNull().defaultNow(),
   },
-  (t) => [index("tailored_document_userId_idx").on(t.userId)],
+  (t) => [
+    index("tailored_document_userId_idx").on(t.userId),
+    index("tailored_document_jobId_idx").on(t.jobId),
+  ],
 );
 
 export const applicationTrackerStatuses = [
@@ -421,6 +470,11 @@ export const jobApplication = pgTable(
       .$type<Record<string, unknown>>()
       .notNull()
       .default({}),
+    // Webhook match words for the company and role title (`toMatchTokens`
+    // in the API). Null until a sync or the backfill writes them; such rows
+    // take the bounded legacy lookup path.
+    companyTokens: text("company_tokens").array(),
+    roleTitleTokens: text("role_title_tokens").array(),
     answers: jsonb().$type<Record<string, string>>().notNull().default({}),
     notes: text(),
     submittedAt: timestamp("submitted_at"),
@@ -434,6 +488,13 @@ export const jobApplication = pgTable(
     unique("job_application_user_job_unique").on(t.userId, t.jobId),
     index("job_application_userId_idx").on(t.userId),
     index("job_application_status_idx").on(t.status),
+    index("job_application_jobId_idx").on(t.jobId),
+    index("job_application_company_tokens_idx").using("gin", t.companyTokens),
+    index("job_application_role_title_tokens_idx").using(
+      "gin",
+      t.roleTitleTokens,
+    ),
+    index("job_application_documentId_idx").on(t.documentId),
   ],
 );
 
@@ -452,9 +513,23 @@ export const applicationEvent = pgTable(
     actor: text().notNull().default("user"),
     reason: text(),
     metadata: jsonb().$type<Record<string, unknown>>(),
+    /** Position in the application's timeline, oldest event first (0). */
+    sequence: integer().notNull().default(0),
+    /**
+     * Stable identity of an externally triggered event (for example an ATS
+     * webhook delivery), so a replay cannot append the same event twice.
+     */
+    idempotencyKey: text("idempotency_key"),
     createdAt: timestamp("created_at").notNull().defaultNow(),
   },
-  (t) => [index("application_event_applicationId_idx").on(t.applicationId)],
+  (t) => [
+    index("application_event_applicationId_idx").on(t.applicationId),
+    index("application_event_userId_idx").on(t.userId),
+    unique("application_event_idempotency_unique").on(
+      t.applicationId,
+      t.idempotencyKey,
+    ),
+  ],
 );
 
 export const submissionReceiptTable = pgTable(
@@ -478,9 +553,26 @@ export const submissionReceiptTable = pgTable(
       .$type<"unverified" | "verified">()
       .notNull(),
     contentHash: text("content_hash").notNull(),
+    // How content_hash was made: "sha256" (legacy, unkeyed) or
+    // "hmac-sha256" with the signing key named by key_id.
+    hashAlgorithm: text("hash_algorithm")
+      .$type<"sha256" | "hmac-sha256">()
+      .notNull()
+      .default("sha256"),
+    keyId: text("key_id"),
+    // Receipt evidence kept verbatim (and signed, for keyed receipts).
+    confirmationText: text("confirmation_text"),
+    submittedUrl: text("submitted_url"),
     submittedAt: timestamp("submitted_at").notNull().defaultNow(),
   },
-  (t) => [index("submission_receipt_applicationId_idx").on(t.applicationId)],
+  (t) => [
+    index("submission_receipt_applicationId_idx").on(t.applicationId),
+    check(
+      "submission_receipt_hash_algorithm_check",
+      sql`${t.hashAlgorithm} in ('sha256', 'hmac-sha256')`,
+    ),
+    index("submission_receipt_userId_idx").on(t.userId),
+  ],
 );
 
 export const reusableAnswer = pgTable(
@@ -497,6 +589,10 @@ export const reusableAnswer = pgTable(
       .$type<string[]>()
       .notNull()
       .default([]),
+    /** Only approved answers are offered outside the approval flow. */
+    isApprovedForReuse: boolean("is_approved_for_reuse")
+      .notNull()
+      .default(false),
     updatedAt: timestamp("updated_at")
       .notNull()
       .defaultNow()
@@ -532,7 +628,10 @@ export const approvalCheckpoint = pgTable(
     decidedAt: timestamp("decided_at"),
     createdAt: timestamp("created_at").notNull().defaultNow(),
   },
-  (t) => [index("approval_checkpoint_userId_idx").on(t.userId)],
+  (t) => [
+    index("approval_checkpoint_userId_idx").on(t.userId),
+    index("approval_checkpoint_applicationId_idx").on(t.applicationId),
+  ],
 );
 
 export const auditEvent = pgTable(
@@ -616,7 +715,10 @@ export const interviewSession = pgTable(
     completedAt: timestamp("completed_at"),
     createdAt: timestamp("created_at").notNull().defaultNow(),
   },
-  (t) => [index("interview_session_userId_idx").on(t.userId)],
+  (t) => [
+    index("interview_session_userId_idx").on(t.userId),
+    index("interview_session_applicationId_idx").on(t.applicationId),
+  ],
 );
 
 export const networkContact = pgTable(
@@ -676,6 +778,7 @@ export const referralRequest = pgTable(
   (t) => [
     index("referral_request_userId_idx").on(t.userId),
     index("referral_request_contactId_idx").on(t.contactId),
+    index("referral_request_applicationId_idx").on(t.applicationId),
   ],
 );
 
@@ -688,6 +791,18 @@ export const pushDevice = pgTable(
       .references(() => user.id, { onDelete: "cascade" }),
     expoToken: text("expo_token").notNull().unique(),
     platform: text().notNull().default("mobile"),
+    /**
+     * Zone and language this phone last reported. The digest uses them for
+     * this device when the candidate made no choice in settings.
+     */
+    timeZone: text("time_zone"),
+    locale: text(),
+    /**
+     * When this phone last got a digest (or one whose delivery is unknown).
+     * Written only by the digest run, one claim per phone, so phones in
+     * different zones each get theirs outside their own quiet hours.
+     */
+    lastDigestSentAt: timestamp("last_digest_sent_at"),
     lastSeenAt: timestamp("last_seen_at").notNull().defaultNow(),
     createdAt: timestamp("created_at").notNull().defaultNow(),
   },
@@ -700,8 +815,14 @@ export const notificationState = pgTable("notification_state", {
     .references(() => user.id, { onDelete: "cascade" }),
   digestEnabled: boolean("digest_enabled").notNull().default(true),
   pushEnabled: boolean("push_enabled").notNull().default(true),
+  /** The digest by email, to the account's verified address. Opt-in. */
+  emailEnabled: boolean("email_enabled").notNull().default(false),
   quietHoursStart: text("quiet_hours_start").notNull().default("22:00"),
   quietHoursEnd: text("quiet_hours_end").notNull().default("07:00"),
+  /** Zone the candidate chose for quiet hours in settings; NULL if never. */
+  timeZone: text("time_zone"),
+  /** Notification language chosen in settings (en, ar, es); NULL if never. */
+  locale: text(),
   lastDigestSentAt: timestamp("last_digest_sent_at"),
   updatedAt: timestamp("updated_at")
     .notNull()

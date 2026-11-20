@@ -164,7 +164,7 @@ const Secret = () => {
       <Text>
         <Text className="text-muted-foreground text-center">{secret}</Text>
 
-        <Text onPress={() => copy(secret ?? "")} className="pl-2.5">
+        <Text onPress={() => copy(secret ?? "")} className="ps-2.5">
           {copied ? (
             <Icons.Check className="text-foreground" size={12} />
           ) : (

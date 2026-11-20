@@ -85,6 +85,10 @@ export interface DetectedField {
   element: HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement;
   key: StandardFieldKey | "custom";
   name: string;
+  /** The element's id attribute ("" when absent). */
+  id: string;
+  /** The field's visible label ("" when none is found). */
+  label: string;
   type: string;
   required: boolean;
   confidence: number;

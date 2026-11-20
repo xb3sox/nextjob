@@ -98,6 +98,7 @@
       "retry": "Reintentar",
       "paymentRequired": "Alcanzaste el límite diario de postulaciones de tu plan. Actualiza para seguir guardando vacantes.",
       "actionFailed": "Algo salió mal. Inténtalo de nuevo.",
+      "verifiedClaimRequired": "Verifica al menos un logro en Mi carrera antes de guardar un borrador.",
       "compensationListed": "Compensación indicada",
       "pass": "Descartar",
       "stageDraft": "Guardar borrador",
@@ -160,11 +161,11 @@
         "emptyDesc": "Prueba ajustar tu búsqueda o limpiar los filtros.",
         "yrsSuffix": "{{years}}+ años",
         "matchScoreAria": "Compatibilidad {{score}}%",
+        "fitLabel": "Ajuste {{score}} %",
         "whyThisFits": "Por qué encaja",
-        "saveAria": "Guardar vacante",
-        "unsaveAria": "Quitar de guardadas",
         "saved": "Guardada",
         "save": "Guardar",
+        "saveJobAria": "Guardar {{title}}",
         "preparing": "Preparando...",
         "tailorAndApply": "Adaptar y postular",
         "eligibilityHeading": "Elegibilidad",
@@ -189,7 +190,23 @@
           "freelance": "Autónomo",
           "permanent": "Indefinido",
           "other": "Otro"
-        }
+        },
+        "sponsorshipFilter": "Patrocinio",
+        "sponsorshipBadge": "Patrocinio de visa",
+        "workModeAria": "Modalidad de trabajo"
+      },
+      "salaryInsights": {
+        "title": "Perspectivas salariales",
+        "basis": "De {{count}} ofertas guardadas o solicitadas · {{skipped}} omitidas (sin salario u otra moneda)",
+        "min": "Mínimo del mercado",
+        "median": "Mediana",
+        "max": "Máximo del mercado",
+        "preference": {
+          "within": "Tu petición encaja con el mercado",
+          "below": "Tu petición está por debajo del mercado",
+          "above": "Tu petición está por encima del mercado"
+        },
+        "leverageTitle": "Tu palanca verificada"
       }
     },
     "applications": {
@@ -248,8 +265,8 @@
         "coverLetterTitle": "Carta de presentación adaptada",
         "exportLabel": "Exportar",
         "exportFailed": "No se pudo exportar el documento adaptado.",
-        "exportDocx": "DOCX",
-        "exportPdf": "HTML/PDF",
+        "exportDocx": "Documento de Word (.docx)",
+        "exportPdf": "Imprimir o guardar como PDF",
         "exportJson": "JSON",
         "tableView": "Vista tabla",
         "boardView": "Tablero",
@@ -298,7 +315,41 @@
           "approvalReady": "Aprobación y listas",
           "submittedConfirmed": "Enviadas y confirmadas",
           "interviewOutcome": "Entrevista y resultado"
-        }
+        },
+        "aiDisclosureToggle": "Incluir declaración de uso de IA",
+        "receiptLegacy": "Recibo antiguo: se comprobó sin clave de firma, así que prueba que el registro no se alteró por accidente, no que nadie lo alterara.",
+        "receiptUnknownKey": "Firmado con una clave que esta instalación ya no tiene, por lo que no se puede comprobar.",
+        "receiptUnproven": "Sin comprobar",
+        "receiptLegacyUnproven": "Recibo antiguo, anterior a la firma de recibos. No se puede comprobar su autenticidad.",
+        "confirmEvidenceLabel": "Confirmación del empleador (opcional)",
+        "confirmEvidenceHint": "Pega el código o el mensaje de confirmación que recibiste. Sin él, la candidatura se registra como enviada pero sin verificar.",
+        "submittedUnverifiedBanner": "Registrada como enviada, sin verificar. Añade la confirmación del empleador cuando la recibas.",
+        "confirmEvidenceRequiredHint": "Esta candidatura se registró como enviada pero sin verificar. Pega el código o el mensaje de confirmación del empleador para marcarla como confirmada.",
+        "filterGroupAria": "Filtrar postulaciones",
+        "layoutAria": "Diseño"
+      },
+      "charts": {
+        "pipelineTitle": "Flujo",
+        "pipelineAria": "Distribución de postulaciones por grupo de etapa"
+      },
+      "analytics": {
+        "analyticsTitle": "Analíticas del embudo",
+        "analyticsAria": "Embudo de solicitudes, tiempo de respuesta y tasa de ignorados",
+        "stages": {
+          "captured": "Capturadas",
+          "prepared": "Preparadas",
+          "submitted": "Enviadas",
+          "interview": "Entrevista",
+          "offer": "Oferta"
+        },
+        "avgResponse": "Respuesta media",
+        "days": "{{count}} días",
+        "noResponses": "Sin respuestas aún",
+        "ghostRate": "Tasa de ignorados",
+        "ghosted": "{{count}} en silencio",
+        "replies": "Respuestas de empleadores",
+        "ofSubmitted": "{{count}} enviadas",
+        "analyticsError": "Analíticas no disponibles ahora mismo."
       }
     },
     "career": {
@@ -337,9 +388,16 @@
         "minCharsError": "Ingresa al menos 3 caracteres.",
         "addUpdateError": "No se pudo agregar la actualización al perfil.",
         "addedNeedsReviewFallback": "Agregado en Por revisar abajo.",
+        "proposalCreated": "Se propuso «{{title}}». Revísalo en Por revisar; solo cuenta después de que lo confirmes.",
         "emptyContentError": "Pega primero el contenido del CV o los datos en JSON Resume.",
         "importFailedError": "Error al importar el CV. Revisa el formato e inténtalo de nuevo.",
-        "importedSummary": "Se importaron {{count}} elemento(s) para revisión ({{conflicts}} conflicto(s) detectado(s)).",
+        "importedSummary": "Se importaron {{items}} para revisión ({{conflicts}}).",
+        "importedItems_one": "{{count}} elemento",
+        "importedItems_many": "{{count}} elementos",
+        "importedItems_other": "{{count}} elementos",
+        "importedConflicts_one": "{{count}} conflicto detectado",
+        "importedConflicts_many": "{{count}} conflictos detectados",
+        "importedConflicts_other": "{{count}} conflictos detectados",
         "binaryFileError": "Los archivos binarios .pdf y .docx no se pueden leer directamente aquí. Sube un .txt, .md, .json o .csv, o pega el texto abajo.",
         "fileReadError": "No se pudo leer el archivo seleccionado. Prueba con otro archivo de texto o pega tu CV abajo.",
         "quickAddAria": "Agrega rápidamente un puesto, habilidad o logro",
@@ -359,7 +417,13 @@
         "cancel": "Cancelar",
         "importing": "Importando...",
         "importSubmit": "Importar CV",
-        "importedHint": "Tus elementos importados esperan revisión en Mi Carrera."
+        "importedHint": "Tus elementos importados esperan revisión en Mi Carrera.",
+        "useAiLabel": "Extraer datos con IA",
+        "useAiHint": "Funciona mejor con formatos poco habituales. Solo usa IA si permitiste el análisis con IA; cada dato sigue esperando tu revisión.",
+        "aiUsedNotice": "La IA extrajo los datos; revisa cada uno antes de usarlo.",
+        "aiNotUsedNotice": "No se usó IA (el análisis con IA está desactivado o no disponible), así que lo importó el analizador estándar.",
+        "rateLimitedError": "Demasiadas importaciones en poco tiempo. Espera un minuto e inténtalo de nuevo.",
+        "aiTooLongNotice": "El CV es demasiado largo para la extracción con IA, así que el analizador estándar lo importó completo."
       },
       "claims": {
         "categories": {
@@ -377,7 +441,7 @@
         "statuses": {
           "verified": "Verificado",
           "pending_review": "Por revisar",
-          "unverified": "Por revisar",
+          "unverified": "Sin verificar",
           "disputed": "Conflicto",
           "rejected": "Rechazado",
           "archived": "Archivado"
@@ -441,7 +505,8 @@
         "saveExperience": "Guardar experiencia",
         "missingFieldsError": "El título y la descripción son obligatorios.",
         "editFailedError": "No se pudieron guardar los cambios. Revisa los datos e inténtalo de nuevo.",
-        "createFailedError": "No se pudo agregar la experiencia. Revisa los datos e inténtalo de nuevo."
+        "createFailedError": "No se pudo agregar la experiencia. Revisa los datos e inténtalo de nuevo.",
+        "categoryFilterAria": "Filtrar datos por categoría"
       },
       "preferences": {
         "cardTitle": "Preferencias laborales",
@@ -490,6 +555,7 @@
         "capDecreaseAria": "Reducir el límite diario de solicitudes",
         "capIncreaseAria": "Aumentar el límite diario de solicitudes",
         "dailyCapLabel_one": "Límite diario de solicitudes: {{count}}",
+        "dailyCapLabel_many": "Límite diario de solicitudes: {{count}}",
         "dailyCapLabel_other": "Límite diario de solicitudes: {{count}}"
       },
       "tabs": {
@@ -497,6 +563,85 @@
         "claims": "Historial",
         "import": "Importar",
         "preferences": "Preferencias"
+      },
+      "charts": {
+        "claimsTitle": "Mezcla del registro",
+        "claimsDescription": "Logros por estado de verificación.",
+        "claimsAria": "Logros por estado de verificación y completitud del perfil",
+        "claimsEmpty": "Aún no hay logros.",
+        "completeness": "Perfil {{value}}% completo"
+      },
+      "answers": {
+        "title": "Respuestas reutilizables",
+        "description": "Escribe una vez la respuesta a las preguntas que se repiten en las solicitudes. Las respuestas aprobadas pueden rellenar formularios por ti.",
+        "add": "Añadir respuesta",
+        "emptyTitle": "Aún no hay respuestas guardadas",
+        "emptyDesc": "Añade respuestas a preguntas frecuentes, como tu plazo de preaviso o tu permiso de trabajo.",
+        "addTitle": "Añadir una respuesta reutilizable",
+        "editTitle": "Editar respuesta",
+        "dialogDesc": "Solo afirmaciones verdaderas. Puedes cambiar o eliminar esta respuesta en cualquier momento.",
+        "categoryLabel": "Categoría",
+        "categoryHint": "Una etiqueta breve, como Plazo de preaviso. Las respuestas de categorías sensibles, como discapacidad o género, nunca se rellenan automáticamente.",
+        "questionLabel": "Pregunta que responde",
+        "questionPlaceholder": "¿Cuándo podrías empezar?",
+        "answerLabel": "Tu respuesta",
+        "answerHint": "Los números de identidad se eliminan antes de guardar.",
+        "approvedLabel": "Aprobada para reutilizar",
+        "approvedHint": "Si está desactivada, la respuesta se guarda solo como referencia y nunca se rellena automáticamente.",
+        "save": "Guardar respuesta",
+        "cancel": "Cancelar",
+        "saved": "Respuesta guardada.",
+        "saveFailed": "No se pudo guardar la respuesta. Inténtalo de nuevo.",
+        "deleted": "Respuesta eliminada.",
+        "deleteFailed": "No se pudo eliminar la respuesta. Inténtalo de nuevo.",
+        "networkError": "No se puede conectar con el servidor. Comprueba tu conexión e inténtalo de nuevo.",
+        "requiredError": "Completa la categoría, la pregunta y tu respuesta.",
+        "editAria": "Editar la respuesta de {{category}}",
+        "deleteAria": "Eliminar la respuesta de {{category}}",
+        "deleteTitle": "¿Eliminar esta respuesta?",
+        "deleteDesc": "Tu respuesta de {{category}} dejará de sugerirse o rellenarse en las solicitudes.",
+        "confirmDelete": "Eliminar respuesta",
+        "badgeAutoFill": "Se rellena automáticamente",
+        "badgeSensitive": "Sensible: respondes cada vez",
+        "badgeNotApproved": "No aprobada para reutilizar",
+        "suggestions": {
+          "workAuthorization": "Permiso de trabajo",
+          "noticePeriod": "Plazo de preaviso",
+          "salaryExpectations": "Expectativas salariales",
+          "relocation": "Reubicación",
+          "remotePreference": "Trabajo en remoto",
+          "whyThisCompany": "Por qué esta empresa"
+        },
+        "badgeConfirm": "La confirmas cada vez"
+      },
+      "contact": {
+        "title": "Datos de contacto",
+        "description": "La extensión los rellena en los formularios de solicitud. No se rellena nada hasta que lo añadas aquí.",
+        "add": "Añadir",
+        "edit": "Editar",
+        "notSet": "Sin definir",
+        "dialogTitle": "Datos de contacto",
+        "dialogDesc": "Deja un campo vacío si no quieres que los formularios lo reciban.",
+        "labels": {
+          "phone": "Teléfono",
+          "linkedinUrl": "Perfil de LinkedIn",
+          "githubUrl": "Perfil de GitHub",
+          "portfolioUrl": "Portafolio o sitio web"
+        },
+        "placeholders": {
+          "phone": "+34 600 123 456",
+          "linkedinUrl": "https://www.linkedin.com/in/tu-perfil",
+          "githubUrl": "https://github.com/tu-usuario",
+          "portfolioUrl": "https://tu-sitio.example.com"
+        },
+        "privacyHint": "Solo se comparten con los formularios que rellenas y se borran con tu cuenta.",
+        "phoneError": "Usa solo dígitos, espacios y + ( ) . -, hasta 40 caracteres.",
+        "urlError": "Introduce un enlace completo que empiece por https://, o déjalo vacío.",
+        "save": "Guardar",
+        "cancel": "Cancelar",
+        "saved": "Datos de contacto guardados.",
+        "saveFailed": "No se pudieron guardar tus datos de contacto. Inténtalo de nuevo.",
+        "networkError": "No se puede conectar con el servidor. Comprueba tu conexión e inténtalo de nuevo."
       }
     },
     "onboarding": {
@@ -505,6 +650,8 @@
         "dismissAria": "Descartar la lista de inicio",
         "progressAria": "Progreso de configuración",
         "progressCount": "{{done}} de {{total}}",
+        "stepDone": "hecho",
+        "stepTodo": "pendiente",
         "importHistory": "Importa tu historial profesional",
         "reviewClaims": "Revisa los elementos de tu perfil",
         "setPreferences": "Configura tus preferencias laborales",
@@ -584,7 +731,8 @@
         "parseFail": "Fallido",
         "parseIssuesLabel": "Problemas de análisis",
         "matchedSkillsLabel": "Coincide",
-        "missingSkillsLabel": "Falta"
+        "missingSkillsLabel": "Falta",
+        "viewModeAria": "Vista del documento"
       }
     },
     "interview": {
@@ -652,6 +800,7 @@
         "practicedProgress": "{{count}} de {{total}} practicadas",
         "practicedAria": "Progreso de práctica",
         "practicedProgress_one": "{{count}} de {{total}} practicada",
+        "practicedProgress_many": "{{count}} de {{total}} practicadas",
         "practicedProgress_other": "{{count}} de {{total}} practicadas"
       },
       "mock": {
@@ -686,6 +835,7 @@
         "answersRecorded": "{{count}} respuestas registradas",
         "scoreAria": "{{label}}: {{value}} de 100",
         "answersRecorded_one": "{{count}} respuesta registrada",
+        "answersRecorded_many": "{{count}} respuestas registradas",
         "answersRecorded_other": "{{count}} respuestas registradas",
         "micDenied": "Se denegó el acceso al micrófono. Escribe tu respuesta o permite el micrófono e inténtalo de nuevo."
       },
@@ -700,6 +850,14 @@
         "answersHeading": "Respuestas registradas",
         "noAnswers": "No se registraron respuestas en esta sesión.",
         "inProgress": "En curso"
+      },
+      "charts": {
+        "rubricTitle": "Promedio de rúbrica",
+        "rubricDescription": "Puntuaciones medias de tus simulacros.",
+        "rubricAria": "Puntuaciones medias de simulacros en un gráfico de barras",
+        "axisStar": "Completitud STAR",
+        "axisSpecificity": "Especificidad",
+        "axisStructure": "Estructura"
       }
     },
     "network": {
@@ -753,6 +911,7 @@
         "searchAria": "Buscar contactos",
         "searchPlaceholder": "Buscar por nombre, empresa o rol",
         "referralsCount_one": "{{count}} recomendación",
+        "referralsCount_many": "{{count}} recomendaciones",
         "referralsCount_other": "{{count}} recomendaciones"
       },
       "detail": {
@@ -824,33 +983,41 @@
     "notifications": {
       "cardTitle": "Notificaciones",
       "cardDesc": "Elige cómo NextJob te mantiene al día.",
-      "digest": "Resumen por correo",
-      "digestDesc": "Un resumen diario de seguimientos, entrevistas y cambios en el embudo.",
-      "push": "Notificaciones push",
-      "pushDesc": "Alertas oportunas para aprobaciones y próximas entrevistas.",
+      "digest": "Resumen diario",
+      "digestDesc": "Coincidencias fuertes nuevas, seguimientos pendientes y próximas entrevistas, una vez al día.",
+      "push": "En tus teléfonos",
+      "pushDesc": "Llega a cada teléfono donde permitiste notificaciones, en su horario diurno.",
+      "email": "Por correo",
+      "emailDesc": "Se envía a la dirección verificada de tu cuenta. Desactivado por defecto.",
       "quietHours": "Horas de silencio",
       "quietHoursStart": "Inicio",
       "quietHoursEnd": "Fin",
-      "quietHoursHint": "Las alertas push se silencian durante esta franja. Puede cruzar la medianoche.",
+      "quietHoursHint": "No se envía ningún resumen durante esta franja. Puede cruzar la medianoche.",
       "saving": "Guardando...",
       "save": "Guardar preferencias",
       "saved": "Preferencias de notificaciones actualizadas.",
       "saveFailed": "No se pudieron guardar las preferencias de notificaciones. Inténtalo de nuevo.",
       "loadFailed": "No se pudieron cargar las preferencias de notificaciones.",
       "quietStartAria": "Inicio de horas de silencio",
-      "quietEndAria": "Fin de horas de silencio"
+      "quietEndAria": "Fin de horas de silencio",
+      "timeZoneHint": "Las horas están en tu zona horaria ({{timeZone}})."
     },
     "reminders": {
       "title": "Recordatorios",
       "followUpsTitle": "Seguimientos pendientes",
       "interviewsTitle": "Próximas entrevistas",
-      "daysWaiting": "{{count}} días de espera",
       "dueLabel": "Vence el {{date}}",
       "scheduledLabel": "Programada el {{date}}",
       "openApplicationAria": "Abrir solicitud para {{role}} en {{company}}",
       "emptyHint": "Los seguimientos y las entrevistas aparecerán aquí.",
-      "daysWaiting_one": "Esperando {{count}} día",
-      "daysWaiting_other": "Esperando {{count}} días"
+      "stages": {
+        "confirmed": "Consultar estado",
+        "interview": "Nota de agradecimiento",
+        "uncertain": "Confirmar recepción"
+      },
+      "draftCopied": "Borrador de seguimiento copiado al portapapeles",
+      "draftFailed": "No se pudo crear el borrador. Inténtalo de nuevo.",
+      "copyDraftAria": "Copiar un borrador de seguimiento para {{role}} en {{company}}"
     },
     "digest": {
       "email": {
@@ -864,6 +1031,7 @@
         "followUpsHeading": "Seguimientos pendientes ({{count}})",
         "waitingDays": "Esperando {{count}} días desde el envío.",
         "waitingDays_one": "Esperando {{count}} día desde el envío.",
+        "waitingDays_many": "Esperando {{count}} días desde el envío.",
         "waitingDays_other": "Esperando {{count}} días desde el envío.",
         "followUpFallback": "Tienes un seguimiento pendiente en tu postulación.",
         "interviewsHeading": "Próximas entrevistas ({{count}})",
@@ -921,6 +1089,200 @@
         "title": "Copiloto de carrera",
         "placeholder": "Pregunta lo que quieras sobre tu carrera…",
         "cta": "Enviar"
+      }
+    },
+    "consentStep": {
+      "title": "Antes de que NextJob trabaje con tus datos",
+      "description": "NextJob necesita tu permiso para guardar y analizar los datos profesionales que añadas. Elige qué permites.",
+      "dataProcessingLabel": "Guardar y procesar mis datos profesionales",
+      "dataProcessingHint": "Necesario para guardar tu perfil, encontrar ofertas adecuadas y preparar candidaturas. Sin esto, esas funciones quedan desactivadas.",
+      "aiAnalysisLabel": "Usar IA para redactar y mejorar (opcional)",
+      "aiAnalysisHint": "Envía las partes relevantes de tu CV y de la oferta a nuestro proveedor de IA para escribir borradores. Sin esto, NextJob usa sus reglas integradas.",
+      "changeLater": "Puedes cambiar estas opciones en cualquier momento en Ajustes.",
+      "save": "Guardar mis opciones",
+      "saveFailed": "No se pudieron guardar tus opciones. Inténtalo de nuevo.",
+      "declinedTitle": "El procesamiento de datos está desactivado",
+      "declinedDescription": "NextJob no puede guardar ni analizar tus datos profesionales hasta que lo permitas.",
+      "declinedAction": "Cambiar en Ajustes"
+    },
+    "consentRefused": {
+      "title": "Se necesita tu consentimiento",
+      "description": "Esta acción necesita un consentimiento que está desactivado en tus opciones de privacidad. Puedes cambiarlo en la configuración de privacidad.",
+      "action": "Abrir configuración de privacidad",
+      "dismiss": "Ahora no"
+    },
+    "extension": {
+      "popup": {
+        "title": "Asistente de NextJob",
+        "subtitle": "Rellena solicitudes de empleo con tu perfil profesional verificado. Tú siempre envías.",
+        "active": "Activo",
+        "paused": "En pausa",
+        "sync": {
+          "syncing": "Cargando tu perfil…",
+          "synced": "Perfil actualizado.",
+          "signed-out": "Inicia sesión en NextJob para usar el autorrelleno.",
+          "offline": "No se puede conectar con NextJob. Comprueba tu conexión e inténtalo de nuevo."
+        },
+        "signIn": "Iniciar sesión en NextJob",
+        "refresh": "Actualizar",
+        "pause": "Pausar autorrelleno",
+        "resume": "Reanudar autorrelleno",
+        "pauseFailed": "No se pudo pausar el autorrelleno. Inténtalo de nuevo.",
+        "resumeFailed": "No se pudo reanudar el autorrelleno. Inténtalo de nuevo.",
+        "networkError": "No se puede conectar con NextJob. Comprueba tu conexión e inténtalo de nuevo.",
+        "policyHeading": "Cómo se tratan los campos",
+        "policy": {
+          "fields": {
+            "contact": "Nombre, correo, teléfono, enlaces",
+            "compensation": "Salario, fecha de inicio",
+            "protected": "Discapacidad, género, datos demográficos",
+            "verification": "CAPTCHA, códigos de verificación"
+          },
+          "actions": {
+            "autoFill": "Se rellena por ti",
+            "approval": "Lo confirmas tú",
+            "userOnly": "Lo respondes tú",
+            "blocked": "Nunca se automatiza"
+          }
+        }
+      },
+      "options": {
+        "title": "Ajustes de autorrelleno de NextJob",
+        "description": "La conexión y la pausa se sincronizan con la aplicación web de NextJob.",
+        "connection": "Conexión",
+        "status": {
+          "connected": "Conectado",
+          "signed-out": "Sesión cerrada",
+          "offline": "Sin conexión"
+        },
+        "pause": "Pausar autorrelleno",
+        "refresh": "Actualizar estado",
+        "platforms": "Sitios de solicitud compatibles",
+        "openWebApp": "Abrir NextJob",
+        "pauseFailed": "No se pudo pausar el autorrelleno. Inténtalo de nuevo.",
+        "resumeFailed": "No se pudo reanudar el autorrelleno. Inténtalo de nuevo.",
+        "networkError": "No se puede conectar con NextJob. Comprueba tu conexión e inténtalo de nuevo."
+      },
+      "sidepanel": {
+        "title": "NextJob",
+        "subtitle": "Asistente de solicitudes",
+        "sync": {
+          "live": "Actualizado",
+          "loading": "Sincronizando",
+          "offline": "Sin conexión"
+        },
+        "refresh": "Actualizar",
+        "pause": "Pausar autorrelleno",
+        "pauseHint": "El envío siempre espera tu clic.",
+        "autofillPaused": "Autorrelleno en pausa",
+        "autofilling": "Rellenando el formulario…",
+        "autofilled": "Rellenado. Revisa el formulario antes de enviarlo.",
+        "autofill": "Rellenar esta solicitud",
+        "tabs": {
+          "fields": "Campos",
+          "answers": "Respuestas",
+          "receipts": "Recibos"
+        },
+        "signInHint": "Inicia sesión en la aplicación web de NextJob para cargar tu perfil y cómo se trata cada campo.",
+        "summary": "Tu resumen verificado",
+        "copy": "Copiar",
+        "copied": "Copiado",
+        "queueMode": "Modo",
+        "queueAssisted": "Cola asistida, requiere aprobación",
+        "queueReviewFirst": "Revisar primero",
+        "finalSubmit": "Envío final",
+        "finalSubmitValue": "Siempre tuyo",
+        "openApplications": "Abrir solicitudes y recibos"
+      },
+      "content": {
+        "saveJob": "Guardar en NextJob",
+        "autofill_one": "Autocompletar con NextJob ({{platform}} • {{count}} campo)",
+        "autofill_many": "Autocompletar con NextJob ({{platform}} • {{count}} campos)",
+        "autofill_other": "Autocompletar con NextJob ({{platform}} • {{count}} campos)",
+        "fetchingProfile": "Obteniendo tu perfil…",
+        "autofillPaused": "El autocompletado está en pausa.",
+        "profileLoadFailed": "No se pudo cargar tu perfil. Inicia sesión.",
+        "attachResume": "Adjunta tu currículum manualmente.",
+        "filled_one": "NextJob completó {{count}} campo ({{skipped}} sin cambios)",
+        "filled_many": "NextJob completó {{count}} campos ({{skipped}} sin cambios)",
+        "filled_other": "NextJob completó {{count}} campos ({{skipped}} sin cambios)",
+        "filledOf_one": "NextJob completó {{filled}} de {{count}} campo ({{platform}})",
+        "filledOf_many": "NextJob completó {{filled}} de {{count}} campos ({{platform}})",
+        "filledOf_other": "NextJob completó {{filled}} de {{count}} campos ({{platform}})",
+        "requiredFields_one": "{{count}} campo obligatorio requiere entrada manual",
+        "requiredFields_many": "{{count}} campos obligatorios requieren entrada manual",
+        "requiredFields_other": "{{count}} campos obligatorios requieren entrada manual",
+        "noFieldsFilled": "No se completó ningún campo coincidente.",
+        "noFormDetected": "No se encontró ningún formulario de postulación en esta página.",
+        "duplicateBlocked": "Esta postulación ya se envió desde esta página.",
+        "autofillFailed": "El autocompletado falló en esta página.",
+        "jobAlreadySaved": "Este empleo ya se guardó en NextJob en esta sesión.",
+        "savingJob": "Guardando el empleo en NextJob…",
+        "jobDuplicate": "Este empleo ya está en NextJob.",
+        "jobSaved": "Guardado en NextJob.",
+        "signInFirst": "Primero inicia sesión en la aplicación web de NextJob.",
+        "notJobPosting": "Esta página no parece una oferta de empleo.",
+        "saveFailed": "No se pudo guardar el empleo (estado {{status}}).",
+        "saveNetworkError": "Error de red al guardar el empleo.",
+        "submission": {
+          "recorded": "Postulación registrada en NextJob como no verificada. Añade la confirmación del empleador cuando llegue.",
+          "alreadyRecorded": "Esta postulación ya está registrada en NextJob.",
+          "ambiguous": "No registrada: más de una postulación aprobada de NextJob coincide con esta página. Regístrala en la aplicación web.",
+          "noMatch": "No registrada: ninguna postulación aprobada de NextJob coincide con esta página.",
+          "failed": "No se pudo registrar esta postulación en NextJob. Regístrala en la aplicación web."
+        }
+      }
+    },
+    "today": {
+      "title": "Hoy",
+      "description": "Lo que te necesita ahora, lo más urgente primero.",
+      "empty": "Nada te necesita ahora mismo.",
+      "emptyHint": "Aquí aparecerán nuevas coincidencias fuertes, aprobaciones y recordatorios.",
+      "emptyCta": "Buscar empleos",
+      "more": "+{{count}} más",
+      "dates": {
+        "submitted": "Enviada el {{date}}",
+        "approved": "Aprobada el {{date}}",
+        "scheduled": "El {{date}}",
+        "due": "Vence el {{date}}",
+        "posted": "Publicada el {{date}}"
+      },
+      "actions": {
+        "verifySubmission": {
+          "title": "Confirma estos envíos",
+          "hint": "No pudimos confirmar que llegaron a la empresa. Revisa y registra lo que pasó.",
+          "cta": "Abrir postulaciones"
+        },
+        "approveApplication": {
+          "title": "Aprueba postulaciones",
+          "hint": "Preparadas y esperando tu aprobación. No se envía nada antes de que apruebes.",
+          "cta": "Revisar"
+        },
+        "submitApplication": {
+          "title": "Envía las postulaciones aprobadas",
+          "hint": "Ya las aprobaste. Envíalas en el sitio de la empresa.",
+          "cta": "Abrir postulaciones"
+        },
+        "prepareInterview": {
+          "title": "Prepárate para entrevistas",
+          "hint": "Programadas en los próximos 7 días.",
+          "cta": "Preparar entrevistas"
+        },
+        "followUp": {
+          "title": "Haz seguimiento",
+          "hint": "Ha pasado tiempo suficiente para preguntar. NextJob redacta la nota; tú la envías.",
+          "cta": "Abrir postulaciones"
+        },
+        "reviewClaim": {
+          "title": "Revisa tus datos profesionales",
+          "hint": "Revísalos antes de que se usen en una postulación.",
+          "cta": "Mi carrera"
+        },
+        "newMatches": {
+          "title": "Nuevas coincidencias fuertes",
+          "hint": "Puestos para los que eres elegible y que encajan bien con tu perfil.",
+          "cta": "Buscar empleos"
+        }
       }
     }
   }

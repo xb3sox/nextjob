@@ -166,6 +166,7 @@
   "actions": "Acciones",
   "lastDays": "Últimos {{count}} días",
   "lastMonths_one": "Último mes",
+  "lastMonths_many": "Últimos {{count}} meses",
   "lastMonths_other": "Últimos {{count}} meses",
   "selectMonth": "Seleccionar mes",
   "seeRoadmap": "Ver roadmap",
@@ -174,8 +175,10 @@
   "organizationBilling": "Facturación de la organización",
   "onBehalfOf": "En nombre de",
   "seat_one": "asiento",
+  "seat_many": "asientos",
   "seat_other": "asientos",
   "credit_one": "crédito",
+  "credit_many": "créditos",
   "credit_other": "créditos",
   "rate": "Calificar",
   "share": "Compartir",
@@ -199,6 +202,7 @@
   "variantId": "ID de variante",
   "store": "Tienda",
   "daysRemaining_one": "{{count}} día restante",
+  "daysRemaining_many": "{{count}} días restantes",
   "daysRemaining_other": "{{count}} días restantes",
   "language": {
     "label": "Idioma",
@@ -231,7 +235,9 @@
       "label": "Modo",
       "system": "Sistema",
       "light": "Claro",
-      "dark": "Oscuro"
+      "dark": "Oscuro",
+      "switchToLight": "Cambiar al tema claro",
+      "switchToDark": "Cambiar al tema oscuro"
     },
     "radius": {
       "label": "Radio",
@@ -268,9 +274,11 @@
       "image": "Por favor selecciona un archivo de imagen.",
       "size": "El tamaño del archivo debe ser menor a {{size}}.",
       "type": "Solo se aceptan archivos {{types}}."
-    }
+    },
+    "exportTooLarge": "Este documento es demasiado largo para exportarlo. Acórtalo e inténtalo de nuevo."
   },
   "goBackHome": "Volver al inicio",
   "interview": "Preparación de entrevistas",
-  "network": "Red de contactos"
+  "network": "Red de contactos",
+  "back": "Atrás"
 }

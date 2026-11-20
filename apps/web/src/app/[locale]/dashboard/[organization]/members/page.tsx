@@ -10,6 +10,11 @@ import {
 import { getOrganization } from "~/lib/auth/server";
 import { getTranslation } from "~/lib/i18n";
 import { getMetadata } from "~/lib/metadata";
+import {
+  DashboardHeader,
+  DashboardHeaderDescription,
+  DashboardHeaderTitle,
+} from "~/modules/common/layout/dashboard/header";
 import { InvitationsDataTable } from "~/modules/organization/invitations/data-table/invitations-data-table";
 import { MembersDataTable } from "~/modules/organization/members/data-table/members-data-table";
 import { InviteMember } from "~/modules/organization/members/invite-member";
@@ -34,10 +39,20 @@ export default async function MembersPage({
   const { t } = await getTranslation({ ns: "organization" });
 
   return (
-    <>
+    <div className="flex w-full flex-col gap-6">
+      <DashboardHeader>
+        <div className="flex flex-col gap-1">
+          <DashboardHeaderTitle>
+            {t("members.header.title")}
+          </DashboardHeaderTitle>
+          <DashboardHeaderDescription>
+            {t("members.header.description")}
+          </DashboardHeaderDescription>
+        </div>
+      </DashboardHeader>
       <InviteMember organizationId={activeOrganization.id} />
 
-      <Tabs defaultValue="members" className="mt-4 w-full">
+      <Tabs defaultValue="members" className="w-full">
         <TabsList>
           <TabsTrigger value="members">{t("members.title")}</TabsTrigger>
           <TabsTrigger value="invitations">
@@ -52,6 +67,6 @@ export default async function MembersPage({
           <InvitationsDataTable organizationId={activeOrganization.id} />
         </TabsContent>
       </Tabs>
-    </>
+    </div>
   );
 }

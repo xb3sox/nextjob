@@ -19,6 +19,9 @@ env:
   TURBO_TEAM: ${{ secrets.TURBO_TEAM }}
   TURBO_TOKEN: ${{ secrets.TURBO_TOKEN }}
 
+permissions:
+  contents: read
+
 jobs:
   android:
     name: 🤖 Android
@@ -52,6 +55,15 @@ jobs:
           cp .env.example .env
           cp apps/web/.env.example apps/web/.env.local
           cp apps/mobile/.env.example apps/mobile/.env
+
+      - name: 🔐 Generate per-run secrets
+        run: |
+          auth_secret="$(openssl rand -base64 32)"
+          seed_password="$(openssl rand -hex 16)"
+          echo "::add-mask::$auth_secret"
+          echo "::add-mask::$seed_password"
+          echo "BETTER_AUTH_SECRET=$auth_secret" >> "$GITHUB_ENV"
+          echo "SEED_PASSWORD=$seed_password" >> "$GITHUB_ENV"
 
       - name: 🗄️ Prepare database
         run: pnpm with-env pnpm -F @workspace/db db:migrate && pnpm with-env pnpm -F @workspace/auth db:seed
@@ -90,7 +102,7 @@ jobs:
         run: |
           pnpm with-env pnpm --filter web start -H 0.0.0.0 -p 3000 &
           start=$SECONDS
-          until curl -sf http://localhost:3000/api/status; do
+          until curl -sf http://localhost:3000/api/health; do
             (( SECONDS - start >= 120 )) && exit 1
             sleep 2
           done
@@ -116,7 +128,7 @@ jobs:
             export PATH="$HOME/.maestro/bin:$PATH"
             rm -rf "$HOME/.maestro/sessions"
             adb -s "emulator-${EMULATOR_PORT}" install -r "$(cat /tmp/app-path.txt)"
-            pnpm --filter mobile exec maestro test e2e --format junit --output e2e/test-results/report.xml --debug-output e2e/test-results --flatten-debug-output
+            pnpm --filter mobile exec maestro test e2e -e E2E_USER_PASSWORD="$SEED_PASSWORD" --format junit --output e2e/test-results/report.xml --debug-output e2e/test-results --flatten-debug-output
 
       - name: 📎 Upload Maestro report
         if: ${{ !cancelled() }}
@@ -166,6 +178,15 @@ jobs:
           cp apps/web/.env.example apps/web/.env.local
           cp apps/mobile/.env.example apps/mobile/.env
 
+      - name: 🔐 Generate per-run secrets
+        run: |
+          auth_secret="$(openssl rand -base64 32)"
+          seed_password="$(openssl rand -hex 16)"
+          echo "::add-mask::$auth_secret"
+          echo "::add-mask::$seed_password"
+          echo "BETTER_AUTH_SECRET=$auth_secret" >> "$GITHUB_ENV"
+          echo "SEED_PASSWORD=$seed_password" >> "$GITHUB_ENV"
+
       - name: 🗄️ Prepare database
         run: pnpm with-env pnpm -F @workspace/db db:migrate && pnpm with-env pnpm -F @workspace/auth db:seed
 
@@ -203,7 +224,7 @@ jobs:
         run: |
           pnpm with-env pnpm --filter web start -H 0.0.0.0 -p 3000 &
           start=$SECONDS
-          until curl -sf http://localhost:3000/api/status; do
+          until curl -sf http://localhost:3000/api/health; do
             (( SECONDS - start >= 120 )) && exit 1
             sleep 2
           done
@@ -217,7 +238,7 @@ jobs:
         run: |
           rm -rf "$HOME/.maestro/sessions"
           xcrun simctl install booted "$(cat /tmp/app-path.txt)"
-          pnpm --filter mobile exec maestro test e2e --format junit --output e2e/test-results/report.xml --debug-output e2e/test-results --flatten-debug-output
+          pnpm --filter mobile exec maestro test e2e -e E2E_USER_PASSWORD="$SEED_PASSWORD" --format junit --output e2e/test-results/report.xml --debug-output e2e/test-results --flatten-debug-output
 
       - name: 📎 Upload Maestro report
         if: ${{ !cancelled() }}

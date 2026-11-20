@@ -53,12 +53,26 @@ export const resolveMetadataBase = (rawUrl?: string): URL => {
   }
 };
 
-const DEFAULT_IMAGE = {
-  url: `${resolveMetadataBase(appConfig.url).origin}/opengraph-image.png`,
+/** Locales whose social card is drawn in their own language. */
+const LOCALIZED_CARD_LOCALES: ReadonlySet<string> = new Set(["es"]);
+
+/**
+ * The NextJob social card drawn by app/[locale]/opengraph-image.tsx (the
+ * static /opengraph-image.png was TurboStarter's), in the page's language
+ * when the card has one. The default locale is served without a prefix,
+ * so its card is /opengraph-image; Arabic uses that English card because
+ * the image renderer cannot shape Arabic script.
+ */
+const defaultImageFor = (locale: string) => ({
+  url: `${resolveMetadataBase(appConfig.url).origin}${
+    locale !== appConfig.locale && LOCALIZED_CARD_LOCALES.has(locale)
+      ? `/${locale}`
+      : ""
+  }/opengraph-image`,
   width: 1200,
   height: 630,
   alt: appConfig.name,
-};
+});
 
 export const getMetadata =
   (
@@ -68,7 +82,7 @@ export const getMetadata =
       url,
       canonical,
       path,
-      images = [DEFAULT_IMAGE],
+      images,
       type = "website",
     } = {} as SeoProps,
   ) =>
@@ -81,6 +95,8 @@ export const getMetadata =
       locale: (await params)?.locale,
     });
     const locale = (await params)?.locale ?? appConfig.locale;
+    // A caller's own images win; otherwise the card in the page's language.
+    const pageImages = images ?? [defaultImageFor(locale)];
 
     const common = {
       ...(title && {
@@ -121,12 +137,12 @@ export const getMetadata =
         url: url ?? canonical ?? appConfig.url,
         siteName: appConfig.name,
         type,
-        images,
+        images: pageImages,
       },
       ...(alternates && { alternates }),
       twitter: {
         card: "summary_large_image" as const,
-        images,
+        images: pageImages,
       },
     };
   };
@@ -144,7 +160,8 @@ export const DEFAULT_METADATA: Metadata = {
 
 export const DEFAULT_VIEWPORT: Viewport = {
   themeColor: [
-    { media: "(prefers-color-scheme: light)", color: "#ffffff" },
-    { media: "(prefers-color-scheme: dark)", color: "#030712" },
+    // The ink theme's paper (light) and night (dark) backgrounds.
+    { media: "(prefers-color-scheme: light)", color: "#f7f6f1" },
+    { media: "(prefers-color-scheme: dark)", color: "#0a1018" },
   ],
 };

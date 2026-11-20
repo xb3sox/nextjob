@@ -24,7 +24,7 @@ function TabsList({
   return (
     <TabsPrimitive.List
       className={cn(
-        "bg-muted mr-auto flex h-10 flex-row items-center justify-center rounded-lg p-[3px]",
+        "bg-muted me-auto flex h-10 flex-row items-center justify-center rounded-lg p-[3px]",
         className,
       )}
       {...props}

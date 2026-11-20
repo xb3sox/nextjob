@@ -165,12 +165,28 @@ export const reusableAnswerItemSchema = z.object({
   verifiedAnswer: z.string(),
   isApprovedForReuse: z.boolean(),
   updatedAt: z.string(),
+  /**
+   * How the extension may use this answer, from the autofill policy:
+   * `automatic` fills it; `confirm` suggests it for the candidate to
+   * confirm (high-impact questions such as salary or notice period);
+   * `never` leaves the question to the candidate (protected status:
+   * disability, gender, demographics) or the answer is not approved for
+   * reuse. Present on workspace responses only; not stored.
+   */
+  autoFillMode: z.enum(["automatic", "confirm", "never"]).optional(),
 });
+
+/**
+ * Upper bound on pasted CV / JSON Resume text. A long multi-page CV is well
+ * under 30k characters; the cap stops one request from forcing an unbounded
+ * parse and persistence pass.
+ */
+export const MAX_CAREER_IMPORT_CHARS = 100_000;
 
 export const importCareerPayloadSchema = z.object({
   format: z.enum(["text", "pdf", "docx", "json_resume"]),
-  fileName: z.string().optional(),
-  content: z.string().min(1),
+  fileName: z.string().max(255).optional(),
+  content: z.string().min(1).max(MAX_CAREER_IMPORT_CHARS),
 });
 
 export const verifyClaimPayloadSchema = z.object({
@@ -214,14 +230,54 @@ export const createManualClaimPayloadSchema = z.object({
 });
 
 export const conversationalUpdatePayloadSchema = z.object({
-  message: z.string().min(3),
+  message: z.string().trim().min(3).max(2000),
 });
 
+/** An http(s) link, or "" for none. */
+const optionalProfileUrl = z.union([
+  z.literal(""),
+  z.url({ protocol: /^https?$/, normalize: true }).max(300),
+]);
+
+/**
+ * Contact details the candidate shares with application forms. Each is
+ * optional ("" when not given); the extension fills only what is set.
+ */
+export const candidateContactSchema = z.object({
+  phone: z
+    .string()
+    .trim()
+    .max(40)
+    .regex(/^[+\d\s().-]*$/, "Digits, spaces and + ( ) . - only."),
+  linkedinUrl: optionalProfileUrl,
+  githubUrl: optionalProfileUrl,
+  portfolioUrl: optionalProfileUrl,
+});
+
+/** Bounds for one reusable application answer. */
+export const REUSABLE_ANSWER_LIMITS = {
+  questionCategory: 80,
+  questionPattern: 500,
+  verifiedAnswer: 4000,
+} as const;
+
 export const upsertReusableAnswerPayloadSchema = z.object({
-  id: z.string().optional(),
-  questionCategory: z.string().min(1),
-  questionPattern: z.string().min(1),
-  verifiedAnswer: z.string().min(1),
+  id: z.string().max(120).optional(),
+  questionCategory: z
+    .string()
+    .trim()
+    .min(1)
+    .max(REUSABLE_ANSWER_LIMITS.questionCategory),
+  questionPattern: z
+    .string()
+    .trim()
+    .min(1)
+    .max(REUSABLE_ANSWER_LIMITS.questionPattern),
+  verifiedAnswer: z
+    .string()
+    .trim()
+    .min(1)
+    .max(REUSABLE_ANSWER_LIMITS.verifiedAnswer),
   isApprovedForReuse: z.boolean().default(true),
 });
 
@@ -351,6 +407,8 @@ export const tailoredDocumentItemSchema = z.object({
   status: z.enum(["draft", "pending_review", "approved", "exported"]),
   approvedAt: z.string().nullable(),
   updatedAt: z.string(),
+  /** Statement phrasing was refined by an LLM (claims kept verbatim-cited). */
+  aiRefined: z.boolean().optional(),
 });
 
 export const generateTailoredDocumentPayloadSchema = z.object({
@@ -360,11 +418,14 @@ export const generateTailoredDocumentPayloadSchema = z.object({
   documentType: z.enum(["resume", "cover_letter"]).optional(),
 });
 
+/** Longest single statement a candidate can write when editing a document. */
+export const MAX_TAILORED_STATEMENT_CHARS = 4000;
+
 export const updateTailoredStatementPayloadSchema = z.object({
   documentId: z.string().min(1),
   statementId: z.string().min(1),
   action: z.enum(["accept", "edit", "reject"]),
-  editedText: z.string().optional(),
+  editedText: z.string().max(MAX_TAILORED_STATEMENT_CHARS).optional(),
 });
 
 export const submissionReceiptSchema = z.object({
@@ -379,6 +440,9 @@ export const submissionReceiptSchema = z.object({
   submittedUrl: z.string().nullable(),
   payloadHash: z.string(),
   receiptHash: z.string(),
+  /** "sha256": legacy, unkeyed. "hmac-sha256": signed with `keyId`. */
+  hashAlgorithm: z.enum(["sha256", "hmac-sha256"]).default("sha256"),
+  keyId: z.string().nullable().default(null),
   submittedAt: z.string(),
 });
 
@@ -390,6 +454,8 @@ export const applicationEventItemSchema = z.object({
   actor: z.string(),
   reason: z.string(),
   createdAt: z.string(),
+  /** Identity of the external delivery (ATS webhook) that added the event. */
+  idempotencyKey: z.string().optional(),
 });
 
 export const applicationItemSchema = z.object({
@@ -424,6 +490,20 @@ export const applicationItemSchema = z.object({
   updatedAt: z.string(),
 });
 
+export const applicationFunnelStageSchema = z.object({
+  id: z.enum(["captured", "prepared", "submitted", "interview", "offer"]),
+  count: z.number().int().nonnegative(),
+});
+
+export const applicationAnalyticsResponseSchema = z.object({
+  funnel: z.array(applicationFunnelStageSchema),
+  avgResponseDays: z.number().nullable(),
+  responseCount: z.number().int().nonnegative(),
+  ghostCount: z.number().int().nonnegative(),
+  ghostRatePct: z.number().int().nonnegative(),
+  totalSubmitted: z.number().int().nonnegative(),
+});
+
 export const createApplicationPayloadSchema = z.object({
   jobId: z.string().min(1),
   language: z.enum(["en", "ar", "es"]).default("en"),
@@ -433,13 +513,29 @@ export const approveApplicationPayloadSchema = z.object({
   applicationId: z.string().min(1),
 });
 
+/** Employer evidence for a submission recorded earlier as unverified. */
+export const confirmSubmissionEvidencePayloadSchema = z.object({
+  applicationId: z.string().min(1),
+  confirmationCode: z.string().max(200).optional(),
+  confirmationText: z.string().max(2000).optional(),
+});
+
 export const submitApplicationPayloadSchema = z.object({
   applicationId: z.string().min(1),
   hasConfirmationSignal: z.boolean(),
-  confirmationCode: z.string().optional(),
-  confirmationText: z.string().optional(),
-  submittedUrl: z.string().optional(),
-  uncertaintyReason: z.string().optional(),
+  confirmationCode: z.string().max(200).optional(),
+  confirmationText: z.string().max(2000).optional(),
+  submittedUrl: z.string().max(2048).optional(),
+  uncertaintyReason: z.string().max(2000).optional(),
+});
+
+/**
+ * The browser extension saw the candidate submit an application form on
+ * `pageUrl`. Only the URL is sent; the extension cannot see whether the
+ * employer accepted the application.
+ */
+export const extensionSubmissionPayloadSchema = z.object({
+  pageUrl: z.url({ protocol: /^https?$/ }).max(2048),
 });
 
 export const transitionApplicationPayloadSchema = z.object({
@@ -493,6 +589,7 @@ export const careerWorkspaceResponseSchema = z.object({
     location: z.string(),
     yearsOfExperience: z.number(),
     completenessScore: z.number(),
+    contact: candidateContactSchema,
   }),
   claims: z.array(careerClaimItemSchema),
   evidence: z.array(careerEvidenceItemSchema),
@@ -666,18 +763,42 @@ export const generateOutreachDraftPayloadSchema = z.object({
 // Notifications (P1 wave)
 // ---------------------------------------------------------------------------
 
+/** Languages notifications are written in. */
+export const NOTIFICATION_LOCALES = ["en", "ar", "es"] as const;
+
+/** Whether `value` is an IANA time zone this runtime knows. */
+export const isValidTimeZone = (value: string): boolean => {
+  try {
+    // Throws RangeError for a zone the runtime does not know.
+    const { timeZone } = new Intl.DateTimeFormat("en-US", {
+      timeZone: value,
+    }).resolvedOptions();
+    return timeZone.length > 0;
+  } catch {
+    return false;
+  }
+};
+
 export const notificationStateSchema = z.object({
   userId: z.string(),
+  /** The daily digest at all; push and email are its channels. */
   digestEnabled: z.boolean(),
   pushEnabled: z.boolean(),
+  /** The digest by email to the verified account address (opt-in). */
+  emailEnabled: z.boolean(),
   quietHoursStart: z.string(),
   quietHoursEnd: z.string(),
+  /** Zone chosen in settings; null if never chosen. */
+  timeZone: z.string().nullable(),
+  /** Language chosen in settings; null if never chosen. */
+  locale: z.enum(NOTIFICATION_LOCALES).nullable(),
   lastDigestSentAt: z.string().nullable(),
 });
 
 export const updateNotificationPreferencesPayloadSchema = z.object({
   digestEnabled: z.boolean().optional(),
   pushEnabled: z.boolean().optional(),
+  emailEnabled: z.boolean().optional(),
   quietHoursStart: z
     .string()
     .regex(/^([01]\d|2[0-3]):[0-5]\d$/)
@@ -686,11 +807,24 @@ export const updateNotificationPreferencesPayloadSchema = z.object({
     .string()
     .regex(/^([01]\d|2[0-3]):[0-5]\d$/)
     .optional(),
+  timeZone: z
+    .string()
+    .max(64)
+    .refine(isValidTimeZone, "Unknown time zone.")
+    .optional(),
+  locale: z.enum(NOTIFICATION_LOCALES).optional(),
 });
 
 export const registerPushDevicePayloadSchema = z.object({
   expoToken: z.string().min(10).max(160),
   platform: z.string().max(30).default("mobile"),
+  /** The device's zone and language: where and how the digest arrives. */
+  timeZone: z
+    .string()
+    .max(64)
+    .refine(isValidTimeZone, "Unknown time zone.")
+    .optional(),
+  locale: z.enum(NOTIFICATION_LOCALES).optional(),
 });
 
 export const pushDeviceItemSchema = z.object({
@@ -698,6 +832,11 @@ export const pushDeviceItemSchema = z.object({
   userId: z.string(),
   expoToken: z.string(),
   platform: z.string(),
+  /** Zone and language this phone last reported; null if never. */
+  timeZone: z.string().nullable(),
+  locale: z.enum(NOTIFICATION_LOCALES).nullable(),
+  /** When this phone last got a digest; written only by the digest run. */
+  lastDigestSentAt: z.string().nullable(),
   lastSeenAt: z.string(),
 });
 
@@ -707,6 +846,7 @@ export const followUpReminderItemSchema = z.object({
   roleTitle: z.string(),
   dueAt: z.string().nullable(),
   daysWaiting: z.number().nullable(),
+  stage: z.enum(["confirmed", "interview", "uncertain"]),
 });
 
 export const upcomingInterviewItemSchema = z.object({
@@ -715,3 +855,29 @@ export const upcomingInterviewItemSchema = z.object({
   roleTitle: z.string(),
   scheduledAt: z.string().nullable(),
 });
+
+export const salaryCompAnalysisSchema = z.object({
+  postingsAnalyzed: z.number(),
+  postingsSkippedNoSalary: z.number(),
+  currency: z.string().nullable(),
+  overall: z
+    .object({
+      min: z.number(),
+      median: z.number(),
+      max: z.number(),
+    })
+    .nullable(),
+  byRole: z.array(
+    z.object({
+      roleTitle: z.string(),
+      count: z.number(),
+      min: z.number(),
+      median: z.number(),
+      max: z.number(),
+    }),
+  ),
+  leveragePoints: z.array(z.string()).max(5),
+  preferenceVsMarket: z.enum(["below", "within", "above", "unknown"]),
+});
+
+export type SalaryCompAnalysis = z.infer<typeof salaryCompAnalysisSchema>;

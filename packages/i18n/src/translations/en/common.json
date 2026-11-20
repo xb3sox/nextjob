@@ -231,7 +231,9 @@
       "label": "Mode",
       "system": "System",
       "light": "Light",
-      "dark": "Dark"
+      "dark": "Dark",
+      "switchToLight": "Switch to light theme",
+      "switchToDark": "Switch to dark theme"
     },
     "radius": {
       "label": "Radius",
@@ -268,9 +270,11 @@
       "image": "Please select an image file.",
       "size": "File size must be less than {{size}}.",
       "type": "Only {{types}} files are accepted."
-    }
+    },
+    "exportTooLarge": "This document is too long to export. Shorten it and try again."
   },
   "goBackHome": "Go back home",
   "interview": "Interview Prep",
-  "network": "Network"
+  "network": "Network",
+  "back": "Back"
 }

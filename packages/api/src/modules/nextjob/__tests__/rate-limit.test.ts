@@ -4,7 +4,10 @@ import { describe, expect, it, vi } from "vitest";
 import { HttpStatusCode } from "@workspace/shared/constants";
 import { getStatusCode, HttpException } from "@workspace/shared/utils";
 
-import { enforceUserRateLimit } from "../../../rate-limit";
+import {
+  enforceGuestIpRateLimit,
+  enforceUserRateLimit,
+} from "../../../rate-limit";
 
 import type { User } from "@workspace/auth";
 
@@ -123,5 +126,111 @@ describe("Per-User Sliding-Window Rate Limiter", () => {
     }
     const blocked = await app.request("/expensive", { method: "POST" });
     expect(blocked.status).toBe(HttpStatusCode.TOO_MANY_REQUESTS);
+  });
+
+  it("keeps separate buckets apart so cheap routes never spend the AI budget", async () => {
+    const userId = "rate-limit-user-buckets";
+    const app = new Hono<{ Variables: { user: User } }>()
+      .onError((err, c) => c.json({}, getStatusCode(err) as 429))
+      .use(async (c, next) => {
+        c.set("user", createUser(userId));
+        await next();
+      })
+      .post("/ai", enforceUserRateLimit({ limit: 2, windowMs: 60_000 }), (c) =>
+        c.json({ ok: true }),
+      )
+      .post(
+        "/sync",
+        enforceUserRateLimit({ bucket: "sync", limit: 1, windowMs: 60_000 }),
+        (c) => c.json({ ok: true }),
+      );
+
+    expect((await app.request("/sync", { method: "POST" })).status).toBe(200);
+    expect((await app.request("/sync", { method: "POST" })).status).toBe(
+      HttpStatusCode.TOO_MANY_REQUESTS,
+    );
+
+    // The exhausted sync bucket leaves the AI budget untouched, and vice versa.
+    expect((await app.request("/ai", { method: "POST" })).status).toBe(200);
+    expect((await app.request("/ai", { method: "POST" })).status).toBe(200);
+    expect((await app.request("/ai", { method: "POST" })).status).toBe(
+      HttpStatusCode.TOO_MANY_REQUESTS,
+    );
+  });
+
+  it("shares one AI budget across every mount of the default bucket", async () => {
+    const userId = "rate-limit-user-shared-ai";
+    const app = new Hono<{ Variables: { user: User } }>()
+      .onError((err, c) => c.json({}, getStatusCode(err) as 429))
+      .use(async (c, next) => {
+        c.set("user", createUser(userId));
+        await next();
+      })
+      .post(
+        "/import",
+        enforceUserRateLimit({ limit: 2, windowMs: 60_000 }),
+        (c) => c.json({ ok: true }),
+      )
+      .post(
+        "/tailor",
+        enforceUserRateLimit({ limit: 2, windowMs: 60_000 }),
+        (c) => c.json({ ok: true }),
+      );
+
+    expect((await app.request("/import", { method: "POST" })).status).toBe(200);
+    expect((await app.request("/tailor", { method: "POST" })).status).toBe(200);
+    expect((await app.request("/import", { method: "POST" })).status).toBe(
+      HttpStatusCode.TOO_MANY_REQUESTS,
+    );
+  });
+});
+
+const createGuestApp = (options?: { limit: number; windowMs: number }) =>
+  new Hono()
+    .onError((err, c) => {
+      const status = getStatusCode(err) as 429;
+      if (err instanceof HttpException) {
+        return c.json({ code: err.code }, status);
+      }
+      return c.json({ message: err.message }, status);
+    })
+    .use(enforceGuestIpRateLimit(options))
+    .post("/guest/preview", (c) => c.json({ ok: true }));
+
+const guestRequest = (app: Hono, ip: string) =>
+  app.request("/guest/preview", {
+    method: "POST",
+    // The edge-set client IP header (TRUSTED_CLIENT_IP_HEADER, x-real-ip).
+    headers: { "x-real-ip": ip },
+  });
+
+describe("Guest IP Sliding-Window Rate Limiter", () => {
+  it("throttles a single IP past the limit while leaving others untouched", async () => {
+    const app = createGuestApp({ limit: 3, windowMs: 60_000 });
+    for (let i = 0; i < 3; i += 1) {
+      const res = await guestRequest(app, "203.0.113.10");
+      expect(res.status).toBe(200);
+    }
+    expect((await guestRequest(app, "203.0.113.10")).status).toBe(429);
+    expect((await guestRequest(app, "203.0.113.11")).status).toBe(200);
+  });
+
+  it("prunes expired entries so spoofed-IP floods cannot permanently saturate the map", async () => {
+    const app = createGuestApp({ limit: 1, windowMs: 50 });
+    vi.useFakeTimers();
+    try {
+      // Saturate the cap with unique spoofed IPs.
+      for (let i = 0; i < 12_000; i += 1) {
+        vi.advanceTimersByTime(60);
+        await guestRequest(app, `198.51.${(i >> 8) % 254}.${i % 254}`);
+      }
+      // Every entry is now expired (windowMs 50ms << last advance).
+      vi.advanceTimersByTime(60);
+      // A brand-new IP must be admitted: pruning freed the map.
+      const res = await guestRequest(app, "203.0.113.99");
+      expect(res.status).toBe(200);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });

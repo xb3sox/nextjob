@@ -21,11 +21,11 @@ export const SectionHeader = ({
     className={cn("flex flex-col items-start gap-3", className)}
     {...props}
   >
-    <p className="text-secondary dark:text-primary flex items-center gap-2.5 font-mono text-xs tracking-[0.02em]">
+    <p className="text-brass-ink dark:text-brass-bright flex items-center gap-2.5 font-mono text-xs tracking-[0.02em]">
       <span aria-hidden className="h-px w-7 bg-current opacity-70" />
       {kicker}
     </p>
-    <h2 className="font-display mt-1 text-3xl font-semibold tracking-tight text-balance sm:text-4xl">
+    <h2 className="mt-1 text-4xl leading-none font-semibold tracking-tighter text-balance md:text-5xl">
       {title}
     </h2>
     {description ? (

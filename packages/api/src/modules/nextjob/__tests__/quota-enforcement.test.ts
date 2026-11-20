@@ -7,6 +7,7 @@ import { BillingPlan, checkPlanLimit } from "@workspace/billing";
 import { HttpStatusCode } from "@workspace/shared/constants";
 import { getStatusCode, HttpException } from "@workspace/shared/utils";
 
+import { updateCandidateConsent } from "../privacy-service";
 import { nextjobRouter } from "../router";
 import { getUserStore, resetStoreForTesting } from "../store";
 
@@ -16,6 +17,10 @@ vi.mock("../../../middleware", () => ({
     await next();
   }),
   enforceUserRateLimit: () =>
+    createMiddleware(async (_, next) => {
+      await next();
+    }),
+  enforceGuestIpRateLimit: () =>
     createMiddleware(async (_, next) => {
       await next();
     }),
@@ -73,8 +78,12 @@ const seedDummyApplications = (userId: string, count: number) => {
 };
 
 describe("NextJob Quota Enforcement Unit Tests", () => {
-  beforeEach(() => {
+  beforeEach(async () => {
     resetStoreForTesting();
+    await updateCandidateConsent("user-quota-test", {
+      dataProcessingConsent: true,
+      aiAnalysisConsent: true,
+    });
   });
 
   it("enforces Free plan application quota in checkPlanLimit", () => {

@@ -6,6 +6,7 @@ import { getCareerWorkspace } from "@workspace/api/nextjob";
 import { pathsConfig } from "~/config/paths";
 import { getSession } from "~/lib/auth/server";
 import { getMetadata } from "~/lib/metadata";
+import { withRequestWorkspace } from "~/lib/nextjob/workspace";
 import {
   MyCareerWorkspace,
   MyCareerWorkspaceSkeleton,
@@ -24,7 +25,10 @@ export default async function MyCareerPage() {
     return redirect(pathsConfig.auth.login);
   }
 
-  const initialData = getCareerWorkspace(session.user.id);
+  const userId = session.user.id;
+  const initialData = await withRequestWorkspace(userId, () =>
+    getCareerWorkspace(userId),
+  );
 
   return (
     <Suspense fallback={<MyCareerWorkspaceSkeleton />}>

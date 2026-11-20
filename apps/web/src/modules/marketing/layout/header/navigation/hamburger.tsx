@@ -1,5 +1,5 @@
 import { motion } from "motion/react";
-import { memo } from "react";
+import { type FC } from "react";
 
 import { useTranslation } from "@workspace/i18n";
 import { Button } from "@workspace/ui-web/button";
@@ -25,7 +25,7 @@ interface HamburgerProps extends React.ComponentProps<typeof Button> {
   readonly open: boolean;
 }
 
-export const Hamburger = memo<HamburgerProps>(({ open, ...props }) => {
+export const Hamburger: FC<HamburgerProps> = ({ open, ...props }) => {
   const { t } = useTranslation("common");
   return (
     <Button variant="ghost" size="icon" {...props}>
@@ -61,6 +61,6 @@ export const Hamburger = memo<HamburgerProps>(({ open, ...props }) => {
       </svg>
     </Button>
   );
-});
+};
 
 Hamburger.displayName = "Hamburger";

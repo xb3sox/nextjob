@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
-import { memo } from "react";
+import { type FC } from "react";
 
 import {
   BillingModel,
@@ -219,7 +219,7 @@ interface PlanProps {
   readonly plan: BillingConfigPlan;
 }
 
-export const Plan = memo<PlanProps>(({ plan }) => {
+export const Plan: FC<PlanProps> = ({ plan }) => {
   const { t, i18n } = useTranslation(["common", "billing"]);
   const controls = usePricingControls((c) => c.controls);
   const { data: session } = authClient.useSession();
@@ -286,7 +286,7 @@ export const Plan = memo<PlanProps>(({ plan }) => {
               <div
                 key={feature.id}
                 className={cn("flex items-center gap-3 py-1", {
-                  "opacity-50": !feature.available,
+                  "text-muted-foreground": !feature.available,
                 })}
               >
                 <div
@@ -302,6 +302,14 @@ export const Plan = memo<PlanProps>(({ plan }) => {
                   )}
                 </div>
                 <span className="text-md">
+                  <span className="sr-only">
+                    {t(
+                      feature.available
+                        ? "billing:featureIncluded"
+                        : "billing:featureNotIncluded",
+                    )}
+                    {": "}
+                  </span>
                   {isKey(feature.key, i18n, "billing")
                     ? t(feature.key)
                     : feature.key}
@@ -389,6 +397,6 @@ export const Plan = memo<PlanProps>(({ plan }) => {
       </div>
     );
   });
-});
+};
 
 Plan.displayName = "Plan";

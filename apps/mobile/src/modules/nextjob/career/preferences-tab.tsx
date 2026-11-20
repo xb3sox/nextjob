@@ -16,6 +16,8 @@ import { Text } from "@workspace/ui-mobile/text";
 import { api } from "~/lib/api";
 import { ScrollView } from "~/modules/common/styled";
 
+import { ContactDetailsCard } from "./contact-details-card";
+
 import type { z } from "zod";
 
 type Preferences = z.infer<typeof careerPreferencesSchema>;
@@ -182,7 +184,9 @@ export function PreferencesTab() {
 
           <View className="gap-2">
             <Text className="text-sm font-medium">
-              {t("nextjob.career.preferences.minSalaryInputLabel")}
+              {t("nextjob.career.preferences.minSalaryInputLabel", {
+                currency: loadedPreferences.currency,
+              })}
             </Text>
             <Input
               inputMode="numeric"
@@ -309,6 +313,8 @@ export function PreferencesTab() {
           </Button>
         </CardContent>
       </Card>
+
+      <ContactDetailsCard />
     </ScrollView>
   );
 }

@@ -98,6 +98,7 @@
       "retry": "إعادة المحاولة",
       "paymentRequired": "لقد وصلت إلى الحد اليومي للتقديمات في خطتك. قم بالترقية لمواصلة حفظ الوظائف.",
       "actionFailed": "حدث خطأ ما. يرجى المحاولة مرة أخرى.",
+      "verifiedClaimRequired": "وثّق إنجازًا واحدًا على الأقل في «مسيرتي المهنية» قبل إنشاء مسودة.",
       "compensationListed": "التعويض مُدرج",
       "pass": "تخطي",
       "stageDraft": "إنشاء مسودة",
@@ -160,11 +161,11 @@
         "emptyDesc": "جرّب تعديل كلمات البحث أو إزالة الفلاتر.",
         "yrsSuffix": "{{years}}+ سنوات",
         "matchScoreAria": "نسبة التطابق {{score}}%",
+        "fitLabel": "ملاءمة {{score}}%",
         "whyThisFits": "لماذا تناسبك؟",
-        "saveAria": "حفظ الوظيفة",
-        "unsaveAria": "إلغاء حفظ الوظيفة",
         "saved": "محفوظة",
         "save": "حفظ",
+        "saveJobAria": "حفظ {{title}}",
         "preparing": "جارٍ التحضير...",
         "tailorAndApply": "تخصيص وتقديم",
         "eligibilityHeading": "الأهلية",
@@ -189,7 +190,23 @@
           "freelance": "عمل حر",
           "permanent": "دائم",
           "other": "أخرى"
-        }
+        },
+        "sponsorshipFilter": "كفالة/رعاية تأشيرة",
+        "sponsorshipBadge": "رعاية تأشيرة متاحة",
+        "workModeAria": "نمط العمل"
+      },
+      "salaryInsights": {
+        "title": "مؤشرات الرواتب",
+        "basis": "من {{count}} وظيفة محفوظة أو مقدَّمة · تم تخطي {{skipped}} (بدون راتب أو بعملة أخرى)",
+        "min": "الحد الأدنى للسوق",
+        "median": "الوسيط",
+        "max": "الحد الأعلى للسوق",
+        "preference": {
+          "within": "طلبك يتناسب مع السوق",
+          "below": "طلبك أقل من السوق",
+          "above": "طلبك أعلى من السوق"
+        },
+        "leverageTitle": "نقاط قوتك الموثقة"
       }
     },
     "applications": {
@@ -248,8 +265,8 @@
         "coverLetterTitle": "خطاب التغطية المخصص",
         "exportLabel": "تصدير",
         "exportFailed": "تعذر تصدير المستند المخصص.",
-        "exportDocx": "DOCX",
-        "exportPdf": "HTML/PDF",
+        "exportDocx": "مستند Word (.docx)",
+        "exportPdf": "طباعة أو حفظ بصيغة PDF",
         "exportJson": "JSON",
         "tableView": "عرض الجدول",
         "boardView": "لوحة المراحل",
@@ -298,7 +315,41 @@
           "approvalReady": "الاعتماد والجاهزية",
           "submittedConfirmed": "المقدمة والمؤكدة",
           "interviewOutcome": "المقابلات والنتائج"
-        }
+        },
+        "aiDisclosureToggle": "تضمين إفصاح استخدام الذكاء الاصطناعي",
+        "receiptLegacy": "إيصال قديم: تم التحقق منه دون مفتاح توقيع، فهو يثبت أن السجل لم يتغير عن طريق الخطأ، لا أن أحدًا لم يغيّره.",
+        "receiptUnknownKey": "موقّع بمفتاح لم يعد متاحًا في هذا النشر، لذا لا يمكن التحقق منه.",
+        "receiptUnproven": "غير مُثبت",
+        "receiptLegacyUnproven": "إيصال قديم من قبل توقيع الإيصالات، ولا يمكن إثبات صحته.",
+        "confirmEvidenceLabel": "التأكيد من جهة العمل (اختياري)",
+        "confirmEvidenceHint": "الصق رمز التأكيد أو الرسالة التي وصلتك. بدونه يُسجَّل الطلب على أنه مُرسل لكن غير مؤكَّد.",
+        "submittedUnverifiedBanner": "سُجّل الطلب على أنه مُرسل وغير مؤكَّد. أضف تأكيد جهة العمل حين يصلك.",
+        "confirmEvidenceRequiredHint": "سُجّل هذا الطلب على أنه مُرسل لكن غير مؤكَّد. الصق رمز التأكيد أو رسالة جهة العمل لتمييزه كطلب مؤكَّد.",
+        "filterGroupAria": "تصفية الطلبات",
+        "layoutAria": "طريقة العرض"
+      },
+      "charts": {
+        "pipelineTitle": "المسار",
+        "pipelineAria": "توزيع التقديمات حسب مجموعة المرحلة"
+      },
+      "analytics": {
+        "analyticsTitle": "تحليلات المسار",
+        "analyticsAria": "قمع الطلبات وزمن استجابة أصحاب العمل ومعدل التجاهل",
+        "stages": {
+          "captured": "محفوظ",
+          "prepared": "مُجهَّز",
+          "submitted": "مُرسَل",
+          "interview": "مقابلة",
+          "offer": "عرض"
+        },
+        "avgResponse": "متوسط استجابة صاحب العمل",
+        "days": "{{count}} أيام",
+        "noResponses": "لا ردود بعد",
+        "ghostRate": "معدل التجاهل",
+        "ghosted": "{{count}} بلا رد",
+        "replies": "ردود أصحاب العمل",
+        "ofSubmitted": "تم إرسال {{count}}",
+        "analyticsError": "التحليلات غير متاحة حالياً."
       }
     },
     "career": {
@@ -337,9 +388,22 @@
         "minCharsError": "أدخل 3 أحرف على الأقل.",
         "addUpdateError": "تعذر إضافة التحديث إلى ملفك.",
         "addedNeedsReviewFallback": "تمت الإضافة تحت قائمة بانتظار المراجعة أدناه.",
+        "proposalCreated": "اقتُرح «{{title}}». راجعه في قائمة بانتظار المراجعة؛ لا يُعتمد إلا بعد أن تؤكده.",
         "emptyContentError": "الصق محتوى السيرة الذاتية أو JSON Resume أولاً.",
         "importFailedError": "تعذر استيراد السيرة. تحقق من الصيغة وحاول مجدداً.",
-        "importedSummary": "تم استيراد {{count}} عنصر/عناصر للمراجعة ({{conflicts}} تعارض).",
+        "importedSummary": "تم استيراد {{items}} للمراجعة ({{conflicts}}).",
+        "importedItems_zero": "0 عناصر",
+        "importedItems_one": "عنصر واحد",
+        "importedItems_two": "عنصران",
+        "importedItems_few": "{{count}} عناصر",
+        "importedItems_many": "{{count}} عنصرًا",
+        "importedItems_other": "{{count}} عنصر",
+        "importedConflicts_zero": "بلا تعارضات",
+        "importedConflicts_one": "تعارض واحد",
+        "importedConflicts_two": "تعارضان",
+        "importedConflicts_few": "{{count}} تعارضات",
+        "importedConflicts_many": "{{count}} تعارضًا",
+        "importedConflicts_other": "{{count}} تعارض",
         "binaryFileError": "لا يمكن قراءة ملفات .pdf و .docx الثنائية مباشرة هنا. ارفع ملف .txt أو .md أو .json أو .csv، أو الصق النص أدناه.",
         "fileReadError": "تعذرت قراءة الملف المحدد. جرّب ملفاً نصياً آخر أو الصق سيرتك أدناه.",
         "quickAddAria": "أضف بسرعة دوراً أو مهارة أو إنجازاً",
@@ -359,7 +423,13 @@
         "cancel": "إلغاء",
         "importing": "جارٍ الاستيراد...",
         "importSubmit": "استيراد السيرة",
-        "importedHint": "عناصر المستوردة بانتظار المراجعة في «مسيرتي المهنية»."
+        "importedHint": "عناصر المستوردة بانتظار المراجعة في «مسيرتي المهنية».",
+        "useAiLabel": "استخراج المعلومات بالذكاء الاصطناعي",
+        "useAiHint": "أفضل مع التنسيقات غير المعتادة. يُستخدم الذكاء الاصطناعي فقط إذا سمحت بتحليله؛ وتبقى كل معلومة بانتظار مراجعتك.",
+        "aiUsedNotice": "استخرج الذكاء الاصطناعي المعلومات؛ راجع كل واحدة قبل استخدامها.",
+        "aiNotUsedNotice": "لم يُستخدم الذكاء الاصطناعي (التحليل بالذكاء الاصطناعي متوقف أو غير متاح)، لذا استوردها المحلل القياسي.",
+        "rateLimitedError": "عمليات استيراد كثيرة في وقت قصير. انتظر دقيقة وحاول مرة أخرى.",
+        "aiTooLongNotice": "السيرة الذاتية أطول من حد الاستخراج بالذكاء الاصطناعي، لذا استوردها المحلل القياسي كاملة."
       },
       "claims": {
         "categories": {
@@ -377,7 +447,7 @@
         "statuses": {
           "verified": "معتمد",
           "pending_review": "بانتظار المراجعة",
-          "unverified": "بانتظار المراجعة",
+          "unverified": "غير موثقة",
           "disputed": "تعارض",
           "rejected": "مرفوض",
           "archived": "مؤرشف"
@@ -441,7 +511,8 @@
         "saveExperience": "حفظ الخبرة",
         "missingFieldsError": "العنوان والوصف مطلوبان.",
         "editFailedError": "تعذر حفظ التعديلات. تحقق من الحقول وحاول مجدداً.",
-        "createFailedError": "تعذر إضافة الخبرة. تحقق من الحقول وحاول مجدداً."
+        "createFailedError": "تعذر إضافة الخبرة. تحقق من الحقول وحاول مجدداً.",
+        "categoryFilterAria": "تصفية البيانات حسب الفئة"
       },
       "preferences": {
         "cardTitle": "تفضيلات العمل",
@@ -489,7 +560,11 @@
         "retry": "إعادة المحاولة",
         "capDecreaseAria": "تقليل حد الطلبات اليومي",
         "capIncreaseAria": "زيادة حد الطلبات اليومي",
+        "dailyCapLabel_zero": "حد الطلبات اليومي: {{count}}",
         "dailyCapLabel_one": "حد الطلبات اليومي: {{count}}",
+        "dailyCapLabel_two": "حد الطلبات اليومي: {{count}}",
+        "dailyCapLabel_few": "حد الطلبات اليومي: {{count}}",
+        "dailyCapLabel_many": "حد الطلبات اليومي: {{count}}",
         "dailyCapLabel_other": "حد الطلبات اليومي: {{count}}"
       },
       "tabs": {
@@ -497,6 +572,85 @@
         "claims": "السجل المهني",
         "import": "الاستيراد",
         "preferences": "التفضيلات"
+      },
+      "charts": {
+        "claimsTitle": "تركيب السجل",
+        "claimsDescription": "البيانات حسب حالة التحقق.",
+        "claimsAria": "البيانات حسب حالة التحقق واكتمال الملف",
+        "claimsEmpty": "لا توجد بيانات بعد.",
+        "completeness": "الملف مكتمل {{value}}%"
+      },
+      "answers": {
+        "title": "إجابات قابلة لإعادة الاستخدام",
+        "description": "اكتب الإجابة مرة واحدة للأسئلة التي تتكرر في طلبات التوظيف. يمكن للإجابات المعتمدة أن تملأ النماذج نيابةً عنك.",
+        "add": "إضافة إجابة",
+        "emptyTitle": "لا توجد إجابات محفوظة بعد",
+        "emptyDesc": "أضف إجابات للأسئلة الشائعة، مثل فترة الإشعار أو تصريح العمل.",
+        "addTitle": "إضافة إجابة قابلة لإعادة الاستخدام",
+        "editTitle": "تعديل الإجابة",
+        "dialogDesc": "اكتب معلومات صحيحة فقط. يمكنك تعديل هذه الإجابة أو حذفها في أي وقت.",
+        "categoryLabel": "الفئة",
+        "categoryHint": "تسمية قصيرة، مثل فترة الإشعار. لا تُملأ الإجابات في الفئات الحساسة، كالإعاقة أو الجنس، تلقائيًا أبدًا.",
+        "questionLabel": "السؤال الذي تجيب عنه",
+        "questionPlaceholder": "متى يمكنك البدء؟",
+        "answerLabel": "إجابتك",
+        "answerHint": "تُحذف أرقام الهوية قبل الحفظ.",
+        "approvedLabel": "معتمدة لإعادة الاستخدام",
+        "approvedHint": "عند إيقافها، تبقى الإجابة للرجوع إليها فقط ولا تُملأ تلقائيًا.",
+        "save": "حفظ الإجابة",
+        "cancel": "إلغاء",
+        "saved": "تم حفظ الإجابة.",
+        "saveFailed": "تعذّر حفظ الإجابة. حاول مرة أخرى.",
+        "deleted": "تم حذف الإجابة.",
+        "deleteFailed": "تعذّر حذف الإجابة. حاول مرة أخرى.",
+        "networkError": "تعذّر الوصول إلى الخادم. تحقق من اتصالك وحاول مرة أخرى.",
+        "requiredError": "املأ الفئة والسؤال وإجابتك.",
+        "editAria": "تعديل إجابة {{category}}",
+        "deleteAria": "حذف إجابة {{category}}",
+        "deleteTitle": "حذف هذه الإجابة؟",
+        "deleteDesc": "لن تُقترح إجابة {{category}} أو تُملأ في طلبات التوظيف بعد الآن.",
+        "confirmDelete": "حذف الإجابة",
+        "badgeAutoFill": "تُملأ تلقائيًا",
+        "badgeSensitive": "حساسة: تجيب عنها في كل مرة",
+        "badgeNotApproved": "غير معتمدة لإعادة الاستخدام",
+        "suggestions": {
+          "workAuthorization": "تصريح العمل",
+          "noticePeriod": "فترة الإشعار",
+          "salaryExpectations": "الراتب المتوقع",
+          "relocation": "الانتقال",
+          "remotePreference": "العمل عن بُعد",
+          "whyThisCompany": "لماذا هذه الشركة"
+        },
+        "badgeConfirm": "تؤكدها في كل مرة"
+      },
+      "contact": {
+        "title": "بيانات التواصل",
+        "description": "تملؤها الإضافة في نماذج التقديم. لا يُملأ شيء حتى تضيفه هنا.",
+        "add": "إضافة",
+        "edit": "تعديل",
+        "notSet": "غير محدد",
+        "dialogTitle": "بيانات التواصل",
+        "dialogDesc": "اترك الحقل فارغًا إذا كنت لا تريد إرساله في النماذج.",
+        "labels": {
+          "phone": "الهاتف",
+          "linkedinUrl": "ملف LinkedIn",
+          "githubUrl": "ملف GitHub",
+          "portfolioUrl": "معرض الأعمال أو الموقع"
+        },
+        "placeholders": {
+          "phone": "+971 50 123 4567",
+          "linkedinUrl": "https://www.linkedin.com/in/you",
+          "githubUrl": "https://github.com/you",
+          "portfolioUrl": "https://you.example.com"
+        },
+        "privacyHint": "تُشارك فقط مع نماذج التقديم التي تملؤها، وتُحذف مع حسابك.",
+        "phoneError": "استخدم الأرقام والمسافات و + ( ) . - فقط، بحد أقصى 40 حرفًا.",
+        "urlError": "أدخل رابطًا كاملًا يبدأ بـ https://، أو اتركه فارغًا.",
+        "save": "حفظ",
+        "cancel": "إلغاء",
+        "saved": "تم حفظ بيانات التواصل.",
+        "saveFailed": "تعذّر حفظ بيانات التواصل. حاول مرة أخرى.",
+        "networkError": "تعذّر الوصول إلى الخادم. تحقق من اتصالك وحاول مرة أخرى."
       }
     },
     "onboarding": {
@@ -505,6 +659,8 @@
         "dismissAria": "إخفاء قائمة خطوات البدء",
         "progressAria": "تقدم الإعداد",
         "progressCount": "{{done}} من {{total}}",
+        "stepDone": "مكتملة",
+        "stepTodo": "غير مكتملة",
         "importHistory": "استورد مسيرتك المهنية",
         "reviewClaims": "راجع عناصر ملفك المهني",
         "setPreferences": "اضبط تفضيلات العمل",
@@ -584,7 +740,8 @@
         "parseFail": "فاشل",
         "parseIssuesLabel": "مشاكل التوافق",
         "matchedSkillsLabel": "متطابق",
-        "missingSkillsLabel": "ناقص"
+        "missingSkillsLabel": "ناقص",
+        "viewModeAria": "طريقة عرض المستند"
       }
     },
     "interview": {
@@ -651,6 +808,7 @@
         "empty": "لا توجد أسئلة في هذه الفئة بعد.",
         "practicedProgress": "تم التدرّب على {{count}} من {{total}}",
         "practicedAria": "تقدّم التدريب",
+        "practicedProgress_zero": "تدربت على {{count}} من {{total}}",
         "practicedProgress_one": "تدربت على {{count}} من {{total}}",
         "practicedProgress_two": "تدربت على {{count}} من {{total}}",
         "practicedProgress_few": "تدربت على {{count}} من {{total}}",
@@ -688,6 +846,7 @@
         "finalScores": "النتائج النهائية",
         "answersRecorded": "تم تسجيل {{count}} إجابة",
         "scoreAria": "{{label}}: {{value}} من 100",
+        "answersRecorded_zero": "لم تُسجَّل أي إجابة",
         "answersRecorded_one": "تم تسجيل إجابة واحدة",
         "answersRecorded_two": "تم تسجيل إجابتين",
         "answersRecorded_few": "تم تسجيل {{count}} إجابات",
@@ -706,6 +865,14 @@
         "answersHeading": "الإجابات المسجّلة",
         "noAnswers": "لم تُسجَّل أي إجابات في هذه الجلسة.",
         "inProgress": "قيد التقدم"
+      },
+      "charts": {
+        "rubricTitle": "متوسط المعايير",
+        "rubricDescription": "متوسط درجات جلسات التدريب.",
+        "rubricAria": "متوسط درجات المحاكاة في مخطط أعمدة",
+        "axisStar": "اكتمال STAR",
+        "axisSpecificity": "الخصوصية",
+        "axisStructure": "البنية"
       }
     },
     "network": {
@@ -758,6 +925,7 @@
         "vouchCount": "{{count}} توثيقًا مطابقًا",
         "searchAria": "البحث في جهات الاتصال",
         "searchPlaceholder": "ابحث بالاسم أو الشركة أو الدور",
+        "referralsCount_zero": "لا طلبات إحالة",
         "referralsCount_one": "طلب إحالة واحد",
         "referralsCount_two": "طلبا إحالة",
         "referralsCount_few": "{{count}} طلبات إحالة",
@@ -833,36 +1001,41 @@
     "notifications": {
       "cardTitle": "الإشعارات",
       "cardDesc": "اختر كيف يُطلعك NextJob على آخر المستجدات.",
-      "digest": "الملخص اليومي بالبريد",
-      "digestDesc": "ملخص يومي للمتابعات والمقابلات وتغييرات المسار.",
-      "push": "إشعارات فورية",
-      "pushDesc": "تنبيهات فورية للموافقات والمقابلات القادمة.",
+      "digest": "الملخص اليومي",
+      "digestDesc": "المطابقات القوية الجديدة والمتابعات المستحقة والمقابلات القادمة، مرة في اليوم.",
+      "push": "على هواتفك",
+      "pushDesc": "يصل إلى كل هاتف سمحت فيه بالإشعارات، خلال نهاره.",
+      "email": "بالبريد الإلكتروني",
+      "emailDesc": "يُرسل إلى بريد حسابك المُوثّق. مُعطّل افتراضيًا.",
       "quietHours": "ساعات الهدوء",
       "quietHoursStart": "البداية",
       "quietHoursEnd": "النهاية",
-      "quietHoursHint": "تُكتم الإشعارات الفورية خلال هذه الفترة. ويمكن أن تمتد عبر منتصف الليل.",
+      "quietHoursHint": "لا يُرسل أي ملخص خلال هذه الفترة. ويمكن أن تمتد عبر منتصف الليل.",
       "saving": "جارٍ الحفظ...",
       "save": "حفظ التفضيلات",
       "saved": "تم تحديث تفضيلات الإشعارات.",
       "saveFailed": "تعذّر حفظ تفضيلات الإشعارات. يرجى المحاولة مرة أخرى.",
       "loadFailed": "تعذّر تحميل تفضيلات الإشعارات.",
       "quietStartAria": "بداية ساعات الهدوء",
-      "quietEndAria": "نهاية ساعات الهدوء"
+      "quietEndAria": "نهاية ساعات الهدوء",
+      "timeZoneHint": "الأوقات حسب منطقتك الزمنية ({{timeZone}})."
     },
     "reminders": {
       "title": "التذكيرات",
       "followUpsTitle": "متابعات مستحقة",
       "interviewsTitle": "المقابلات القادمة",
-      "daysWaiting": "منتظر منذ {{count}} يومًا",
       "dueLabel": "يستحق في {{date}}",
       "scheduledLabel": "مجدولة في {{date}}",
       "openApplicationAria": "فتح طلب الوظيفة لدور {{role}} في {{company}}",
       "emptyHint": "ستظهر المتابعات والمقابلات هنا.",
-      "daysWaiting_one": "منتظر منذ يومًا واحدًا",
-      "daysWaiting_two": "منتظر منذ يومين",
-      "daysWaiting_few": "منتظر منذ {{count}} أيام",
-      "daysWaiting_many": "منتظر منذ {{count}} يومًا",
-      "daysWaiting_other": "منتظر منذ {{count}} يومًا"
+      "stages": {
+        "confirmed": "استفسار عن الحالة",
+        "interview": "رسالة شكر",
+        "uncertain": "تأكيد الاستلام"
+      },
+      "draftCopied": "تم نسخ مسودة المتابعة إلى الحافظة",
+      "draftFailed": "تعذّر إنشاء المسودة. حاول مجدداً.",
+      "copyDraftAria": "نسخ مسودة متابعة لوظيفة {{role}} في {{company}}"
     },
     "digest": {
       "email": {
@@ -875,6 +1048,7 @@
         "fitScore": "درجة التوافق: {{score}}/100",
         "followUpsHeading": "متابعات مستحقة ({{count}})",
         "waitingDays": "بانتظار الرد منذ {{count}} يومًا من تاريخ التقديم.",
+        "waitingDays_zero": "بانتظار الرد منذ أقل من يوم من تاريخ التقديم.",
         "waitingDays_one": "بانتظار الرد منذ يوم واحد من تاريخ التقديم.",
         "waitingDays_two": "بانتظار الرد منذ يومين من تاريخ التقديم.",
         "waitingDays_few": "بانتظار الرد منذ {{count}} أيام من تاريخ التقديم.",
@@ -936,6 +1110,212 @@
         "title": "مساعد المسيرة",
         "placeholder": "اسأل أي شيء عن مسيرتك المهنية…",
         "cta": "إرسال"
+      }
+    },
+    "consentStep": {
+      "title": "قبل أن يتعامل NextJob مع بياناتك",
+      "description": "يحتاج NextJob إلى إذنك لحفظ تفاصيل مسيرتك المهنية التي تضيفها وتحليلها. اختر ما تسمح به.",
+      "dataProcessingLabel": "حفظ بيانات مسيرتي المهنية ومعالجتها",
+      "dataProcessingHint": "مطلوب لحفظ ملفك ومطابقتك مع الوظائف وتجهيز الطلبات. بدونه تبقى هذه الميزات متوقفة.",
+      "aiAnalysisLabel": "استخدام الذكاء الاصطناعي للصياغة والتحسين (اختياري)",
+      "aiAnalysisHint": "يرسل الأجزاء ذات الصلة من سيرتك الذاتية وإعلان الوظيفة إلى مزوّد الذكاء الاصطناعي لكتابة المسودات. بدونه يستخدم NextJob قواعده المدمجة.",
+      "changeLater": "يمكنك تغيير هذه الخيارات في أي وقت من الإعدادات.",
+      "save": "حفظ خياراتي",
+      "saveFailed": "تعذّر حفظ خياراتك. حاول مرة أخرى.",
+      "declinedTitle": "معالجة البيانات متوقفة",
+      "declinedDescription": "لا يستطيع NextJob حفظ بيانات مسيرتك المهنية أو تحليلها حتى تسمح بذلك.",
+      "declinedAction": "التغيير من الإعدادات"
+    },
+    "consentRefused": {
+      "title": "الموافقة مطلوبة",
+      "description": "يتطلب هذا الإجراء موافقة متوقفة في خيارات الخصوصية لديك. يمكنك تغيير ذلك من إعدادات الخصوصية.",
+      "action": "فتح إعدادات الخصوصية",
+      "dismiss": "ليس الآن"
+    },
+    "extension": {
+      "popup": {
+        "title": "مساعد NextJob",
+        "subtitle": "يملأ طلبات التوظيف من ملفك المهني الموثّق. أنت من يرسل الطلب دائمًا.",
+        "active": "نشط",
+        "paused": "متوقف",
+        "sync": {
+          "syncing": "جارٍ تحميل ملفك…",
+          "synced": "ملفك محدّث.",
+          "signed-out": "سجّل الدخول إلى NextJob لاستخدام الملء التلقائي.",
+          "offline": "تعذّر الوصول إلى NextJob. تحقق من اتصالك وحاول مرة أخرى."
+        },
+        "signIn": "تسجيل الدخول إلى NextJob",
+        "refresh": "تحديث",
+        "pause": "إيقاف الملء التلقائي",
+        "resume": "استئناف الملء التلقائي",
+        "pauseFailed": "تعذّر إيقاف الملء التلقائي. حاول مرة أخرى.",
+        "resumeFailed": "تعذّر استئناف الملء التلقائي. حاول مرة أخرى.",
+        "networkError": "تعذّر الوصول إلى NextJob. تحقق من اتصالك وحاول مرة أخرى.",
+        "policyHeading": "كيف تُعامل الحقول",
+        "policy": {
+          "fields": {
+            "contact": "الاسم والبريد والهاتف والروابط",
+            "compensation": "الراتب وتاريخ البدء",
+            "protected": "الإعاقة والجنس والبيانات الديموغرافية",
+            "verification": "CAPTCHA ورموز التحقق"
+          },
+          "actions": {
+            "autoFill": "تُملأ لك",
+            "approval": "تؤكدها أنت",
+            "userOnly": "تجيب عنها أنت",
+            "blocked": "لا تُؤتمت أبدًا"
+          }
+        }
+      },
+      "options": {
+        "title": "إعدادات الملء التلقائي في NextJob",
+        "description": "تبقى حالة الاتصال والإيقاف متزامنة مع تطبيق NextJob على الويب.",
+        "connection": "الاتصال",
+        "status": {
+          "connected": "متصل",
+          "signed-out": "لم يتم تسجيل الدخول",
+          "offline": "غير متصل"
+        },
+        "pause": "إيقاف الملء التلقائي",
+        "refresh": "تحديث الحالة",
+        "platforms": "مواقع التقديم المدعومة",
+        "openWebApp": "فتح NextJob",
+        "pauseFailed": "تعذّر إيقاف الملء التلقائي. حاول مرة أخرى.",
+        "resumeFailed": "تعذّر استئناف الملء التلقائي. حاول مرة أخرى.",
+        "networkError": "تعذّر الوصول إلى NextJob. تحقق من اتصالك وحاول مرة أخرى."
+      },
+      "sidepanel": {
+        "title": "NextJob",
+        "subtitle": "مساعد التقديم",
+        "sync": {
+          "live": "محدّث",
+          "loading": "جارٍ المزامنة",
+          "offline": "غير متصل"
+        },
+        "refresh": "تحديث",
+        "pause": "إيقاف الملء التلقائي",
+        "pauseHint": "الإرسال ينتظر نقرتك دائمًا.",
+        "autofillPaused": "الملء التلقائي متوقف",
+        "autofilling": "جارٍ ملء النموذج…",
+        "autofilled": "تم الملء. راجع النموذج قبل الإرسال.",
+        "autofill": "املأ هذا الطلب",
+        "tabs": {
+          "fields": "الحقول",
+          "answers": "الإجابات",
+          "receipts": "الإيصالات"
+        },
+        "signInHint": "سجّل الدخول إلى تطبيق NextJob على الويب لتحميل ملفك وطريقة التعامل مع كل حقل.",
+        "summary": "ملخصك الموثّق",
+        "copy": "نسخ",
+        "copied": "تم النسخ",
+        "queueMode": "الوضع",
+        "queueAssisted": "قائمة مساعدة، تتطلب الموافقة",
+        "queueReviewFirst": "المراجعة أولًا",
+        "finalSubmit": "الإرسال النهائي",
+        "finalSubmitValue": "دائمًا بيدك",
+        "openApplications": "فتح الطلبات والإيصالات"
+      },
+      "content": {
+        "saveJob": "حفظ في NextJob",
+        "autofill_zero": "تعبئة تلقائية بـ NextJob ({{platform}} • بلا حقول)",
+        "autofill_one": "تعبئة تلقائية بـ NextJob ({{platform}} • حقل واحد)",
+        "autofill_two": "تعبئة تلقائية بـ NextJob ({{platform}} • حقلان)",
+        "autofill_few": "تعبئة تلقائية بـ NextJob ({{platform}} • {{count}} حقول)",
+        "autofill_many": "تعبئة تلقائية بـ NextJob ({{platform}} • {{count}} حقلًا)",
+        "autofill_other": "تعبئة تلقائية بـ NextJob ({{platform}} • {{count}} حقل)",
+        "fetchingProfile": "جارٍ جلب ملفك…",
+        "autofillPaused": "التعبئة التلقائية متوقفة مؤقتًا.",
+        "profileLoadFailed": "تعذر تحميل ملفك. يرجى تسجيل الدخول.",
+        "attachResume": "أرفق سيرتك الذاتية يدويًا.",
+        "filled_zero": "لم يعبئ NextJob أي حقل ({{skipped}} دون تغيير)",
+        "filled_one": "عبّأ NextJob حقلًا واحدًا ({{skipped}} دون تغيير)",
+        "filled_two": "عبّأ NextJob حقلين ({{skipped}} دون تغيير)",
+        "filled_few": "عبّأ NextJob {{count}} حقول ({{skipped}} دون تغيير)",
+        "filled_many": "عبّأ NextJob {{count}} حقلًا ({{skipped}} دون تغيير)",
+        "filled_other": "عبّأ NextJob {{count}} حقل ({{skipped}} دون تغيير)",
+        "filledOf_zero": "عبّأ NextJob {{filled}} من أصل 0 حقول ({{platform}})",
+        "filledOf_one": "عبّأ NextJob {{filled}} من أصل حقل واحد ({{platform}})",
+        "filledOf_two": "عبّأ NextJob {{filled}} من أصل حقلين ({{platform}})",
+        "filledOf_few": "عبّأ NextJob {{filled}} من أصل {{count}} حقول ({{platform}})",
+        "filledOf_many": "عبّأ NextJob {{filled}} من أصل {{count}} حقلًا ({{platform}})",
+        "filledOf_other": "عبّأ NextJob {{filled}} من أصل {{count}} حقل ({{platform}})",
+        "requiredFields_zero": "لا توجد حقول إلزامية تحتاج إلى إدخال يدوي",
+        "requiredFields_one": "حقل إلزامي واحد يحتاج إلى إدخال يدوي",
+        "requiredFields_two": "حقلان إلزاميان يحتاجان إلى إدخال يدوي",
+        "requiredFields_few": "{{count}} حقول إلزامية تحتاج إلى إدخال يدوي",
+        "requiredFields_many": "{{count}} حقلًا إلزاميًا تحتاج إلى إدخال يدوي",
+        "requiredFields_other": "{{count}} حقل إلزامي تحتاج إلى إدخال يدوي",
+        "noFieldsFilled": "لم تُعبَّأ أي حقول مطابقة.",
+        "noFormDetected": "لم يُعثر على نموذج تقديم في هذه الصفحة.",
+        "duplicateBlocked": "سبق إرسال هذا الطلب من هذه الصفحة.",
+        "autofillFailed": "فشلت التعبئة التلقائية في هذه الصفحة.",
+        "jobAlreadySaved": "هذه الوظيفة محفوظة بالفعل في NextJob خلال هذه الجلسة.",
+        "savingJob": "جارٍ حفظ الوظيفة في NextJob…",
+        "jobDuplicate": "هذه الوظيفة موجودة بالفعل في NextJob.",
+        "jobSaved": "تم الحفظ في NextJob.",
+        "signInFirst": "سجّل الدخول إلى تطبيق NextJob على الويب أولًا.",
+        "notJobPosting": "لا تبدو هذه الصفحة إعلان وظيفة.",
+        "saveFailed": "تعذر حفظ الوظيفة (الحالة {{status}}).",
+        "saveNetworkError": "خطأ في الشبكة أثناء حفظ الوظيفة.",
+        "submission": {
+          "recorded": "سُجّل التقديم في NextJob على أنه غير مؤكد. أضف تأكيد صاحب العمل عند وصوله.",
+          "alreadyRecorded": "هذا التقديم مسجّل بالفعل في NextJob.",
+          "ambiguous": "لم يُسجَّل: أكثر من طلب معتمد في NextJob يطابق هذه الصفحة. سجّله في تطبيق الويب.",
+          "noMatch": "لم يُسجَّل: لا يوجد طلب معتمد في NextJob يطابق هذه الصفحة.",
+          "failed": "تعذر تسجيل هذا التقديم في NextJob. سجّله في تطبيق الويب."
+        }
+      }
+    },
+    "today": {
+      "title": "اليوم",
+      "description": "ما يحتاجك الآن، الأكثر إلحاحًا أولًا.",
+      "empty": "لا شيء يحتاجك الآن.",
+      "emptyHint": "ستظهر هنا المطابقات القوية الجديدة والموافقات والتذكيرات.",
+      "emptyCta": "ابحث عن وظائف",
+      "more": "+{{count}} أخرى",
+      "dates": {
+        "submitted": "قُدّم في {{date}}",
+        "approved": "اعتُمد في {{date}}",
+        "scheduled": "في {{date}}",
+        "due": "مستحق في {{date}}",
+        "posted": "نُشر في {{date}}"
+      },
+      "actions": {
+        "verifySubmission": {
+          "title": "أكّد هذه الطلبات المقدّمة",
+          "hint": "لم نتمكن من التأكد من وصولها إلى صاحب العمل. تحقّق وسجّل ما حدث.",
+          "cta": "فتح الطلبات"
+        },
+        "approveApplication": {
+          "title": "اعتمد الطلبات",
+          "hint": "جاهزة وتنتظر موافقتك. لا يُرسل شيء قبل أن توافق.",
+          "cta": "مراجعة"
+        },
+        "submitApplication": {
+          "title": "قدّم الطلبات المعتمدة",
+          "hint": "اعتمدت هذه الطلبات. قدّمها على موقع صاحب العمل.",
+          "cta": "فتح الطلبات"
+        },
+        "prepareInterview": {
+          "title": "استعد للمقابلات",
+          "hint": "مجدولة خلال الأيام السبعة القادمة.",
+          "cta": "التحضير للمقابلات"
+        },
+        "followUp": {
+          "title": "تابِع",
+          "hint": "مضى وقت كافٍ للاستفسار. يكتب NextJob المسودة، وأنت ترسلها.",
+          "cta": "فتح الطلبات"
+        },
+        "reviewClaim": {
+          "title": "راجع بيانات مسيرتك",
+          "hint": "تحقّق منها قبل استخدامها في أي طلب.",
+          "cta": "مسيرتي المهنية"
+        },
+        "newMatches": {
+          "title": "مطابقات قوية جديدة",
+          "hint": "وظائف مؤهل لها وتناسب ملفك جيدًا.",
+          "cta": "ابحث عن وظائف"
+        }
       }
     }
   }

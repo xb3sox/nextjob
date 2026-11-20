@@ -5,11 +5,11 @@ import {
   generateInterviewFeedback,
   generateInterviewQuestionSuggestions,
 } from "./ai-provider";
-import { getCandidateConsent } from "./privacy-service";
+import { canUseAiAnalysis } from "./privacy-service";
 import {
   assertResourceOwnership,
   createId,
-  getGlobalJobCatalog,
+  findVisibleJob,
   getUserStore,
 } from "./store";
 
@@ -365,7 +365,7 @@ export const generateQuestionBank = async (
       });
     }
     assertResourceOwnership(userId, application.userId, "application");
-    job = getGlobalJobCatalog().find((item) => item.id === application.jobId);
+    job = findVisibleJob(userId, application.jobId);
   }
 
   if (job) {
@@ -402,8 +402,7 @@ export const generateQuestionBank = async (
   if (payload.useAi) {
     // Consent gate: AI augmentation requires explicit aiAnalysisConsent. It
     // never blocks or mutates the deterministic bank; failures are swallowed.
-    const consent = await getCandidateConsent(userId);
-    if (consent.aiAnalysisConsent && process.env.OPENAI_API_KEY) {
+    if ((await canUseAiAnalysis(userId)) && process.env.OPENAI_API_KEY) {
       const verifiedClaims = store.claims.filter(
         (claim) => claim.verificationStatus === "verified",
       );
@@ -515,7 +514,31 @@ export const submitMockAnswer = async (
     });
   }
 
-  session.answers.push({ question: payload.question, answer: payload.answer });
+  // Answers must correspond to a question this session actually asked, so a
+  // client cannot persist arbitrary Q/A pairs into the durable record.
+  const expectedQuestion = session.questions[session.answers.length] ?? null;
+  if (expectedQuestion === null || expectedQuestion !== payload.question) {
+    // A retry whose response was lost replays the last accepted answer —
+    // return the stored result instead of failing the session.
+    const last = session.answers[session.answers.length - 1];
+    if (
+      last &&
+      last.question === payload.question &&
+      last.answer === payload.answer
+    ) {
+      return {
+        session,
+        scores: session.rubricScores,
+        aiFeedback: session.aiFeedback,
+      };
+    }
+    throw new HttpException(HttpStatusCode.BAD_REQUEST, {
+      code: "error.badRequest",
+      message: "Answer does not match the next session question.",
+    });
+  }
+
+  session.answers.push({ question: expectedQuestion, answer: payload.answer });
 
   const verifiedClaims = store.claims.filter(
     (claim) => claim.verificationStatus === "verified",
@@ -527,8 +550,7 @@ export const submitMockAnswer = async (
   );
 
   let aiFeedback: string | null = null;
-  const consent = await getCandidateConsent(userId);
-  if (consent.aiAnalysisConsent && process.env.OPENAI_API_KEY) {
+  if ((await canUseAiAnalysis(userId)) && process.env.OPENAI_API_KEY) {
     aiFeedback = await generateInterviewFeedback({
       locale: payload.locale ?? "en",
       question: payload.question,

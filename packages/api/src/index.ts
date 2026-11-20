@@ -3,13 +3,15 @@ import { some } from "hono/combine";
 import { cors } from "hono/cors";
 import { csrf } from "hono/csrf";
 import { logger as loggerMiddleware } from "hono/logger";
+import { stripVTControlCharacters } from "node:util";
 
 import { auth } from "@workspace/auth/server";
 import { Platform } from "@workspace/shared/constants";
 import { logger } from "@workspace/shared/logger";
 import { matchesPattern } from "@workspace/shared/utils";
 
-import { localize, delay } from "./middleware";
+import { enforceApiBodyLimit } from "./body-limit";
+import { delay, localize } from "./middleware";
 import { adminRouter } from "./modules/admin/router";
 import { aiRouter } from "./modules/ai/router";
 import { authRouter } from "./modules/auth/router";
@@ -18,6 +20,7 @@ import { nextjobRouter } from "./modules/nextjob/router";
 import { organizationRouter } from "./modules/organization/router";
 import { userRouter } from "./modules/user/router";
 import { monitor } from "./monitor";
+import { statusRouter } from "./status";
 import { onError } from "./utils/on-error";
 
 import type { Context } from "hono";
@@ -50,6 +53,7 @@ const appRouter = new Hono()
       credentials: true,
     }),
   )
+  .use(enforceApiBodyLimit())
   .get("/health", (c) =>
     c.json({
       status: "ok",
@@ -57,11 +61,17 @@ const appRouter = new Hono()
       timestamp: new Date().toISOString(),
     }),
   )
-  .use(loggerMiddleware((...args) => logger.info(...args)))
+  // Hono colors the status code with terminal escapes; structured logs
+  // want plain text.
+  .use(
+    loggerMiddleware((message, ...rest) =>
+      logger.info(stripVTControlCharacters(message), ...rest),
+    ),
+  )
   .use(delay)
   .use(localize)
   .use(monitor.middleware)
-  .route("/status", monitor.routes)
+  .route("/status", statusRouter)
   .route("/admin", adminRouter)
   .route("/ai", aiRouter)
   .route("/auth", authRouter)

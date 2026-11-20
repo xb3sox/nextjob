@@ -9,7 +9,8 @@ export const strategy = {
     Sentry.captureException(exception);
   },
   identify: (user: Sentry.User | null) => {
-    Sentry.setUser(user);
+    // Only the id reaches Sentry, whatever the caller passes.
+    Sentry.setUser(user?.id ? { id: String(user.id) } : null);
   },
   initialize: () => {
     const environment = env.VITE_SENTRY_ENVIRONMENT;
@@ -23,19 +24,15 @@ export const strategy = {
         // https://docs.sentry.io/platforms/javascript/configuration/integrations/
       ],
 
-      // Set tracesSampleRate to 1.0 to capture 100%
-      // of transactions for performance monitoring.
-      // We recommend adjusting this value in production
-      tracesSampleRate: 1.0,
+      // A tenth of transactions in production, all of them elsewhere.
+      tracesSampleRate: environment === "production" ? 0.1 : 1.0,
 
-      // Capture Replay for 10% of all sessions,
-      // plus for 100% of sessions with an error
-      replaysSessionSampleRate: 0.1,
-      replaysOnErrorSampleRate: 1.0,
+      // No session replay: none is registered, and a replay of a career
+      // workspace would record personal data.
 
-      // Adds more context data to events (IP address, cookies, user, etc.)
-      // For more information, visit: https://docs.sentry.io/platforms/react-native/data-management/data-collected/
-      sendDefaultPii: true,
+      // No IP address, cookies or request bodies: error reports carry the
+      // user id only (see identify).
+      sendDefaultPii: false,
 
       // Note: if you want to override the automatic release value, do not set a
       // `release` value here - use the environment variable `SENTRY_RELEASE`, so

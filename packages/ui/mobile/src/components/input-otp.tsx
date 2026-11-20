@@ -18,12 +18,16 @@ import type { SlotProps } from "input-otp-native";
 
 function InputOTPGroup({
   className,
+  style,
   ...props
 }: React.ComponentProps<typeof View>) {
   return (
     <View
       data-slot="input-otp-group"
       className={cn("flex-row items-center justify-center", className)}
+      // Codes read left to right in every language, so the slots (and their
+      // physical rounded corners) keep that order in Arabic too.
+      style={[{ direction: "ltr" }, style]}
       {...props}
     />
   );

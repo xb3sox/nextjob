@@ -98,6 +98,7 @@
       "retry": "Retry",
       "paymentRequired": "You've reached your plan's daily application limit. Upgrade to keep staging jobs.",
       "actionFailed": "Something went wrong. Please try again.",
+      "verifiedClaimRequired": "Verify at least one claim in My Career before staging a job.",
       "compensationListed": "Compensation Listed",
       "pass": "Pass",
       "stageDraft": "Stage Draft",
@@ -160,11 +161,11 @@
         "emptyDesc": "Try adjusting your search keywords or clearing filters.",
         "yrsSuffix": "{{years}}+ yrs",
         "matchScoreAria": "Match score {{score}}%",
+        "fitLabel": "{{score}}% fit",
         "whyThisFits": "Why this fits",
-        "saveAria": "Save role",
-        "unsaveAria": "Unsave role",
         "saved": "Saved",
         "save": "Save",
+        "saveJobAria": "Save {{title}}",
         "preparing": "Preparing...",
         "tailorAndApply": "Tailor & Apply",
         "eligibilityHeading": "Eligibility",
@@ -189,7 +190,23 @@
           "freelance": "Freelance",
           "permanent": "Permanent",
           "other": "Other"
-        }
+        },
+        "sponsorshipFilter": "Sponsorship",
+        "sponsorshipBadge": "Visa sponsorship",
+        "workModeAria": "Work mode"
+      },
+      "salaryInsights": {
+        "title": "Salary insights",
+        "basis": "From {{count}} saved or applied postings · {{skipped}} skipped (no salary or other currency)",
+        "min": "Market min",
+        "median": "Median",
+        "max": "Market max",
+        "preference": {
+          "within": "Your ask fits the market",
+          "below": "Your ask is below market",
+          "above": "Your ask is above market"
+        },
+        "leverageTitle": "Your verified leverage"
       }
     },
     "applications": {
@@ -248,8 +265,8 @@
         "coverLetterTitle": "Tailored Cover Letter",
         "exportLabel": "Export",
         "exportFailed": "Could not export tailored document.",
-        "exportDocx": "DOCX",
-        "exportPdf": "HTML/PDF",
+        "exportDocx": "Word document (.docx)",
+        "exportPdf": "Print or save as PDF",
         "exportJson": "JSON",
         "tableView": "Table View",
         "boardView": "Board View",
@@ -298,7 +315,41 @@
           "approvalReady": "Needs Approval & Ready",
           "submittedConfirmed": "Submitted & Confirmed",
           "interviewOutcome": "Interview & Outcome"
-        }
+        },
+        "aiDisclosureToggle": "Include AI-use disclosure",
+        "receiptLegacy": "Legacy receipt: checked without a signing key, so it proves the record was not altered by accident, not that no one altered it.",
+        "receiptUnknownKey": "Signed with a key this deployment no longer has, so it cannot be checked.",
+        "receiptUnproven": "Unproven",
+        "receiptLegacyUnproven": "Legacy receipt from before receipts were signed. It cannot be proven authentic.",
+        "confirmEvidenceLabel": "Confirmation from the employer (optional)",
+        "confirmEvidenceHint": "Paste the confirmation code or message you received. Without it, the application is recorded as submitted but unverified.",
+        "submittedUnverifiedBanner": "Recorded as submitted, unverified. Add the employer's confirmation when you get it.",
+        "confirmEvidenceRequiredHint": "This application was recorded as submitted but unverified. Paste the confirmation code or message from the employer to mark it as confirmed.",
+        "filterGroupAria": "Filter applications",
+        "layoutAria": "Layout"
+      },
+      "charts": {
+        "pipelineTitle": "Pipeline",
+        "pipelineAria": "Application pipeline distribution by stage group"
+      },
+      "analytics": {
+        "analyticsTitle": "Pipeline analytics",
+        "analyticsAria": "Application funnel, employer response time, and ghost rate",
+        "stages": {
+          "captured": "Captured",
+          "prepared": "Prepared",
+          "submitted": "Submitted",
+          "interview": "Interview",
+          "offer": "Offer"
+        },
+        "avgResponse": "Avg. employer response",
+        "days": "{{count}} days",
+        "noResponses": "No replies yet",
+        "ghostRate": "Ghost rate",
+        "ghosted": "{{count}} silent",
+        "replies": "Employer replies",
+        "ofSubmitted": "{{count}} submitted",
+        "analyticsError": "Analytics unavailable right now."
       }
     },
     "career": {
@@ -337,9 +388,14 @@
         "minCharsError": "Enter at least 3 characters.",
         "addUpdateError": "Could not add profile update.",
         "addedNeedsReviewFallback": "Added under Needs Review below.",
+        "proposalCreated": "Proposed “{{title}}”. Review it under Needs Review; it counts only after you confirm it.",
         "emptyContentError": "Paste resume content or JSON Resume payload first.",
         "importFailedError": "Resume import failed. Check format and try again.",
-        "importedSummary": "Imported {{count}} item(s) for review ({{conflicts}} conflict(s) detected).",
+        "importedSummary": "Imported {{items}} for review ({{conflicts}} detected).",
+        "importedItems_one": "{{count}} item",
+        "importedItems_other": "{{count}} items",
+        "importedConflicts_one": "{{count}} conflict",
+        "importedConflicts_other": "{{count}} conflicts",
         "binaryFileError": "Binary .pdf and .docx files cannot be read directly in browser text mode. Upload a .txt, .md, .json, or .csv file, or paste your resume text below.",
         "fileReadError": "Could not read the selected file. Please try another text file or paste your resume below.",
         "quickAddAria": "Quickly add a role, skill, or achievement",
@@ -359,7 +415,13 @@
         "cancel": "Cancel",
         "importing": "Importing...",
         "importSubmit": "Import Resume",
-        "importedHint": "Your imported items are waiting for review in My Career."
+        "importedHint": "Your imported items are waiting for review in My Career.",
+        "useAiLabel": "Extract facts with AI",
+        "useAiHint": "Better at unusual layouts. Uses AI only if you allowed AI analysis; every fact still waits for your review.",
+        "aiUsedNotice": "AI extracted the facts; review each one before using it.",
+        "aiNotUsedNotice": "AI was not used (AI analysis is off or unavailable), so the standard parser imported it.",
+        "rateLimitedError": "Too many imports in a short time. Wait a minute and try again.",
+        "aiTooLongNotice": "The CV is too long for AI extraction, so the standard parser imported all of it."
       },
       "claims": {
         "categories": {
@@ -377,7 +439,7 @@
         "statuses": {
           "verified": "Verified",
           "pending_review": "Needs Review",
-          "unverified": "Needs Review",
+          "unverified": "Unverified",
           "disputed": "Conflict",
           "rejected": "Rejected",
           "archived": "Archived"
@@ -441,7 +503,8 @@
         "saveExperience": "Save Experience",
         "missingFieldsError": "Title and description are required.",
         "editFailedError": "Could not save changes. Please check inputs and retry.",
-        "createFailedError": "Could not add experience. Please check inputs and retry."
+        "createFailedError": "Could not add experience. Please check inputs and retry.",
+        "categoryFilterAria": "Filter claims by category"
       },
       "preferences": {
         "cardTitle": "Job Preferences",
@@ -497,6 +560,85 @@
         "claims": "Claims",
         "import": "Import",
         "preferences": "Preferences"
+      },
+      "charts": {
+        "claimsTitle": "Ledger mix",
+        "claimsDescription": "Claims by verification status.",
+        "claimsAria": "Claims by verification status and profile completeness",
+        "claimsEmpty": "No claims yet.",
+        "completeness": "{{value}}% profile complete"
+      },
+      "answers": {
+        "title": "Reusable answers",
+        "description": "Write an answer once for questions applications keep asking. Approved answers can fill forms for you.",
+        "add": "Add answer",
+        "emptyTitle": "No saved answers yet",
+        "emptyDesc": "Add answers to common questions, such as your notice period or work authorization.",
+        "addTitle": "Add a reusable answer",
+        "editTitle": "Edit reusable answer",
+        "dialogDesc": "Only true statements. You can change or delete this answer at any time.",
+        "categoryLabel": "Category",
+        "categoryHint": "A short label, such as Notice period. Answers in sensitive categories, like disability or gender, are never filled automatically.",
+        "questionLabel": "Question it answers",
+        "questionPlaceholder": "When could you start?",
+        "answerLabel": "Your answer",
+        "answerHint": "Identity numbers are removed before saving.",
+        "approvedLabel": "Approved for reuse",
+        "approvedHint": "When off, the answer is kept for your reference and never filled automatically.",
+        "save": "Save answer",
+        "cancel": "Cancel",
+        "saved": "Answer saved.",
+        "saveFailed": "The answer could not be saved. Try again.",
+        "deleted": "Answer deleted.",
+        "deleteFailed": "The answer could not be deleted. Try again.",
+        "networkError": "Can't reach the server. Check your connection and try again.",
+        "requiredError": "Fill in the category, the question and your answer.",
+        "editAria": "Edit the {{category}} answer",
+        "deleteAria": "Delete the {{category}} answer",
+        "deleteTitle": "Delete this answer?",
+        "deleteDesc": "Your {{category}} answer will no longer be suggested or filled in applications.",
+        "confirmDelete": "Delete answer",
+        "badgeAutoFill": "Fills automatically",
+        "badgeSensitive": "Sensitive: you answer each time",
+        "badgeNotApproved": "Not approved for reuse",
+        "suggestions": {
+          "workAuthorization": "Work authorization",
+          "noticePeriod": "Notice period",
+          "salaryExpectations": "Salary expectations",
+          "relocation": "Relocation",
+          "remotePreference": "Remote work",
+          "whyThisCompany": "Why this company"
+        },
+        "badgeConfirm": "You confirm each time"
+      },
+      "contact": {
+        "title": "Contact details",
+        "description": "Filled into application forms by the extension. Nothing is filled until you add it here.",
+        "add": "Add",
+        "edit": "Edit",
+        "notSet": "Not set",
+        "dialogTitle": "Contact details",
+        "dialogDesc": "Leave a field empty if you don't want forms to receive it.",
+        "labels": {
+          "phone": "Phone",
+          "linkedinUrl": "LinkedIn profile",
+          "githubUrl": "GitHub profile",
+          "portfolioUrl": "Portfolio or website"
+        },
+        "placeholders": {
+          "phone": "+1 415 555 0100",
+          "linkedinUrl": "https://www.linkedin.com/in/you",
+          "githubUrl": "https://github.com/you",
+          "portfolioUrl": "https://you.example.com"
+        },
+        "privacyHint": "Shared only with the application forms you fill, and erased with your account.",
+        "phoneError": "Use digits, spaces and + ( ) . - only, up to 40 characters.",
+        "urlError": "Enter a full link starting with https://, or leave it empty.",
+        "save": "Save",
+        "cancel": "Cancel",
+        "saved": "Contact details saved.",
+        "saveFailed": "Your contact details could not be saved. Try again.",
+        "networkError": "Can't reach the server. Check your connection and try again."
       }
     },
     "onboarding": {
@@ -505,6 +647,8 @@
         "dismissAria": "Dismiss onboarding checklist",
         "progressAria": "Onboarding progress",
         "progressCount": "{{done}} of {{total}}",
+        "stepDone": "done",
+        "stepTodo": "to do",
         "importHistory": "Import your career history",
         "reviewClaims": "Review your claims",
         "setPreferences": "Set your work preferences",
@@ -584,7 +728,8 @@
         "parseFail": "Fail",
         "parseIssuesLabel": "Parse issues",
         "matchedSkillsLabel": "Matched",
-        "missingSkillsLabel": "Missing"
+        "missingSkillsLabel": "Missing",
+        "viewModeAria": "Document view"
       }
     },
     "interview": {
@@ -700,6 +845,14 @@
         "answersHeading": "Recorded answers",
         "noAnswers": "No answers were recorded in this session.",
         "inProgress": "In progress"
+      },
+      "charts": {
+        "rubricTitle": "Rubric average",
+        "rubricDescription": "Mean rubric scores across your mock sessions.",
+        "rubricAria": "Average mock-interview rubric scores as a bar chart",
+        "axisStar": "STAR completeness",
+        "axisSpecificity": "Specificity",
+        "axisStructure": "Structure"
       }
     },
     "network": {
@@ -824,33 +977,41 @@
     "notifications": {
       "cardTitle": "Notifications",
       "cardDesc": "Choose how NextJob keeps you updated.",
-      "digest": "Email digest",
-      "digestDesc": "A daily summary of follow-ups, interviews, and pipeline changes.",
-      "push": "Push notifications",
-      "pushDesc": "Timely alerts for approvals and upcoming interviews.",
+      "digest": "Daily digest",
+      "digestDesc": "New strong matches, follow-ups due and upcoming interviews, once a day.",
+      "push": "On your phones",
+      "pushDesc": "Sent to each phone where you allowed notifications, in its daytime.",
+      "email": "By email",
+      "emailDesc": "Sent to your verified account email address. Off by default.",
       "quietHours": "Quiet hours",
       "quietHoursStart": "Start",
       "quietHoursEnd": "End",
-      "quietHoursHint": "Push alerts are silenced during this window. It can wrap past midnight.",
+      "quietHoursHint": "No digest is sent during this window. It can wrap past midnight.",
       "saving": "Saving...",
       "save": "Save preferences",
       "saved": "Notification preferences updated.",
       "saveFailed": "Could not save notification preferences. Please try again.",
       "loadFailed": "Could not load notification preferences.",
       "quietStartAria": "Quiet hours start",
-      "quietEndAria": "Quiet hours end"
+      "quietEndAria": "Quiet hours end",
+      "timeZoneHint": "Times are in your time zone ({{timeZone}})."
     },
     "reminders": {
       "title": "Reminders",
       "followUpsTitle": "Follow-ups due",
       "interviewsTitle": "Upcoming interviews",
-      "daysWaiting": "{{count}}d waiting",
       "dueLabel": "Due {{date}}",
       "scheduledLabel": "Scheduled {{date}}",
       "openApplicationAria": "Open application for {{role}} at {{company}}",
       "emptyHint": "Follow-ups and interviews will appear here.",
-      "daysWaiting_one": "{{count}} day waiting",
-      "daysWaiting_other": "{{count}} days waiting"
+      "stages": {
+        "confirmed": "Status inquiry",
+        "interview": "Thank-you note",
+        "uncertain": "Verify receipt"
+      },
+      "draftCopied": "Follow-up draft copied to clipboard",
+      "draftFailed": "Could not build the draft. Try again.",
+      "copyDraftAria": "Copy a follow-up draft for the {{role}} role at {{company}}"
     },
     "digest": {
       "email": {
@@ -921,6 +1082,196 @@
         "title": "Career Copilot",
         "placeholder": "Ask anything about your career…",
         "cta": "Send"
+      }
+    },
+    "consentStep": {
+      "title": "Before NextJob works with your data",
+      "description": "NextJob needs your permission to store and analyse the career details you add. Choose what you allow.",
+      "dataProcessingLabel": "Store and process my career data",
+      "dataProcessingHint": "Needed to save your profile, match you to jobs and prepare applications. Without it, those features stay off.",
+      "aiAnalysisLabel": "Use AI to draft and refine (optional)",
+      "aiAnalysisHint": "Sends the relevant parts of your CV and the job posting to our AI provider to write drafts. Without it, NextJob uses its built-in rules.",
+      "changeLater": "You can change these choices at any time in Settings.",
+      "save": "Save my choices",
+      "saveFailed": "Your choices could not be saved. Please try again.",
+      "declinedTitle": "Data processing is off",
+      "declinedDescription": "NextJob cannot save or analyse your career data until you allow it.",
+      "declinedAction": "Change in Settings"
+    },
+    "consentRefused": {
+      "title": "Consent needed",
+      "description": "This action needs a consent that is off in your privacy choices. You can change that in privacy settings.",
+      "action": "Open privacy settings",
+      "dismiss": "Not now"
+    },
+    "extension": {
+      "popup": {
+        "title": "NextJob assistant",
+        "subtitle": "Fills job applications from your verified career profile. You always submit.",
+        "active": "Active",
+        "paused": "Paused",
+        "sync": {
+          "syncing": "Loading your profile…",
+          "synced": "Profile up to date.",
+          "signed-out": "Sign in to NextJob to use autofill.",
+          "offline": "Can't reach NextJob. Check your connection and try again."
+        },
+        "signIn": "Sign in to NextJob",
+        "refresh": "Refresh",
+        "pause": "Pause autofill",
+        "resume": "Resume autofill",
+        "pauseFailed": "Autofill could not be paused. Try again.",
+        "resumeFailed": "Autofill could not be resumed. Try again.",
+        "networkError": "Can't reach NextJob. Check your connection and try again.",
+        "policyHeading": "How fields are handled",
+        "policy": {
+          "fields": {
+            "contact": "Name, email, phone, links",
+            "compensation": "Salary, start date",
+            "protected": "Disability, gender, demographics",
+            "verification": "CAPTCHA, verification codes"
+          },
+          "actions": {
+            "autoFill": "Filled for you",
+            "approval": "You confirm",
+            "userOnly": "You answer",
+            "blocked": "Never automated"
+          }
+        }
+      },
+      "options": {
+        "title": "NextJob autofill settings",
+        "description": "Connection and pause state stay in sync with the NextJob web app.",
+        "connection": "Connection",
+        "status": {
+          "connected": "Connected",
+          "signed-out": "Signed out",
+          "offline": "Offline"
+        },
+        "pause": "Pause autofill",
+        "refresh": "Refresh status",
+        "platforms": "Supported application sites",
+        "openWebApp": "Open NextJob",
+        "pauseFailed": "Autofill could not be paused. Try again.",
+        "resumeFailed": "Autofill could not be resumed. Try again.",
+        "networkError": "Can't reach NextJob. Check your connection and try again."
+      },
+      "sidepanel": {
+        "title": "NextJob",
+        "subtitle": "Application assistant",
+        "sync": {
+          "live": "Up to date",
+          "loading": "Syncing",
+          "offline": "Offline"
+        },
+        "refresh": "Refresh",
+        "pause": "Pause autofill",
+        "pauseHint": "Submitting always waits for your click.",
+        "autofillPaused": "Autofill paused",
+        "autofilling": "Filling the form…",
+        "autofilled": "Filled. Check the form before you submit.",
+        "autofill": "Fill this application",
+        "tabs": {
+          "fields": "Fields",
+          "answers": "Answers",
+          "receipts": "Receipts"
+        },
+        "signInHint": "Sign in to the NextJob web app to load your profile and how each field is handled.",
+        "summary": "Your verified summary",
+        "copy": "Copy",
+        "copied": "Copied",
+        "queueMode": "Mode",
+        "queueAssisted": "Assisted queue, approval required",
+        "queueReviewFirst": "Review first",
+        "finalSubmit": "Final submit",
+        "finalSubmitValue": "Always yours",
+        "openApplications": "Open applications and receipts"
+      },
+      "content": {
+        "saveJob": "Save to NextJob",
+        "autofill_one": "NextJob autofill ({{platform}} • {{count}} field)",
+        "autofill_other": "NextJob autofill ({{platform}} • {{count}} fields)",
+        "fetchingProfile": "Fetching your profile…",
+        "autofillPaused": "Autofill is paused.",
+        "profileLoadFailed": "Couldn't load your profile. Please sign in.",
+        "attachResume": "Attach your resume manually.",
+        "filled_one": "NextJob filled {{count}} field ({{skipped}} unchanged)",
+        "filled_other": "NextJob filled {{count}} fields ({{skipped}} unchanged)",
+        "filledOf_one": "NextJob filled {{filled}} of {{count}} field ({{platform}})",
+        "filledOf_other": "NextJob filled {{filled}} of {{count}} fields ({{platform}})",
+        "requiredFields_one": "{{count}} required field needs manual input",
+        "requiredFields_other": "{{count}} required fields need manual input",
+        "noFieldsFilled": "No matching fields were filled.",
+        "noFormDetected": "No application form was found on this page.",
+        "duplicateBlocked": "This application was already submitted from this page.",
+        "autofillFailed": "Autofill failed on this page.",
+        "jobAlreadySaved": "This job is already saved to NextJob in this session.",
+        "savingJob": "Saving the job to NextJob…",
+        "jobDuplicate": "This job is already in NextJob.",
+        "jobSaved": "Saved to NextJob.",
+        "signInFirst": "Sign in to the NextJob web app first.",
+        "notJobPosting": "This page doesn't look like a job posting.",
+        "saveFailed": "Couldn't save the job (status {{status}}).",
+        "saveNetworkError": "Network error while saving the job.",
+        "submission": {
+          "recorded": "Submission recorded in NextJob as unverified. Add the employer's confirmation when it arrives.",
+          "alreadyRecorded": "This submission is already recorded in NextJob.",
+          "ambiguous": "Not recorded: more than one approved NextJob application matches this page. Record it in the web app.",
+          "noMatch": "Not recorded: no approved NextJob application matches this page.",
+          "failed": "Couldn't record this submission in NextJob. Record it in the web app."
+        }
+      }
+    },
+    "today": {
+      "title": "Today",
+      "description": "What needs you now, most urgent first.",
+      "empty": "Nothing needs you right now.",
+      "emptyHint": "Strong new matches, approvals and reminders will show up here.",
+      "emptyCta": "Find jobs",
+      "more": "+{{count}} more",
+      "dates": {
+        "submitted": "Submitted {{date}}",
+        "approved": "Approved {{date}}",
+        "scheduled": "On {{date}}",
+        "due": "Due {{date}}",
+        "posted": "Posted {{date}}"
+      },
+      "actions": {
+        "verifySubmission": {
+          "title": "Confirm these submissions",
+          "hint": "We could not confirm they reached the employer. Check and record what happened.",
+          "cta": "Open applications"
+        },
+        "approveApplication": {
+          "title": "Approve applications",
+          "hint": "Prepared and waiting for your approval. Nothing is sent before you approve.",
+          "cta": "Review"
+        },
+        "submitApplication": {
+          "title": "Submit approved applications",
+          "hint": "You approved these. Submit them on the employer's site.",
+          "cta": "Open applications"
+        },
+        "prepareInterview": {
+          "title": "Prepare for interviews",
+          "hint": "Scheduled in the next 7 days.",
+          "cta": "Interview prep"
+        },
+        "followUp": {
+          "title": "Follow up",
+          "hint": "Long enough to check in. NextJob drafts the note; you send it.",
+          "cta": "Open applications"
+        },
+        "reviewClaim": {
+          "title": "Review career claims",
+          "hint": "Check these before they are used in an application.",
+          "cta": "My career"
+        },
+        "newMatches": {
+          "title": "Strong new matches",
+          "hint": "Roles you are eligible for that fit your profile well.",
+          "cta": "Find jobs"
+        }
       }
     }
   }

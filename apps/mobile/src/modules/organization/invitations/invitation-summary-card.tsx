@@ -48,7 +48,7 @@ export const InvitationSummaryCard = ({
         </Text>
       </View>
 
-      <Badge variant="outline" className="ml-auto">
+      <Badge variant="outline" className="ms-auto">
         <Text>{t(invitation.role)}</Text>
       </Badge>
     </Card>

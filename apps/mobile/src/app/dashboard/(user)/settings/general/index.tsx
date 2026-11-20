@@ -23,7 +23,7 @@ const CheckForUpdates = () => {
       loading={isChecking}
       disabled={isChecking}
     >
-      <Text className="mr-auto">{t("checkForUpdates")}</Text>
+      <Text className="me-auto">{t("checkForUpdates")}</Text>
     </SettingsTile>
   );
 };
@@ -42,11 +42,14 @@ export default function General() {
           )
         }
       >
-        <Text className="mr-auto">{t("notifications")}</Text>
+        <Text className="me-auto">{t("notifications")}</Text>
       </SettingsTile>
       <ThemeSettings />
       <I18nSettings />
-      <ConsentCard />
+      {/* Same side inset as the settings tiles above. */}
+      <View className="px-6 pt-4">
+        <ConsentCard />
+      </View>
     </View>
   );
 }

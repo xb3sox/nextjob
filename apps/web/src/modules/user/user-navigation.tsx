@@ -2,7 +2,7 @@
 
 import { useMutation } from "@tanstack/react-query";
 import { useRouter } from "next/navigation";
-import { memo } from "react";
+import { type FC } from "react";
 
 import { hasAdminPermission } from "@workspace/auth";
 import { useTranslation } from "@workspace/i18n";
@@ -26,7 +26,7 @@ import { Skeleton } from "@workspace/ui-web/skeleton";
 import { pathsConfig } from "~/config/paths";
 import { authClient } from "~/lib/auth/client";
 import { auth } from "~/modules/auth/lib/api";
-import { Customizer } from "~/modules/common/theme";
+import { ThemeModeChoice } from "~/modules/common/theme";
 import { TurboLink } from "~/modules/common/turbo-link";
 
 import type { User } from "@workspace/auth";
@@ -35,7 +35,7 @@ interface UserNavigationProps {
   readonly user: User;
 }
 
-export const UserNavigation = memo<UserNavigationProps>(({ user }) => {
+export const UserNavigation: FC<UserNavigationProps> = ({ user }) => {
   const { t } = useTranslation(["common", "auth"]);
   const router = useRouter();
   const { isMobile, setOpenMobile } = useSidebar();
@@ -145,10 +145,9 @@ export const UserNavigation = memo<UserNavigationProps>(({ user }) => {
               <Icons.Sun className="text-muted-foreground size-4 dark:hidden" />
               <Icons.Moon className="text-muted-foreground hidden size-4 dark:block" />
               {t("theme.title")}
-              <div className="bg-primary text-muted-foreground ms-auto size-3 rounded-full"></div>
             </DropdownMenuSubTrigger>
-            <DropdownMenuSubContent className="space-y-4 p-6">
-              <Customizer />
+            <DropdownMenuSubContent>
+              <ThemeModeChoice />
             </DropdownMenuSubContent>
           </DropdownMenuSub>
         </DropdownMenuGroup>
@@ -182,7 +181,7 @@ export const UserNavigation = memo<UserNavigationProps>(({ user }) => {
       </DropdownMenuContent>
     </DropdownMenu>
   );
-});
+};
 
 export const UserNavigationSkeleton = () => {
   return <Skeleton className="size-10 rounded-full" />;

@@ -127,7 +127,7 @@ export const AccountSwitcher = () => {
                 <Skeleton className="mt-1.5 h-3 w-20" />
               ) : (
                 <Text className="text-muted-foreground font-sans leading-tight">
-                  {t(`plan.${activePlan}.name` as any)}
+                  {t(`plan.${activePlan}.name`)}
                 </Text>
               )}
             </View>
@@ -135,7 +135,7 @@ export const AccountSwitcher = () => {
             <Icons.ChevronsUpDown
               width={16}
               height={16}
-              className="text-muted-foreground ml-2"
+              className="text-muted-foreground ms-2"
             />
           </Button>
         </DropdownMenuTrigger>
@@ -158,7 +158,7 @@ export const AccountSwitcher = () => {
 
             {!activeOrganization.data ? (
               <Icons.Check
-                className="text-muted-foreground ml-auto"
+                className="text-muted-foreground ms-auto"
                 size={16}
               />
             ) : (
@@ -193,7 +193,7 @@ export const AccountSwitcher = () => {
 
                     {activeOrganization.data?.id === organization.id ? (
                       <Icons.Check
-                        className="text-muted-foreground ml-auto"
+                        className="text-muted-foreground ms-auto"
                         size={16}
                       />
                     ) : (

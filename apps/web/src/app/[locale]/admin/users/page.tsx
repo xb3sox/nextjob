@@ -13,9 +13,15 @@ import { UserRole } from "@workspace/auth";
 import { pickBy } from "@workspace/shared/utils";
 
 import { api } from "~/lib/api/server";
+import { getTranslation } from "~/lib/i18n";
 import { getMetadata } from "~/lib/metadata";
 import { UsersDataTable } from "~/modules/admin/users/data-table/users-data-table";
 import { getSortingStateParser } from "~/modules/common/hooks/use-data-table/common";
+import {
+  DashboardHeader,
+  DashboardHeaderDescription,
+  DashboardHeaderTitle,
+} from "~/modules/common/layout/dashboard/header";
 
 const searchParamsCache = createSearchParamsCache({
   page: parseAsInteger.withDefault(1),
@@ -53,5 +59,19 @@ export default async function UsersPage(props: {
     },
   });
 
-  return <UsersDataTable promise={promise} perPage={perPage} />;
+  const { t } = await getTranslation({ ns: "admin" });
+
+  return (
+    <div className="flex w-full flex-col gap-6">
+      <DashboardHeader>
+        <div className="flex flex-col gap-1">
+          <DashboardHeaderTitle>{t("users.header.title")}</DashboardHeaderTitle>
+          <DashboardHeaderDescription>
+            {t("users.header.description")}
+          </DashboardHeaderDescription>
+        </div>
+      </DashboardHeader>
+      <UsersDataTable promise={promise} perPage={perPage} />
+    </div>
+  );
 }

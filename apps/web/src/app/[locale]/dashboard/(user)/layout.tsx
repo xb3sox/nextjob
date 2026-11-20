@@ -8,10 +8,12 @@ import { SidebarInset, SidebarProvider } from "@workspace/ui-web/sidebar";
 
 import { pathsConfig } from "~/config/paths";
 import { getSession } from "~/lib/auth/server";
+import { withRequestWorkspace } from "~/lib/nextjob/workspace";
 import { DashboardActionBar } from "~/modules/common/layout/dashboard/action-bar";
 import { DashboardInset } from "~/modules/common/layout/dashboard/inset";
 import { DashboardSidebar } from "~/modules/common/layout/dashboard/sidebar/index";
 import { DashboardSidebarSkeleton } from "~/modules/common/layout/dashboard/sidebar/skeleton";
+import { ConsentStep } from "~/modules/nextjob/consent-step";
 
 import type {
   Menu,
@@ -22,6 +24,11 @@ const menu: Menu = [
   {
     label: "platform",
     items: [
+      {
+        title: "today",
+        href: pathsConfig.dashboard.user.index,
+        icon: <Icons.Home />,
+      },
       {
         title: "findJobs",
         href: pathsConfig.dashboard.user.jobs,
@@ -98,15 +105,23 @@ export default function DashboardLayout({
       </Suspense>
       <SidebarInset>
         <DashboardActionBar menu={menu} />
-        <DashboardInset>{children}</DashboardInset>
+        <DashboardInset>
+          {/* First, so a "processing is off" notice sits above the page. */}
+          <ConsentStep />
+          {children}
+        </DashboardInset>
       </SidebarInset>
     </SidebarProvider>
   );
 }
 
-const getSidebarCountsSafe = (userId: string): SidebarCounts | undefined => {
+const getSidebarCountsSafe = async (
+  userId: string,
+): Promise<SidebarCounts | undefined> => {
   try {
-    const dashboard = getTodayDashboardForUser(userId);
+    const dashboard = await withRequestWorkspace(userId, () =>
+      getTodayDashboardForUser(userId),
+    );
     return {
       suitableJobsCount: dashboard.metrics.suitableJobsCount,
       applicationsReadyForApprovalCount:
@@ -131,7 +146,7 @@ async function AuthenticatedSidebar() {
   }
 
   const { user } = session;
-  const counts = getSidebarCountsSafe(user.id);
+  const counts = await getSidebarCountsSafe(user.id);
 
   return <DashboardSidebar user={user} menu={menu} counts={counts} />;
 }

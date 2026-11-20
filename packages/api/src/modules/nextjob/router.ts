@@ -1,4 +1,5 @@
 import { Hono } from "hono";
+import { createMiddleware } from "hono/factory";
 import * as z from "zod";
 
 import { getActivePlan, checkPlanLimit } from "@workspace/billing";
@@ -6,7 +7,13 @@ import { getCustomersWithPurchasesByReferenceId } from "@workspace/billing/serve
 import { HttpStatusCode } from "@workspace/shared/constants";
 import { HttpException } from "@workspace/shared/utils";
 
-import { enforceAuth, enforceUserRateLimit, validate } from "../../middleware";
+import { enforceApiBodyLimit } from "../../body-limit";
+import {
+  enforceAuth,
+  enforceGuestIpRateLimit,
+  enforceUserRateLimit,
+  validate,
+} from "../../middleware";
 import {
   approveApplicationPayloadSchema,
   captureJobPayloadSchema,
@@ -22,6 +29,7 @@ import {
   importCareerPayloadSchema,
   mockInterviewAnswerPayloadSchema,
   registerPushDevicePayloadSchema,
+  confirmSubmissionEvidencePayloadSchema,
   submitApplicationPayloadSchema,
   transitionApplicationPayloadSchema,
   transitionReferralPayloadSchema,
@@ -29,6 +37,8 @@ import {
   updateTailoredStatementPayloadSchema,
   upsertInterviewStoryPayloadSchema,
   upsertNetworkContactPayloadSchema,
+  candidateContactSchema,
+  extensionSubmissionPayloadSchema,
   upsertReusableAnswerPayloadSchema,
   verifyClaimPayloadSchema,
 } from "../../schema/nextjob";
@@ -38,12 +48,16 @@ import {
 } from "./ai-provider";
 import {
   approveApplicationForSubmission,
+  buildFollowUpDraft,
   createOrPrepareApplication,
+  getApplicationAnalytics,
   getTodayDashboardForUser,
   listApplicationsForUser,
+  confirmSubmissionWithEvidence,
   recordApplicationSubmission,
+  recordExtensionSubmission,
   transitionApplicationStatus,
-  verifySubmissionReceiptIntegrity,
+  verifySubmissionReceipt,
 } from "./applications-service";
 import { runAutopilotTick } from "./autopilot-service";
 import {
@@ -54,16 +68,24 @@ import {
   proposeConversationalCareerUpdate,
   resetCareerPreferences,
   updateCareerPreferences,
+  deleteReusableAnswer,
+  updateCandidateContact,
+  isAnswerAutoFillEligible,
   upsertReusableAnswer,
   verifyOrUpdateCareerClaim,
 } from "./career-service";
+import { getSalaryCompAnalysis } from "./comp-analysis-service";
 import {
   findPushTokenOwnerInPostgres,
   hydrateWorkspaceFromPostgres,
-  requireDurableSync,
   syncUserWorkspaceWithPostgres,
 } from "./db-persistence";
 import { listFollowUpsAndInterviews } from "./digest-service";
+import {
+  buildGuestPreview,
+  guestPreviewPayloadSchema,
+  guestPreviewResponseSchema,
+} from "./guest-service";
 import {
   completeMockSession,
   deleteInterviewStory,
@@ -78,6 +100,7 @@ import {
 import {
   captureJobFromPage,
   listJobsWithFitForUser,
+  setSavedJob,
   syncPermittedPublicJobSources,
   toggleSavedJob,
 } from "./jobs-service";
@@ -108,7 +131,11 @@ import {
   exportTailoredDocument,
   updateTailoredStatement,
 } from "./tailoring-service";
+import { getTodayActionQueue } from "./today-service";
 import { atsWebhookRouter } from "./webhook-router";
+import { commitWorkspaceChange, runWithWorkspace } from "./workspace-context";
+
+import type { User } from "@workspace/auth";
 
 /**
  * Fire-and-forget product analytics. Resolves the server analytics provider
@@ -137,12 +164,11 @@ const handleGenerateTailoredDocument = async (
   const verifiedClaims = store.claims.filter(
     (claim) => claim.verificationStatus === "verified",
   );
-  const result = await generateTailoredDocumentWithAi(
+  const result = await commitWorkspaceChange(
     userId,
-    payload,
-    verifiedClaims,
+    () => generateTailoredDocumentWithAi(userId, payload, verifiedClaims),
+    { retryOnConflict: false },
   );
-  await requireDurableSync(userId);
   return result;
 };
 
@@ -179,11 +205,68 @@ const consentPayloadSchema = z.object({
   autoApplyConsent: z.boolean().optional(),
 });
 
-const ensureStoreHydrated = async (userId: string): Promise<void> => {
-  if (!getUserStore(userId).postgresHydrated) {
-    await hydrateWorkspaceFromPostgres(userId);
+/**
+ * Every authenticated route runs inside the caller's workspace scope: services
+ * read and write a store hydrated from PostgreSQL for this request (see
+ * `runWithWorkspace`), never a per-process cache.
+ */
+/**
+ * Routes that work without data-processing consent: making the choice
+ * itself, and the data-subject rights (export, erasure).
+ */
+const CONSENT_FREE_ROUTES = [
+  "/privacy/consent",
+  "/privacy/export",
+  "/privacy/delete",
+] as const;
+
+/**
+ * Default deny (#326): without data-processing consent no route touches the
+ * candidate's data, and their workspace is not even loaded. Mounted before
+ * `withWorkspace`.
+ */
+const requireProcessingConsent = createMiddleware<{
+  Variables: { user: User };
+}>(async (c, next) => {
+  const path = c.req.path;
+  if (!CONSENT_FREE_ROUTES.some((route) => path.endsWith(route))) {
+    await ensureDataProcessingConsent(c.var.user.id);
   }
-};
+  await next();
+});
+
+/**
+ * Routes that never read the workspace: making the consent choice, and
+ * erasure. Loading it would process the data of someone who may just have
+ * said no.
+ */
+const WORKSPACE_FREE_ROUTES = ["/privacy/consent", "/privacy/delete"] as const;
+
+const withWorkspace = createMiddleware<{ Variables: { user: User } }>(
+  async (c, next) => {
+    const path = c.req.path;
+    if (WORKSPACE_FREE_ROUTES.some((route) => path.endsWith(route))) {
+      await next();
+      return;
+    }
+    await runWithWorkspace(c.var.user.id, () => next(), {
+      isAnonymous: c.var.user.isAnonymous === true,
+    });
+  },
+);
+
+/**
+ * Throttle for routes that run a full Postgres sync or hydrate. Its own
+ * bucket, so these clicks never spend the per-user AI budget.
+ */
+const SYNC_RATE_LIMIT = {
+  bucket: "workspace-sync",
+  limit: 10,
+  windowMs: 10 * 60 * 1000,
+  // A sync costs database time, not money: keep it working if the
+  // counter store is briefly unreachable.
+  onStoreError: "allow",
+} as const;
 
 const startMockSessionPayloadSchema = z.object({
   applicationId: z.string().optional().nullable(),
@@ -194,10 +277,30 @@ const startMockSessionPayloadSchema = z.object({
 export const nextjobRouter = new Hono()
   .route("/webhooks", atsWebhookRouter)
   .route("/webhook", atsWebhookRouter)
+  // Guest preview runs pre-auth: IP-limited first (so invalid-body spam
+  // consumes the budget), then validated. Deterministic, in-memory only.
+  .post(
+    "/guest/preview",
+    // 2×20k chars of text plus JSON overhead; anything larger is abuse.
+    // Same 413 JSON shape as the global API limit.
+    enforceApiBodyLimit(128 * 1024),
+    enforceGuestIpRateLimit(),
+    validate("json", guestPreviewPayloadSchema),
+    (c) => {
+      const result = buildGuestPreview(c.req.valid("json"));
+      return c.json(guestPreviewResponseSchema.parse(result));
+    },
+  )
   .use(enforceAuth)
+  .use(requireProcessingConsent)
+  .use(withWorkspace)
   .get("/today", (c) => {
     c.header("Cache-Control", "private, no-cache, no-store, must-revalidate");
     return c.json(getTodayDashboardForUser(c.var.user.id));
+  })
+  .get("/today/actions", (c) => {
+    c.header("Cache-Control", "private, no-cache, no-store, must-revalidate");
+    return c.json({ actions: getTodayActionQueue(c.var.user.id) });
   })
   .get("/career", (c) => {
     c.header("Cache-Control", "private, no-cache, no-store, must-revalidate");
@@ -208,8 +311,9 @@ export const nextjobRouter = new Hono()
     validate("json", importCareerPayloadSchema),
     async (c) => {
       await ensureDataProcessingConsent(c.var.user.id);
-      const result = importCareerDocument(c.var.user.id, c.req.valid("json"));
-      await requireDurableSync(c.var.user.id);
+      const result = await commitWorkspaceChange(c.var.user.id, () =>
+        importCareerDocument(c.var.user.id, c.req.valid("json")),
+      );
       return c.json(result);
     },
   )
@@ -217,11 +321,9 @@ export const nextjobRouter = new Hono()
     "/career/claims/verify",
     validate("json", verifyClaimPayloadSchema),
     async (c) => {
-      const result = verifyOrUpdateCareerClaim(
-        c.var.user.id,
-        c.req.valid("json"),
+      const result = await commitWorkspaceChange(c.var.user.id, () =>
+        verifyOrUpdateCareerClaim(c.var.user.id, c.req.valid("json")),
       );
-      await requireDurableSync(c.var.user.id);
       return c.json(result);
     },
   )
@@ -229,11 +331,9 @@ export const nextjobRouter = new Hono()
     "/career/claims/manual",
     validate("json", createManualClaimPayloadSchema),
     async (c) => {
-      const result = createManualCareerClaim(
-        c.var.user.id,
-        c.req.valid("json"),
+      const result = await commitWorkspaceChange(c.var.user.id, () =>
+        createManualCareerClaim(c.var.user.id, c.req.valid("json")),
       );
-      await requireDurableSync(c.var.user.id);
       return c.json(result);
     },
   )
@@ -243,11 +343,9 @@ export const nextjobRouter = new Hono()
     validate("json", conversationalUpdatePayloadSchema),
     async (c) => {
       await ensureDataProcessingConsent(c.var.user.id);
-      const result = proposeConversationalCareerUpdate(
-        c.var.user.id,
-        c.req.valid("json"),
+      const result = await commitWorkspaceChange(c.var.user.id, () =>
+        proposeConversationalCareerUpdate(c.var.user.id, c.req.valid("json")),
       );
-      await requireDurableSync(c.var.user.id);
       return c.json(result);
     },
   )
@@ -255,25 +353,46 @@ export const nextjobRouter = new Hono()
     "/career/preferences",
     validate("json", careerPreferencesSchema),
     async (c) => {
-      const result = updateCareerPreferences(
-        c.var.user.id,
-        c.req.valid("json"),
+      const result = await commitWorkspaceChange(c.var.user.id, () =>
+        updateCareerPreferences(c.var.user.id, c.req.valid("json")),
       );
-      await requireDurableSync(c.var.user.id);
       return c.json(result);
     },
   )
   .post("/career/preferences/reset", async (c) => {
-    const result = resetCareerPreferences(c.var.user.id);
-    await requireDurableSync(c.var.user.id);
+    const result = await commitWorkspaceChange(c.var.user.id, () =>
+      resetCareerPreferences(c.var.user.id),
+    );
     return c.json(result);
   })
   .post(
     "/career/answers",
     validate("json", upsertReusableAnswerPayloadSchema),
     async (c) => {
-      const result = upsertReusableAnswer(c.var.user.id, c.req.valid("json"));
-      await requireDurableSync(c.var.user.id);
+      const result = await commitWorkspaceChange(c.var.user.id, () =>
+        upsertReusableAnswer(c.var.user.id, c.req.valid("json")),
+      );
+      return c.json(result);
+    },
+  )
+  .put(
+    "/career/contact",
+    validate("json", candidateContactSchema),
+    async (c) => {
+      const result = await commitWorkspaceChange(c.var.user.id, () =>
+        updateCandidateContact(c.var.user.id, c.req.valid("json")),
+      );
+      return c.json(result);
+    },
+  )
+  .delete(
+    "/career/answers/:id",
+    validate("param", z.object({ id: z.string().min(1).max(120) })),
+    async (c) => {
+      const { id } = c.req.valid("param");
+      const result = await commitWorkspaceChange(c.var.user.id, () =>
+        deleteReusableAnswer(c.var.user.id, id),
+      );
       return c.json(result);
     },
   )
@@ -321,16 +440,38 @@ export const nextjobRouter = new Hono()
   )
   .post(
     "/jobs/save",
-    validate("json", z.object({ jobId: z.string().min(1) })),
+    validate(
+      "json",
+      z.object({
+        jobId: z.string().min(1),
+        // Desired state. Clients should send it: it is idempotent and safe
+        // to retry. Without it the route toggles (older clients), and a
+        // toggle is never re-applied after a conflict.
+        saved: z.boolean().optional(),
+      }),
+    ),
     async (c) => {
-      const result = toggleSavedJob(c.var.user.id, c.req.valid("json").jobId);
-      await requireDurableSync(c.var.user.id);
+      const userId = c.var.user.id;
+      const { jobId, saved } = c.req.valid("json");
+      const result =
+        saved === undefined
+          ? await commitWorkspaceChange(
+              userId,
+              () => toggleSavedJob(userId, jobId),
+              { retryOnConflict: false },
+            )
+          : await commitWorkspaceChange(userId, () =>
+              setSavedJob(userId, jobId, saved),
+            );
       return c.json(result);
     },
   )
-  .post("/jobs/sync", async (c) => {
-    const result = await syncPermittedPublicJobSources(c.var.user.id);
-    await requireDurableSync(c.var.user.id);
+  .post("/jobs/sync", enforceUserRateLimit(SYNC_RATE_LIMIT), async (c) => {
+    const result = await commitWorkspaceChange(
+      c.var.user.id,
+      () => syncPermittedPublicJobSources(c.var.user.id),
+      { retryOnConflict: false },
+    );
     return c.json(result);
   })
   .post(
@@ -339,20 +480,25 @@ export const nextjobRouter = new Hono()
     validate("json", captureJobPayloadSchema),
     async (c) => {
       await ensureDataProcessingConsent(c.var.user.id);
-      const result = await captureJobFromPage(
+      // Capture consumes budget and may call the LLM: no retry on conflict.
+      const result = await commitWorkspaceChange(
         c.var.user.id,
-        c.req.valid("json"),
+        () => captureJobFromPage(c.var.user.id, c.req.valid("json")),
+        { retryOnConflict: false },
       );
       trackAnalyticsEvent("job_captured", {
         isDuplicate: result.isDuplicate,
       });
-      await requireDurableSync(c.var.user.id);
       return c.json(result);
     },
   )
-  .post("/autopilot/tick", async (c) => {
+  .post("/autopilot/tick", enforceUserRateLimit(), async (c) => {
     await ensureDataProcessingConsent(c.var.user.id);
-    const result = await runAutopilotTick(c.var.user.id);
+    const result = await commitWorkspaceChange(
+      c.var.user.id,
+      () => runAutopilotTick(c.var.user.id),
+      { retryOnConflict: false },
+    );
     const tickPayload: Record<string, string | number | boolean> = {
       prepared: result.prepared,
     };
@@ -360,7 +506,6 @@ export const nextjobRouter = new Hono()
       tickPayload.skippedReason = result.skippedReason;
     }
     trackAnalyticsEvent("autopilot_tick", tickPayload);
-    await requireDurableSync(c.var.user.id);
     return c.json(result);
   })
   .get("/tailoring", (c) => {
@@ -370,8 +515,12 @@ export const nextjobRouter = new Hono()
   })
   .post(
     "/tailoring/generate",
+    // Same guards as /tailoring/generate-ai: this path reaches the LLM too
+    // whenever the candidate granted AI analysis consent.
+    enforceUserRateLimit(),
     validate("json", generateTailoredDocumentPayloadSchema),
     async (c) => {
+      await ensureDataProcessingConsent(c.var.user.id);
       const result = await handleGenerateTailoredDocument(
         c.var.user.id,
         c.req.valid("json"),
@@ -383,11 +532,9 @@ export const nextjobRouter = new Hono()
     "/tailoring/statement",
     validate("json", updateTailoredStatementPayloadSchema),
     async (c) => {
-      const result = updateTailoredStatement(
-        c.var.user.id,
-        c.req.valid("json"),
+      const result = await commitWorkspaceChange(c.var.user.id, () =>
+        updateTailoredStatement(c.var.user.id, c.req.valid("json")),
       );
-      await requireDurableSync(c.var.user.id);
       return c.json(result);
     },
   )
@@ -398,11 +545,19 @@ export const nextjobRouter = new Hono()
       z.object({
         documentId: z.string().min(1),
         format: z.enum(["docx", "pdf_html", "json"]),
+        includeAiDisclosure: z.boolean().optional().default(false),
       }),
     ),
-    (c) => {
-      const { documentId, format } = c.req.valid("json");
-      return c.json(exportTailoredDocument(c.var.user.id, documentId, format));
+    async (c) => {
+      const { documentId, format, includeAiDisclosure } = c.req.valid("json");
+      return c.json(
+        await exportTailoredDocument(
+          c.var.user.id,
+          documentId,
+          format,
+          includeAiDisclosure,
+        ),
+      );
     },
   )
   .get(
@@ -422,6 +577,29 @@ export const nextjobRouter = new Hono()
       documents: store.tailoredDocuments,
     });
   })
+  .get("/applications/analytics", (c) => {
+    c.header("Cache-Control", "private, no-cache, no-store, must-revalidate");
+    return c.json(getApplicationAnalytics(c.var.user.id));
+  })
+  .get("/jobs/comp-analysis", (c) => {
+    c.header("Cache-Control", "private, no-cache, no-store, must-revalidate");
+    return c.json(getSalaryCompAnalysis(c.var.user.id));
+  })
+  .get(
+    "/applications/follow-up-template",
+    validate(
+      "query",
+      z.object({
+        applicationId: z.string().min(1),
+        locale: z.enum(["en", "ar", "es"]).default("en"),
+      }),
+    ),
+    (c) => {
+      c.header("Cache-Control", "private, no-cache, no-store, must-revalidate");
+      const { applicationId, locale } = c.req.valid("query");
+      return c.json(buildFollowUpDraft(c.var.user.id, applicationId, locale));
+    },
+  )
   .post(
     "/applications/prepare",
     validate("json", createApplicationPayloadSchema),
@@ -435,8 +613,9 @@ export const nextjobRouter = new Hono()
       if (!exists) {
         await assertApplicationQuota(userId);
       }
-      const result = createOrPrepareApplication(userId, payload);
-      await requireDurableSync(userId);
+      const result = await commitWorkspaceChange(userId, () =>
+        createOrPrepareApplication(userId, payload),
+      );
       return c.json(result);
     },
   )
@@ -444,11 +623,9 @@ export const nextjobRouter = new Hono()
     "/applications/approve",
     validate("json", approveApplicationPayloadSchema),
     async (c) => {
-      const result = approveApplicationForSubmission(
-        c.var.user.id,
-        c.req.valid("json"),
+      const result = await commitWorkspaceChange(c.var.user.id, () =>
+        approveApplicationForSubmission(c.var.user.id, c.req.valid("json")),
       );
-      await requireDurableSync(c.var.user.id);
       return c.json(result);
     },
   )
@@ -456,11 +633,19 @@ export const nextjobRouter = new Hono()
     "/applications/submit",
     validate("json", submitApplicationPayloadSchema),
     async (c) => {
-      const result = recordApplicationSubmission(
-        c.var.user.id,
-        c.req.valid("json"),
+      const result = await commitWorkspaceChange(c.var.user.id, () =>
+        recordApplicationSubmission(c.var.user.id, c.req.valid("json")),
       );
-      await requireDurableSync(c.var.user.id);
+      return c.json(result);
+    },
+  )
+  .post(
+    "/applications/confirm-evidence",
+    validate("json", confirmSubmissionEvidencePayloadSchema),
+    async (c) => {
+      const result = await commitWorkspaceChange(c.var.user.id, () =>
+        confirmSubmissionWithEvidence(c.var.user.id, c.req.valid("json")),
+      );
       return c.json(result);
     },
   )
@@ -468,11 +653,9 @@ export const nextjobRouter = new Hono()
     "/applications/transition",
     validate("json", transitionApplicationPayloadSchema),
     async (c) => {
-      const result = transitionApplicationStatus(
-        c.var.user.id,
-        c.req.valid("json"),
+      const result = await commitWorkspaceChange(c.var.user.id, () =>
+        transitionApplicationStatus(c.var.user.id, c.req.valid("json")),
       );
-      await requireDurableSync(c.var.user.id);
       return c.json(result);
     },
   )
@@ -487,9 +670,10 @@ export const nextjobRouter = new Hono()
       if (!app || !app.receipt) {
         return c.json({ verified: false, reason: "No receipt found." });
       }
-      const isAuthentic = verifySubmissionReceiptIntegrity(app.receipt);
+      const { verified, integrity } = verifySubmissionReceipt(app.receipt);
       return c.json({
-        verified: isAuthentic,
+        verified,
+        integrity,
         receiptHash: app.receipt.receiptHash,
         payloadHash: app.receipt.payloadHash,
         verificationStatus: app.receipt.verificationStatus,
@@ -506,25 +690,29 @@ export const nextjobRouter = new Hono()
       });
     },
   )
-  .post("/career/sync-db", async (c) => {
+  .post("/career/sync-db", enforceUserRateLimit(SYNC_RATE_LIMIT), async (c) => {
     const summary = await syncUserWorkspaceWithPostgres(c.var.user.id);
     // Strip the internal error string (driver/SQL text) from the response.
     return c.json({ ...summary, error: undefined });
   })
-  .post("/career/hydrate-db", async (c) => {
-    return c.json(await hydrateWorkspaceFromPostgres(c.var.user.id));
-  })
+  .post(
+    "/career/hydrate-db",
+    enforceUserRateLimit(SYNC_RATE_LIMIT),
+    async (c) => {
+      return c.json(await hydrateWorkspaceFromPostgres(c.var.user.id));
+    },
+  )
   .post(
     "/career/import-ai",
     enforceUserRateLimit(),
     validate("json", importCareerPayloadSchema),
     async (c) => {
       await ensureDataProcessingConsent(c.var.user.id);
-      const result = await importCareerDocumentWithAi(
+      const result = await commitWorkspaceChange(
         c.var.user.id,
-        c.req.valid("json"),
+        () => importCareerDocumentWithAi(c.var.user.id, c.req.valid("json")),
+        { retryOnConflict: false },
       );
-      await requireDurableSync(c.var.user.id);
       return c.json(result);
     },
   )
@@ -570,18 +758,7 @@ export const nextjobRouter = new Hono()
     // legal_safety authority and are excluded from the bundle.
     const customAnswers = Object.fromEntries(
       store.reusableAnswers
-        .filter((a) => a.isApprovedForReuse)
-        .filter((a) => {
-          const classification = defaultPolicyEvaluator.evaluateField({
-            key: a.questionCategory.toLowerCase(),
-            label: a.questionCategory,
-            category: a.questionCategory.toLowerCase(),
-            contextQuestion: a.questionPattern,
-          }).effectiveClassification;
-          return (
-            classification.action === "auto_fill" && classification.canAutoFill
-          );
-        })
+        .filter((a) => isAnswerAutoFillEligible(a))
         .map((a) => [a.questionCategory.toLowerCase(), a.verifiedAnswer]),
     );
 
@@ -591,11 +768,12 @@ export const nextjobRouter = new Hono()
         lastName,
         fullName: userDisplayName,
         email: c.var.user.email || "",
-        phone: "", // No mock phone number
+        // What the candidate entered in My Career; "" fills nothing.
+        phone: store.profile.contact.phone,
         location: store.profile.location,
-        linkedinUrl: "", // No mock linkedin
-        githubUrl: "", // No mock github
-        portfolioUrl: "", // No mock portfolio
+        linkedinUrl: store.profile.contact.linkedinUrl,
+        githubUrl: store.profile.contact.githubUrl,
+        portfolioUrl: store.profile.contact.portfolioUrl,
         currentCompany: latestExp?.organization ?? "",
         currentTitle: latestExp?.title ?? store.profile.headline,
         summary: store.profile.summary,
@@ -623,16 +801,29 @@ export const nextjobRouter = new Hono()
     });
   })
   .post(
+    "/extension/submissions",
+    enforceUserRateLimit(),
+    validate("json", extensionSubmissionPayloadSchema),
+    async (c) => {
+      const result = await commitWorkspaceChange(c.var.user.id, () =>
+        recordExtensionSubmission(c.var.user.id, c.req.valid("json")),
+      );
+      return c.json(result);
+    },
+  )
+  .post(
     "/extension/pause",
     validate("json", z.object({ paused: z.boolean() })),
     async (c) => {
-      const store = getUserStore(c.var.user.id);
       const { paused } = c.req.valid("json");
       // Real pause flag: toggling pause must never rewrite the user's daily
       // application cap (the previous `Math.max(current, 15)` destroyed the
       // user-configured cap).
-      store.automationPaused = paused;
-      await requireDurableSync(c.var.user.id);
+      await commitWorkspaceChange(c.var.user.id, () => {
+        getUserStore(c.var.user.id).automationPaused = paused;
+      });
+      // Read after the commit: a conflict retry swaps in a fresh store.
+      const store = getUserStore(c.var.user.id);
       return c.json({
         automationPaused: store.automationPaused,
         dailyApplicationCap: store.preferences.dailyApplicationCap,
@@ -663,7 +854,6 @@ export const nextjobRouter = new Hono()
   // Interview Prep (P1 wave)
   // -------------------------------------------------------------------------
   .get("/interview/stories", async (c) => {
-    await ensureStoreHydrated(c.var.user.id);
     return c.json({ stories: listInterviewStories(c.var.user.id) });
   })
   .post(
@@ -672,24 +862,22 @@ export const nextjobRouter = new Hono()
     validate("json", upsertInterviewStoryPayloadSchema),
     async (c) => {
       await ensureDataProcessingConsent(c.var.user.id);
-      await ensureStoreHydrated(c.var.user.id);
-      const result = upsertInterviewStory(c.var.user.id, c.req.valid("json"));
-      await requireDurableSync(c.var.user.id);
+      const result = await commitWorkspaceChange(c.var.user.id, () =>
+        upsertInterviewStory(c.var.user.id, c.req.valid("json")),
+      );
       return c.json(result);
     },
   )
   .delete("/interview/stories/:id", async (c) => {
-    await ensureStoreHydrated(c.var.user.id);
-    const removed = deleteInterviewStory(c.var.user.id, c.req.param("id"));
-    await requireDurableSync(c.var.user.id);
+    const removed = await commitWorkspaceChange(c.var.user.id, () =>
+      deleteInterviewStory(c.var.user.id, c.req.param("id")),
+    );
     return c.json({ removed });
   })
   .get("/interview/suggestions", async (c) => {
-    await ensureStoreHydrated(c.var.user.id);
     return c.json({ suggestions: suggestStoriesFromClaims(c.var.user.id) });
   })
   .get("/interview/questions", async (c) => {
-    await ensureStoreHydrated(c.var.user.id);
     // Deterministic bank only — unmetered read for page loads; the
     // rate-limited POST remains the AI-augmented variant.
     return c.json(
@@ -710,7 +898,6 @@ export const nextjobRouter = new Hono()
       if (payload.useAi) {
         await ensureDataProcessingConsent(c.var.user.id);
       }
-      await ensureStoreHydrated(c.var.user.id);
       return c.json(await generateQuestionBank(c.var.user.id, payload));
     },
   )
@@ -720,9 +907,9 @@ export const nextjobRouter = new Hono()
     validate("json", startMockSessionPayloadSchema),
     async (c) => {
       await ensureDataProcessingConsent(c.var.user.id);
-      await ensureStoreHydrated(c.var.user.id);
-      const session = startMockSession(c.var.user.id, c.req.valid("json"));
-      await requireDurableSync(c.var.user.id);
+      const session = await commitWorkspaceChange(c.var.user.id, () =>
+        startMockSession(c.var.user.id, c.req.valid("json")),
+      );
       return c.json(session);
     },
   )
@@ -732,9 +919,11 @@ export const nextjobRouter = new Hono()
     validate("json", mockInterviewAnswerPayloadSchema),
     async (c) => {
       await ensureDataProcessingConsent(c.var.user.id);
-      await ensureStoreHydrated(c.var.user.id);
-      const result = await submitMockAnswer(c.var.user.id, c.req.valid("json"));
-      await requireDurableSync(c.var.user.id);
+      const result = await commitWorkspaceChange(
+        c.var.user.id,
+        () => submitMockAnswer(c.var.user.id, c.req.valid("json")),
+        { retryOnConflict: false },
+      );
       return c.json(result);
     },
   )
@@ -742,22 +931,20 @@ export const nextjobRouter = new Hono()
     "/interview/mock/complete",
     validate("json", z.object({ sessionId: z.string().min(1) })),
     async (c) => {
-      await ensureStoreHydrated(c.var.user.id);
       const { sessionId } = c.req.valid("json");
-      const session = completeMockSession(c.var.user.id, sessionId);
-      await requireDurableSync(c.var.user.id);
+      const session = await commitWorkspaceChange(c.var.user.id, () =>
+        completeMockSession(c.var.user.id, sessionId),
+      );
       return c.json(session);
     },
   )
   .get("/interview/sessions", async (c) => {
-    await ensureStoreHydrated(c.var.user.id);
     return c.json({ sessions: listMockSessions(c.var.user.id) });
   })
   // -------------------------------------------------------------------------
   // Networking CRM (P1 wave)
   // -------------------------------------------------------------------------
   .get("/network/contacts", async (c) => {
-    await ensureStoreHydrated(c.var.user.id);
     return c.json({ contacts: listContacts(c.var.user.id) });
   })
   .post(
@@ -766,26 +953,24 @@ export const nextjobRouter = new Hono()
     async (c) => {
       // Contacts hold third-party PII: processing consent required.
       await ensureDataProcessingConsent(c.var.user.id);
-      await ensureStoreHydrated(c.var.user.id);
-      const result = upsertContact(c.var.user.id, c.req.valid("json"));
-      await requireDurableSync(c.var.user.id);
+      const result = await commitWorkspaceChange(c.var.user.id, () =>
+        upsertContact(c.var.user.id, c.req.valid("json")),
+      );
       return c.json(result);
     },
   )
   .delete("/network/contacts/:id", async (c) => {
-    await ensureStoreHydrated(c.var.user.id);
-    const removed = deleteContact(c.var.user.id, c.req.param("id"));
-    await requireDurableSync(c.var.user.id);
+    const removed = await commitWorkspaceChange(c.var.user.id, () =>
+      deleteContact(c.var.user.id, c.req.param("id")),
+    );
     return c.json({ removed });
   })
   .get("/network/contacts/:id/vouch", async (c) => {
-    await ensureStoreHydrated(c.var.user.id);
     return c.json({
       matches: findVouchMatches(c.var.user.id, c.req.param("id")),
     });
   })
   .get("/network/referrals", async (c) => {
-    await ensureStoreHydrated(c.var.user.id);
     return c.json({ referrals: listReferrals(c.var.user.id) });
   })
   .post(
@@ -793,9 +978,9 @@ export const nextjobRouter = new Hono()
     validate("json", createReferralRequestPayloadSchema),
     async (c) => {
       await ensureDataProcessingConsent(c.var.user.id);
-      await ensureStoreHydrated(c.var.user.id);
-      const result = createReferralRequest(c.var.user.id, c.req.valid("json"));
-      await requireDurableSync(c.var.user.id);
+      const result = await commitWorkspaceChange(c.var.user.id, () =>
+        createReferralRequest(c.var.user.id, c.req.valid("json")),
+      );
       return c.json(result);
     },
   )
@@ -803,9 +988,9 @@ export const nextjobRouter = new Hono()
     "/network/referrals/transition",
     validate("json", transitionReferralPayloadSchema),
     async (c) => {
-      await ensureStoreHydrated(c.var.user.id);
-      const result = transitionReferral(c.var.user.id, c.req.valid("json"));
-      await requireDurableSync(c.var.user.id);
+      const result = await commitWorkspaceChange(c.var.user.id, () =>
+        transitionReferral(c.var.user.id, c.req.valid("json")),
+      );
       return c.json(result);
     },
   )
@@ -815,13 +1000,13 @@ export const nextjobRouter = new Hono()
     validate("json", generateOutreachDraftPayloadSchema),
     async (c) => {
       await ensureDataProcessingConsent(c.var.user.id);
-      await ensureStoreHydrated(c.var.user.id);
-      const result = await generateOutreachDraft(
+      // generateOutreachDraft writes referral.outreachDraft. It can call the
+      // LLM, so a conflict surfaces as 409 instead of a second model call.
+      const result = await commitWorkspaceChange(
         c.var.user.id,
-        c.req.valid("json"),
+        () => generateOutreachDraft(c.var.user.id, c.req.valid("json")),
+        { retryOnConflict: false },
       );
-      // generateOutreachDraft writes referral.outreachDraft — durable sync.
-      await requireDurableSync(c.var.user.id);
       return c.json(result);
     },
   )
@@ -830,11 +1015,11 @@ export const nextjobRouter = new Hono()
   // -------------------------------------------------------------------------
   .post(
     "/notifications/register",
+    enforceUserRateLimit(),
     validate("json", registerPushDevicePayloadSchema),
     async (c) => {
       const userId = c.var.user.id;
       await ensureDataProcessingConsent(userId);
-      await ensureStoreHydrated(userId);
       const payload = c.req.valid("json");
       const existingOwner = await findPushTokenOwnerInPostgres(
         payload.expoToken,
@@ -845,13 +1030,13 @@ export const nextjobRouter = new Hono()
           message: "This push token is already registered to another account.",
         });
       }
-      const result = registerPushDevice(userId, payload);
-      await requireDurableSync(userId);
+      const result = await commitWorkspaceChange(userId, () =>
+        registerPushDevice(userId, payload),
+      );
       return c.json(result);
     },
   )
   .get("/notifications/preferences", async (c) => {
-    await ensureStoreHydrated(c.var.user.id);
     c.header("Cache-Control", "private, no-cache, no-store, must-revalidate");
     return c.json(getNotificationState(c.var.user.id));
   })
@@ -859,17 +1044,13 @@ export const nextjobRouter = new Hono()
     "/notifications/preferences",
     validate("json", updateNotificationPreferencesPayloadSchema),
     async (c) => {
-      await ensureStoreHydrated(c.var.user.id);
-      const result = updateNotificationPreferences(
-        c.var.user.id,
-        c.req.valid("json"),
+      const result = await commitWorkspaceChange(c.var.user.id, () =>
+        updateNotificationPreferences(c.var.user.id, c.req.valid("json")),
       );
-      await requireDurableSync(c.var.user.id);
       return c.json(result);
     },
   )
   .get("/reminders", async (c) => {
-    await ensureStoreHydrated(c.var.user.id);
     c.header("Cache-Control", "private, no-cache, no-store, must-revalidate");
     return c.json(listFollowUpsAndInterviews(c.var.user.id));
   });

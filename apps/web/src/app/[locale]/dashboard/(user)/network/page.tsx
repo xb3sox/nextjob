@@ -1,16 +1,13 @@
 import { redirect } from "next/navigation";
 import { Suspense } from "react";
 
-import {
-  hydrateWorkspaceFromPostgres,
-  listContacts,
-  listReferrals,
-} from "@workspace/api/nextjob";
+import { listContacts, listReferrals } from "@workspace/api/nextjob";
 
 import { pathsConfig } from "~/config/paths";
 import { getSession } from "~/lib/auth/server";
 import { getLocale } from "~/lib/i18n";
 import { getMetadata } from "~/lib/metadata";
+import { withRequestWorkspace } from "~/lib/nextjob/workspace";
 import {
   NetworkWorkspace,
   NetworkWorkspaceSkeleton,
@@ -29,10 +26,14 @@ export default async function NetworkPage() {
     return redirect(pathsConfig.auth.login);
   }
 
-  await hydrateWorkspaceFromPostgres(session.user.id);
-
-  const initialContacts = listContacts(session.user.id);
-  const initialReferrals = listReferrals(session.user.id);
+  const userId = session.user.id;
+  const { initialContacts, initialReferrals } = await withRequestWorkspace(
+    userId,
+    () => ({
+      initialContacts: listContacts(userId),
+      initialReferrals: listReferrals(userId),
+    }),
+  );
 
   return (
     <Suspense fallback={<NetworkWorkspaceSkeleton />}>

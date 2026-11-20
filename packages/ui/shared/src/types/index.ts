@@ -82,6 +82,9 @@ export interface ThemeColorsVariables {
   "accent-foreground": ColorVariable;
   success: ColorVariable;
   "success-foreground": ColorVariable;
+  /** Needs the user's attention; not an error. Kept apart from the brand. */
+  warning: ColorVariable;
+  "warning-foreground": ColorVariable;
   destructive: ColorVariable;
   "destructive-foreground": ColorVariable;
   border: ColorVariable;

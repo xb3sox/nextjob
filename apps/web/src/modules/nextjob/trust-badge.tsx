@@ -36,11 +36,12 @@ type PostingFlag = z.infer<typeof postingFlagSchema>;
 const getTrustBadgeVariant = (label: TrustScore["label"]) => {
   switch (label) {
     case "trusted":
-      return "secondary" as const;
+      return "success" as const;
     case "flagged":
       return "destructive" as const;
     default:
-      return "outline" as const;
+      // Worth a look before applying; not a failure.
+      return "warning" as const;
   }
 };
 
@@ -86,13 +87,13 @@ export const TrustBadge = ({ trustScore }: TrustBadgeProps) => {
           {t("nextjob.trust.badgeAria", { label })}
         </span>
         {topReasons.length > 0 ? (
-          <ul className="flex flex-col gap-1 text-[11px]">
+          <ul className="text-2xs flex flex-col gap-1">
             {topReasons.map((reason, idx) => (
               <li key={idx}>{reason}</li>
             ))}
           </ul>
         ) : (
-          <span className="text-[11px]">{t("nextjob.trust.noReasons")}</span>
+          <span className="text-2xs">{t("nextjob.trust.noReasons")}</span>
         )}
       </TooltipContent>
     </Tooltip>
@@ -138,11 +139,11 @@ export const TrustScoreCard = ({
       </CardHeader>
       <CardContent className="flex flex-col gap-3 text-xs">
         <div className="flex flex-col gap-1">
-          <span className="text-muted-foreground text-[11px] font-medium">
+          <span className="text-muted-foreground text-2xs font-medium">
             {t("nextjob.trust.reasonsHeading")}
           </span>
           {trustScore.reasons.length === 0 ? (
-            <p className="text-muted-foreground text-[11px]">
+            <p className="text-muted-foreground text-2xs">
               {t("nextjob.trust.noReasons")}
             </p>
           ) : (
@@ -169,7 +170,7 @@ export const TrustScoreCard = ({
 
         {hasFlags && (
           <div className="flex flex-col gap-1.5">
-            <span className="text-muted-foreground text-[11px] font-medium">
+            <span className="text-muted-foreground text-2xs font-medium">
               {t("nextjob.trust.flagsHeading")}
             </span>
             {(postingFlags ?? []).map((flag, idx) => (
@@ -182,15 +183,15 @@ export const TrustScoreCard = ({
                     variant={
                       flag.severity === "warning" ? "destructive" : "outline"
                     }
-                    className="text-[10px]"
+                    className="text-2xs"
                   >
                     {flag.severity === "warning"
                       ? t("nextjob.trust.flagWarning")
                       : t("nextjob.trust.flagInfo")}
                   </Badge>
-                  <span className="text-[11px] font-medium">{flag.kind}</span>
+                  <span className="text-2xs font-medium">{flag.kind}</span>
                 </div>
-                <p className="text-muted-foreground line-clamp-2 text-[11px]">
+                <p className="text-muted-foreground text-2xs line-clamp-2">
                   {flag.excerpt}
                 </p>
               </div>

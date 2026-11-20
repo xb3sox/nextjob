@@ -9,8 +9,20 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const repoRoot = path.resolve(__dirname, "../../../..");
 const authDir = path.dirname(authStatePath);
 
+/** Runs e2e-database.mjs; it refuses databases that are not disposable. */
+export const runE2eDatabase = (command: "check" | "seed" | "remove") => {
+  execSync(`node "${path.join(__dirname, "e2e-database.mjs")}" ${command}`, {
+    cwd: repoRoot,
+    stdio: "inherit",
+    env: process.env,
+  });
+};
+
 export default async () => {
   mkdirSync(authDir, { recursive: true });
+
+  // Before any write: migrations, users and the job listing all go here.
+  runE2eDatabase("check");
 
   execSync("pnpm -F @workspace/db db:migrate", {
     cwd: repoRoot,
@@ -23,4 +35,6 @@ export default async () => {
     stdio: "inherit",
     env: process.env,
   });
+
+  runE2eDatabase("seed");
 };

@@ -159,8 +159,12 @@ export function ImportTab() {
         <Alert variant="success" icon={Icons.BadgeCheck}>
           <AlertTitle>
             {t("nextjob.career.import.importedSummary", {
-              count: result.importedClaims.length,
-              conflicts: result.conflictCount,
+              items: t("nextjob.career.import.importedItems", {
+                count: result.importedClaims.length,
+              }),
+              conflicts: t("nextjob.career.import.importedConflicts", {
+                count: result.conflictCount,
+              }),
             })}
           </AlertTitle>
           <AlertDescription>

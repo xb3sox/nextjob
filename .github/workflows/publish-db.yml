@@ -3,6 +3,9 @@ name: CI / Publish db
 on:
   workflow_dispatch:
 
+permissions:
+  contents: read
+
 jobs:
   db:
     name: 🚀 Publish database

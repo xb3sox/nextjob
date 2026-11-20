@@ -9,8 +9,8 @@ export const preset = {
   id: "revenuecat",
   clientPrefix: "EXPO_PUBLIC_",
   client: {
-    EXPO_PUBLIC_REVENUECAT_APPLE_API_KEY: z.string(),
-    EXPO_PUBLIC_REVENUECAT_GOOGLE_API_KEY: z.string(),
+    EXPO_PUBLIC_REVENUECAT_APPLE_API_KEY: z.string().optional().default(""),
+    EXPO_PUBLIC_REVENUECAT_GOOGLE_API_KEY: z.string().optional().default(""),
   },
 } as const satisfies Preset;
 

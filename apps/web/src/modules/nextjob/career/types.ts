@@ -8,6 +8,8 @@ import type { z } from "zod";
 export type CareerWorkspaceData = z.infer<typeof careerWorkspaceResponseSchema>;
 export type CareerClaimItem = z.infer<typeof careerClaimItemSchema>;
 export type CareerPreferences = z.infer<typeof careerPreferencesSchema>;
+export type ReusableAnswer = CareerWorkspaceData["reusableAnswers"][number];
+export type CandidateContact = CareerWorkspaceData["profile"]["contact"];
 
 export interface ClaimActionPayload {
   claimId: string;

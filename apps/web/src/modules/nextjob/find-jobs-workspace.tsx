@@ -1,8 +1,9 @@
 "use client";
 
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useRouter } from "next/navigation";
 import { parseAsBoolean, parseAsString, useQueryStates } from "nuqs";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 
 import { track } from "@workspace/analytics-web";
 import { useTranslation } from "@workspace/i18n";
@@ -63,9 +64,11 @@ import {
 import { TurboLink } from "~/modules/common/turbo-link";
 import { TrustBadge, TrustScoreCard } from "~/modules/nextjob/trust-badge";
 
+import { InlineNotice } from "./inline-notice";
 import { OnboardingChecklist } from "./onboarding-checklist";
 import { ReceiptEmpty } from "./receipt-empty";
 import { getSafeExternalUrl } from "./safe-url";
+import { SalaryInsightsCard } from "./salary-insights-card";
 
 import type { jobWithFitSchema } from "@workspace/api/schema";
 import type { TFunction } from "i18next";
@@ -78,6 +81,7 @@ const jobQueryParsers = {
   workMode: parseAsString.withDefault("all"),
   eligibility: parseAsString.withDefault("all"),
   savedOnly: parseAsBoolean.withDefault(false),
+  sponsorshipOnly: parseAsBoolean.withDefault(false),
 };
 
 interface JobQueryFilters {
@@ -85,6 +89,7 @@ interface JobQueryFilters {
   readonly workMode: string;
   readonly eligibility: string;
   readonly savedOnly: boolean;
+  readonly sponsorshipOnly: boolean;
 }
 
 function buildJobsQueryParams(filters: JobQueryFilters): string {
@@ -96,6 +101,9 @@ function buildJobsQueryParams(filters: JobQueryFilters): string {
   }
   if (filters.savedOnly) {
     params.set("savedOnly", "true");
+  }
+  if (filters.sponsorshipOnly) {
+    params.set("sponsorshipOnly", "true");
   }
   return params.toString();
 }
@@ -154,7 +162,8 @@ const getEligibilityBadgeVariant = (
     case "ineligible":
       return "destructive";
     default:
-      return "secondary";
+      // Not known yet: worth checking, not a failure.
+      return "warning";
   }
 };
 
@@ -202,15 +211,14 @@ export const FindJobsWorkspace = ({
     clearOnDefault: true,
   });
 
-  const [jobs, setJobs] = useState<JobWithFit[]>(initialJobs);
   const [searchInput, setSearchInput] = useState(filters.search);
   const [prevFilterSearch, setPrevFilterSearch] = useState(filters.search);
   const [inspectJob, setInspectJob] = useState<JobWithFit | null>(null);
-  const [isLoading, setIsLoading] = useState(false);
-  const [isSyncing, setIsSyncing] = useState(false);
   const [preparingJobId, setPreparingJobId] = useState<string | null>(null);
   const [bannerMessage, setBannerMessage] = useState<string | null>(null);
-  const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [mutationErrorMessage, setMutationErrorMessage] = useState<
+    string | null
+  >(null);
   const [showUpgradeCta, setShowUpgradeCta] = useState(false);
 
   const resolvedLocale = resolveLocale(locale);
@@ -226,8 +234,7 @@ export const FindJobsWorkspace = ({
     other: t("nextjob.findJobs.workspace.employmentTypes.other"),
   };
   const filterError = t("nextjob.findJobs.workspace.filterError");
-  const hasMountedRef = useRef(false);
-  const activeFetchControllerRef = useRef<AbortController | null>(null);
+  const queryClient = useQueryClient();
   const queryParams = buildJobsQueryParams(filters);
   const safeInspectSourceUrl = inspectJob
     ? getSafeExternalUrl(inspectJob.sourceUrl)
@@ -243,142 +250,176 @@ export const FindJobsWorkspace = ({
     setSearchInput(filters.search);
   }
 
-  const fetchFilteredJobs = async () => {
-    if (activeFetchControllerRef.current) {
-      activeFetchControllerRef.current.abort();
-    }
-    const controller = new AbortController();
-    activeFetchControllerRef.current = controller;
-    setIsLoading(true);
-    try {
-      const nextJobs = await requestFilteredJobs(
-        queryParams,
-        controller.signal,
-      );
-      if (controller.signal.aborted) return;
-      if (nextJobs) {
-        setJobs(nextJobs);
-        setErrorMessage(null);
-      } else {
-        setErrorMessage(t("nextjob.findJobs.workspace.refreshError"));
-      }
-    } catch (err: unknown) {
-      if (err instanceof DOMException && err.name === "AbortError") {
-        return;
-      }
-      if (!controller.signal.aborted) {
-        setErrorMessage(t("nextjob.findJobs.workspace.connectionError"));
-      }
-    } finally {
-      if (activeFetchControllerRef.current === controller) {
-        activeFetchControllerRef.current = null;
-        setIsLoading(false);
-      }
-    }
-  };
-
+  // Filter changes are debounced so typing fires one request, not one per key.
+  const [debouncedQueryParams, setDebouncedQueryParams] = useState(queryParams);
+  // The server rendered `initialJobs` for the first query only. Offering it
+  // to any later cache entry (another filter, or the first one recreated
+  // after garbage collection) showed that page-load snapshot, with saves
+  // made since, as fresh data until the next request or a full reload.
+  const [canSeedFromServer, setCanSeedFromServer] = useState(true);
   useEffect(() => {
-    if (!hasMountedRef.current) {
-      hasMountedRef.current = true;
-      return;
-    }
-    if (activeFetchControllerRef.current) {
-      activeFetchControllerRef.current.abort();
-    }
-    const controller = new AbortController();
-    activeFetchControllerRef.current = controller;
     const timer = setTimeout(() => {
-      setIsLoading(true);
-      void requestFilteredJobs(queryParams, controller.signal)
-        .then((nextJobs) => {
-          if (controller.signal.aborted) return null;
-          if (nextJobs) {
-            setJobs(nextJobs);
-            setErrorMessage(null);
-          } else {
-            setErrorMessage(filterError);
-          }
-          return null;
-        })
-        .catch((err: unknown) => {
-          if (err instanceof DOMException && err.name === "AbortError") {
-            return;
-          }
-          if (!controller.signal.aborted) {
-            setErrorMessage(filterError);
-          }
-        })
-        .finally(() => {
-          if (activeFetchControllerRef.current === controller) {
-            activeFetchControllerRef.current = null;
-            setIsLoading(false);
-          }
-        });
+      setDebouncedQueryParams(queryParams);
+      setCanSeedFromServer(false);
     }, 180);
-    return () => {
-      clearTimeout(timer);
-      controller.abort();
-      if (activeFetchControllerRef.current === controller) {
-        activeFetchControllerRef.current = null;
-      }
-    };
-  }, [queryParams, filterError, activeFetchControllerRef]);
+    return () => clearTimeout(timer);
+  }, [queryParams]);
 
-  const handleSyncSources = async () => {
-    setIsSyncing(true);
-    setBannerMessage(null);
-    setErrorMessage(null);
-    try {
+  const jobsQueryKey = [
+    "nextjob",
+    "jobs",
+    "list",
+    debouncedQueryParams,
+  ] as const;
+  const jobsQuery = useQuery({
+    queryKey: jobsQueryKey,
+    queryFn: async ({ signal }) => {
+      const nextJobs = await requestFilteredJobs(debouncedQueryParams, signal);
+      if (!nextJobs) throw new Error("jobs-list-fetch-failed");
+      return nextJobs;
+    },
+    initialData: canSeedFromServer ? initialJobs : undefined,
+    refetchOnMount: "always",
+    placeholderData: (previous) => previous,
+    retry: false,
+  });
+
+  // Query failures derive at render (no effect-setState); mutation failures
+  // are event-driven state. Mutations win so their specific copy isn't
+  // clobbered by a background refetch.
+  const queryErrorMessage = jobsQuery.isError
+    ? jobsQuery.error instanceof TypeError
+      ? t("nextjob.findJobs.workspace.connectionError")
+      : filterError
+    : null;
+  const errorMessage = mutationErrorMessage ?? queryErrorMessage;
+
+  const syncMutation = useMutation({
+    mutationFn: async () => {
       const res = await fetch("/api/nextjob/jobs/sync", { method: "POST" });
-      if (res.ok) {
-        const syncResult = (await res.json()) as {
-          syncedSource: string;
-          totalCatalogCount: number;
-        };
-        setBannerMessage(
-          t("nextjob.findJobs.workspace.syncSuccess", {
-            source: syncResult.syncedSource,
-            count: syncResult.totalCatalogCount,
-          }),
-        );
-        await fetchFilteredJobs();
-      } else {
-        setErrorMessage(t("nextjob.findJobs.workspace.syncError"));
-      }
-    } catch {
-      setErrorMessage(t("nextjob.findJobs.workspace.syncNetworkError"));
-    } finally {
-      setIsSyncing(false);
-    }
-  };
+      if (!res.ok) throw new Error("jobs-sync-failed");
+      return (await res.json()) as {
+        syncedSource: string;
+        totalCatalogCount: number;
+      };
+    },
+    onSuccess: (result) => {
+      setBannerMessage(
+        t("nextjob.findJobs.workspace.syncSuccess", {
+          source: result.syncedSource,
+          count: result.totalCatalogCount,
+        }),
+      );
+      void queryClient.invalidateQueries({ queryKey: ["nextjob", "jobs"] });
+    },
+    onError: (error) => {
+      setMutationErrorMessage(
+        error.message === "jobs-sync-failed"
+          ? t("nextjob.findJobs.workspace.syncError")
+          : t("nextjob.findJobs.workspace.syncNetworkError"),
+      );
+    },
+  });
 
-  const handleToggleSave = async (jobId: string) => {
-    setErrorMessage(null);
-    try {
+  // One save request per job at a time: a save and an unsave racing each
+  // other could otherwise land in the wrong order and keep the stale state.
+  const [pendingSaveJobIds, setPendingSaveJobIds] = useState<
+    ReadonlySet<string>
+  >(() => new Set());
+
+  // Optimistic save: show the desired state instantly, reconcile with the
+  // server's { isSaved } truth, roll back on failure. The desired state is
+  // sent (not a toggle) so a retried request can never undo itself.
+  const toggleSaveMutation = useMutation({
+    mutationFn: async ({ jobId, saved }: { jobId: string; saved: boolean }) => {
       const res = await fetch("/api/nextjob/jobs/save", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ jobId }),
+        body: JSON.stringify({ jobId, saved }),
       });
-      if (res.ok) {
-        track("job_saved", { jobId });
-        await fetchFilteredJobs();
-        setInspectJob((prev) =>
-          prev?.id === jobId ? { ...prev, isSaved: !prev.isSaved } : prev,
+      if (!res.ok) throw new Error("jobs-save-failed");
+      return (await res.json()) as { jobId: string; isSaved: boolean };
+    },
+    onMutate: async ({ jobId, saved }) => {
+      await queryClient.cancelQueries({ queryKey: ["nextjob", "jobs"] });
+      // Snapshot + write every cached filter-variant of the list, not the
+      // render-closed key: the 180ms debounce may have changed
+      // debouncedQueryParams since render.
+      const snapshots = queryClient.getQueriesData<JobWithFit[]>({
+        queryKey: ["nextjob", "jobs", "list"],
+      });
+      for (const [key, data] of snapshots) {
+        if (!data) continue;
+        queryClient.setQueryData<JobWithFit[]>(
+          key,
+          data.map((job) =>
+            job.id === jobId ? { ...job, isSaved: saved } : job,
+          ),
         );
-      } else {
-        setErrorMessage(t("nextjob.findJobs.workspace.saveError"));
       }
-    } catch {
-      setErrorMessage(t("nextjob.findJobs.workspace.saveNetworkError"));
-    }
+      return { snapshots };
+    },
+    onError: (error, _variables, context) => {
+      if (context?.snapshots) {
+        for (const [key, data] of context.snapshots) {
+          queryClient.setQueryData(key, data);
+        }
+      }
+      setMutationErrorMessage(
+        error.message === "jobs-save-failed"
+          ? t("nextjob.findJobs.workspace.saveError")
+          : t("nextjob.findJobs.workspace.saveNetworkError"),
+      );
+    },
+    onSuccess: (result) => {
+      track("job_saved", { jobId: result.jobId });
+      setInspectJob((prev) =>
+        prev?.id === result.jobId ? { ...prev, isSaved: result.isSaved } : prev,
+      );
+      for (const [key, data] of queryClient.getQueriesData<JobWithFit[]>({
+        queryKey: ["nextjob", "jobs", "list"],
+      })) {
+        if (!data) continue;
+        queryClient.setQueryData<JobWithFit[]>(
+          key,
+          data.map((job) =>
+            job.id === result.jobId ? { ...job, isSaved: result.isSaved } : job,
+          ),
+        );
+      }
+      // Purge un-saved rows from a savedOnly view and refresh counts.
+      void queryClient.invalidateQueries({ queryKey: ["nextjob", "jobs"] });
+    },
+    onSettled: (_result, _error, { jobId }) => {
+      setPendingSaveJobIds((prev) => {
+        const next = new Set(prev);
+        next.delete(jobId);
+        return next;
+      });
+    },
+  });
+
+  const requestSave = (jobId: string, saved: boolean) => {
+    if (pendingSaveJobIds.has(jobId)) return;
+    setPendingSaveJobIds((prev) => new Set(prev).add(jobId));
+    toggleSaveMutation.mutate({ jobId, saved });
   };
+
+  const jobs = jobsQuery.data ?? initialJobs;
+  // Loading chrome only on the genuine cold start (initialData shown, no
+  // server data yet) — never on mount/filter background refetches, which
+  // kept the old list dimmed and the Tailor CTAs disabled.
+  const isLoading =
+    jobsQuery.isFetching &&
+    jobsQuery.dataUpdatedAt === 0 &&
+    !jobsQuery.isPlaceholderData;
+  const isSyncing = syncMutation.isPending;
 
   const handlePrepareApplication = async (jobId: string) => {
     if (preparingJobId !== null) return;
     setPreparingJobId(jobId);
     setBannerMessage(null);
-    setErrorMessage(null);
+    setMutationErrorMessage(null);
     setShowUpgradeCta(false);
     try {
       const res = await fetch("/api/nextjob/applications/prepare", {
@@ -403,12 +444,16 @@ export const FindJobsWorkspace = ({
         );
       } else if (res.status === 402) {
         setShowUpgradeCta(true);
-        setErrorMessage(t("nextjob.findJobs.workspace.prepareQuotaError"));
+        setMutationErrorMessage(
+          t("nextjob.findJobs.workspace.prepareQuotaError"),
+        );
       } else {
-        setErrorMessage(t("nextjob.findJobs.workspace.prepareError"));
+        setMutationErrorMessage(t("nextjob.findJobs.workspace.prepareError"));
       }
     } catch {
-      setErrorMessage(t("nextjob.findJobs.workspace.prepareNetworkError"));
+      setMutationErrorMessage(
+        t("nextjob.findJobs.workspace.prepareNetworkError"),
+      );
     } finally {
       setPreparingJobId(null);
     }
@@ -421,6 +466,7 @@ export const FindJobsWorkspace = ({
       workMode: "all",
       eligibility: "all",
       savedOnly: false,
+      sponsorshipOnly: false,
     });
   };
 
@@ -428,7 +474,8 @@ export const FindJobsWorkspace = ({
     Boolean(filters.search.trim()) ||
     filters.workMode !== "all" ||
     filters.eligibility !== "all" ||
-    filters.savedOnly;
+    filters.savedOnly ||
+    filters.sponsorshipOnly;
 
   return (
     <div className="flex w-full flex-col gap-6">
@@ -475,7 +522,7 @@ export const FindJobsWorkspace = ({
           variant="outline"
           size="sm"
           disabled={isSyncing || preparingJobId !== null}
-          onClick={handleSyncSources}
+          onClick={() => syncMutation.mutate()}
         >
           {isSyncing ? (
             <Spinner data-icon="inline-start" />
@@ -488,59 +535,49 @@ export const FindJobsWorkspace = ({
 
       <OnboardingChecklist />
 
+      <SalaryInsightsCard />
+
       {errorMessage && (
-        <Alert variant="destructive" role="alert">
-          <Icons.AlertCircle />
-          <AlertDescription className="flex w-full items-center justify-between gap-3">
-            <span>{errorMessage}</span>
-            <div className="flex shrink-0 items-center gap-1.5">
-              {showUpgradeCta && (
-                <Button
-                  size="sm"
-                  variant="outline"
-                  nativeButton={false}
-                  render={
-                    <TurboLink
-                      href={pathsConfig.dashboard.user.settings.billing}
-                    />
-                  }
-                >
-                  {t("nextjob.findJobs.workspace.upgradeCta")}
-                </Button>
-              )}
+        <InlineNotice
+          tone="error"
+          message={errorMessage}
+          actions={
+            showUpgradeCta ? (
               <Button
-                type="button"
-                size="icon-xs"
-                variant="ghost"
-                onClick={() => {
-                  setErrorMessage(null);
-                  setShowUpgradeCta(false);
-                }}
-                aria-label={t("nextjob.findJobs.workspace.dismissError")}
+                size="sm"
+                variant="outline"
+                nativeButton={false}
+                render={
+                  <TurboLink
+                    href={pathsConfig.dashboard.user.settings.billing}
+                  />
+                }
               >
-                <Icons.X />
+                {t("nextjob.findJobs.workspace.upgradeCta")}
               </Button>
-            </div>
-          </AlertDescription>
-        </Alert>
+            ) : null
+          }
+          // Derived query errors self-clear on the next successful fetch;
+          // only mutation errors are dismissible.
+          onDismiss={
+            mutationErrorMessage
+              ? () => {
+                  setMutationErrorMessage(null);
+                  setShowUpgradeCta(false);
+                }
+              : undefined
+          }
+          dismissLabel={t("nextjob.findJobs.workspace.dismissError")}
+        />
       )}
 
       {bannerMessage && (
-        <Alert role="status">
-          <Icons.Info />
-          <AlertDescription className="flex w-full items-center justify-between gap-3">
-            <span>{bannerMessage}</span>
-            <Button
-              type="button"
-              size="icon-xs"
-              variant="ghost"
-              onClick={() => setBannerMessage(null)}
-              aria-label={t("nextjob.findJobs.workspace.dismiss")}
-            >
-              <Icons.X />
-            </Button>
-          </AlertDescription>
-        </Alert>
+        <InlineNotice
+          tone="info"
+          message={bannerMessage}
+          onDismiss={() => setBannerMessage(null)}
+          dismissLabel={t("nextjob.findJobs.workspace.dismiss")}
+        />
       )}
 
       {/* Compact Top Filter Bar */}
@@ -576,6 +613,7 @@ export const FindJobsWorkspace = ({
         </InputGroup>
 
         <ToggleGroup
+          aria-label={t("nextjob.findJobs.workspace.workModeAria")}
           variant="outline"
           size="sm"
           multiple={false}
@@ -618,6 +656,18 @@ export const FindJobsWorkspace = ({
         >
           <Icons.Bookmark data-icon="inline-start" />
           <span>{t("nextjob.findJobs.workspace.savedFilter")}</span>
+        </Toggle>
+
+        <Toggle
+          variant="outline"
+          size="sm"
+          pressed={filters.sponsorshipOnly}
+          onPressedChange={(pressed) =>
+            void setFilters({ sponsorshipOnly: pressed })
+          }
+        >
+          <Icons.Globe2 data-icon="inline-start" />
+          <span>{t("nextjob.findJobs.workspace.sponsorshipFilter")}</span>
         </Toggle>
 
         {hasActiveFilters && (
@@ -682,13 +732,20 @@ export const FindJobsWorkspace = ({
                 >
                   <CardHeader className="flex flex-row flex-wrap items-start justify-between gap-3">
                     <div className="flex min-w-0 flex-col gap-1">
-                      <CardTitle className="text-base">{job.title}</CardTitle>
+                      <CardTitle as="h2" className="text-base">
+                        {job.title}
+                      </CardTitle>
                       <CardDescription>
                         {job.company} · {job.location}
                       </CardDescription>
                     </div>
 
                     <div className="flex shrink-0 flex-wrap items-center gap-2.5">
+                      {job.sponsorshipAvailable === true && (
+                        <Badge variant="outline">
+                          {t("nextjob.findJobs.workspace.sponsorshipBadge")}
+                        </Badge>
+                      )}
                       <Badge
                         variant={getEligibilityBadgeVariant(
                           job.eligibilityStatus,
@@ -701,32 +758,29 @@ export const FindJobsWorkspace = ({
                           trustScore={job.fitAnalysis.credibility.trustScore}
                         />
                       )}
-                      <CircularProgress
-                        value={job.overallScore}
-                        size={42}
-                        strokeWidth={3.5}
-                        aria-label={t(
-                          "nextjob.findJobs.workspace.matchScoreAria",
-                          {
-                            score: job.overallScore,
-                          },
-                        )}
-                        progressClassName={
+                      {/* A compact label, not a ring on every card: the
+                          detail panel keeps the ring. */}
+                      <span
+                        className={cn(
+                          "font-mono text-sm font-semibold tabular-nums",
                           job.overallScore >= 80
                             ? "text-success"
-                            : "text-primary"
-                        }
-                        renderLabel={(v) => `${v}%`}
-                      />
+                            : "text-foreground",
+                        )}
+                      >
+                        {t("nextjob.findJobs.workspace.fitLabel", {
+                          score: job.overallScore,
+                        })}
+                      </span>
                     </div>
                   </CardHeader>
 
                   <CardContent className="flex flex-col gap-3">
                     <div className="flex flex-wrap items-center gap-1.5">
-                      <Badge variant="secondary">
+                      <Badge variant="outline">
                         {getWorkModeLabel(job.workMode, t)}
                       </Badge>
-                      <Badge variant="secondary" className="capitalize">
+                      <Badge variant="outline" className="capitalize">
                         {formatEmploymentType(
                           job.employmentType,
                           employmentTypeLabels,
@@ -774,22 +828,26 @@ export const FindJobsWorkspace = ({
                         size="sm"
                         variant="outline"
                         pressed={job.isSaved}
-                        onPressedChange={() => void handleToggleSave(job.id)}
-                        aria-label={
-                          job.isSaved
-                            ? t("nextjob.findJobs.workspace.unsaveAria")
-                            : t("nextjob.findJobs.workspace.saveAria")
+                        disabled={pendingSaveJobIds.has(job.id)}
+                        onPressedChange={() =>
+                          requestSave(job.id, !job.isSaved)
                         }
+                        // A toggle keeps one name; aria-pressed and the filled
+                        // bookmark carry the state. The name starts with the
+                        // visible label (WCAG 2.5.3) and names the job, so
+                        // the save buttons of different jobs differ.
+                        aria-label={t(
+                          "nextjob.findJobs.workspace.saveJobAria",
+                          {
+                            title: job.title,
+                          },
+                        )}
                       >
                         <Icons.Bookmark
                           data-icon="inline-start"
                           className={job.isSaved ? "fill-current" : undefined}
                         />
-                        <span>
-                          {job.isSaved
-                            ? t("nextjob.findJobs.workspace.saved")
-                            : t("nextjob.findJobs.workspace.save")}
-                        </span>
+                        <span>{t("nextjob.findJobs.workspace.save")}</span>
                       </Toggle>
                     </div>
 
@@ -1014,15 +1072,15 @@ export const FindJobsWorkspace = ({
                     <CardContent className="flex flex-col gap-2 text-xs">
                       {inspectKeywordGap.matched.length > 0 && (
                         <div className="flex flex-wrap items-center gap-1.5">
-                          <span className="text-muted-foreground text-[11px]">
+                          <span className="text-muted-foreground text-2xs">
                             {t("nextjob.findJobs.workspace.matchedSkillsLabel")}
                             :
                           </span>
-                          {inspectKeywordGap.matched.map((skill) => (
+                          {inspectKeywordGap.matched.map((skill, sIdx) => (
                             <Badge
-                              key={skill}
+                              key={`${skill}-${sIdx}`}
                               variant="success"
-                              className="text-[11px]"
+                              className="text-2xs"
                             >
                               {skill}
                             </Badge>
@@ -1031,15 +1089,15 @@ export const FindJobsWorkspace = ({
                       )}
                       {inspectKeywordGap.missing.length > 0 && (
                         <div className="flex flex-wrap items-center gap-1.5">
-                          <span className="text-muted-foreground text-[11px]">
+                          <span className="text-muted-foreground text-2xs">
                             {t("nextjob.findJobs.workspace.missingSkillsLabel")}
                             :
                           </span>
-                          {inspectKeywordGap.missing.map((skill) => (
+                          {inspectKeywordGap.missing.map((skill, sIdx) => (
                             <Badge
-                              key={skill}
+                              key={`${skill}-${sIdx}`}
                               variant="destructive"
-                              className="text-[11px]"
+                              className="text-2xs"
                             >
                               {skill}
                             </Badge>
@@ -1114,7 +1172,11 @@ export const FindJobsWorkspace = ({
                 </Button>
                 <Button
                   variant="outline"
-                  onClick={() => void handleToggleSave(inspectJob.id)}
+                  aria-pressed={inspectJob.isSaved}
+                  disabled={pendingSaveJobIds.has(inspectJob.id)}
+                  onClick={() =>
+                    requestSave(inspectJob.id, !inspectJob.isSaved)
+                  }
                 >
                   {inspectJob.isSaved && (
                     <Icons.Check data-icon="inline-start" />

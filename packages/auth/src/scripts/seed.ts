@@ -10,6 +10,14 @@ import { MemberRole, UserRole } from "../types";
 
 const context = await auth.$context;
 
+const MIN_SEED_PASSWORD_LENGTH = 12;
+
+if (!env.SEED_PASSWORD || env.SEED_PASSWORD.length < MIN_SEED_PASSWORD_LENGTH) {
+  throw new Error(
+    `SEED_PASSWORD must be set to at least ${MIN_SEED_PASSWORD_LENGTH} characters for the seeded accounts.`,
+  );
+}
+
 const SEED_PASSWORD_HASH = await context.password.hash(env.SEED_PASSWORD);
 
 const getEmail = (suffix: string | string[]) => {

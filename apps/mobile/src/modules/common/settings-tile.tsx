@@ -6,6 +6,8 @@ import { Icons } from "@workspace/ui-mobile/icons";
 import { Spinner } from "@workspace/ui-mobile/spinner";
 import { TextClassContext } from "@workspace/ui-mobile/text";
 
+import { useIsRTL } from "~/lib/providers/i18n";
+
 interface SettingsTileProps {
   readonly icon: React.ElementType;
   readonly children: React.ReactNode;
@@ -25,9 +27,11 @@ export const SettingsTile = ({
   disabled = false,
   testID,
 }: SettingsTileProps) => {
+  // Points toward the end edge: right in English, left in Arabic.
+  const ForwardIcon = useIsRTL() ? Icons.ChevronLeft : Icons.ChevronRight;
   const textClassName = useMemo(
     () =>
-      cn("mr-auto text-base", {
+      cn("me-auto text-base", {
         "text-destructive": destructive,
       }),
     [destructive],
@@ -59,11 +63,7 @@ export const SettingsTile = ({
       {loading ? (
         <Spinner className="text-muted-foreground" size={20} />
       ) : (
-        <Icons.ChevronRight
-          className="text-muted-foreground"
-          width={20}
-          height={20}
-        />
+        <ForwardIcon className="text-muted-foreground" width={20} height={20} />
       )}
     </Pressable>
   );

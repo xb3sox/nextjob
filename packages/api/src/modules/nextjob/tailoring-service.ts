@@ -1,3 +1,5 @@
+import { Document, HeadingLevel, Packer, Paragraph, TextRun } from "docx";
+
 import { HttpStatusCode } from "@workspace/shared/constants";
 import { HttpException } from "@workspace/shared/utils";
 
@@ -7,7 +9,7 @@ import {
   assertResourceOwnership,
   computeSha256,
   createId,
-  getGlobalJobCatalog,
+  findVisibleJob,
   getUserStore,
 } from "./store";
 
@@ -21,7 +23,7 @@ import type * as z from "zod";
 
 type TailoredStatement = z.infer<typeof tailoredStatementSchema>;
 
-const computeDocumentPayloadHash = (
+export const computeDocumentPayloadHash = (
   summary: string,
   statements: TailoredStatement[],
   coverLetter: string | null,
@@ -81,7 +83,7 @@ export const generateTailoredDocumentForJob = (
   payload: z.infer<typeof generateTailoredDocumentPayloadSchema>,
 ): TailoredDocumentItem => {
   const store = getUserStore(userId);
-  const job = getGlobalJobCatalog().find((j) => j.id === payload.jobId);
+  const job = findVisibleJob(userId, payload.jobId);
 
   if (!job) {
     throw new HttpException(HttpStatusCode.NOT_FOUND, {
@@ -507,29 +509,133 @@ export const updateTailoredStatement = (
   return doc;
 };
 
+/**
+ * Escapes text for both WordprocessingML and HTML exports, in element content
+ * and in quoted attributes of either quote style. `&#39;` is used for the
+ * apostrophe because it is valid in XML and in HTML.
+ */
 const escapeXml = (str: string) =>
   str
     .replace(/&/g, "&amp;")
     .replace(/</g, "&lt;")
     .replace(/>/g, "&gt;")
-    .replace(/"/g, "&quot;");
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
 
 /**
  * Exports a tailored document into DOCX (WordprocessingML XML), Print-ready PDF/HTML (with RTL support),
  * or JSON Resume format (Section 9 P0-07 & Section 21).
  */
-export const exportTailoredDocument = (
-  userId: string,
-  documentId: string,
-  format: "docx" | "pdf_html" | "json",
-): {
+const AI_DISCLOSURE_TEXT: Record<"en" | "ar" | "es", string> = {
+  en: "AI-use disclosure: This document was drafted with AI assistance based on the candidate's own verified claims. Statements remain subject to the candidate's review and explicit approval before any submission.",
+  ar: "إفصاح عن استخدام الذكاء الاصطناعي: صِيغ هذا المستند بمساعدة الذكاء الاصطناعي استناداً إلى سجلات موثَّقة من مقدِّم الطلب نفسه، وتبقى البنود رهينة مراجعة مقدِّم الطلب وموافقته الصريحة قبل أي إرسال.",
+  es: "Declaración de uso de IA: Este documento se redactó con asistencia de IA a partir de las afirmaciones verificadas del propio candidato. Las afirmaciones quedan sujetas a la revisión y aprobación explícita del candidato antes de cualquier envío.",
+};
+
+/** Localized section headings shared by the print and Word exports. */
+const SECTION_HEADINGS: Record<
+  TailoredDocumentItem["language"],
+  Record<
+    "experience" | "skills" | "projects" | "education" | "coverLetter",
+    string
+  >
+> = {
+  en: {
+    experience: "Professional Experience",
+    skills: "Verified Skills",
+    projects: "Key Projects",
+    education: "Education",
+    coverLetter: "Cover Letter",
+  },
+  es: {
+    experience: "Experiencia profesional",
+    skills: "Habilidades verificadas",
+    projects: "Proyectos destacados",
+    education: "Educación",
+    coverLetter: "Carta de presentación",
+  },
+  ar: {
+    experience: "الخبرات المهنية",
+    skills: "المهارات التقنية الموثقة",
+    projects: "المشاريع",
+    education: "التعليم",
+    coverLetter: "خطاب التغطية",
+  },
+};
+
+/**
+ * Headings for a document's language. The stored language is validated on
+ * write, but an export must not trust it: an unknown value (a legacy or
+ * tampered row) falls back to English instead of failing.
+ */
+const sectionHeadingsFor = (
+  language: string,
+): (typeof SECTION_HEADINGS)[TailoredDocumentItem["language"]] =>
+  language === "ar" || language === "es"
+    ? SECTION_HEADINGS[language]
+    : SECTION_HEADINGS.en;
+
+const RESUME_SECTIONS = [
+  "experience",
+  "skills",
+  "projects",
+  "education",
+] as const satisfies readonly TailoredStatement["section"][];
+
+/** Upper bound on the text one export packs (title, summary, statements). */
+export const MAX_EXPORT_TEXT_CHARS = 200_000;
+
+const DOCX_MIME_TYPE =
+  "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
+
+export interface TailoredDocumentExport {
   documentId: string;
   format: "docx" | "pdf_html" | "json";
   fileName: string;
   mimeType: string;
   direction: "rtl" | "ltr";
+  /** "base64" for binary formats (docx); text formats are plain UTF-8. */
+  contentEncoding: "utf8" | "base64";
   content: string;
-} => {
+}
+
+/**
+ * Largest export response, measured on the finished content. The text
+ * bound above stops oversized documents before anything is built; this
+ * catches anything a format adds that the text bound does not count.
+ */
+export const MAX_EXPORT_OUTPUT_CHARS = 2_000_000;
+
+const exportTooLarge = () =>
+  new HttpException(HttpStatusCode.PAYLOAD_TOO_LARGE, {
+    code: "error.exportTooLarge",
+    message: "This document is too long to export. Shorten it and try again.",
+  });
+
+export const exportTailoredDocument = async (
+  userId: string,
+  documentId: string,
+  format: "docx" | "pdf_html" | "json",
+  includeAiDisclosure = false,
+): Promise<TailoredDocumentExport> => {
+  const exported = await buildTailoredDocumentExport(
+    userId,
+    documentId,
+    format,
+    includeAiDisclosure,
+  );
+  if (exported.content.length > MAX_EXPORT_OUTPUT_CHARS) {
+    throw exportTooLarge();
+  }
+  return exported;
+};
+
+const buildTailoredDocumentExport = async (
+  userId: string,
+  documentId: string,
+  format: "docx" | "pdf_html" | "json",
+  includeAiDisclosure: boolean,
+): Promise<TailoredDocumentExport> => {
   const store = getUserStore(userId);
   const doc = store.tailoredDocuments.find((d) => d.id === documentId);
 
@@ -545,6 +651,28 @@ export const exportTailoredDocument = (
   const activeStatements = doc.statements.filter(
     (s) => s.status !== "rejected",
   );
+  // Bound what an export materializes: a multi-page resume is well under
+  // this, and the client holds the file (base64, then bytes) in memory.
+  // Every persisted text field an export writes counts, so a legacy or
+  // tampered row cannot slip a huge value in through a field left out.
+  const exportChars =
+    doc.title.length +
+    doc.targetRole.length +
+    doc.targetCompany.length +
+    doc.payloadHash.length +
+    doc.sourceClaimIds.reduce((sum, id) => sum + id.length, 0) +
+    doc.summary.length +
+    (doc.coverLetter?.length ?? 0) +
+    activeStatements.reduce((sum, s) => sum + s.proposedText.length, 0);
+  if (exportChars > MAX_EXPORT_TEXT_CHARS) {
+    throw exportTooLarge();
+  }
+  // §3 P2-10: only claim disclosure when the document actually was
+  // AI-refined; the toggle alone never fabricates provenance.
+  const aiDisclosureText =
+    includeAiDisclosure && doc.aiRefined
+      ? AI_DISCLOSURE_TEXT[doc.language]
+      : null;
   const direction = doc.language === "ar" ? "rtl" : "ltr";
   const docSuffix =
     doc.documentType === "cover_letter" ? "Cover_Letter" : "Resume";
@@ -579,6 +707,7 @@ export const exportTailoredDocument = (
             .map((s) => s.proposedText),
         },
         coverLetter: doc.coverLetter,
+        ...(aiDisclosureText ? { aiDisclosure: aiDisclosureText } : {}),
       },
       null,
       2,
@@ -590,52 +719,78 @@ export const exportTailoredDocument = (
       fileName: `${safeBaseName}.json`,
       mimeType: "application/json",
       direction,
+      contentEncoding: "utf8",
       content: jsonPayload,
     };
   }
 
   if (format === "docx") {
-    const bidiTag = direction === "rtl" ? "<w:bidi/>" : "";
-    const paragraphs = (
-      doc.documentType === "cover_letter"
-        ? [
-            escapeXml(doc.title),
-            escapeXml(`Target Role: ${doc.targetRole} at ${doc.targetCompany}`),
-            ...activeStatements.map((s) => escapeXml(s.proposedText)),
-          ]
-        : [
-            escapeXml(doc.title),
-            escapeXml(`Target Role: ${doc.targetRole} at ${doc.targetCompany}`),
-            escapeXml(`Summary: ${doc.summary}`),
-            ...activeStatements.map((s) =>
-              escapeXml(`[${s.section.toUpperCase()}] ${s.proposedText}`),
-            ),
-            ...(doc.coverLetter
-              ? [escapeXml(`Cover Letter:\n${doc.coverLetter}`)]
-              : []),
-          ]
-    )
-      .map(
-        (text) =>
-          `<w:p><w:pPr>${bidiTag}</w:pPr><w:r><w:t>${text}</w:t></w:r></w:p>`,
-      )
-      .join("");
+    // A real Office Open XML document (.docx), which ATS parsers accept.
+    // Right-to-left documents set the paragraph direction and run order,
+    // so Word lays out and shapes Arabic natively.
+    const isRtl = direction === "rtl";
+    const headings = sectionHeadingsFor(doc.language);
+    const paragraph = (
+      text: string,
+      options: {
+        heading?: (typeof HeadingLevel)[keyof typeof HeadingLevel];
+        bullet?: boolean;
+      } = {},
+    ) =>
+      new Paragraph({
+        bidirectional: isRtl,
+        ...(options.heading ? { heading: options.heading } : {}),
+        ...(options.bullet ? { bullet: { level: 0 } } : {}),
+        children: [new TextRun({ text, rightToLeft: isRtl })],
+      });
 
-    const wordXml = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
-<?mso-application progid="Word.Document"?>
-<w:wordDocument xmlns:w="http://schemas.microsoft.com/office/word/2003/wordml">
-  <w:body>
-    ${paragraphs}
-  </w:body>
-</w:wordDocument>`;
+    const children: Paragraph[] = [
+      paragraph(`${doc.targetRole} — ${doc.targetCompany}`, {
+        heading: HeadingLevel.HEADING_1,
+      }),
+    ];
+    if (doc.documentType === "cover_letter") {
+      const body =
+        activeStatements.length > 0
+          ? activeStatements.map((statement) => statement.proposedText)
+          : doc.coverLetter
+            ? doc.coverLetter.split(/\n{2,}/)
+            : [];
+      children.push(...body.map((text) => paragraph(text)));
+    } else {
+      if (doc.summary) children.push(paragraph(doc.summary));
+      for (const section of RESUME_SECTIONS) {
+        const items = activeStatements.filter((s) => s.section === section);
+        if (items.length === 0) continue;
+        children.push(
+          paragraph(headings[section], { heading: HeadingLevel.HEADING_2 }),
+          ...items.map((item) =>
+            paragraph(item.proposedText, { bullet: true }),
+          ),
+        );
+      }
+      if (doc.coverLetter) {
+        children.push(
+          paragraph(headings.coverLetter, { heading: HeadingLevel.HEADING_2 }),
+          ...doc.coverLetter.split(/\n{2,}/).map((text) => paragraph(text)),
+        );
+      }
+    }
+    if (aiDisclosureText) children.push(paragraph(aiDisclosureText));
+
+    const document = new Document({
+      title: doc.title,
+      sections: [{ children }],
+    });
 
     return {
       documentId: doc.id,
       format: "docx",
-      fileName: `${safeBaseName}.doc`,
-      mimeType: "application/msword",
+      fileName: `${safeBaseName}.docx`,
+      mimeType: DOCX_MIME_TYPE,
       direction,
-      content: wordXml,
+      contentEncoding: "base64",
+      content: await Packer.toBase64String(document),
     };
   }
 
@@ -654,12 +809,7 @@ export const exportTailoredDocument = (
     </section>`;
   };
 
-  const coverLetterHeading =
-    doc.language === "ar"
-      ? "خطاب التغطية"
-      : doc.language === "es"
-        ? "Carta de presentación"
-        : "Cover Letter";
+  const coverLetterHeading = sectionHeadingsFor(doc.language).coverLetter;
 
   const coverLetterSection =
     doc.documentType === "cover_letter"
@@ -686,7 +836,7 @@ export const exportTailoredDocument = (
         : "";
 
   const htmlContent = `<!DOCTYPE html>
-<html lang="${doc.language}" dir="${direction}">
+<html lang="${escapeXml(doc.language)}" dir="${direction}">
 <head>
   <meta charset="UTF-8" />
   <title>${escapeXml(doc.title)}</title>
@@ -706,16 +856,18 @@ export const exportTailoredDocument = (
 </head>
 <body>
   <h1 style="font-size: 20pt; margin-bottom: 4px;">${escapeXml(doc.targetRole)} — ${escapeXml(doc.targetCompany)}</h1>
-  <div class="meta">Evidence-Verified ${doc.documentType === "cover_letter" ? "Cover Letter" : "Resume"} • Payload SHA-256: ${doc.payloadHash.slice(0, 16)}…</div>
+  <div class="meta">Evidence-Verified ${doc.documentType === "cover_letter" ? "Cover Letter" : "Resume"} • Payload SHA-256: ${escapeXml(doc.payloadHash.slice(0, 16))}…</div>
   ${
     doc.documentType === "cover_letter"
       ? coverLetterSection
       : `<p style="line-height: 1.6; font-size: 11pt;">${escapeXml(doc.summary)}</p>
-  ${renderSection(doc.language === "ar" ? "الخبرات المهنية" : doc.language === "es" ? "Experiencia profesional" : "Professional Experience", "experience")}
-  ${renderSection(doc.language === "ar" ? "المهارات التقنية الموثقة" : doc.language === "es" ? "Habilidades verificadas" : "Verified Skills", "skills")}
-  ${renderSection(doc.language === "ar" ? "المشاريع" : doc.language === "es" ? "Proyectos destacados" : "Key Projects", "projects")}
-  ${renderSection(doc.language === "ar" ? "التعليم" : doc.language === "es" ? "Educación" : "Education", "education")}
+  ${RESUME_SECTIONS.map((section) => renderSection(sectionHeadingsFor(doc.language)[section], section)).join("\n  ")}
   ${coverLetterSection}`
+  }
+  ${
+    aiDisclosureText
+      ? `<section style="margin-top: 24px; padding-top: 12px; border-top: 1px solid #cbd5e1;"><p style="color: #475569; font-size: 9pt; line-height: 1.5;">${escapeXml(aiDisclosureText)}</p></section>`
+      : ""
   }
 </body>
 </html>`;
@@ -726,6 +878,7 @@ export const exportTailoredDocument = (
     fileName: `${safeBaseName}.html`,
     mimeType: "text/html",
     direction,
+    contentEncoding: "utf8",
     content: htmlContent,
   };
 };
@@ -845,7 +998,7 @@ export const computeDocumentScores = (
 
   assertResourceOwnership(userId, doc.userId, "tailored document");
 
-  const job = getGlobalJobCatalog().find((j) => j.id === doc.jobId) ?? null;
+  const job = findVisibleJob(userId, doc.jobId) ?? null;
   const verifiedClaims = store.claims.filter(
     (c) => c.verificationStatus === "verified",
   );

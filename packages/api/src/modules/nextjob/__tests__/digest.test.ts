@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import {
   buildDigestForUser,
@@ -79,13 +79,25 @@ describe("Digest: content assembly", () => {
 
   it("counts interviews scheduled within the next 7 days only", () => {
     seedApplication({
+      uiStatus: "Interview",
+      internalState: "INTERVIEW",
       interviewScheduledAt: new Date(
         Date.now() + 3 * 24 * 60 * 60 * 1000,
       ).toISOString(),
     });
     seedApplication({
+      uiStatus: "Interview",
+      internalState: "INTERVIEW",
       interviewScheduledAt: new Date(
         Date.now() + 30 * 24 * 60 * 60 * 1000,
+      ).toISOString(),
+    });
+    // The date stays on an application that moved on; it is not upcoming.
+    seedApplication({
+      uiStatus: "Rejected",
+      internalState: "REJECTED",
+      interviewScheduledAt: new Date(
+        Date.now() + 2 * 24 * 60 * 60 * 1000,
       ).toISOString(),
     });
     expect(buildDigestForUser(USER_A).upcomingInterviews).toHaveLength(1);
@@ -119,13 +131,29 @@ describe("Digest: quiet hours", () => {
 });
 
 describe("Digest: daily run", () => {
-  it("skips users with digest disabled and updates lastDigestSentAt for processed users", async () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it("skips users with digest disabled and keeps the phone due after a failed push", async () => {
+    // The push service cannot be reached: the request never left.
+    vi.stubGlobal(
+      "fetch",
+      vi.fn<typeof fetch>(() =>
+        Promise.reject(
+          new TypeError("fetch failed", { cause: { code: "ECONNREFUSED" } }),
+        ),
+      ),
+    );
     const store = getUserStore(USER_A);
     store.pushDevices.push({
       id: "dev-1",
       userId: USER_A,
       expoToken: "ExponentPushToken[test-token-000000000000]",
       platform: "ios",
+      timeZone: null,
+      locale: null,
+      lastDigestSentAt: null,
       lastSeenAt: new Date().toISOString(),
     });
 
@@ -146,11 +174,11 @@ describe("Digest: daily run", () => {
     store.notificationState.quietHoursStart = "00:00";
     store.notificationState.quietHoursEnd = "00:00";
     const result = await runDailyDigest();
-    // Push delivery fails in tests (no network): recorded as error, never
-    // thrown. `lastDigestSentAt` must NOT advance on failure — advancing
-    // would permanently exclude those matches from the next digest window.
+    // Recorded as an error, never thrown. The phone's lastDigestSentAt must
+    // NOT advance on a push that was not sent: advancing would exclude
+    // those matches from its next digest window.
     expect(result.errors).toBeGreaterThanOrEqual(1);
-    expect(store.notificationState.lastDigestSentAt).toBeNull();
+    expect(store.pushDevices[0]?.lastDigestSentAt).toBeNull();
   });
 });
 

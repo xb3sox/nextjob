@@ -1,5 +1,15 @@
-import { and, eq, notInArray } from "@workspace/db";
 import {
+  and,
+  asc,
+  eq,
+  gt,
+  inArray,
+  isNull,
+  notInArray,
+  sql,
+} from "@workspace/db";
+import {
+  applicationEvent,
   careerClaim,
   careerPreference,
   careerProfile,
@@ -11,6 +21,7 @@ import {
   notificationState,
   pushDevice,
   referralRequest,
+  reusableAnswer,
   savedJob,
   submissionReceiptTable,
   tailoredDocument,
@@ -23,21 +34,59 @@ import {
   applicationInternalStateSchema,
   applicationItemSchema,
   applicationUiStatusSchema,
+  isValidTimeZone,
+  NOTIFICATION_LOCALES,
   tailoredStatementSchema,
+  workModeSchema,
 } from "../../schema/nextjob";
 import {
   computeJobFingerprint,
   getGlobalJobCatalog,
   getUserStore,
-  upsertGlobalJobListings,
+  isJobCatalogFresh,
+  isJobVisibleTo,
+  isSeedDataEnabled,
+  listUnpersistedJobListings,
+  markJobCatalogRefreshed,
+  markJobListingsPersisted,
+  mergePersistedJobListings,
+  matchTokenSetsOverlapFully,
+  normalizeToken,
+  SEED_JOB_IDS,
+  createFreshUserStore,
+  dropCapturedListingsFromProcess,
+  seedMarkersFor,
+  toMatchTokens,
 } from "./store";
 
 import type {
+  CandidateContact,
   CareerClaimItem,
+  CareerPreferences,
   RawJobListing,
   TailoredDocumentItem,
+  UserCareerStore,
 } from "./store";
+import type { SQL } from "@workspace/db";
 import type { CareerClaimType } from "@workspace/db/schema";
+
+/** Contact details as career_profile columns; "" is stored as NULL. */
+const contactColumns = (contact: CandidateContact) => ({
+  phone: contact.phone || null,
+  linkedinUrl: contact.linkedinUrl || null,
+  githubUrl: contact.githubUrl || null,
+  portfolioUrl: contact.portfolioUrl || null,
+});
+
+/** A stored time zone, or null for anything this runtime does not know. */
+const readTimeZone = (value: string | null): string | null =>
+  value && isValidTimeZone(value) ? value : null;
+
+/** A stored notification language, or null for anything unknown. */
+const readNotificationLocale = (
+  value: string | null,
+): (typeof NOTIFICATION_LOCALES)[number] | null =>
+  NOTIFICATION_LOCALES.find((locale) => locale === value) ?? null;
 
 const readStringArray = (value: unknown): string[] =>
   Array.isArray(value)
@@ -55,8 +104,27 @@ const parseDocStatus = (value: unknown): TailoredDocumentItem["status"] =>
     ? value
     : "pending_review";
 
+const WORKSPACE_CONFLICT_ERROR = "WorkspaceConflictError";
+
+/** API error code for a lost optimistic version race (HTTP 409). */
+export const WORKSPACE_CONFLICT_CODE = "error.workspaceConflict";
+
+const createWorkspaceConflictError = (): Error =>
+  Object.assign(new Error("Workspace changed since it was loaded"), {
+    name: WORKSPACE_CONFLICT_ERROR,
+  });
+
+const isWorkspaceConflictError = (error: unknown): boolean =>
+  error instanceof Error && error.name === WORKSPACE_CONFLICT_ERROR;
+
+/** True for the 409 `requireDurableSync` throws after a lost version race. */
+export const isWorkspaceConflict = (error: unknown): boolean =>
+  error instanceof HttpException && error.code === WORKSPACE_CONFLICT_CODE;
+
 export interface PostgresSyncSummary {
   connected: boolean;
+  /** Another writer persisted this workspace after it was hydrated. */
+  conflict?: boolean;
   mode: "postgres_drizzle" | "in_memory_fallback";
   syncedClaimsCount: number;
   syncedJobsCount: number;
@@ -141,10 +209,50 @@ export const syncUserWorkspaceWithPostgres = async (
       }
     }
 
+    // Catalog rows this process has not written or read back yet. Every
+    // other listing is already in PostgreSQL, so a write no longer re-inserts
+    // the whole catalog one statement per job.
+    // Another user's capture held by this process is written by that
+    // user's own sync, never under this user's version claim.
+    const unpersistedJobs = listUnpersistedJobListings().filter((job) =>
+      isJobVisibleTo(job, userId),
+    );
+    let claimedVersion = 0;
+
     // Atomic durability: every step commits together or rolls back
     // together — a mid-sync failure must never leave half-persisted state
     // behind (the 503 gate then makes the retry fully idempotent).
     await db.transaction(async (tx) => {
+      // 0. Optimistic concurrency guard: claim the next workspace version
+      // first. No row back means another writer persisted this workspace
+      // after this store was hydrated; writing this snapshot would overwrite
+      // that writer's rows, or delete them in the mirror-delete steps below.
+      // A concurrent claim on the same row waits for the first to commit and
+      // then matches nothing, so exactly one of two racing writers wins.
+      const expectedVersion = store.workspaceVersion ?? 0;
+      const claimed =
+        expectedVersion === 0
+          ? await tx
+              .insert(careerProfile)
+              .values({ userId })
+              .onConflictDoNothing({ target: careerProfile.userId })
+              .returning({ version: careerProfile.version })
+          : await tx
+              .update(careerProfile)
+              .set({ version: sql`${careerProfile.version} + 1` })
+              .where(
+                and(
+                  eq(careerProfile.userId, userId),
+                  eq(careerProfile.version, expectedVersion),
+                ),
+              )
+              .returning({ version: careerProfile.version });
+      const claimedRow = claimed[0];
+      if (!claimedRow) {
+        throw createWorkspaceConflictError();
+      }
+      claimedVersion = claimedRow.version;
+
       // 1. Upsert career profile
       await tx
         .insert(careerProfile)
@@ -153,6 +261,7 @@ export const syncUserWorkspaceWithPostgres = async (
           headline: store.profile.headline,
           summary: store.profile.summary,
           locationCountry: store.profile.location,
+          ...contactColumns(store.profile.contact),
           workAuthorizations: store.preferences.workAuthorizationCountries,
           needsSponsorship: store.preferences.requiresSponsorship,
           automationMode: store.preferences.requireApprovalBeforeSubmit
@@ -165,6 +274,7 @@ export const syncUserWorkspaceWithPostgres = async (
             headline: store.profile.headline,
             summary: store.profile.summary,
             locationCountry: store.profile.location,
+            ...contactColumns(store.profile.contact),
             workAuthorizations: store.preferences.workAuthorizationCountries,
             needsSponsorship: store.preferences.requiresSponsorship,
             automationMode: store.preferences.requireApprovalBeforeSubmit
@@ -174,37 +284,38 @@ export const syncUserWorkspaceWithPostgres = async (
           },
         });
 
-      // 2. Upsert career preferences
+      // 2. Upsert career preferences: every setting the store keeps, so a
+      // cold instance hydrates the same automation limits and work modes.
+      const preferenceRow = {
+        targetRoles: store.preferences.targetRoles,
+        locations: store.preferences.locations,
+        workMode: store.preferences.workModes[0] ?? "remote",
+        workModes: store.preferences.workModes,
+        salaryMin: store.preferences.minSalary,
+        salaryMax: store.preferences.maxSalary ?? undefined,
+        salaryCurrency: store.preferences.currency,
+        seniorityLevels: store.preferences.seniorityLevels,
+        employmentTypes: store.preferences.employmentTypes,
+        excludedCompanies: store.preferences.excludedCompanies,
+        excludedKeywords: store.preferences.excludedKeywords,
+        requireApprovalBeforeSubmit:
+          store.preferences.requireApprovalBeforeSubmit,
+        requireApprovalForProfileChanges:
+          store.preferences.requireApprovalForProfileChanges,
+        autopilotMode: store.preferences.automationMode,
+        autoApplyMinMatchScore: Math.round(
+          store.preferences.autoApplyMinMatchScore,
+        ),
+        dailyApplicationCap: Math.round(store.preferences.dailyApplicationCap),
+        autoApplyKeywords: store.preferences.autoApplyKeywords,
+        automationPaused: store.automationPaused,
+      };
       await tx
         .insert(careerPreference)
-        .values({
-          userId,
-          targetRoles: store.preferences.targetRoles,
-          locations: store.preferences.locations,
-          workMode: store.preferences.workModes[0] ?? "remote",
-          salaryMin: store.preferences.minSalary,
-          salaryMax: store.preferences.maxSalary ?? undefined,
-          salaryCurrency: store.preferences.currency,
-          seniorityLevels: store.preferences.seniorityLevels,
-          employmentTypes: store.preferences.employmentTypes,
-          excludedCompanies: store.preferences.excludedCompanies,
-          excludedKeywords: store.preferences.excludedKeywords,
-        })
+        .values({ userId, ...preferenceRow })
         .onConflictDoUpdate({
           target: careerPreference.userId,
-          set: {
-            targetRoles: store.preferences.targetRoles,
-            locations: store.preferences.locations,
-            workMode: store.preferences.workModes[0] ?? "remote",
-            salaryMin: store.preferences.minSalary,
-            salaryMax: store.preferences.maxSalary ?? undefined,
-            salaryCurrency: store.preferences.currency,
-            seniorityLevels: store.preferences.seniorityLevels,
-            employmentTypes: store.preferences.employmentTypes,
-            excludedCompanies: store.preferences.excludedCompanies,
-            excludedKeywords: store.preferences.excludedKeywords,
-            updatedAt: new Date(),
-          },
+          set: { ...preferenceRow, updatedAt: new Date() },
         });
 
       // 3. Upsert career claims
@@ -260,40 +371,45 @@ export const syncUserWorkspaceWithPostgres = async (
               archived: claim.verificationStatus === "archived",
               updatedAt: new Date(),
             },
+            // Collision-safe: never overwrite another account's row on an id conflict.
+            setWhere: eq(careerClaim.userId, userId),
           });
       }
 
-      // 4. Upsert global job listings
-      for (const job of catalog) {
+      // 4. Insert catalog listings not yet in PostgreSQL (one statement)
+      if (unpersistedJobs.length > 0) {
         await tx
           .insert(jobListing)
-          .values({
-            id: job.id,
-            sourceName: job.sourceName,
-            externalId: job.externalId,
-            fingerprint: computeJobFingerprint(
-              job.company,
-              job.title,
-              job.location,
-            ),
-            title: job.title,
-            companyName: job.company,
-            locationCountry: job.location,
-            remote: job.workMode === "remote",
-            workMode: job.workMode,
-            employmentType: job.employmentType,
-            salaryMin: job.salaryMin ?? undefined,
-            salaryMax: job.salaryMax ?? undefined,
-            salaryCurrency: job.salaryCurrency ?? "USD",
-            description: job.description,
-            requiredSkills: job.requiredSkills,
-            preferredSkills: job.preferredSkills,
-            minimumYearsExperience: job.requiredExperienceYears ?? undefined,
-            minimumDegree: job.requiredEducation ?? undefined,
-            visaSponsorship: job.sponsorshipAvailable ?? false,
-            sourceUrl: job.sourceUrl,
-            status: job.status,
-          })
+          .values(
+            unpersistedJobs.map((job) => ({
+              id: job.id,
+              sourceName: job.sourceName,
+              externalId: job.externalId,
+              fingerprint: computeJobFingerprint(
+                job.company,
+                job.title,
+                job.location,
+              ),
+              title: job.title,
+              companyName: job.company,
+              locationCountry: job.location,
+              remote: job.workMode === "remote",
+              workMode: job.workMode,
+              employmentType: job.employmentType,
+              salaryMin: job.salaryMin ?? undefined,
+              salaryMax: job.salaryMax ?? undefined,
+              salaryCurrency: job.salaryCurrency ?? "USD",
+              description: job.description,
+              requiredSkills: job.requiredSkills,
+              preferredSkills: job.preferredSkills,
+              minimumYearsExperience: job.requiredExperienceYears ?? undefined,
+              minimumDegree: job.requiredEducation ?? undefined,
+              visaSponsorship: job.sponsorshipAvailable ?? false,
+              sourceUrl: job.sourceUrl,
+              status: job.status,
+              capturedByUserId: job.capturedByUserId ?? null,
+            })),
+          )
           .onConflictDoNothing();
       }
 
@@ -309,6 +425,7 @@ export const syncUserWorkspaceWithPostgres = async (
           coverLetter: doc.coverLetter,
           status: doc.status,
           approvedAt: doc.approvedAt,
+          aiRefined: doc.aiRefined ?? false,
         };
         const sectionsPayload: Array<Record<string, unknown>> =
           doc.statements.map((s) => ({ ...s }));
@@ -337,6 +454,7 @@ export const syncUserWorkspaceWithPostgres = async (
               evidenceTraceability: [traceabilityEntry],
               sourceSnapshotHash: doc.payloadHash,
             },
+            setWhere: eq(tailoredDocument.userId, userId),
           });
       }
 
@@ -345,6 +463,11 @@ export const syncUserWorkspaceWithPostgres = async (
         const sourceSnapshot: Record<string, unknown> = {
           company: app.company,
           roleTitle: app.roleTitle,
+          // Match keys for inbound webhooks, normalized here in JavaScript
+          // so the SQL lookup compares them exactly, independent of the
+          // database locale (see findWebhookCandidateOwnersInPostgres).
+          companyKey: normalizeToken(app.company),
+          roleTitleKey: normalizeToken(app.roleTitle),
           sourceUrl: app.sourceUrl,
           approvedPayloadHash: app.approvedPayloadHash,
           approvedAt: app.approvedAt,
@@ -364,6 +487,8 @@ export const syncUserWorkspaceWithPostgres = async (
             status: app.uiStatus,
             machineState: app.internalState,
             sourceSnapshot,
+            companyTokens: toMatchTokens(app.company),
+            roleTitleTokens: toMatchTokens(app.roleTitle),
             notes: app.notes ?? undefined,
             submittedAt: app.submittedAt
               ? new Date(app.submittedAt)
@@ -372,16 +497,19 @@ export const syncUserWorkspaceWithPostgres = async (
           .onConflictDoUpdate({
             target: jobApplication.id,
             set: {
-              documentId: app.tailoredDocumentId ?? undefined,
+              // Explicit null: Drizzle skips `undefined`, which would resurrect
+              // the old value from Postgres instead of persisting the clear.
+              documentId: app.tailoredDocumentId ?? null,
               status: app.uiStatus,
               machineState: app.internalState,
               sourceSnapshot,
-              notes: app.notes ?? undefined,
-              submittedAt: app.submittedAt
-                ? new Date(app.submittedAt)
-                : undefined,
+              companyTokens: toMatchTokens(app.company),
+              roleTitleTokens: toMatchTokens(app.roleTitle),
+              notes: app.notes ?? null,
+              submittedAt: app.submittedAt ? new Date(app.submittedAt) : null,
               updatedAt: new Date(),
             },
+            setWhere: eq(jobApplication.userId, userId),
           });
 
         if (app.receipt) {
@@ -393,7 +521,14 @@ export const syncUserWorkspaceWithPostgres = async (
               applicationId: app.id,
               userId,
               jobVersion: "1",
-              fieldHashes: { payloadHash: app.receipt.payloadHash },
+              // The receipt's own copy: the application's document link can
+              // later be cleared (ON DELETE SET NULL).
+              fieldHashes: {
+                payloadHash: app.receipt.payloadHash,
+                ...(app.receipt.tailoredDocumentId
+                  ? { tailoredDocumentId: app.receipt.tailoredDocumentId }
+                  : {}),
+              },
               answerHashes: [],
               confirmationEvidenceId: app.receipt.confirmationCode ?? undefined,
               verificationStatus:
@@ -401,9 +536,29 @@ export const syncUserWorkspaceWithPostgres = async (
                   ? "verified"
                   : "unverified",
               contentHash: app.receipt.receiptHash,
+              hashAlgorithm: app.receipt.hashAlgorithm,
+              keyId: app.receipt.keyId,
+              confirmationText: app.receipt.confirmationText,
+              submittedUrl: app.receipt.submittedUrl,
               submittedAt: new Date(app.receipt.submittedAt),
             })
-            .onConflictDoNothing();
+            // A receipt is re-issued in place when the employer's evidence
+            // arrives later (confirmSubmissionWithEvidence).
+            .onConflictDoUpdate({
+              target: submissionReceiptTable.id,
+              set: {
+                verificationStatus:
+                  app.receipt.verificationStatus === "SUBMITTED_VERIFIED"
+                    ? "verified"
+                    : "unverified",
+                confirmationEvidenceId: app.receipt.confirmationCode ?? null,
+                confirmationText: app.receipt.confirmationText,
+                contentHash: app.receipt.receiptHash,
+                hashAlgorithm: app.receipt.hashAlgorithm,
+                keyId: app.receipt.keyId,
+              },
+              setWhere: eq(submissionReceiptTable.userId, userId),
+            });
         }
       }
 
@@ -463,6 +618,7 @@ export const syncUserWorkspaceWithPostgres = async (
                 sourceClaimIds: story.sourceClaimIds,
                 updatedAt: new Date(),
               },
+              setWhere: eq(interviewStory.userId, userId),
             });
         }
         await tx
@@ -505,11 +661,12 @@ export const syncUserWorkspaceWithPostgres = async (
                 questions: session.questions,
                 answers: session.answers,
                 rubricScores: session.rubricScores,
-                aiFeedback: session.aiFeedback ?? undefined,
+                aiFeedback: session.aiFeedback ?? null,
                 completedAt: session.completedAt
                   ? new Date(session.completedAt)
-                  : undefined,
+                  : null,
               },
+              setWhere: eq(interviewSession.userId, userId),
             });
         }
         await tx
@@ -548,14 +705,15 @@ export const syncUserWorkspaceWithPostgres = async (
               target: networkContact.id,
               set: {
                 name: contact.name,
-                company: contact.company ?? undefined,
-                role: contact.role ?? undefined,
-                email: contact.email ?? undefined,
+                company: contact.company ?? null,
+                role: contact.role ?? null,
+                email: contact.email ?? null,
                 relationship: contact.relationship,
-                notes: contact.notes ?? undefined,
+                notes: contact.notes ?? null,
                 linkedApplicationIds: contact.linkedApplicationIds,
                 updatedAt: new Date(),
               },
+              setWhere: eq(networkContact.userId, userId),
             });
         }
         await tx
@@ -595,17 +753,18 @@ export const syncUserWorkspaceWithPostgres = async (
             .onConflictDoUpdate({
               target: referralRequest.id,
               set: {
-                applicationId: referral.applicationId ?? undefined,
+                applicationId: referral.applicationId ?? null,
                 status: referral.status,
-                outreachDraft: referral.outreachDraft ?? undefined,
-                jobTitle: referral.jobTitle ?? undefined,
-                company: referral.company ?? undefined,
-                sentAt: referral.sentAt ? new Date(referral.sentAt) : undefined,
+                outreachDraft: referral.outreachDraft ?? null,
+                jobTitle: referral.jobTitle ?? null,
+                company: referral.company ?? null,
+                sentAt: referral.sentAt ? new Date(referral.sentAt) : null,
                 respondedAt: referral.respondedAt
                   ? new Date(referral.respondedAt)
-                  : undefined,
+                  : null,
                 updatedAt: new Date(),
               },
+              setWhere: eq(referralRequest.userId, userId),
             });
         }
         await tx
@@ -621,7 +780,9 @@ export const syncUserWorkspaceWithPostgres = async (
       // 12. Upsert push devices (upsert by unique expoToken keeps one row
       // per physical device even when the local id regenerates).
       // Scope the conflict update to matching userId so a stale or racing
-      // write can never reassign another account's token.
+      // write can never reassign another account's token. last_digest_sent_at
+      // is never written here: only the digest run's per-phone claim moves
+      // it, so a stale workspace cannot undo a claim.
       for (const device of store.pushDevices) {
         await tx
           .insert(pushDevice)
@@ -630,27 +791,102 @@ export const syncUserWorkspaceWithPostgres = async (
             userId,
             expoToken: device.expoToken,
             platform: device.platform,
+            timeZone: device.timeZone,
+            locale: device.locale,
             lastSeenAt: new Date(device.lastSeenAt),
           })
           .onConflictDoUpdate({
             target: pushDevice.expoToken,
             set: {
               platform: device.platform,
+              timeZone: device.timeZone,
+              locale: device.locale,
               lastSeenAt: new Date(device.lastSeenAt),
             },
             setWhere: eq(pushDevice.userId, userId),
           });
       }
 
-      // 13. Upsert notification state (single row per user)
+      // 13. Mirror reusable answers (they can be edited and removed). One
+      // multi-row upsert, then delete what the store no longer holds.
+      const answerIds = store.reusableAnswers.map((answer) => answer.id);
+      if (answerIds.length === 0) {
+        await tx
+          .delete(reusableAnswer)
+          .where(eq(reusableAnswer.userId, userId));
+      } else {
+        await tx
+          .insert(reusableAnswer)
+          .values(
+            store.reusableAnswers.map((answer) => ({
+              id: answer.id,
+              userId,
+              questionPattern: answer.questionPattern,
+              category: answer.questionCategory,
+              answer: answer.verifiedAnswer,
+              isApprovedForReuse: answer.isApprovedForReuse,
+            })),
+          )
+          .onConflictDoUpdate({
+            target: reusableAnswer.id,
+            set: {
+              questionPattern: sql`excluded.question_pattern`,
+              category: sql`excluded.category`,
+              answer: sql`excluded.answer`,
+              isApprovedForReuse: sql`excluded.is_approved_for_reuse`,
+              updatedAt: new Date(),
+            },
+            // Collision-safe: never overwrite another account's row.
+            setWhere: eq(reusableAnswer.userId, userId),
+          });
+        await tx
+          .delete(reusableAnswer)
+          .where(
+            and(
+              eq(reusableAnswer.userId, userId),
+              notInArray(reusableAnswer.id, answerIds),
+            ),
+          );
+      }
+
+      // 14. Append application timeline events. Events are only ever added
+      // (newest first in memory), so a sequence counted from the oldest
+      // event never changes, and re-sending an event inserts nothing.
+      const eventRows = store.applications.flatMap((application) =>
+        application.events.map((event, index) => ({
+          id: event.id,
+          applicationId: application.id,
+          userId,
+          fromStatus: event.fromState ?? "",
+          toStatus: event.toState,
+          actor: event.actor,
+          reason: event.reason,
+          sequence: application.events.length - 1 - index,
+          idempotencyKey: event.idempotencyKey ?? null,
+          createdAt: new Date(event.createdAt),
+        })),
+      );
+      if (eventRows.length > 0) {
+        await tx
+          .insert(applicationEvent)
+          .values(eventRows)
+          // No target: a replayed delivery (same idempotency key under a new
+          // event id) is skipped as well as a re-sent event.
+          .onConflictDoNothing();
+      }
+
+      // 15. Upsert notification state (single row per user)
       await tx
         .insert(notificationState)
         .values({
           userId,
           digestEnabled: store.notificationState.digestEnabled,
           pushEnabled: store.notificationState.pushEnabled,
+          emailEnabled: store.notificationState.emailEnabled,
           quietHoursStart: store.notificationState.quietHoursStart,
           quietHoursEnd: store.notificationState.quietHoursEnd,
+          timeZone: store.notificationState.timeZone,
+          locale: store.notificationState.locale,
           lastDigestSentAt: store.notificationState.lastDigestSentAt
             ? new Date(store.notificationState.lastDigestSentAt)
             : undefined,
@@ -660,15 +896,25 @@ export const syncUserWorkspaceWithPostgres = async (
           set: {
             digestEnabled: store.notificationState.digestEnabled,
             pushEnabled: store.notificationState.pushEnabled,
+            emailEnabled: store.notificationState.emailEnabled,
             quietHoursStart: store.notificationState.quietHoursStart,
             quietHoursEnd: store.notificationState.quietHoursEnd,
+            timeZone: store.notificationState.timeZone,
+            locale: store.notificationState.locale,
+            // Never move the digest timestamp backwards: the digest cron
+            // claims it directly in the row (outside the workspace version),
+            // so a writer whose snapshot predates that claim must not undo it.
             lastDigestSentAt: store.notificationState.lastDigestSentAt
-              ? new Date(store.notificationState.lastDigestSentAt)
+              ? sql`greatest(${notificationState.lastDigestSentAt}, excluded.last_digest_sent_at)`
               : undefined,
             updatedAt: new Date(),
           },
         });
     });
+    // Only after commit: a rolled-back insert must be retried next time.
+    markJobListingsPersisted(unpersistedJobs.map((job) => job.id));
+    // The next write in this request builds on the version just claimed.
+    store.workspaceVersion = claimedVersion;
 
     return {
       connected: true,
@@ -679,6 +925,21 @@ export const syncUserWorkspaceWithPostgres = async (
       syncedAt,
     };
   } catch (err) {
+    if (isWorkspaceConflictError(err)) {
+      logger.warn("Workspace sync lost an optimistic version race", {
+        userId,
+      });
+      return {
+        connected: false,
+        conflict: true,
+        mode: "postgres_drizzle",
+        syncedClaimsCount: store.claims.length,
+        syncedJobsCount: catalog.length,
+        syncedApplicationsCount: store.applications.length,
+        syncedAt,
+      };
+    }
+    logger.error("PostgreSQL workspace sync failed", { userId, error: err });
     return {
       connected: false,
       mode: "in_memory_fallback",
@@ -694,6 +955,92 @@ export const syncUserWorkspaceWithPostgres = async (
   }
 };
 
+const SEEDED_PROFILE_FIELDS = [
+  "headline",
+  "summary",
+  "location",
+] as const satisfies readonly (keyof UserCareerStore["profile"])[];
+
+const SEEDED_PREFERENCE_FIELDS = [
+  "targetRoles",
+  "locations",
+  "workModes",
+  "minSalary",
+  "maxSalary",
+  "currency",
+  "seniorityLevels",
+  "employmentTypes",
+  "excludedCompanies",
+  "excludedKeywords",
+  "requireApprovalBeforeSubmit",
+  "requireApprovalForProfileChanges",
+  "workAuthorizationCountries",
+  "requiresSponsorship",
+  "automationMode",
+  "autoApplyMinMatchScore",
+  "dailyApplicationCap",
+  "autoApplyKeywords",
+] as const satisfies readonly (keyof CareerPreferences)[];
+
+const isSameSeedValue = (value: unknown, seeded: unknown): boolean =>
+  Array.isArray(value) && Array.isArray(seeded)
+    ? sameStrings(value.map(String), seeded.map(String))
+    : value === seeded;
+
+/** Puts `blank`'s value back in every listed field that still equals `seeded`. */
+const resetSeededFields = <T extends object, K extends keyof T>(
+  target: T,
+  seeded: T,
+  blank: T,
+  fields: readonly K[],
+): void => {
+  for (const field of fields) {
+    if (isSameSeedValue(target[field], seeded[field])) {
+      target[field] = blank[field];
+    }
+  }
+};
+
+/** Same members, ignoring order and duplicates. */
+const sameStrings = (a: readonly string[], b: readonly string[]): boolean => {
+  const left = new Set(a);
+  const right = new Set(b);
+  return left.size === right.size && [...left].every((item) => right.has(item));
+};
+
+type JobListingRow = typeof jobListing.$inferSelect;
+
+const toRawJobListing = (j: JobListingRow): RawJobListing => ({
+  id: j.id,
+  externalId: j.externalId ?? j.id,
+  sourceName: j.sourceName,
+  sourceUrl: j.sourceUrl,
+  title: j.title,
+  company: j.companyName,
+  location: j.locationCountry,
+  workMode:
+    j.workMode === "remote" ||
+    j.workMode === "hybrid" ||
+    j.workMode === "on-site"
+      ? j.workMode
+      : "remote",
+  employmentType: "full-time",
+  seniorityLevel: "Senior",
+  salaryMin: j.salaryMin ?? null,
+  salaryMax: j.salaryMax ?? null,
+  salaryCurrency: j.salaryCurrency,
+  description: j.description,
+  requiredSkills: j.requiredSkills,
+  preferredSkills: j.preferredSkills,
+  requiredExperienceYears: j.minimumYearsExperience ?? null,
+  requiredEducation: j.minimumDegree ?? null,
+  sponsorshipAvailable: j.visaSponsorship,
+  allowedCountries: ["Global"],
+  status: j.status === "expired" ? "expired" : "active",
+  postedAt: j.postedAt.toISOString(),
+  capturedByUserId: j.capturedByUserId,
+});
+
 /**
  * Hydrates in-memory store from PostgreSQL when a database connection is active.
  */
@@ -708,30 +1055,137 @@ export const hydrateWorkspaceFromPostgres = async (
     const { db } = await import("@workspace/db/server");
     const store = getUserStore(userId);
 
-    const dbProfiles = await db
-      .select()
-      .from(careerProfile)
-      .where(eq(careerProfile.userId, userId));
+    // All user-scoped reads run in parallel: this runs once per request, so
+    // its latency is the slowest query rather than the sum of all of them.
+    const [
+      dbProfiles,
+      dbPrefs,
+      dbClaims,
+      dbDocs,
+      dbReceipts,
+      dbApps,
+      dbSavedJobs,
+      dbStories,
+      dbSessions,
+      dbContacts,
+      dbReferrals,
+      dbDevices,
+      dbNotificationState,
+      dbReusableAnswers,
+      dbApplicationEvents,
+      dbCatalogJobs,
+      dbOwnCapturedJobs,
+    ] = await Promise.all([
+      db.select().from(careerProfile).where(eq(careerProfile.userId, userId)),
+      db
+        .select()
+        .from(careerPreference)
+        .where(eq(careerPreference.userId, userId)),
+      db.select().from(careerClaim).where(eq(careerClaim.userId, userId)),
+      db
+        .select()
+        .from(tailoredDocument)
+        .where(eq(tailoredDocument.userId, userId)),
+      db
+        .select()
+        .from(submissionReceiptTable)
+        .where(eq(submissionReceiptTable.userId, userId)),
+      db.select().from(jobApplication).where(eq(jobApplication.userId, userId)),
+      db.select().from(savedJob).where(eq(savedJob.userId, userId)),
+      db.select().from(interviewStory).where(eq(interviewStory.userId, userId)),
+      db
+        .select()
+        .from(interviewSession)
+        .where(eq(interviewSession.userId, userId)),
+      db.select().from(networkContact).where(eq(networkContact.userId, userId)),
+      db
+        .select()
+        .from(referralRequest)
+        .where(eq(referralRequest.userId, userId)),
+      db.select().from(pushDevice).where(eq(pushDevice.userId, userId)),
+      db
+        .select()
+        .from(notificationState)
+        .where(eq(notificationState.userId, userId)),
+      db.select().from(reusableAnswer).where(eq(reusableAnswer.userId, userId)),
+      db
+        .select()
+        .from(applicationEvent)
+        .where(eq(applicationEvent.userId, userId))
+        // created_at and id break ties deterministically.
+        .orderBy(
+          asc(applicationEvent.sequence),
+          asc(applicationEvent.createdAt),
+          asc(applicationEvent.id),
+        ),
+      // Full public catalog at most once per refresh window per process.
+      // Other users' captures are private and never loaded.
+      isJobCatalogFresh()
+        ? null
+        : db
+            .select()
+            .from(jobListing)
+            .where(
+              and(
+                isNull(jobListing.capturedByUserId),
+                isSeedDataEnabled()
+                  ? undefined
+                  : notInArray(jobListing.id, [...SEED_JOB_IDS]),
+              ),
+            ),
+      // This user's own captures, saved or not, on every hydration.
+      db
+        .select()
+        .from(jobListing)
+        .where(eq(jobListing.capturedByUserId, userId)),
+    ]);
+
+    // Outside dev and test, what an earlier build seeded for this user is
+    // not their data: recognized by fixed ids and verbatim sample text.
+    const seedMarkers = isSeedDataEnabled() ? null : seedMarkersFor(userId);
+    const seedRecordIds = seedMarkers?.recordIds ?? new Set<string>();
+    const citesSeedRecord = (ids: readonly string[]) =>
+      ids.some((id) => seedRecordIds.has(id));
+
     const dbProfile = dbProfiles[0];
+    store.workspaceVersion = dbProfile?.version ?? 0;
+    const isSeededProfile =
+      seedMarkers !== null &&
+      dbProfile?.headline === seedMarkers.headline &&
+      dbProfile.summary === seedMarkers.summary;
     if (dbProfile) {
       store.profile.headline = dbProfile.headline ?? store.profile.headline;
       store.profile.summary = dbProfile.summary ?? store.profile.summary;
       store.profile.location =
         dbProfile.locationCountry ?? store.profile.location;
+      store.profile.contact = {
+        phone: dbProfile.phone ?? "",
+        linkedinUrl: dbProfile.linkedinUrl ?? "",
+        githubUrl: dbProfile.githubUrl ?? "",
+        portfolioUrl: dbProfile.portfolioUrl ?? "",
+      };
       store.preferences.workAuthorizationCountries =
         dbProfile.workAuthorizations;
       store.preferences.requiresSponsorship = dbProfile.needsSponsorship;
     }
 
-    const dbPrefs = await db
-      .select()
-      .from(careerPreference)
-      .where(eq(careerPreference.userId, userId));
     const dbPref = dbPrefs[0];
+    const isSeededPreference =
+      seedMarkers !== null &&
+      dbPref !== undefined &&
+      sameStrings(dbPref.targetRoles, seedMarkers.targetRoles) &&
+      sameStrings(dbPref.excludedCompanies, seedMarkers.excludedCompanies);
     if (dbPref) {
       store.preferences.targetRoles = dbPref.targetRoles;
       store.preferences.locations = dbPref.locations;
-      if (
+      // Every stored mode; rows written before `work_modes` existed fall
+      // back to the single legacy `work_mode` (which never stored "any").
+      const storedModes = dbPref.workModes.filter(
+        (mode) => workModeSchema.safeParse(mode).success,
+      );
+      if (storedModes.length > 0) {
+        store.preferences.workModes = storedModes;
+      } else if (
         dbPref.workMode === "remote" ||
         dbPref.workMode === "hybrid" ||
         dbPref.workMode === "on-site"
@@ -745,21 +1199,51 @@ export const hydrateWorkspaceFromPostgres = async (
       store.preferences.employmentTypes = dbPref.employmentTypes;
       store.preferences.excludedCompanies = dbPref.excludedCompanies;
       store.preferences.excludedKeywords = dbPref.excludedKeywords;
+      store.preferences.requireApprovalBeforeSubmit =
+        dbPref.requireApprovalBeforeSubmit;
+      store.preferences.requireApprovalForProfileChanges =
+        dbPref.requireApprovalForProfileChanges;
+      store.preferences.automationMode = dbPref.autopilotMode;
+      store.preferences.autoApplyMinMatchScore = dbPref.autoApplyMinMatchScore;
+      store.preferences.dailyApplicationCap = dbPref.dailyApplicationCap;
+      store.preferences.autoApplyKeywords = dbPref.autoApplyKeywords;
+      store.automationPaused = dbPref.automationPaused;
     }
-
-    const dbClaims = await db
-      .select()
-      .from(careerClaim)
-      .where(eq(careerClaim.userId, userId));
 
     if (dbClaims.length > 0) {
       store.claims = store.claims.filter((c) => !c.id.endsWith(`-${userId}`));
     }
 
+    // A seeded row the user later edited keeps their edits: only fields
+    // still holding the seeded value fall back to the empty default, so a
+    // later sync rewrites the invented values and nothing else.
+    if (seedMarkers && (isSeededProfile || isSeededPreference)) {
+      const blank = createFreshUserStore(userId);
+      if (isSeededProfile) {
+        resetSeededFields(
+          store.profile,
+          seedMarkers.profile,
+          blank.profile,
+          SEEDED_PROFILE_FIELDS,
+        );
+      }
+      resetSeededFields(
+        store.preferences,
+        seedMarkers.preferences,
+        blank.preferences,
+        SEEDED_PREFERENCE_FIELDS,
+      );
+    }
+
     const existingClaimIds = new Set(store.claims.map((c) => c.id));
     let hydratedClaims = 0;
-
     for (const row of dbClaims) {
+      if (
+        seedRecordIds.has(row.id) ||
+        (row.evidenceId !== null && seedRecordIds.has(row.evidenceId))
+      ) {
+        continue;
+      }
       if (!existingClaimIds.has(row.id)) {
         const contentObj = row.content ?? {};
         store.claims.push({
@@ -813,44 +1297,42 @@ export const hydrateWorkspaceFromPostgres = async (
       }
     }
 
-    const dbJobs = await db.select().from(jobListing);
-    const normalizedJobs: RawJobListing[] = dbJobs.map((j) => ({
-      id: j.id,
-      externalId: j.externalId ?? j.id,
-      sourceName: j.sourceName,
-      sourceUrl: j.sourceUrl,
-      title: j.title,
-      company: j.companyName,
-      location: j.locationCountry,
-      workMode:
-        j.workMode === "remote" ||
-        j.workMode === "hybrid" ||
-        j.workMode === "on-site"
-          ? j.workMode
-          : "remote",
-      employmentType: "full-time",
-      seniorityLevel: "Senior",
-      salaryMin: j.salaryMin ?? null,
-      salaryMax: j.salaryMax ?? null,
-      salaryCurrency: j.salaryCurrency,
-      description: j.description,
-      requiredSkills: j.requiredSkills,
-      preferredSkills: j.preferredSkills,
-      requiredExperienceYears: j.minimumYearsExperience ?? null,
-      requiredEducation: j.minimumDegree ?? null,
-      sponsorshipAvailable: j.visaSponsorship,
-      allowedCountries: ["Global"],
-      status: j.status === "expired" ? "expired" : "active",
-      postedAt: j.postedAt.toISOString(),
-    }));
-
-    const hydratedJobs = upsertGlobalJobListings(normalizedJobs);
+    // Listings this user references (saved, applied to, tailored for) are
+    // always loaded, even between full catalog refreshes, so the user's own
+    // jobs never go missing from a fresh instance.
+    const catalogRows = [...(dbCatalogJobs ?? []), ...dbOwnCapturedJobs];
+    // This user's captures as PostgreSQL has them now: one erased or removed
+    // through another instance leaves this process's catalog too.
+    dropCapturedListingsFromProcess(userId, {
+      keepIds: new Set(dbOwnCapturedJobs.map((row) => row.id)),
+      onlyPersisted: true,
+    });
+    const knownJobIds = new Set([
+      ...getGlobalJobCatalog().map((job) => job.id),
+      ...catalogRows.map((row) => row.id),
+    ]);
+    const missingJobIds = [
+      ...new Set([
+        ...dbSavedJobs.map((row) => row.jobId),
+        ...dbApps.map((row) => row.jobId),
+        ...dbDocs.flatMap((row) => (row.jobId ? [row.jobId] : [])),
+      ]),
+    ].filter((jobId) => !knownJobIds.has(jobId));
+    const referencedRows =
+      missingJobIds.length > 0
+        ? await db
+            .select()
+            .from(jobListing)
+            .where(inArray(jobListing.id, missingJobIds))
+        : [];
+    const hydratedJobs = mergePersistedJobListings(
+      [...catalogRows, ...referencedRows].map(toRawJobListing),
+    );
+    if (dbCatalogJobs) {
+      markJobCatalogRefreshed();
+    }
     const jobMap = new Map(getGlobalJobCatalog().map((j) => [j.id, j]));
 
-    const dbDocs = await db
-      .select()
-      .from(tailoredDocument)
-      .where(eq(tailoredDocument.userId, userId));
     const existingDocIds = new Set(store.tailoredDocuments.map((d) => d.id));
 
     for (const row of dbDocs) {
@@ -860,6 +1342,15 @@ export const hydrateWorkspaceFromPostgres = async (
         .map((sectionItem) => tailoredStatementSchema.safeParse(sectionItem))
         .filter((res) => res.success)
         .map((res) => res.data);
+      // A document written from sample claims repeats their invented facts.
+      if (
+        citesSeedRecord(readStringArray(traceMeta.sourceClaimIds)) ||
+        parsedStatements.some((statement) =>
+          citesSeedRecord(statement.sourceClaimIds),
+        )
+      ) {
+        continue;
+      }
       const job = row.jobId ? jobMap.get(row.jobId) : undefined;
       const documentType: TailoredDocumentItem["documentType"] =
         row.kind === "cover_letter" ? "cover_letter" : "resume";
@@ -902,19 +1393,12 @@ export const hydrateWorkspaceFromPostgres = async (
             ? traceMeta.approvedAt
             : null,
         updatedAt: row.createdAt.toISOString(),
+        aiRefined: traceMeta.aiRefined === true,
       });
     }
 
-    const dbReceipts = await db
-      .select()
-      .from(submissionReceiptTable)
-      .where(eq(submissionReceiptTable.userId, userId));
     const receiptByAppId = new Map(dbReceipts.map((r) => [r.applicationId, r]));
 
-    const dbApps = await db
-      .select()
-      .from(jobApplication)
-      .where(eq(jobApplication.userId, userId));
     const existingAppIds = new Set(store.applications.map((a) => a.id));
 
     for (const row of dbApps) {
@@ -955,16 +1439,25 @@ export const hydrateWorkspaceFromPostgres = async (
               applicationId: row.id,
               userId,
               jobId: row.jobId,
-              tailoredDocumentId: row.documentId ?? null,
+              tailoredDocumentId:
+                dbReceipt.fieldHashes.tailoredDocumentId ??
+                row.documentId ??
+                null,
               verificationStatus:
                 dbReceipt.verificationStatus === "verified"
                   ? "SUBMITTED_VERIFIED"
                   : "SUBMITTED_UNVERIFIED",
               confirmationCode: dbReceipt.confirmationEvidenceId ?? null,
-              confirmationText: null,
-              submittedUrl: job?.sourceUrl ?? null,
+              // Verbatim; rows from before these columns fall back as before.
+              confirmationText: dbReceipt.confirmationText ?? null,
+              submittedUrl: dbReceipt.submittedUrl ?? job?.sourceUrl ?? null,
               payloadHash: dbReceipt.fieldHashes.payloadHash ?? "",
               receiptHash: dbReceipt.contentHash,
+              hashAlgorithm:
+                dbReceipt.hashAlgorithm === "hmac-sha256"
+                  ? "hmac-sha256"
+                  : "sha256",
+              keyId: dbReceipt.keyId ?? null,
               submittedAt: dbReceipt.submittedAt.toISOString(),
             }
           : null,
@@ -973,22 +1466,61 @@ export const hydrateWorkspaceFromPostgres = async (
       });
     }
 
-    const dbSavedJobs = await db
-      .select()
-      .from(savedJob)
-      .where(eq(savedJob.userId, userId));
+    // Timeline events, newest first like the in-memory list (rows arrive
+    // oldest first by sequence). The database copy is authoritative: this
+    // runs at the start of a request, before anything is appended.
+    const eventsByApplication = new Map<
+      string,
+      UserCareerStore["applications"][number]["events"]
+    >();
+    for (const row of dbApplicationEvents) {
+      const events = eventsByApplication.get(row.applicationId) ?? [];
+      events.unshift({
+        id: row.id,
+        applicationId: row.applicationId,
+        fromState: row.fromStatus === "" ? null : row.fromStatus,
+        toState: row.toStatus,
+        actor: row.actor,
+        reason: row.reason ?? "",
+        createdAt: row.createdAt.toISOString(),
+        ...(row.idempotencyKey !== null && {
+          idempotencyKey: row.idempotencyKey,
+        }),
+      });
+      eventsByApplication.set(row.applicationId, events);
+    }
+    for (const application of store.applications) {
+      const events = eventsByApplication.get(application.id);
+      if (events) {
+        application.events = events;
+      }
+    }
+
+    // Reusable answers: the database copy replaces any seeded answers.
+    const ownReusableAnswers = dbReusableAnswers.filter(
+      (row) => !seedRecordIds.has(row.id),
+    );
+    if (ownReusableAnswers.length > 0) {
+      store.reusableAnswers = ownReusableAnswers.map((row) => ({
+        id: row.id,
+        userId,
+        questionCategory: row.category,
+        questionPattern: row.questionPattern,
+        verifiedAnswer: row.answer,
+        isApprovedForReuse: row.isApprovedForReuse,
+        updatedAt: row.updatedAt.toISOString(),
+      }));
+    }
+
     for (const row of dbSavedJobs) {
       store.savedJobIds.add(row.jobId);
     }
 
     // P1 wave: interview prep, networking, notification state
-    const dbStories = await db
-      .select()
-      .from(interviewStory)
-      .where(eq(interviewStory.userId, userId));
     const existingStoryIds = new Set(store.interviewStories.map((s) => s.id));
     for (const row of dbStories) {
       if (existingStoryIds.has(row.id)) continue;
+      if (citesSeedRecord(readStringArray(row.sourceClaimIds))) continue;
       store.interviewStories.push({
         id: row.id,
         userId,
@@ -1003,10 +1535,6 @@ export const hydrateWorkspaceFromPostgres = async (
       });
     }
 
-    const dbSessions = await db
-      .select()
-      .from(interviewSession)
-      .where(eq(interviewSession.userId, userId));
     const existingSessionIds = new Set(
       store.interviewSessions.map((s) => s.id),
     );
@@ -1033,10 +1561,6 @@ export const hydrateWorkspaceFromPostgres = async (
       });
     }
 
-    const dbContacts = await db
-      .select()
-      .from(networkContact)
-      .where(eq(networkContact.userId, userId));
     const existingContactIds = new Set(store.contacts.map((c) => c.id));
     for (const row of dbContacts) {
       if (existingContactIds.has(row.id)) continue;
@@ -1055,10 +1579,6 @@ export const hydrateWorkspaceFromPostgres = async (
       });
     }
 
-    const dbReferrals = await db
-      .select()
-      .from(referralRequest)
-      .where(eq(referralRequest.userId, userId));
     const existingReferralIds = new Set(store.referrals.map((r) => r.id));
     for (const row of dbReferrals) {
       if (existingReferralIds.has(row.id)) continue;
@@ -1078,10 +1598,6 @@ export const hydrateWorkspaceFromPostgres = async (
       });
     }
 
-    const dbDevices = await db
-      .select()
-      .from(pushDevice)
-      .where(eq(pushDevice.userId, userId));
     const knownTokens = new Set(store.pushDevices.map((d) => d.expoToken));
     for (const row of dbDevices) {
       if (knownTokens.has(row.expoToken)) continue;
@@ -1090,14 +1606,13 @@ export const hydrateWorkspaceFromPostgres = async (
         userId,
         expoToken: row.expoToken,
         platform: row.platform,
+        timeZone: readTimeZone(row.timeZone),
+        locale: readNotificationLocale(row.locale),
+        lastDigestSentAt: row.lastDigestSentAt?.toISOString() ?? null,
         lastSeenAt: row.lastSeenAt.toISOString(),
       });
     }
 
-    const dbNotificationState = await db
-      .select()
-      .from(notificationState)
-      .where(eq(notificationState.userId, userId));
     const dbNotif = dbNotificationState[0];
     if (dbNotif) {
       // A PUT that landed pre-hydration already mutated the in-memory state;
@@ -1108,8 +1623,12 @@ export const hydrateWorkspaceFromPostgres = async (
           userId,
           digestEnabled: dbNotif.digestEnabled,
           pushEnabled: dbNotif.pushEnabled,
+          emailEnabled: dbNotif.emailEnabled,
           quietHoursStart: dbNotif.quietHoursStart,
           quietHoursEnd: dbNotif.quietHoursEnd,
+          // Unknown stored values fall back to UTC and English.
+          timeZone: readTimeZone(dbNotif.timeZone),
+          locale: readNotificationLocale(dbNotif.locale),
           lastDigestSentAt: dbNotif.lastDigestSentAt
             ? dbNotif.lastDigestSentAt.toISOString()
             : null,
@@ -1165,6 +1684,13 @@ export const findPushTokenOwnerInPostgres = async (
  */
 export const requireDurableSync = async (userId: string): Promise<void> => {
   const summary = await syncUserWorkspaceWithPostgres(userId);
+  if (summary.conflict) {
+    throw new HttpException(HttpStatusCode.CONFLICT, {
+      code: WORKSPACE_CONFLICT_CODE,
+      message:
+        "Your workspace changed on another device or tab. Refresh and try again.",
+    });
+  }
   if (!summary.connected && process.env.DATABASE_URL) {
     throw new HttpException(HttpStatusCode.SERVICE_UNAVAILABLE, {
       code: "error.persistenceUnavailable",
@@ -1172,4 +1698,249 @@ export const requireDurableSync = async (userId: string): Promise<void> => {
         "Your change was received but could not be saved durably. Please try again in a moment.",
     });
   }
+};
+
+/** Upper bound on workspaces one inbound webhook may inspect. */
+export const MAX_WEBHOOK_CANDIDATE_OWNERS = 5;
+
+/** Page size for scanning application rows written before the match keys. */
+export const LEGACY_WEBHOOK_SCAN_PAGE_SIZE = 500;
+
+/**
+ * Most legacy rows one webhook lookup reads. Past this budget the lookup is
+ * deferred with a retryable 503 instead of acknowledging an incomplete
+ * search; the daily backfill shrinks the legacy set between retries.
+ */
+export const MAX_LEGACY_WEBHOOK_SCAN_ROWS = 5000;
+
+/** Legacy rows the daily backfill keys per run. */
+export const LEGACY_BACKFILL_ROWS_PER_RUN = 5000;
+
+/** Company and title as the in-memory application carries them. */
+const legacyCompanySql = sql<string>`coalesce(${jobApplication.sourceSnapshot}->>'company', ${jobListing.companyName})`;
+const legacyTitleSql = sql<string>`coalesce(${jobApplication.sourceSnapshot}->>'roleTitle', ${jobListing.title})`;
+const isLegacyRowSql = sql`${jobApplication.companyTokens} is null`;
+
+interface LegacyApplicationRow {
+  id: string;
+  userId: string;
+  company: string;
+  title: string;
+}
+
+const readLegacyApplicationPage = async (
+  afterId: string | undefined,
+  pageSize: number,
+): Promise<LegacyApplicationRow[]> => {
+  const { db } = await import("@workspace/db/server");
+  return db
+    .select({
+      id: jobApplication.id,
+      userId: jobApplication.userId,
+      company: legacyCompanySql,
+      title: legacyTitleSql,
+    })
+    .from(jobApplication)
+    .innerJoin(jobListing, eq(jobListing.id, jobApplication.jobId))
+    .where(
+      and(
+        isLegacyRowSql,
+        afterId === undefined ? undefined : gt(jobApplication.id, afterId),
+      ),
+    )
+    .orderBy(asc(jobApplication.id))
+    .limit(pageSize);
+};
+
+/**
+ * Writes JavaScript-normalized match keys onto legacy rows. Conditional per
+ * row: only a row that is still unkeyed and whose company and title still
+ * equal what was read is updated, so a concurrent sync that rewrote the
+ * snapshot (with its own, fresher keys) is never overwritten. Returns the
+ * number of rows updated.
+ */
+export const applyWebhookMatchKeyBackfill = async (
+  rows: Pick<LegacyApplicationRow, "id" | "company" | "title">[],
+): Promise<number> => {
+  if (rows.length === 0) {
+    return 0;
+  }
+  const { db } = await import("@workspace/db/server");
+  const values = sql.join(
+    rows.map(
+      (row) =>
+        sql`(${row.id}, ${row.company}, ${row.title}, ${toMatchTokens(row.company).join(" ")}, ${toMatchTokens(row.title).join(" ")})`,
+    ),
+    sql`, `,
+  );
+  const updated = await db.execute<{ id: string }>(
+    sql`update ${jobApplication} as ja
+        set company_tokens = array_remove(string_to_array(v.company_tokens, ' '), ''),
+            role_title_tokens = array_remove(string_to_array(v.role_title_tokens, ' '), '')
+        from (values ${values}) as v(id, company, title, company_tokens, role_title_tokens), ${jobListing} as jl
+        where ja.id = v.id
+          and jl.id = ja.job_id
+          and ja.company_tokens is null
+          and coalesce(ja.source_snapshot->>'company', jl.company_name) = v.company
+          and coalesce(ja.source_snapshot->>'roleTitle', jl.title) = v.title
+        returning ja.id`,
+  );
+  return updated.length;
+};
+
+/**
+ * Background job (daily cron): keys up to `maxRows` legacy application rows
+ * so webhook lookups can use the exact keyed path. Bounded per run.
+ */
+export const backfillLegacyWebhookMatchKeys = async ({
+  maxRows = LEGACY_BACKFILL_ROWS_PER_RUN,
+  pageSize = LEGACY_WEBHOOK_SCAN_PAGE_SIZE,
+}: { maxRows?: number; pageSize?: number } = {}): Promise<{
+  scanned: number;
+  updated: number;
+}> => {
+  if (!process.env.DATABASE_URL) {
+    return { scanned: 0, updated: 0 };
+  }
+  let scanned = 0;
+  let updated = 0;
+  let afterId: string | undefined;
+  while (scanned < maxRows) {
+    const page = await readLegacyApplicationPage(
+      afterId,
+      Math.min(pageSize, maxRows - scanned),
+    );
+    if (page.length === 0) {
+      break;
+    }
+    scanned += page.length;
+    updated += await applyWebhookMatchKeyBackfill(page);
+    afterId = page.at(-1)?.id;
+  }
+  return { scanned, updated };
+};
+
+/**
+ * Same rule as `hintMatchesApplicationField`, on word sets: the field's
+ * words contain the hint's or are contained in them, and an empty field
+ * never matches. `@>` and `<@` on `text[]` can use the GIN indexes.
+ */
+const matchesAnyHintSql = (field: SQL, hints: string[][]): SQL =>
+  sql`(cardinality(${field}) > 0 and (${sql.join(
+    hints.map((hint) => {
+      const words = sql`array[${sql.join(
+        hint.map((token) => sql`${token}`),
+        sql`, `,
+      )}]::text[]`;
+      return sql`${field} @> ${words} or ${field} <@ ${words}`;
+    }),
+    sql` or `,
+  )}))`;
+
+const matchesAnyHint = (rawField: string, hints: string[][]): boolean => {
+  const field = toMatchTokens(rawField);
+  return hints.some((hint) => matchTokenSetsOverlapFully(field, hint));
+};
+
+/**
+ * Owners whose applications could be the target of an inbound ATS webhook,
+ * which carries no session. An explicit application id resolves to its one
+ * owner. Otherwise every owner with an application whose company AND title
+ * both match a hint is returned, using the same rule as the in-memory
+ * matcher: after `normalizeToken`, either string contains the other and an
+ * empty value never matches. The caller re-checks each owner inside that
+ * owner's workspace. At most `MAX_WEBHOOK_CANDIDATE_OWNERS + 1` ids come
+ * back, so the caller can tell "too many to attribute" from "at the cap".
+ */
+export const findWebhookCandidateOwnersInPostgres = async (
+  input: {
+    applicationId?: string;
+    companies: string[];
+    titles: string[];
+  },
+  {
+    legacyPageSize = LEGACY_WEBHOOK_SCAN_PAGE_SIZE,
+    maxLegacyRows = MAX_LEGACY_WEBHOOK_SCAN_ROWS,
+  }: { legacyPageSize?: number; maxLegacyRows?: number } = {},
+): Promise<string[]> => {
+  const { db } = await import("@workspace/db/server");
+
+  if (input.applicationId) {
+    const rows = await db
+      .select({ userId: jobApplication.userId })
+      .from(jobApplication)
+      .where(eq(jobApplication.id, input.applicationId))
+      .limit(1);
+    return rows.map((row) => row.userId);
+  }
+
+  const companies = input.companies
+    .map(toMatchTokens)
+    .filter((tokens) => tokens.length > 0);
+  const titles = input.titles
+    .map(toMatchTokens)
+    .filter((tokens) => tokens.length > 0);
+  if (companies.length === 0 || titles.length === 0) {
+    return [];
+  }
+
+  // Rows with stored words: words and hints went through the same
+  // `toMatchTokens`, so array containment matches what the in-memory matcher
+  // would, whatever the database locale, and can use the GIN indexes.
+  const keyed = await db
+    .selectDistinct({ userId: jobApplication.userId })
+    .from(jobApplication)
+    .where(
+      and(
+        matchesAnyHintSql(sql`${jobApplication.companyTokens}`, companies),
+        matchesAnyHintSql(sql`${jobApplication.roleTitleTokens}`, titles),
+      ),
+    )
+    .limit(MAX_WEBHOOK_CANDIDATE_OWNERS + 1);
+
+  const owners = new Set(keyed.map((row) => row.userId));
+
+  // Rows written before the keys existed are compared in JavaScript (SQL
+  // lower-casing and character classes depend on the database locale).
+  // Read-only and bounded: the daily backfill keys these rows, and the scan
+  // stops as soon as the answer is known to be "too many owners".
+  let afterId: string | undefined;
+  let scanned = 0;
+  while (owners.size <= MAX_WEBHOOK_CANDIDATE_OWNERS) {
+    const page = await readLegacyApplicationPage(afterId, legacyPageSize);
+    scanned += page.length;
+    for (const row of page) {
+      if (
+        matchesAnyHint(row.company, companies) &&
+        matchesAnyHint(row.title, titles)
+      ) {
+        owners.add(row.userId);
+      }
+    }
+    if (page.length < legacyPageSize) {
+      break;
+    }
+    afterId = page.at(-1)?.id;
+    if (scanned >= maxLegacyRows) {
+      // A full last page does not prove more rows exist: check one more
+      // before deferring, so a scan that ended exactly on the budget is
+      // still treated as complete.
+      const remaining = await readLegacyApplicationPage(afterId, 1);
+      if (remaining.length === 0) {
+        break;
+      }
+      // An incomplete search must not be acknowledged as "no match": the
+      // provider retries on 503, by when the backfill has made progress.
+      logger.warn("Webhook lookup deferred: legacy scan budget exhausted", {
+        scanned,
+      });
+      throw new HttpException(HttpStatusCode.SERVICE_UNAVAILABLE, {
+        code: "error.webhookLookupDeferred",
+        message:
+          "The application lookup is still indexing older applications. Retry later.",
+      });
+    }
+  }
+
+  return [...owners].slice(0, MAX_WEBHOOK_CANDIDATE_OWNERS + 1);
 };

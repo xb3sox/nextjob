@@ -27,7 +27,8 @@
       "dependsOn": ["@workspace/db#db:setup"]
     },
     "test": {
-      "outputs": ["coverage.json"]
+      "outputs": ["coverage.json"],
+      "env": ["NEXTJOB_TEST_DATABASE_URL"]
     },
     "test:e2e": {
       "cache": false
@@ -53,6 +54,8 @@
   },
   "globalEnv": [
     "DATABASE_URL",
+    "DATABASE_PREPARED_STATEMENTS",
+    "LOG_LEVEL",
     "PRODUCT_NAME",
     "URL",
     "DEFAULT_LOCALE",
@@ -61,7 +64,12 @@
     "GREENHOUSE_WEBHOOK_SECRET",
     "LEVER_WEBHOOK_SECRET",
     "ATS_WEBHOOK_SECRET",
-    "NEXT_PUBLIC_URL"
+    "NEXT_PUBLIC_URL",
+    "TRUSTED_CLIENT_IP_HEADER",
+    "RECEIPT_HMAC_SECRET",
+    "RECEIPT_HMAC_PREVIOUS_SECRETS",
+    "CSP_REPORT_ONLY",
+    "NEXT_PHASE"
   ],
   "globalPassThroughEnv": [
     "NODE_ENV",

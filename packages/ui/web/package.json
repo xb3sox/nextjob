@@ -17,7 +17,7 @@
   },
   "scripts": {
     "clean": "git clean -xdf .cache .turbo dist node_modules",
-    "ui:add": "pnpm dlx shadcn@latest add"
+    "ui:add": "pnpm dlx shadcn@4.23.0 add"
   },
   "dependencies": {
     "@base-ui/react": "1.7.0",

@@ -1,17 +1,10 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useState, useSyncExternalStore } from "react";
 
+import { NOTIFICATION_LOCALES } from "@workspace/api/schema";
 import { useTranslation } from "@workspace/i18n";
 import { Button } from "@workspace/ui-web/button";
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardFooter,
-  CardHeader,
-  CardTitle,
-} from "@workspace/ui-web/card";
 import {
   Field,
   FieldDescription,
@@ -30,9 +23,19 @@ import { Spinner } from "@workspace/ui-web/spinner";
 import { Switch } from "@workspace/ui-web/switch";
 import { toast } from "@workspace/ui-web/toast";
 
+import {
+  SettingsCard,
+  SettingsCardContent,
+  SettingsCardDescription,
+  SettingsCardFooter,
+  SettingsCardHeader,
+  SettingsCardTitle,
+} from "~/modules/common/layout/dashboard/settings-card";
+
 interface NotificationPrefs {
   digestEnabled: boolean;
   pushEnabled: boolean;
+  emailEnabled: boolean;
   quietHoursStart: string;
   quietHoursEnd: string;
 }
@@ -44,8 +47,19 @@ const TIME_OPTIONS = Array.from({ length: 24 * 4 }, (_, index) => {
   return `${hh}:${mm}`;
 });
 
+const subscribeToNothing = () => () => undefined;
+const readDeviceTimeZone = (): string =>
+  new Intl.DateTimeFormat().resolvedOptions().timeZone;
+
 export const NotificationsCard = () => {
-  const { t } = useTranslation("dashboard");
+  const { t, i18n } = useTranslation("dashboard");
+  // Quiet hours are kept in this device's zone (unknown while rendering on
+  // the server); the digest also uses the language the app is read in.
+  const timeZone = useSyncExternalStore(
+    subscribeToNothing,
+    readDeviceTimeZone,
+    () => null,
+  );
   const [prefs, setPrefs] = useState<NotificationPrefs | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [isSaving, setIsSaving] = useState(false);
@@ -81,8 +95,13 @@ export const NotificationsCard = () => {
         body: JSON.stringify({
           digestEnabled: prefs.digestEnabled,
           pushEnabled: prefs.pushEnabled,
+          emailEnabled: prefs.emailEnabled,
           quietHoursStart: prefs.quietHoursStart,
           quietHoursEnd: prefs.quietHoursEnd,
+          ...(timeZone ? { timeZone } : {}),
+          locale: NOTIFICATION_LOCALES.find(
+            (locale) => locale === i18n.language.slice(0, 2),
+          ),
         }),
       });
       if (!res.ok) throw new Error("save failed");
@@ -101,22 +120,26 @@ export const NotificationsCard = () => {
   };
 
   return (
-    <Card id="notifications">
-      <CardHeader>
-        <CardTitle>{t("nextjob.notifications.cardTitle")}</CardTitle>
-        <CardDescription>{t("nextjob.notifications.cardDesc")}</CardDescription>
-      </CardHeader>
+    <SettingsCard id="notifications">
+      <SettingsCardHeader>
+        <SettingsCardTitle>
+          {t("nextjob.notifications.cardTitle")}
+        </SettingsCardTitle>
+        <SettingsCardDescription>
+          {t("nextjob.notifications.cardDesc")}
+        </SettingsCardDescription>
+      </SettingsCardHeader>
       {isLoading ? (
-        <CardContent
+        <SettingsCardContent
           className="flex items-center gap-2 text-sm"
           aria-busy="true"
         >
           <Spinner className="size-4" />
           <span className="text-muted-foreground">…</span>
-        </CardContent>
+        </SettingsCardContent>
       ) : prefs ? (
         <>
-          <CardContent>
+          <SettingsCardContent>
             <FieldGroup>
               <Field orientation="horizontal">
                 <div className="flex flex-col gap-0.5">
@@ -152,11 +175,35 @@ export const NotificationsCard = () => {
                 <Switch
                   aria-label={t("nextjob.notifications.push")}
                   checked={prefs.pushEnabled}
+                  disabled={!prefs.digestEnabled}
                   id="notif-push-switch"
                   onCheckedChange={(checked) =>
                     setPrefs((previous) =>
                       previous
                         ? { ...previous, pushEnabled: checked }
+                        : previous,
+                    )
+                  }
+                />
+              </Field>
+              <Field orientation="horizontal">
+                <div className="flex flex-col gap-0.5">
+                  <FieldLabel htmlFor="notif-email-switch">
+                    {t("nextjob.notifications.email")}
+                  </FieldLabel>
+                  <FieldDescription>
+                    {t("nextjob.notifications.emailDesc")}
+                  </FieldDescription>
+                </div>
+                <Switch
+                  aria-label={t("nextjob.notifications.email")}
+                  checked={prefs.emailEnabled}
+                  disabled={!prefs.digestEnabled}
+                  id="notif-email-switch"
+                  onCheckedChange={(checked) =>
+                    setPrefs((previous) =>
+                      previous
+                        ? { ...previous, emailEnabled: checked }
                         : previous,
                     )
                   }
@@ -217,27 +264,30 @@ export const NotificationsCard = () => {
                 </div>
                 <FieldDescription>
                   {t("nextjob.notifications.quietHoursHint")}
+                  {timeZone
+                    ? ` ${t("nextjob.notifications.timeZoneHint", { timeZone })}`
+                    : null}
                 </FieldDescription>
               </Field>
             </FieldGroup>
-          </CardContent>
-          <CardFooter>
+          </SettingsCardContent>
+          <SettingsCardFooter>
             <Button disabled={isSaving} onClick={() => void save()}>
               {isSaving && <Spinner data-icon="inline-start" />}
               {isSaving
                 ? t("nextjob.notifications.saving")
                 : t("nextjob.notifications.save")}
             </Button>
-          </CardFooter>
+          </SettingsCardFooter>
         </>
       ) : (
-        <CardContent className="flex items-center gap-2 text-sm">
+        <SettingsCardContent className="flex items-center gap-2 text-sm">
           <Icons.AlertCircle className="text-muted-foreground size-4" />
           <span className="text-muted-foreground">
             {t("nextjob.notifications.loadFailed")}
           </span>
-        </CardContent>
+        </SettingsCardContent>
       )}
-    </Card>
+    </SettingsCard>
   );
 };

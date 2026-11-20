@@ -1,60 +1,32 @@
 "use client";
 
 import { ThemeProvider as NextThemeProvider } from "next-themes";
-import { memo, useEffect } from "react";
-import { create } from "zustand";
-import { persist } from "zustand/middleware";
+import { useEffect, type FC } from "react";
 
-import { ThemeFont, ThemeRadius, THEME_RADIUS_VALUES } from "@workspace/ui";
+import { THEME_RADIUS_VALUES } from "@workspace/ui";
 
 import { appConfig } from "~/config/app";
 
-import type { ThemeConfig } from "@workspace/ui";
-
-export const useThemeConfig = create<{
-  config: Omit<ThemeConfig, "mode">;
-  setConfig: (config: Omit<ThemeConfig, "mode">) => void;
-}>()(
-  persist(
-    (set) => ({
-      config: appConfig.theme,
-      setConfig: (config) => set({ config }),
-    }),
-    {
-      name: "theme-config",
-    },
-  ),
-);
+/**
+ * The brand (palette, radius, font) comes from configuration, not from the
+ * user: NextJob has one look (DESIGN.md). Only light/dark is a user choice,
+ * kept by next-themes. A palette saved by the old theme customizer under
+ * "theme-config" is ignored.
+ */
+const brand = appConfig.theme;
 
 interface ThemeProviderProps {
   readonly children: React.ReactNode;
 }
 
-export const ThemeProvider = memo<ThemeProviderProps>(({ children }) => {
-  const config = useThemeConfig((s) => s.config);
-
+export const ThemeProvider: FC<ThemeProviderProps> = ({ children }) => {
   useEffect(() => {
-    document.documentElement.dataset.theme = config.color;
-  }, [config.color]);
-
-  useEffect(() => {
-    document.documentElement.style.setProperty(
-      "--radius",
-      THEME_RADIUS_VALUES[config.radius ?? ThemeRadius.MEDIUM],
-    );
-  }, [config.radius]);
-
-  useEffect(() => {
-    if (config.font === ThemeFont.SANS) {
-      document.documentElement.style.removeProperty("--font-sans");
-      return;
-    }
-
-    document.documentElement.style.setProperty(
-      "--font-sans",
-      `var(--font-${config.font})`,
-    );
-  }, [config.font]);
+    const root = document.documentElement;
+    root.dataset.theme = brand.color;
+    root.style.setProperty("--radius", THEME_RADIUS_VALUES[brand.radius]);
+    // The brand font is the default sans; drop any override.
+    root.style.removeProperty("--font-sans");
+  }, []);
 
   return (
     <NextThemeProvider
@@ -72,6 +44,6 @@ export const ThemeProvider = memo<ThemeProviderProps>(({ children }) => {
       {children}
     </NextThemeProvider>
   );
-});
+};
 
 ThemeProvider.displayName = "ThemeProvider";

@@ -29,10 +29,13 @@ import { Spinner } from "@workspace/ui-mobile/spinner";
 import { Text } from "@workspace/ui-mobile/text";
 
 import { api } from "~/lib/api";
+import { useIsRTL } from "~/lib/providers/i18n";
 
 import { JobCard } from "./job-card";
 
 import type { Job } from "./job-card";
+
+type SwipeAction = "pass" | "stage";
 
 function formatSalary(
   min: number | null,
@@ -51,7 +54,27 @@ export function SwipeDeck() {
   const { t } = useTranslation("dashboard");
   const queryClient = useQueryClient();
   const { width: screenWidth } = useWindowDimensions();
+  // The stage button sits at the end edge: right in English, left in Arabic.
+  // Cards fly toward the button for their action, and swipes follow suit.
+  const STAGE_SIGN = useIsRTL() ? -1 : 1;
   const swipeThreshold = screenWidth * 0.25;
+
+  /*
+   * The deck snapshot decouples swiping from the live query cache: swipes and
+   * staging advance over a stable array captured when the feed loads, so a
+   * background refetch (e.g. after staging) can never reorder unseen jobs or
+   * desync `currentIndex`. The snapshot is refreshed only while the user is
+   * still on the first card (or the deck ran out and was restarted).
+   */
+  // One state for the deck and its position, so every update (swipes,
+  // refreshes, restoring a failed stage) works on the latest pair.
+  const [{ deck, currentIndex }, setDeckState] = useState<DeckState>({
+    deck: [],
+    currentIndex: 0,
+  });
+  const [renderedJobs, setRenderedJobs] = useState<Job[] | undefined>(
+    undefined,
+  );
 
   const stageMutation = useMutation({
     mutationFn: async (jobId: string) => {
@@ -62,7 +85,10 @@ export function SwipeDeck() {
         throw new Error(
           res.status === HttpStatusCode.PAYMENT_REQUIRED
             ? t("nextjob.dashboard.paymentRequired")
-            : t("nextjob.dashboard.actionFailed"),
+            : // Tailoring needs at least one verified claim to draw from.
+              res.status === HttpStatusCode.UNPROCESSABLE_ENTITY
+              ? t("nextjob.dashboard.verifiedClaimRequired")
+              : t("nextjob.dashboard.actionFailed"),
         );
       }
       return res.json();
@@ -74,6 +100,15 @@ export function SwipeDeck() {
       void queryClient.invalidateQueries({
         queryKey: ["nextjob", "today"],
       });
+    },
+    // The card left the deck when the swipe finished, before the request
+    // failed. Put it back on top so the job is not lost. (onSettled, not
+    // onError: a hook-level onError would replace the app-wide error alert.)
+    // A functional update: an older request in flight still sees the
+    // latest deck, not the one from when it started.
+    onSettled: (_data, error, jobId) => {
+      if (!error) return;
+      setDeckState((state) => restoreCard(state, jobId));
     },
   });
 
@@ -112,25 +147,13 @@ export function SwipeDeck() {
     },
   });
 
-  /*
-   * The deck snapshot decouples swiping from the live query cache: swipes and
-   * staging advance over a stable array captured when the feed loads, so a
-   * background refetch (e.g. after staging) can never reorder unseen jobs or
-   * desync `currentIndex`. The snapshot is refreshed only while the user is
-   * still on the first card (or the deck ran out and was restarted).
-   */
-  const [deck, setDeck] = useState<Job[]>([]);
-  const [renderedJobs, setRenderedJobs] = useState<Job[] | undefined>(
-    undefined,
-  );
-  const [currentIndex, setCurrentIndex] = useState(0);
   const [inspectedJob, setInspectedJob] = useState<Job | null>(null);
   const { ref: fitSheetRef, open: openFitSheet } = useBottomSheet();
 
   if (jobs !== renderedJobs) {
     setRenderedJobs(jobs);
     if (jobs && (currentIndex === 0 || deck.length === 0)) {
-      setDeck(jobs);
+      setDeckState((state) => ({ ...state, deck: jobs }));
     }
   }
 
@@ -139,23 +162,26 @@ export function SwipeDeck() {
   const startX = useSharedValue(0);
   const startY = useSharedValue(0);
 
-  const handleSwipeComplete = (direction: "left" | "right") => {
+  const handleSwipeComplete = (action: SwipeAction) => {
     const swiped = deck[currentIndex];
-    if (direction === "right" && swiped) {
+    if (action === "stage" && swiped) {
       stageMutation.mutate(swiped.id);
     }
-    setCurrentIndex((prev) => prev + 1);
+    setDeckState((state) => ({
+      ...state,
+      currentIndex: state.currentIndex + 1,
+    }));
     translateX.value = 0;
     translateY.value = 0;
   };
 
-  const flyOut = (direction: "left" | "right") => {
+  const flyOut = (action: SwipeAction) => {
     translateX.value = withSpring(
-      direction === "right" ? screenWidth * 1.5 : -screenWidth * 1.5,
+      (action === "stage" ? STAGE_SIGN : -STAGE_SIGN) * screenWidth * 1.5,
       {},
       (finished) => {
         if (finished) {
-          runOnJS(handleSwipeComplete)(direction);
+          runOnJS(handleSwipeComplete)(action);
         }
       },
     );
@@ -179,18 +205,28 @@ export function SwipeDeck() {
     })
     .onEnd((event) => {
       "worklet";
-      if (event.translationX > swipeThreshold) {
-        translateX.value = withSpring(screenWidth * 1.5, {}, (finished) => {
-          if (finished) {
-            runOnJS(handleSwipeComplete)("right");
-          }
-        });
-      } else if (event.translationX < -swipeThreshold) {
-        translateX.value = withSpring(-screenWidth * 1.5, {}, (finished) => {
-          if (finished) {
-            runOnJS(handleSwipeComplete)("left");
-          }
-        });
+      // Positive when the card moves toward the stage button.
+      const towardStage = event.translationX * STAGE_SIGN;
+      if (towardStage > swipeThreshold) {
+        translateX.value = withSpring(
+          STAGE_SIGN * screenWidth * 1.5,
+          {},
+          (finished) => {
+            if (finished) {
+              runOnJS(handleSwipeComplete)("stage");
+            }
+          },
+        );
+      } else if (towardStage < -swipeThreshold) {
+        translateX.value = withSpring(
+          -STAGE_SIGN * screenWidth * 1.5,
+          {},
+          (finished) => {
+            if (finished) {
+              runOnJS(handleSwipeComplete)("pass");
+            }
+          },
+        );
       } else {
         translateX.value = withSpring(0);
         translateY.value = withSpring(0);
@@ -263,9 +299,11 @@ export function SwipeDeck() {
         <Button
           variant="outline"
           onPress={() => {
-            setCurrentIndex(0);
+            setDeckState((state) => ({
+              deck: jobs ?? state.deck,
+              currentIndex: 0,
+            }));
             if (jobs) {
-              setDeck(jobs);
               setRenderedJobs(jobs);
             }
           }}
@@ -281,33 +319,35 @@ export function SwipeDeck() {
     currentIndex < deck.length - 1 ? deck[currentIndex + 1] : undefined;
 
   return (
-    <BottomSheet>
-      <View className="flex-1 items-center justify-center p-4">
-        {nextJob && (
-          <Animated.View
-            style={[
-              { position: "absolute", width: "100%", paddingHorizontal: 16 },
-              nextCardStyle,
-            ]}
-          >
-            <JobCard job={nextJob} />
-          </Animated.View>
-        )}
-
-        {currentJob && (
-          <GestureDetector gesture={panGesture}>
-            <Animated.View style={[{ width: "100%" }, cardStyle]}>
-              <JobCard job={currentJob} onInspectFit={handleInspectFit} />
+    // The sheet root is a plain View: it must fill the screen, or the deck
+    // has no height to centre in and the cards spill over the header.
+    <BottomSheet className="flex-1">
+      <View className="flex-1 gap-6 p-4">
+        {/* The next card sits exactly under the current one. */}
+        <View className="flex-1 items-center justify-center">
+          {nextJob && (
+            <Animated.View
+              style={[{ position: "absolute", width: "100%" }, nextCardStyle]}
+            >
+              <JobCard job={nextJob} />
             </Animated.View>
-          </GestureDetector>
-        )}
+          )}
 
-        <View className="mt-10 w-full flex-row justify-between px-8">
+          {currentJob && (
+            <GestureDetector gesture={panGesture}>
+              <Animated.View style={[{ width: "100%" }, cardStyle]}>
+                <JobCard job={currentJob} onInspectFit={handleInspectFit} />
+              </Animated.View>
+            </GestureDetector>
+          )}
+        </View>
+
+        <View className="w-full flex-row justify-between px-8">
           <Pressable
             accessibilityRole="button"
             accessibilityLabel={t("nextjob.dashboard.pass")}
             disabled={stageMutation.isPending}
-            onPress={() => flyOut("left")}
+            onPress={() => flyOut("pass")}
             className="items-center"
           >
             <View className="h-16 w-16 items-center justify-center rounded-full border-2 border-red-500 bg-red-500/10">
@@ -322,7 +362,7 @@ export function SwipeDeck() {
             accessibilityRole="button"
             accessibilityLabel={t("nextjob.dashboard.stageDraft")}
             disabled={stageMutation.isPending}
-            onPress={() => flyOut("right")}
+            onPress={() => flyOut("stage")}
             className="items-center"
           >
             <View className="h-16 w-16 items-center justify-center rounded-full border-2 border-emerald-500 bg-emerald-500/10">
@@ -419,4 +459,24 @@ export function SwipeDeck() {
       </BottomSheetContent>
     </BottomSheet>
   );
+}
+
+/**
+ * Moves a job whose stage request failed back to the top of the deck. Only
+ * jobs already swiped away (before the current card) move.
+ */
+const restoreCard = (state: DeckState, jobId: string): DeckState => {
+  const from = state.deck.findIndex((job) => job.id === jobId);
+  if (from < 0 || from >= state.currentIndex) return state;
+  const deck = [...state.deck];
+  const [job] = deck.splice(from, 1);
+  if (!job) return state;
+  const currentIndex = state.currentIndex - 1;
+  deck.splice(currentIndex, 0, job);
+  return { deck, currentIndex };
+};
+
+interface DeckState {
+  deck: Job[];
+  currentIndex: number;
 }

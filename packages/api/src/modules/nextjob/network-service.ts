@@ -1,7 +1,7 @@
 import { HttpStatusCode } from "@workspace/shared/constants";
 import { HttpException } from "@workspace/shared/utils";
 
-import { getCandidateConsent } from "./privacy-service";
+import { canUseAiAnalysis } from "./privacy-service";
 import { listAllUserStores } from "./store";
 import {
   assertResourceOwnership,
@@ -405,7 +405,7 @@ export const generateOutreachDraft = async (
   });
   let aiRefined = false;
 
-  if ((await getCandidateConsent(userId)).aiAnalysisConsent) {
+  if (await canUseAiAnalysis(userId)) {
     try {
       const provider = (await import("./ai-provider")) as OutreachDraftProvider;
       if (provider.generateOutreachDraftText) {
@@ -518,8 +518,12 @@ export const registerPushDevice = (
       message: "This push token is already registered to another account.",
     });
   }
+  // What the phone reports stays on that device: it never changes what
+  // the candidate chose in settings, nor another device's zone or language.
   if (existing) {
     existing.platform = payload.platform ?? "mobile";
+    existing.timeZone = payload.timeZone ?? existing.timeZone;
+    existing.locale = payload.locale ?? existing.locale;
     existing.lastSeenAt = now;
     return existing;
   }
@@ -529,6 +533,9 @@ export const registerPushDevice = (
     userId,
     expoToken: payload.expoToken,
     platform: payload.platform ?? "mobile",
+    timeZone: payload.timeZone ?? null,
+    locale: payload.locale ?? null,
+    lastDigestSentAt: null,
     lastSeenAt: now,
   };
   store.pushDevices.push(device);
@@ -553,11 +560,20 @@ export const updateNotificationPreferences = (
   if (payload.pushEnabled !== undefined) {
     state.pushEnabled = payload.pushEnabled;
   }
+  if (payload.emailEnabled !== undefined) {
+    state.emailEnabled = payload.emailEnabled;
+  }
   if (payload.quietHoursStart !== undefined) {
     state.quietHoursStart = payload.quietHoursStart;
   }
   if (payload.quietHoursEnd !== undefined) {
     state.quietHoursEnd = payload.quietHoursEnd;
+  }
+  if (payload.timeZone !== undefined) {
+    state.timeZone = payload.timeZone;
+  }
+  if (payload.locale !== undefined) {
+    state.locale = payload.locale;
   }
   store.notificationStateDirty = true;
   return state;

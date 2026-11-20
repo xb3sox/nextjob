@@ -16,7 +16,9 @@ function Label({
   return (
     <LabelPrimitive.Root
       className={cn(
-        "flex flex-row items-center gap-2 select-none",
+        // shrink lets a long label wrap beside a checkbox or switch instead of
+        // running off screen (React Native defaults flexShrink to 0).
+        "flex shrink flex-row items-center gap-2 select-none",
         disabled && "opacity-50",
       )}
       onPress={onPress}
@@ -27,7 +29,10 @@ function Label({
     >
       <Text
         asChild
-        className={cn("native:leading-tight text-sm font-medium", className)}
+        className={cn(
+          "native:leading-tight shrink text-sm font-medium",
+          className,
+        )}
       >
         <LabelPrimitive.Text {...props} />
       </Text>

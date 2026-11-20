@@ -2,7 +2,7 @@ import { Hono } from "hono";
 
 import { atsProviderSchema } from "../../schema/nextjob";
 import {
-  processAtsWebhookEvent,
+  processAtsWebhookEventDurably,
   verifyAtsWebhookSignature,
   type AtsProvider,
 } from "./webhook-service";
@@ -80,7 +80,9 @@ const handleAtsWebhookRequest = async (c: Context, provider: AtsProvider) => {
     );
   }
 
-  const result = processAtsWebhookEvent(provider, parsedBody);
+  // Applies the event to the persisted workspace that owns the matching
+  // application (see processAtsWebhookEventDurably).
+  const result = await processAtsWebhookEventDurably(provider, parsedBody);
   return c.json(
     {
       success: true,

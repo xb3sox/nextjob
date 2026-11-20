@@ -96,7 +96,7 @@ export default function AccountsScreen() {
                     className="border-border flex-row items-center border-b p-4 last:border-b-0"
                   >
                     <Icon className="text-foreground size-8" />
-                    <View className="ml-3 flex-1">
+                    <View className="ms-3 flex-1">
                       <Text className="font-medium capitalize">
                         {social.providerId}
                       </Text>

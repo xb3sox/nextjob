@@ -1,6 +1,6 @@
 "use client";
 
-import { memo, useState } from "react";
+import { useState, type FC } from "react";
 
 import { SecondFactor } from "@workspace/auth";
 import { useTranslation } from "@workspace/i18n";
@@ -61,60 +61,63 @@ interface LoginProps extends LoginFlowProps {
   readonly onTwoFactorRedirect?: () => void;
 }
 
-const Login = memo<LoginProps>(
-  ({ redirectTo, invitationId, email, onTwoFactorRedirect }) => {
-    const { t } = useTranslation("auth");
-    const options = Object.entries(authConfig.providers)
-      .filter(
-        ([provider, enabled]) =>
-          enabled && LOGIN_OPTIONS.includes(provider as LoginOption),
-      )
-      .map(([provider]) => provider as LoginOption);
+const Login: FC<LoginProps> = ({
+  redirectTo,
+  invitationId,
+  email,
+  onTwoFactorRedirect,
+}) => {
+  const { t } = useTranslation("auth");
+  const options = Object.entries(authConfig.providers)
+    .filter(
+      ([provider, enabled]) =>
+        enabled && LOGIN_OPTIONS.includes(provider as LoginOption),
+    )
+    .map(([provider]) => provider as LoginOption);
 
-    return (
-      <>
-        <AuthHeader
-          title={t("login.header.title")}
-          description={t("login.header.description")}
+  return (
+    <>
+      <AuthHeader
+        title={t("login.header.title")}
+        description={t("login.header.description")}
+      />
+
+      {invitationId && <InvitationDisclaimer />}
+
+      <div className="flex flex-col gap-2">
+        <SocialProviders
+          providers={authConfig.providers.oAuth}
+          redirectTo={redirectTo}
+          context="signin"
+        />
+        {authConfig.providers.passkey && (
+          <PasskeyLogin redirectTo={redirectTo} />
+        )}
+      </div>
+
+      {(authConfig.providers.oAuth.length > 0 ||
+        authConfig.providers.passkey) &&
+        options.length > 0 && <FieldSeparator>{t("divider")}</FieldSeparator>}
+
+      <div className="flex flex-col gap-2">
+        <LoginForm
+          options={options}
+          redirectTo={redirectTo}
+          email={email}
+          onTwoFactorRedirect={onTwoFactorRedirect}
         />
 
-        {invitationId && <InvitationDisclaimer />}
+        {authConfig.providers.anonymous && (
+          <AnonymousLogin redirectTo={toInternalPath(redirectTo)} />
+        )}
+      </div>
 
-        <div className="flex flex-col gap-2">
-          <SocialProviders
-            providers={authConfig.providers.oAuth}
-            redirectTo={redirectTo}
-            context="signin"
-          />
-          {authConfig.providers.passkey && (
-            <PasskeyLogin redirectTo={redirectTo} />
-          )}
-        </div>
+      <RegisterCta />
+    </>
+  );
+};
 
-        {(authConfig.providers.oAuth.length > 0 ||
-          authConfig.providers.passkey) &&
-          options.length > 0 && <FieldSeparator>{t("divider")}</FieldSeparator>}
-
-        <div className="flex flex-col gap-2">
-          <LoginForm
-            options={options}
-            redirectTo={redirectTo}
-            email={email}
-            onTwoFactorRedirect={onTwoFactorRedirect}
-          />
-
-          {authConfig.providers.anonymous && (
-            <AnonymousLogin redirectTo={toInternalPath(redirectTo)} />
-          )}
-        </div>
-
-        <RegisterCta />
-      </>
-    );
-  },
-);
-
-const TwoFactor = memo<LoginFlowProps>(({ redirectTo }) => {
+const TwoFactor: FC<LoginFlowProps> = ({ redirectTo }) => {
   const [factor, setFactor] = useState<SecondFactor>(SecondFactor.TOTP);
   const { t } = useTranslation("auth");
 
@@ -135,4 +138,4 @@ const TwoFactor = memo<LoginFlowProps>(({ redirectTo }) => {
       <Cta onFactorChange={setFactor} />
     </>
   );
-});
+};

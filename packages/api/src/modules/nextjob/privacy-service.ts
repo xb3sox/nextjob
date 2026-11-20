@@ -1,4 +1,4 @@
-import { eq } from "@workspace/db";
+import { eq, sql } from "@workspace/db";
 import {
   applicationEvent,
   approvalCheckpoint,
@@ -15,6 +15,9 @@ import {
   networkContact,
   notificationState,
   privacyConsent,
+  rateLimitCounter,
+  captureClaim,
+  jobListing,
   pushDevice,
   referralRequest,
   reusableAnswer,
@@ -30,7 +33,10 @@ import {
   computeSha256,
   createId,
   deleteUserCaptureBudget,
+  dropCapturedListingsFromProcess,
   deleteUserStore,
+  discardActiveWorkspace,
+  getActiveWorkspaceScope,
   getUserConsentStore,
   getUserStore,
 } from "./store";
@@ -82,10 +88,10 @@ export interface ErasureResult {
  * - `autoApplyConsent` (default false) — when false, `runAutopilotTick` in
  *   bounded autopilot mode is skipped with `auto_apply_consent_required`.
  *
- * Consents are persisted to PostgreSQL (`privacy_consent` table) with the
- * in-memory store as the synchronous gate and fallback when the database is
- * unavailable (or in the in-memory dev mode without DATABASE_URL). The
- * database copy is authoritative across restarts; memory wins per-process.
+ * With `DATABASE_URL` set, consents live in PostgreSQL (`privacy_consent`)
+ * and are cached for one workspace scope (one request) at most: a revocation
+ * made on any instance takes effect on the next request everywhere. Without
+ * a database (tests, offline dev) the process map below is the only copy.
  */
 const userConsents = getUserConsentStore();
 
@@ -168,17 +174,41 @@ export const eraseCandidateData = async (
   const erasedAt = new Date().toISOString();
   let dbRecordsRemoved = false;
 
-  // 1. Clear in-memory state (including the userId-keyed capture budget)
+  // 1. Clear in-memory state (including the userId-keyed capture budget and
+  // this request's hydrated workspace, so nothing later in the request can
+  // persist the erased data again).
   deleteUserStore(userId);
   userConsents.delete(userId);
   deleteUserCaptureBudget(userId);
+  dropCapturedListingsFromProcess(userId);
+  discardActiveWorkspace(userId);
 
   // 2. Cascade delete from PostgreSQL atomically if connected
   if (process.env.DATABASE_URL) {
     try {
       const { db } = await import("@workspace/db/server");
       await db.transaction(async (tx) => {
+        // Fence: a request that hydrated this workspace before the erasure
+        // (on any instance) holds the old version, so its version claim
+        // fails (409) and it cannot write erased data back. The profile row
+        // is replaced by an empty one at the next version instead of just
+        // deleted: a missing row would let a writer expecting version 0
+        // create it again.
+        // Upsert first: it takes the row lock whether or not the row exists
+        // (waiting out a concurrent first insert, then bumping it), so no
+        // writer can slip a profile in while the rest is deleted.
+        const [fence] = await tx
+          .insert(careerProfile)
+          .values({ userId, version: 1 })
+          .onConflictDoUpdate({
+            target: careerProfile.userId,
+            set: { version: sql`${careerProfile.version} + 1` },
+          })
+          .returning({ version: careerProfile.version });
         await tx.delete(careerProfile).where(eq(careerProfile.userId, userId));
+        await tx
+          .insert(careerProfile)
+          .values({ userId, version: fence?.version ?? 1 });
         await tx.delete(careerClaim).where(eq(careerClaim.userId, userId));
         await tx
           .delete(careerEvidence)
@@ -231,6 +261,16 @@ export const eraseCandidateData = async (
         await tx
           .delete(notificationState)
           .where(eq(notificationState.userId, userId));
+        // The user's rate-limit and capture counters (no userId-keyed
+        // residue, as for the in-memory budget above).
+        await tx
+          .delete(rateLimitCounter)
+          .where(eq(rateLimitCounter.userId, userId));
+        await tx.delete(captureClaim).where(eq(captureClaim.userId, userId));
+        // Pages the user captured are their data too (private listings).
+        await tx
+          .delete(jobListing)
+          .where(eq(jobListing.capturedByUserId, userId));
       });
       dbRecordsRemoved = true;
     } catch (error) {
@@ -278,11 +318,17 @@ export const eraseCandidateData = async (
   };
 };
 
+/**
+ * No choice made yet: nothing is consented. Processing a candidate's data,
+ * and sending it to the model provider, needs an explicit opt-in (#326);
+ * the dashboard asks once (`hasChosen: false`).
+ */
 const DEFAULT_CONSENT = (userId: string): ConsentRecord => ({
   userId,
-  dataProcessingConsent: true,
-  aiAnalysisConsent: true,
+  dataProcessingConsent: false,
+  aiAnalysisConsent: false,
   autoApplyConsent: false,
+  hasChosen: false,
   updatedAt: new Date().toISOString(),
 });
 
@@ -297,6 +343,8 @@ const UNKNOWN_CONSENT_FAIL_CLOSED = (userId: string): ConsentRecord => ({
   dataProcessingConsent: false,
   aiAnalysisConsent: false,
   autoApplyConsent: false,
+  // Not a request to choose: the stored choice is unknown, not missing.
+  hasChosen: true,
   updatedAt: new Date().toISOString(),
 });
 
@@ -323,6 +371,7 @@ const loadConsentFromDb = async (
     dataProcessingConsent: row.dataProcessingConsent,
     aiAnalysisConsent: row.aiAnalysisConsent,
     autoApplyConsent: row.autoApplyConsent,
+    hasChosen: true,
     updatedAt: row.updatedAt.toISOString(),
   };
 };
@@ -391,56 +440,112 @@ export const updateCandidateConsent = async (
     autoApplyConsent?: boolean;
   },
 ): Promise<ConsentRecord> => {
-  // Ensure the DB-backed record is loaded once; then read the cache
-  // synchronously so a concurrent update that landed meanwhile is merged,
-  // not lost.
-  await getCandidateConsent(userId);
-  const cached = userConsents.get(userId) ?? DEFAULT_CONSENT(userId);
+  const current = await getCandidateConsent(userId);
+  // In-memory mode: re-read the map after the await so a concurrent update
+  // that landed meanwhile is merged, not lost. In durable mode the database
+  // merges concurrent writers per field (see `saveConsentToDb`).
+  const base = process.env.DATABASE_URL
+    ? current
+    : (userConsents.get(userId) ?? current);
 
   const updated: ConsentRecord = {
     userId,
     dataProcessingConsent:
-      consents.dataProcessingConsent ?? cached.dataProcessingConsent,
-    aiAnalysisConsent: consents.aiAnalysisConsent ?? cached.aiAnalysisConsent,
-    autoApplyConsent: consents.autoApplyConsent ?? cached.autoApplyConsent,
+      consents.dataProcessingConsent ?? base.dataProcessingConsent,
+    aiAnalysisConsent: consents.aiAnalysisConsent ?? base.aiAnalysisConsent,
+    autoApplyConsent: consents.autoApplyConsent ?? base.autoApplyConsent,
+    // Saving any choice, even "no" to everything, is the explicit decision.
+    hasChosen: true,
     updatedAt: new Date().toISOString(),
   };
 
-  userConsents.set(userId, updated);
+  if (!process.env.DATABASE_URL) {
+    userConsents.set(userId, updated);
+    return updated;
+  }
+
   const persisted = await saveConsentToDb(updated, consents);
-  if (!persisted && process.env.DATABASE_URL) {
+  if (!persisted) {
     throw new HttpException(HttpStatusCode.SERVICE_UNAVAILABLE, {
       code: "error.persistenceUnavailable",
       message:
         "Your consent change could not be saved durably. Please try again in a moment.",
     });
   }
+  const scope = getActiveWorkspaceScope();
+  if (scope?.userId === userId) {
+    scope.consent = updated;
+  }
   return updated;
 };
 
 /**
- * Returns the candidate's effective consent record: the in-memory cache when
- * present, otherwise the persisted PostgreSQL copy, otherwise defaults. When
- * the persisted state exists but cannot be read, this fails closed (all
- * features denied) instead of falling back to permissive defaults.
+ * Returns the candidate's effective consent record.
+ *
+ * Durable mode (`DATABASE_URL` set): read from PostgreSQL and cached for the
+ * current workspace scope only. A longer-lived cache would keep serving a
+ * consent that another instance has since revoked. When the persisted state
+ * cannot be read this fails closed (all features denied) instead of falling
+ * back to permissive defaults.
+ *
+ * In-memory mode: the process map, otherwise defaults.
  */
 export const getCandidateConsent = async (
   userId: string,
 ): Promise<ConsentRecord> => {
-  const existing = userConsents.get(userId);
-  if (existing) {
-    return existing;
-  }
   if (!process.env.DATABASE_URL) {
-    return DEFAULT_CONSENT(userId);
+    return userConsents.get(userId) ?? DEFAULT_CONSENT(userId);
+  }
+
+  const scope = getActiveWorkspaceScope();
+  const ownScope = scope?.userId === userId ? scope : undefined;
+  if (ownScope?.consent) {
+    return ownScope.consent;
+  }
+
+  try {
+    const record = (await loadConsentFromDb(userId)) ?? DEFAULT_CONSENT(userId);
+    if (ownScope) {
+      ownScope.consent = record;
+    }
+    return record;
+  } catch (error) {
+    logger.error(
+      "Consent database read failed; failing closed (features denied)",
+      { userId, error },
+    );
+    return UNKNOWN_CONSENT_FAIL_CLOSED(userId);
+  }
+};
+
+/**
+ * Whether a model may be called for this candidate: AI analysis consent,
+ * and not an anonymous guest session. Anonymous accounts cost nothing to
+ * create, so each one would otherwise be a fresh AI budget. Every AI path
+ * falls back to its deterministic result when this is false.
+ */
+export const canUseAiAnalysis = async (userId: string): Promise<boolean> => {
+  const scope = getActiveWorkspaceScope();
+  if (scope?.userId === userId && scope.isAnonymous) {
+    return false;
+  }
+  return (await getCandidateConsent(userId)).aiAnalysisConsent;
+};
+
+/**
+ * Consent as stored at this moment, bypassing the request cache. For the
+ * last check right before an irreversible action (sending a push), where a
+ * revocation made earlier in the same request must still win. Fails closed
+ * like `getCandidateConsent`.
+ */
+export const readCandidateConsentNow = async (
+  userId: string,
+): Promise<ConsentRecord> => {
+  if (!process.env.DATABASE_URL) {
+    return userConsents.get(userId) ?? DEFAULT_CONSENT(userId);
   }
   try {
-    const persisted = await loadConsentFromDb(userId);
-    if (persisted) {
-      userConsents.set(userId, persisted);
-      return persisted;
-    }
-    return DEFAULT_CONSENT(userId);
+    return (await loadConsentFromDb(userId)) ?? DEFAULT_CONSENT(userId);
   } catch (error) {
     logger.error(
       "Consent database read failed; failing closed (features denied)",

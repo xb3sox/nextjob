@@ -10,14 +10,13 @@ import type {
   AtsConnectorOptions,
 } from "./base-connector";
 
-// shortcut: LinkedIn Easy Apply often renders inside an iframe under
-// jobs.linkedin.com, so top-document DOM fill may not reach it; save-capture
-// plus sidepanel guidance cover LinkedIn until this connector is upgraded.
+// Easy Apply renders in a modal, on some pages inside an iframe; the
+// content script runs in every frame and waits for the modal there (#366).
 const LINKEDIN_CONFIG: AtsConnectorConfig = {
   platform: "linkedin",
   defaultStorageKey: "nextjob.submissions.linkedin",
   formSelector:
-    'div[data-test-modal] form, .jobs-easy-apply-modal form, form[action*="linkedin.com"]',
+    'div[data-test-modal] form, .jobs-easy-apply-modal form, [data-test-modal-id="easy-apply-modal"] form, form[action*="linkedin.com"]',
   hostnamePattern: /linkedin\.com/i,
   jobIdRegex: /\/jobs\/view\/([^/?]+)/i,
   notFoundMessage: "No LinkedIn Easy Apply form detected on page",

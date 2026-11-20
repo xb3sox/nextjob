@@ -28,9 +28,18 @@ export function CardHeader({
   );
 }
 
-export function CardTitle({ className, ...props }: React.ComponentProps<"h3">) {
+/**
+ * A card's title. Renders a div by default; pass `as` ("h2", "h3", "h4") when
+ * the card is a section of the page, so assistive technology can navigate
+ * by its heading. Pick the level that follows the page's outline.
+ */
+export function CardTitle({
+  className,
+  as: Element = "div",
+  ...props
+}: React.ComponentProps<"h3"> & { as?: "div" | "h2" | "h3" | "h4" }) {
   return (
-    <div
+    <Element
       data-slot="card-title"
       className={cn(
         "text-2xl leading-none font-semibold tracking-tight",

@@ -1,4 +1,7 @@
+import { createHmac, timingSafeEqual } from "node:crypto";
+
 import { HttpStatusCode } from "@workspace/shared/constants";
+import { logger } from "@workspace/shared/logger";
 import { HttpException } from "@workspace/shared/utils";
 
 import { listJobsWithFitForUser } from "./jobs-service";
@@ -6,7 +9,7 @@ import {
   assertResourceOwnership,
   computeSha256,
   createId,
-  getGlobalJobCatalog,
+  findVisibleJob,
   getUserStore,
 } from "./store";
 import { generateTailoredDocumentForJob } from "./tailoring-service";
@@ -16,6 +19,8 @@ import type {
   applicationUiStatusSchema,
   approveApplicationPayloadSchema,
   createApplicationPayloadSchema,
+  confirmSubmissionEvidencePayloadSchema,
+  extensionSubmissionPayloadSchema,
   submitApplicationPayloadSchema,
   transitionApplicationPayloadSchema,
 } from "../../schema/nextjob";
@@ -43,36 +48,174 @@ const UI_STATUS_TO_INTERNAL: Record<
   Failed: "FAILED",
 };
 
-const computeReceiptHash = (params: {
+interface ReceiptFields {
   applicationId: string;
   userId: string;
   jobId: string;
   tailoredDocumentId: string | null;
   verificationStatus: "SUBMITTED_VERIFIED" | "SUBMITTED_UNVERIFIED";
   confirmationCode: string | null;
+  confirmationText: string | null;
+  submittedUrl: string | null;
   payloadHash: string;
   submittedAt: string;
-}): string => {
-  return computeSha256(
-    `${params.applicationId}|${params.userId}|${params.jobId}|${params.tailoredDocumentId ?? ""}|${params.verificationStatus}|${params.confirmationCode ?? ""}|${params.payloadHash}|${params.submittedAt}`,
-  );
+}
+
+/**
+ * What a legacy (unkeyed) receipt hash covers. Kept only to check receipts
+ * issued before signing: fields are joined with "|", which is ambiguous
+ * when a field contains one, so it is never used for new receipts.
+ */
+const legacyReceiptContent = (fields: ReceiptFields): string =>
+  `${fields.applicationId}|${fields.userId}|${fields.jobId}|${fields.tailoredDocumentId ?? ""}|${fields.verificationStatus}|${fields.confirmationCode ?? ""}|${fields.payloadHash}|${fields.submittedAt}`;
+
+/**
+ * What a signed receipt covers: every field it presents as evidence, as a
+ * JSON array in fixed order, so no field can bleed into its neighbour.
+ */
+const signedReceiptContent = (fields: ReceiptFields): string =>
+  JSON.stringify([
+    "nextjob-receipt-v1",
+    fields.applicationId,
+    fields.userId,
+    fields.jobId,
+    fields.tailoredDocumentId,
+    fields.verificationStatus,
+    fields.confirmationCode,
+    fields.confirmationText,
+    fields.submittedUrl,
+    fields.payloadHash,
+    fields.submittedAt,
+  ]);
+
+/** Short public id of a signing secret, stored with each receipt. */
+const receiptKeyId = (secret: string): string =>
+  computeSha256(`nextjob-receipt-key\n${secret}`).slice(0, 16);
+
+interface ReceiptSigningKeys {
+  active: { id: string; secret: string } | null;
+  /** Every key that may verify, the active one included, by id. */
+  verifying: ReadonlyMap<string, string>;
+}
+
+/**
+ * Keys from the environment: `RECEIPT_HMAC_SECRET` signs; retired secrets in
+ * `RECEIPT_HMAC_PREVIOUS_SECRETS` (comma-separated) still verify, so a key
+ * can rotate without invalidating the receipts it signed.
+ */
+const readReceiptSigningKeys = (): ReceiptSigningKeys => {
+  // Typed explicitly: some consumers (the web app) type process.env as any.
+  const rawActive: string = process.env.RECEIPT_HMAC_SECRET ?? "";
+  const rawPrevious: string = process.env.RECEIPT_HMAC_PREVIOUS_SECRETS ?? "";
+  const activeSecret = rawActive.trim();
+  const previous = rawPrevious
+    .split(",")
+    .map((secret: string) => secret.trim())
+    .filter((secret: string) => secret.length > 0);
+  const verifying = new Map<string, string>();
+  for (const secret of [activeSecret, ...previous]) {
+    if (secret.length > 0) {
+      verifying.set(receiptKeyId(secret), secret);
+    }
+  }
+  return {
+    active:
+      activeSecret.length > 0
+        ? { id: receiptKeyId(activeSecret), secret: activeSecret }
+        : null,
+    verifying,
+  };
+};
+
+const hmacSha256 = (secret: string, content: string): string =>
+  createHmac("sha256", secret).update(content).digest("hex");
+
+const sameHex = (a: string, b: string): boolean => {
+  const left = Buffer.from(a, "hex");
+  const right = Buffer.from(b, "hex");
+  return left.length === right.length && timingSafeEqual(left, right);
+};
+
+let warnedUnkeyedReceipts = false;
+
+/**
+ * Signs a new receipt with the active key. Without one it falls back to the
+ * legacy unkeyed hash, labelled as such, so a missing secret degrades the
+ * receipt's strength (to what it was before keys existed) rather than
+ * blocking submissions; production logs it as an error.
+ */
+const signReceipt = (
+  fields: ReceiptFields,
+): Pick<SubmissionReceiptItem, "receiptHash" | "hashAlgorithm" | "keyId"> => {
+  const { active } = readReceiptSigningKeys();
+  if (active) {
+    return {
+      receiptHash: hmacSha256(active.secret, signedReceiptContent(fields)),
+      hashAlgorithm: "hmac-sha256",
+      keyId: active.id,
+    };
+  }
+  if (process.env.NODE_ENV === "production" && !warnedUnkeyedReceipts) {
+    warnedUnkeyedReceipts = true;
+    logger.error(
+      "RECEIPT_HMAC_SECRET is not set: issuing unkeyed (legacy) submission receipts",
+    );
+  }
+  return {
+    receiptHash: computeSha256(legacyReceiptContent(fields)),
+    hashAlgorithm: "sha256",
+    keyId: null,
+  };
+};
+
+/**
+ * - `keyed`: a valid signature by a known key.
+ * - `legacy_unkeyed`: an unkeyed receipt. Anyone able to write the
+ *   database can make one, so once a signing key is configured it no longer
+ *   counts as verified (a keyed receipt rewritten as legacy must not pass);
+ *   without any key it is checked as an integrity hash only.
+ * - `tampered`: the content does not match.
+ * - `unknown_key`: signed by a key this deployment no longer has.
+ */
+export type ReceiptIntegrity =
+  | "keyed"
+  | "legacy_unkeyed"
+  | "tampered"
+  | "unknown_key";
+
+export const verifySubmissionReceipt = (
+  receipt: SubmissionReceiptItem,
+): { verified: boolean; integrity: ReceiptIntegrity } => {
+  const keys = readReceiptSigningKeys();
+  if (receipt.hashAlgorithm === "hmac-sha256") {
+    const secret = receipt.keyId
+      ? keys.verifying.get(receipt.keyId)
+      : undefined;
+    if (!secret) {
+      return { verified: false, integrity: "unknown_key" };
+    }
+    return sameHex(
+      hmacSha256(secret, signedReceiptContent(receipt)),
+      receipt.receiptHash,
+    )
+      ? { verified: true, integrity: "keyed" }
+      : { verified: false, integrity: "tampered" };
+  }
+  if (receipt.hashAlgorithm !== "sha256") {
+    // Fail closed on anything this code does not know.
+    return { verified: false, integrity: "tampered" };
+  }
+  if (
+    !sameHex(computeSha256(legacyReceiptContent(receipt)), receipt.receiptHash)
+  ) {
+    return { verified: false, integrity: "tampered" };
+  }
+  return { verified: keys.verifying.size === 0, integrity: "legacy_unkeyed" };
 };
 
 export const verifySubmissionReceiptIntegrity = (
   receipt: SubmissionReceiptItem,
-): boolean => {
-  const expected = computeReceiptHash({
-    applicationId: receipt.applicationId,
-    userId: receipt.userId,
-    jobId: receipt.jobId,
-    tailoredDocumentId: receipt.tailoredDocumentId,
-    verificationStatus: receipt.verificationStatus,
-    confirmationCode: receipt.confirmationCode,
-    payloadHash: receipt.payloadHash,
-    submittedAt: receipt.submittedAt,
-  });
-  return expected === receipt.receiptHash;
-};
+): boolean => verifySubmissionReceipt(receipt).verified;
 
 export const listApplicationsForUser = (userId: string): ApplicationItem[] => {
   const store = getUserStore(userId);
@@ -93,7 +236,7 @@ export const createOrPrepareApplication = (
   isDuplicate: boolean;
 } => {
   const store = getUserStore(userId);
-  const job = getGlobalJobCatalog().find((j) => j.id === payload.jobId);
+  const job = findVisibleJob(userId, payload.jobId);
 
   if (!job) {
     throw new HttpException(HttpStatusCode.NOT_FOUND, {
@@ -228,6 +371,102 @@ export const approveApplicationForSubmission = (
  * - When `hasConfirmationSignal` is false, records `Submission Uncertain` (`SUBMITTED_UNVERIFIED`) and never marks it as Confirmed.
  * - When `hasConfirmationSignal` is true, records `Confirmed` (`SUBMITTED_VERIFIED`) and issues a cryptographic SHA-256 `SubmissionReceipt`.
  */
+/** Host and path of a URL for comparison; null when it does not parse. */
+const urlParts = (
+  raw: string,
+): { host: string; path: string; params: URLSearchParams } | null => {
+  try {
+    const url = new URL(raw);
+    return {
+      // Hosts are case-insensitive; paths are not (ATS job ids can differ
+      // only by case), so the path keeps its case.
+      host: url.host.toLowerCase(),
+      path: url.pathname.replace(/\/+$/, ""),
+      params: url.searchParams,
+    };
+  } catch {
+    return null;
+  }
+};
+
+/**
+ * Whether `pageUrl` is the job posting at `jobUrl` or a page under it
+ * (an ATS "/apply" step): same host; the same path or a deeper one,
+ * compared case-sensitively; and every query parameter of the job URL
+ * present on the page with the same value, since some ATSs carry the job
+ * id in the query. Extra page parameters (tracking, steps) and fragments
+ * are ignored; a site root never matches. When in doubt this returns
+ * false, and nothing is recorded.
+ */
+export const isApplicationPageFor = (
+  pageUrl: string,
+  jobUrl: string,
+): boolean => {
+  const page = urlParts(pageUrl);
+  const job = urlParts(jobUrl);
+  if (!page || !job || job.path.length === 0 || page.host !== job.host) {
+    return false;
+  }
+  const samePage =
+    page.path === job.path || page.path.startsWith(`${job.path}/`);
+  if (!samePage) return false;
+  for (const [key, value] of job.params) {
+    if (!page.params.getAll(key).includes(value)) return false;
+  }
+  return true;
+};
+
+const EXTENSION_SUBMISSION_REASON =
+  "The browser extension saw the application form submitted. The employer's confirmation has not been captured yet.";
+
+export type ExtensionSubmissionOutcome =
+  | { outcome: "recorded"; applicationId: string }
+  | { outcome: "already_recorded"; applicationId: string }
+  | { outcome: "ambiguous" }
+  | { outcome: "no_match" };
+
+/**
+ * Records a form submission the extension observed, against the one
+ * application that was approved for this job page. It is recorded as
+ * submitted but unverified: the employer's confirmation can be added later
+ * as evidence. Nothing is recorded when no approved application matches
+ * the page, or when several do.
+ */
+export const recordExtensionSubmission = (
+  userId: string,
+  payload: z.infer<typeof extensionSubmissionPayloadSchema>,
+): ExtensionSubmissionOutcome => {
+  const store = getUserStore(userId);
+  const matching = store.applications.filter(
+    (app) =>
+      app.userId === userId &&
+      Boolean(app.sourceUrl) &&
+      isApplicationPageFor(payload.pageUrl, app.sourceUrl),
+  );
+
+  const awaiting = matching.filter(
+    (app) => app.internalState === "APPROVED_TO_SUBMIT",
+  );
+  if (awaiting.length > 1) {
+    return { outcome: "ambiguous" };
+  }
+  const [target] = awaiting;
+  if (target) {
+    recordApplicationSubmission(userId, {
+      applicationId: target.id,
+      hasConfirmationSignal: false,
+      submittedUrl: payload.pageUrl,
+      uncertaintyReason: EXTENSION_SUBMISSION_REASON,
+    });
+    return { outcome: "recorded", applicationId: target.id };
+  }
+
+  const submitted = matching.find((app) => app.receipt);
+  return submitted
+    ? { outcome: "already_recorded", applicationId: submitted.id }
+    : { outcome: "no_match" };
+};
+
 export const recordApplicationSubmission = (
   userId: string,
   payload: z.infer<typeof submitApplicationPayloadSchema>,
@@ -269,7 +508,17 @@ export const recordApplicationSubmission = (
   const doc = store.tailoredDocuments.find(
     (d) => d.id === app.tailoredDocumentId,
   );
-  const currentPayloadHash = doc?.payloadHash ?? app.approvedPayloadHash;
+  // Approval is always of a document. Without the document (never linked,
+  // its link cleared when it was deleted, erased, or a sample-data document
+  // no longer served) the approval cannot be checked: never submit.
+  if (!doc) {
+    throw new HttpException(HttpStatusCode.CONFLICT, {
+      code: "error.invalid",
+      message:
+        "The approved document is no longer available. Tailor and approve a document again before submitting.",
+    });
+  }
+  const currentPayloadHash = doc.payloadHash;
 
   // Guard: Must be explicitly approved for the exact current payload hash
   if (
@@ -285,9 +534,6 @@ export const recordApplicationSubmission = (
   }
 
   const now = new Date().toISOString();
-  const followUpDate = new Date(
-    Date.now() + 7 * 24 * 60 * 60 * 1000,
-  ).toISOString();
   const previousState = app.internalState;
 
   const hasValidConfirmation = Boolean(
@@ -300,13 +546,15 @@ export const recordApplicationSubmission = (
     ? "SUBMITTED_VERIFIED"
     : "SUBMITTED_UNVERIFIED";
 
-  const receiptHash = computeReceiptHash({
+  const signature = signReceipt({
     applicationId: app.id,
     userId,
     jobId: app.jobId,
     tailoredDocumentId: app.tailoredDocumentId,
     verificationStatus,
     confirmationCode: payload.confirmationCode ?? null,
+    confirmationText: payload.confirmationText ?? null,
+    submittedUrl: payload.submittedUrl ?? app.sourceUrl,
     payloadHash: app.approvedPayloadHash,
     submittedAt: now,
   });
@@ -322,14 +570,13 @@ export const recordApplicationSubmission = (
     confirmationText: payload.confirmationText ?? null,
     submittedUrl: payload.submittedUrl ?? app.sourceUrl,
     payloadHash: app.approvedPayloadHash,
-    receiptHash,
+    ...signature,
     submittedAt: now,
   });
 
   store.receipts.unshift(receipt);
   app.receipt = receipt;
   app.submittedAt = now;
-  app.followUpDueAt = followUpDate;
   app.updatedAt = now;
 
   if (hasValidConfirmation) {
@@ -342,7 +589,7 @@ export const recordApplicationSubmission = (
       fromState: previousState,
       toState: "SUBMITTED_VERIFIED",
       actor: userId,
-      reason: `Confirmed submission with cryptographic receipt ${receipt.id} (SHA-256: ${receipt.receiptHash.slice(0, 16)}).`,
+      reason: `Confirmed submission with cryptographic receipt ${receipt.id} (${receipt.hashAlgorithm === "hmac-sha256" ? "HMAC-SHA256" : "SHA-256"}: ${receipt.receiptHash.slice(0, 16)}).`,
       createdAt: now,
     });
   } else {
@@ -362,6 +609,91 @@ export const recordApplicationSubmission = (
     });
   }
 
+  scheduleFollowUpForStage(app);
+
+  return app;
+};
+
+/**
+ * Confirms a submission recorded as unverified, with the evidence the
+ * employer sent afterwards. The receipt is re-issued (same id, signed
+ * again) as verified with that evidence; nothing else can move an
+ * unverified submission to Confirmed.
+ */
+export const confirmSubmissionWithEvidence = (
+  userId: string,
+  payload: z.infer<typeof confirmSubmissionEvidencePayloadSchema>,
+): ApplicationItem => {
+  const store = getUserStore(userId);
+  const app = store.applications.find((a) => a.id === payload.applicationId);
+  if (!app) {
+    throw new HttpException(HttpStatusCode.NOT_FOUND, {
+      code: "error.notFound",
+      message: "Application not found.",
+    });
+  }
+  assertResourceOwnership(userId, app.userId, "application");
+
+  const previous = app.receipt;
+  if (!previous) {
+    throw new HttpException(HttpStatusCode.CONFLICT, {
+      code: "error.invalid",
+      message: "There is no recorded submission to confirm.",
+    });
+  }
+  if (previous.verificationStatus === "SUBMITTED_VERIFIED") {
+    throw new HttpException(HttpStatusCode.CONFLICT, {
+      code: "error.invalid",
+      message: "Application has already been confirmed as submitted.",
+    });
+  }
+  const confirmationCode = payload.confirmationCode?.trim() || null;
+  const confirmationText = payload.confirmationText?.trim() || null;
+  if (!confirmationCode && !confirmationText) {
+    throw new HttpException(HttpStatusCode.UNPROCESSABLE_ENTITY, {
+      code: "error.evidenceRequired",
+      message: "Add the employer's confirmation code or message.",
+    });
+  }
+
+  const fields = {
+    applicationId: previous.applicationId,
+    userId: previous.userId,
+    jobId: previous.jobId,
+    tailoredDocumentId: previous.tailoredDocumentId,
+    verificationStatus: "SUBMITTED_VERIFIED" as const,
+    confirmationCode,
+    confirmationText,
+    submittedUrl: previous.submittedUrl,
+    payloadHash: previous.payloadHash,
+    submittedAt: previous.submittedAt,
+  };
+  const receipt: SubmissionReceiptItem = Object.freeze({
+    ...previous,
+    ...fields,
+    ...signReceipt(fields),
+  });
+  const now = new Date().toISOString();
+  const previousState = app.internalState;
+
+  store.receipts = store.receipts.map((item) =>
+    item.id === receipt.id ? receipt : item,
+  );
+  app.receipt = receipt;
+  app.uiStatus = "Confirmed";
+  app.internalState = "SUBMITTED_VERIFIED";
+  app.uncertaintyReason = null;
+  app.updatedAt = now;
+  app.events.unshift({
+    id: createId("evt"),
+    applicationId: app.id,
+    fromState: previousState,
+    toState: "SUBMITTED_VERIFIED",
+    actor: userId,
+    reason: `Confirmed with employer evidence; receipt ${receipt.id} re-issued.`,
+    createdAt: now,
+  });
+  scheduleFollowUpForStage(app);
   return app;
 };
 
@@ -389,16 +721,18 @@ export const transitionApplicationStatus = (
     });
   }
 
+  // "Confirmed" means the employer confirmed it. A plain transition may
+  // only return to it when the receipt already carries that evidence (for
+  // example moving back from Interview); otherwise the evidence goes
+  // through confirmSubmissionWithEvidence.
   if (
     payload.targetUiStatus === "Confirmed" &&
-    !app.receipt &&
-    app.internalState !== "SUBMITTED_UNVERIFIED" &&
-    app.internalState !== "SUBMITTED_VERIFIED"
+    app.receipt?.verificationStatus !== "SUBMITTED_VERIFIED"
   ) {
     throw new HttpException(HttpStatusCode.FORBIDDEN, {
-      code: "error.forbidden",
+      code: "error.evidenceRequired",
       message:
-        "Cannot transition to Confirmed without a recorded submission or uncertain submission review.",
+        "Add the employer's confirmation code or message to mark this application as confirmed.",
     });
   }
 
@@ -417,6 +751,7 @@ export const transitionApplicationStatus = (
   if (payload.targetUiStatus === "Confirmed") {
     app.uncertaintyReason = null;
   }
+  scheduleFollowUpForStage(app);
   app.updatedAt = now;
 
   app.events.unshift({
@@ -537,5 +872,342 @@ export const getTodayDashboardForUser = (userId: string) => {
     preferences: store.preferences,
     pendingClaims: pendingClaims.slice(0, 5),
     recentActivity,
+  };
+};
+
+// ---------------------------------------------------------------------------
+// Follow-up automation (AUDIT 3 P2-8): stage-aware 2/5/7-day heuristics and
+// deterministic localized outreach drafts. The system never sends anything
+// itself - it schedules the reminder and hands the candidate a draft to
+// copy, consistent with the human-gate product truth.
+// ---------------------------------------------------------------------------
+
+export const FOLLOW_UP_CONFIRMED_DAYS = 7;
+export const FOLLOW_UP_INTERVIEW_DAYS = 5;
+export const FOLLOW_UP_INTERVIEW_PLUS_DAYS = 2;
+export const FOLLOW_UP_UNCERTAIN_DAYS = 2;
+export const FOLLOW_UP_REARM_DAYS = 7;
+
+const DAY_MS_FOLLOW_UP = 24 * 60 * 60 * 1000;
+
+export type FollowUpStage = "confirmed" | "interview" | "uncertain";
+
+const daysFromNow = (days: number): string =>
+  new Date(Date.now() + days * DAY_MS_FOLLOW_UP).toISOString();
+
+/**
+ * (Re)schedules followUpDueAt from the application's current stage:
+ * - Confirmed -> +7 days (status inquiry)
+ * - Interview -> interview date +2 days when scheduled, else +5 days
+ * - Submission Uncertain -> +2 days (verify soon)
+ * - Terminal stages (Offer/Rejected/Withdrawn/Failed) clear the reminder.
+ */
+export const scheduleFollowUpForStage = (app: ApplicationItem): void => {
+  switch (app.uiStatus) {
+    case "Confirmed":
+      app.followUpDueAt = daysFromNow(FOLLOW_UP_CONFIRMED_DAYS);
+      break;
+    case "Interview":
+      app.followUpDueAt =
+        app.interviewScheduledAt &&
+        Number.isFinite(new Date(app.interviewScheduledAt).getTime())
+          ? new Date(
+              new Date(app.interviewScheduledAt).getTime() +
+                FOLLOW_UP_INTERVIEW_PLUS_DAYS * DAY_MS_FOLLOW_UP,
+            ).toISOString()
+          : daysFromNow(FOLLOW_UP_INTERVIEW_DAYS);
+      break;
+    case "Submission Uncertain":
+      app.followUpDueAt = daysFromNow(FOLLOW_UP_UNCERTAIN_DAYS);
+      break;
+    case "Offer":
+    case "Rejected":
+    case "Withdrawn":
+    case "Failed":
+      app.followUpDueAt = null;
+      break;
+    default:
+      break;
+  }
+};
+
+export const followUpStageOf = (
+  uiStatus: ApplicationItem["uiStatus"],
+): FollowUpStage | null => {
+  if (uiStatus === "Confirmed") return "confirmed";
+  if (uiStatus === "Interview") return "interview";
+  if (uiStatus === "Submission Uncertain") return "uncertain";
+  return null;
+};
+
+const FOLLOW_UP_TEMPLATES: Record<
+  FollowUpStage,
+  Record<"en" | "ar" | "es", { subject: string; body: string }>
+> = {
+  confirmed: {
+    en: {
+      subject: "Following up on my {role} application",
+      body: "Hello {company} team,\n\nI submitted my application for the {role} role on {date} and wanted to kindly check where things stand. I remain very interested in the position and would be glad to provide anything else that helps.\n\nThank you for your time,\n{signature}",
+    },
+    ar: {
+      subject: "متابعة بخصوص طلبي لوظيفة {role}",
+      body: "مرحباً فريق {company}،\n\nقدَّمت طلب تعيين لوظيفة {role} بتاريخ {date}، وأودّ بمجاملة الاطلاع على آخر المستجدات. ما زلت مهتماً بالوظيفة جداً، ويسعدني تزويدكم بأي إضافي يساعد.\n\nشاكراً لكم وقتكم،\n{signature}",
+    },
+    es: {
+      subject: "Seguimiento de mi solicitud de {role}",
+      body: "Hola equipo de {company}:\n\nEnvié mi solicitud para el puesto de {role} el {date} y quería consultar amablemente cómo va el proceso. Sigo muy interesado en la posición y con gusto aportaré cualquier información adicional.\n\nGracias por su tiempo,\n{signature}",
+    },
+  },
+  interview: {
+    en: {
+      subject: "Thank you — {role} conversation at {company}",
+      body: "Hello {company} team,\n\nThank you for the conversation about the {role} role. It reinforced my interest, and I would love to hear about the next steps whenever convenient.\n\nBest regards,\n{signature}",
+    },
+    ar: {
+      subject: "شكراً — محادثة {role} في {company}",
+      body: "مرحباً فريق {company}،\n\nشكراً على المحادثة بخصوص وظيفة {role}. عزّزت اهتمامي بالفرصة، ويتشرفني معرفة الخطوات التالية متى ناسكم.\n\nمع أفضل التحيات،\n{signature}",
+    },
+    es: {
+      subject: "Gracias — conversación sobre {role} en {company}",
+      body: "Hola equipo de {company}:\n\nGracias por la conversación sobre el puesto de {role}. Reforzó mi interés y me encantaría conocer los próximos pasos cuando les resulte conveniente.\n\nUn saludo,\n{signature}",
+    },
+  },
+  uncertain: {
+    en: {
+      subject: "Confirming receipt of my {role} application",
+      body: "Hello {company} team,\n\nI recently submitted my application for the {role} role but have not yet received a confirmation. Could you confirm it arrived? Happy to resend anything if needed.\n\nThank you,\n{signature}",
+    },
+    ar: {
+      subject: "تأكيد استلام طلب {role}",
+      body: "مرحباً فريق {company}،\n\nقدَّمت مؤخراً طلب تعيين لوظيفة {role} لكنني لم أتلقَّ تأكيد استلام بعد. هل يمكنكم تأكيد وصوله؟ يسعدني إعادة إرسال أي شيء إن لزم.\n\nشاكراً لكم،\n{signature}",
+    },
+    es: {
+      subject: "Confirmación de recepción de mi solicitud de {role}",
+      body: "Hola equipo de {company}:\n\nEnvié recientemente mi solicitud para el puesto de {role} pero aún no he recibido confirmación. ¿Podrían confirmar que llegó? Con gusto reenvío lo necesario.\n\nGracias,\n{signature}",
+    },
+  },
+};
+
+const formatDateForTemplate = (
+  isoDate: string,
+  locale: "en" | "ar" | "es",
+): string => {
+  const date = new Date(isoDate);
+  if (Number.isNaN(date.getTime())) return isoDate;
+  try {
+    return new Intl.DateTimeFormat(locale, {
+      year: "numeric",
+      month: "long",
+      day: "numeric",
+    }).format(date);
+  } catch {
+    return isoDate;
+  }
+};
+
+/**
+ * Deterministic localized follow-up draft for one application. The draft is
+ * copy-ready text the candidate sends themselves — the system never sends.
+ */
+export const buildFollowUpDraft = (
+  userId: string,
+  applicationId: string,
+  locale: "en" | "ar" | "es",
+): {
+  stage: FollowUpStage;
+  subject: string;
+  body: string;
+} => {
+  const store = getUserStore(userId);
+  const app = store.applications.find((a) => a.id === applicationId);
+  if (!app) {
+    throw new HttpException(HttpStatusCode.NOT_FOUND, {
+      code: "error.notFound",
+      message: "Application not found.",
+    });
+  }
+  assertResourceOwnership(userId, app.userId, "application");
+
+  const stage = followUpStageOf(app.uiStatus);
+  if (stage === null) {
+    throw new HttpException(HttpStatusCode.UNPROCESSABLE_ENTITY, {
+      code: "error.invalid",
+      message: "This application stage has no follow-up draft.",
+    });
+  }
+
+  const template = FOLLOW_UP_TEMPLATES[stage][locale];
+  const dateText = app.submittedAt
+    ? formatDateForTemplate(app.submittedAt, locale)
+    : formatDateForTemplate(app.updatedAt, locale);
+  // Single pass: sequential replaceAll would let a role/company containing
+  // "{date}"-style literals get re-interpolated by a later pass.
+  const interpolate = (text: string): string =>
+    text.replace(
+      /\{(role|company|date|signature)\}/g,
+      (_match, token: string) =>
+        token === "role"
+          ? app.roleTitle
+          : token === "company"
+            ? app.company
+            : token === "date"
+              ? dateText
+              : "[Your name]",
+    );
+
+  return {
+    stage,
+    subject: interpolate(template.subject),
+    body: interpolate(template.body),
+  };
+};
+
+const RESPONSE_EVENT_STATES: ReadonlySet<string> = new Set([
+  "INTERVIEW",
+  "OFFER",
+  "REJECTED",
+]);
+
+/** A silent submitted application older than this is counted as ghosted. */
+export const GHOST_WINDOW_DAYS = 14;
+
+const DAY_MS = 86_400_000;
+
+const getFirstSubmittedAt = (app: ApplicationItem): string | null => {
+  if (app.submittedAt) return app.submittedAt;
+  const submissionEvent = [...app.events]
+    .filter((event) =>
+      ["SUBMITTED_VERIFIED", "SUBMITTED_UNVERIFIED"].includes(event.toState),
+    )
+    .sort((a, b) => a.createdAt.localeCompare(b.createdAt))[0];
+  return submissionEvent?.createdAt ?? null;
+};
+
+const getFirstResponseAt = (app: ApplicationItem): string | null => {
+  const responseEvent = [...app.events]
+    .filter((event) => RESPONSE_EVENT_STATES.has(event.toState))
+    .sort((a, b) => a.createdAt.localeCompare(b.createdAt))[0];
+  return responseEvent?.createdAt ?? null;
+};
+
+const reachedInternalState = (app: ApplicationItem, state: string): boolean =>
+  app.internalState === state ||
+  app.events.some((event) => event.toState === state);
+
+/**
+ * §3 P2 pipeline analytics: funnel counts (cumulative "reached stage"
+ * semantics), average employer response time over answered submissions,
+ * and the ghost rate — submitted applications silent past the 14-day
+ * window. Deterministic store reads; no AI, no persistence.
+ */
+export const getApplicationAnalytics = (userId: string) => {
+  const store = getUserStore(userId);
+  const applications = store.applications;
+
+  const funnel = [
+    {
+      id: "captured" as const,
+      count: applications.length,
+    },
+    {
+      id: "prepared" as const,
+      count: applications.filter((app) =>
+        [
+          "READY_FOR_REVIEW",
+          "APPROVED_TO_SUBMIT",
+          "SUBMITTING",
+          "SUBMITTED_UNVERIFIED",
+          "SUBMITTED_VERIFIED",
+          "INTERVIEW",
+          "OFFER",
+          "REJECTED",
+          "WITHDRAWN",
+          "FAILED",
+        ].includes(app.internalState),
+      ).length,
+    },
+    {
+      id: "submitted" as const,
+      count: applications.filter((app) =>
+        [
+          "SUBMITTED_UNVERIFIED",
+          "SUBMITTED_VERIFIED",
+          "INTERVIEW",
+          "OFFER",
+          "REJECTED",
+          "WITHDRAWN",
+          "FAILED",
+        ].includes(app.internalState),
+      ).length,
+    },
+    {
+      id: "interview" as const,
+      count: applications.filter((app) =>
+        reachedInternalState(app, "INTERVIEW"),
+      ).length,
+    },
+    {
+      id: "offer" as const,
+      count: applications.filter((app) => reachedInternalState(app, "OFFER"))
+        .length,
+    },
+  ];
+
+  const submittedApps = applications
+    .map((app) => ({
+      app,
+      submittedAt: getFirstSubmittedAt(app),
+      respondedAt: getFirstResponseAt(app),
+    }))
+    .filter(
+      (
+        entry,
+      ): entry is {
+        app: ApplicationItem;
+        submittedAt: string;
+        respondedAt: string | null;
+      } => entry.submittedAt !== null,
+    );
+
+  // Responses recorded on never-submitted applications (webhook replays,
+  // early transitions) would produce negative durations — ignore the skew.
+  const answered = submittedApps.filter(
+    (entry) =>
+      entry.respondedAt !== null &&
+      new Date(entry.respondedAt).getTime() >=
+        new Date(entry.submittedAt).getTime(),
+  );
+  const responseDays = answered.map(
+    (entry) =>
+      (new Date(entry.respondedAt!).getTime() -
+        new Date(entry.submittedAt).getTime()) /
+      DAY_MS,
+  );
+  const avgResponseDays =
+    responseDays.length > 0
+      ? responseDays.reduce((sum, days) => sum + days, 0) / responseDays.length
+      : null;
+
+  const ghostCutoffMs = Date.now() - GHOST_WINDOW_DAYS * DAY_MS;
+  const ghostCount = submittedApps.filter((entry) => {
+    if (entry.respondedAt) return false;
+    // The candidate's own withdrawal or a client-side failure is not the
+    // employer ghosting them; only silent submitted states count.
+    if (entry.app.uiStatus === "Withdrawn" || entry.app.uiStatus === "Failed") {
+      return false;
+    }
+    return new Date(entry.submittedAt).getTime() < ghostCutoffMs;
+  }).length;
+
+  const totalSubmitted = submittedApps.length;
+
+  return {
+    funnel,
+    avgResponseDays,
+    responseCount: answered.length,
+    ghostCount,
+    ghostRatePct:
+      totalSubmitted > 0 ? Math.round((ghostCount / totalSubmitted) * 100) : 0,
+    totalSubmitted,
   };
 };

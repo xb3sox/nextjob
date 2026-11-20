@@ -25,8 +25,9 @@ export const AnalyticsProvider = ({
     }
 
     if (session.data?.user) {
-      const { id, email, name } = session.data.user;
-      identify(id, { email, name });
+      // The id only: analytics needs to tell visits apart, not who they
+      // are, so no email or name goes to the analytics provider.
+      identify(session.data.user.id, {});
     } else {
       reset();
     }

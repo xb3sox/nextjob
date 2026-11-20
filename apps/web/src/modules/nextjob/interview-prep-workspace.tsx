@@ -1,7 +1,8 @@
 "use client";
 
+import dynamic from "next/dynamic";
 import { parseAsBoolean, parseAsString } from "nuqs";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 
 import { track } from "@workspace/analytics-web";
 import { useTranslation } from "@workspace/i18n";
@@ -77,12 +78,22 @@ import {
   DashboardHeaderTitle,
 } from "~/modules/common/layout/dashboard/header";
 
+import { InlineNotice } from "./inline-notice";
+
 import type {
   interviewRubricScoresSchema,
   interviewSessionItemSchema,
   interviewStoryItemSchema,
 } from "@workspace/api/schema";
 import type * as z from "zod";
+
+// recharts is a large client bundle: loaded on demand, with a skeleton.
+const RubricChart = dynamic(
+  () => import("./charts/rubric-chart").then((m) => m.RubricChart),
+  {
+    loading: () => <Skeleton className="h-40 w-full rounded-md" />,
+  },
+);
 
 const QUESTION_CATEGORY_KEYS = {
   behavioral: "nextjob.interview.questions.behavioral",
@@ -321,7 +332,7 @@ const StoryCard = ({
             <CardTitle className="line-clamp-2 text-sm">
               {story.title}
             </CardTitle>
-            <CardDescription className="text-[11px] tabular-nums">
+            <CardDescription className="text-2xs tabular-nums">
               {formatDateTime(story.updatedAt, locale)}
             </CardDescription>
           </div>
@@ -375,6 +386,27 @@ export const InterviewPrepWorkspace = ({
 
   const [stories, setStories] = useState<InterviewStory[]>(initialStories);
   const [sessions, setSessions] = useState<InterviewSession[]>(initialSessions);
+
+  const rubricMeans = useMemo(() => {
+    const completed = sessions.filter(
+      (session) => session.completedAt !== null,
+    );
+    if (completed.length === 0) return null;
+    const totals = completed.reduce(
+      (acc, session) => ({
+        starCompleteness:
+          acc.starCompleteness + session.rubricScores.starCompleteness,
+        specificity: acc.specificity + session.rubricScores.specificity,
+        structure: acc.structure + session.rubricScores.structure,
+      }),
+      { starCompleteness: 0, specificity: 0, structure: 0 },
+    );
+    return {
+      starCompleteness: Math.round(totals.starCompleteness / completed.length),
+      specificity: Math.round(totals.specificity / completed.length),
+      structure: Math.round(totals.structure / completed.length),
+    };
+  }, [sessions]);
   const [errorBanner, setErrorBanner] = useState<string | null>(null);
   const [statusBanner, setStatusBanner] = useState<string | null>(null);
 
@@ -917,39 +949,21 @@ export const InterviewPrepWorkspace = ({
       </DashboardHeader>
 
       {errorBanner && (
-        <Alert variant="destructive" role="alert">
-          <Icons.AlertCircle />
-          <AlertDescription className="flex w-full items-center justify-between gap-3">
-            <span>{errorBanner}</span>
-            <Button
-              type="button"
-              size="icon-xs"
-              variant="ghost"
-              onClick={() => setErrorBanner(null)}
-              aria-label={t("nextjob.interview.workspace.dismissError")}
-            >
-              <Icons.X />
-            </Button>
-          </AlertDescription>
-        </Alert>
+        <InlineNotice
+          tone="error"
+          message={errorBanner}
+          onDismiss={() => setErrorBanner(null)}
+          dismissLabel={t("nextjob.interview.workspace.dismissError")}
+        />
       )}
 
       {statusBanner && (
-        <Alert role="status">
-          <Icons.CheckCircle2 />
-          <AlertDescription className="flex w-full items-center justify-between gap-3">
-            <span>{statusBanner}</span>
-            <Button
-              type="button"
-              size="icon-xs"
-              variant="ghost"
-              onClick={() => setStatusBanner(null)}
-              aria-label={t("nextjob.interview.workspace.dismiss")}
-            >
-              <Icons.X />
-            </Button>
-          </AlertDescription>
-        </Alert>
+        <InlineNotice
+          tone="success"
+          message={statusBanner}
+          onDismiss={() => setStatusBanner(null)}
+          dismissLabel={t("nextjob.interview.workspace.dismiss")}
+        />
       )}
 
       {/* STAR Stories */}
@@ -1006,7 +1020,7 @@ export const InterviewPrepWorkspace = ({
                     <span className="truncate text-xs font-medium">
                       {suggestion.title}
                     </span>
-                    <span className="text-muted-foreground line-clamp-2 text-[11px]">
+                    <span className="text-muted-foreground text-2xs line-clamp-2">
                       {suggestion.result}
                     </span>
                   </div>
@@ -1113,7 +1127,7 @@ export const InterviewPrepWorkspace = ({
                       className="gap-1.5 text-xs"
                     >
                       <span>{t(QUESTION_CATEGORY_KEYS[category])}</span>
-                      <span className="font-mono text-[10px] tabular-nums opacity-75">
+                      <span className="text-2xs font-mono tabular-nums opacity-75">
                         {categoryCounts[category]}
                       </span>
                     </TabsTrigger>
@@ -1175,7 +1189,7 @@ export const InterviewPrepWorkspace = ({
                       </label>
                       <Badge
                         variant={getDifficultyBadgeVariant(question.difficulty)}
-                        className="shrink-0 text-[10px]"
+                        className="text-2xs shrink-0"
                       >
                         {t(QUESTION_DIFFICULTY_KEYS[question.difficulty])}
                       </Badge>
@@ -1239,7 +1253,7 @@ export const InterviewPrepWorkspace = ({
                               variant={getDifficultyBadgeVariant(
                                 question.difficulty,
                               )}
-                              className="shrink-0 text-[10px]"
+                              className="text-2xs shrink-0"
                             >
                               {t(QUESTION_DIFFICULTY_KEYS[question.difficulty])}
                             </Badge>
@@ -1343,7 +1357,7 @@ export const InterviewPrepWorkspace = ({
                               : t("nextjob.interview.mock.mic")}
                           </span>
                         </Button>
-                        <span aria-live="polite" className="text-[11px]">
+                        <span aria-live="polite" className="text-2xs">
                           {isListening
                             ? `${t("nextjob.interview.mock.listening")}${interimTranscript ? ` ${interimTranscript}` : ""}`
                             : ""}
@@ -1396,7 +1410,7 @@ export const InterviewPrepWorkspace = ({
                           <Icons.Brain />
                         </TraceIcon>
                         <TraceTitle className="overflow-visible text-xs whitespace-normal">
-                          <span className="text-muted-foreground me-1.5 text-[11px] font-semibold uppercase">
+                          <span className="text-muted-foreground text-2xs me-1.5 font-semibold uppercase">
                             {t("nextjob.interview.mock.aiFeedbackHeading")}
                           </span>
                           {activeMock.lastFeedback.aiFeedback}
@@ -1445,113 +1459,131 @@ export const InterviewPrepWorkspace = ({
       </section>
 
       {/* Session History */}
-      <section
-        className="flex flex-col gap-3"
-        aria-labelledby="history-heading"
+      <div
+        className={
+          rubricMeans
+            ? "grid grid-cols-1 gap-6 lg:grid-cols-3"
+            : "flex flex-col"
+        }
       >
-        <div className="flex flex-col">
-          <h2 id="history-heading" className="text-base font-semibold">
-            {t("nextjob.interview.history.title")}
-          </h2>
-        </div>
+        {rubricMeans ? <RubricChart scores={rubricMeans} /> : null}
+        <section
+          className={
+            rubricMeans
+              ? "flex flex-col gap-3 lg:col-span-2"
+              : "flex flex-col gap-3"
+          }
+          aria-labelledby="history-heading"
+        >
+          <div className="flex flex-col">
+            <h2 id="history-heading" className="text-base font-semibold">
+              {t("nextjob.interview.history.title")}
+            </h2>
+          </div>
 
-        {sessions.length === 0 ? (
-          <Empty className="border py-10">
-            <EmptyHeader>
-              <EmptyMedia variant="icon">
-                <Icons.ChartNoAxesGantt />
-              </EmptyMedia>
-              <EmptyTitle>
-                {t("nextjob.interview.history.emptyTitle")}
-              </EmptyTitle>
-              <EmptyDescription>
-                {t("nextjob.interview.history.emptyDesc")}
-              </EmptyDescription>
-            </EmptyHeader>
-          </Empty>
-        ) : (
-          <Card>
-            <CardContent className="pt-6">
-              <div className="text-muted-foreground hidden gap-4 px-4 pb-1 text-[11px] font-medium sm:grid sm:grid-cols-[minmax(0,2fr)_minmax(0,2fr)_auto_auto]">
-                <span>{t("nextjob.interview.history.date")}</span>
-                <span>{t("nextjob.interview.history.role")}</span>
-                <span className="text-center">
-                  {t("nextjob.interview.history.questions")}
-                </span>
-                <span className="text-end">
-                  {t("nextjob.interview.history.avgScore")}
-                </span>
-              </div>
-              <Accordion>
-                {sessions.map((session) => {
-                  const avgScore = getAverageScore(session.rubricScores);
-                  return (
-                    <AccordionItem key={session.id} value={session.id}>
-                      <AccordionTrigger className="gap-3 py-3">
-                        <span className="grid w-full grid-cols-2 items-center gap-2 text-start text-xs sm:grid-cols-[minmax(0,2fr)_minmax(0,2fr)_auto_auto] sm:gap-4">
-                          <span className="truncate tabular-nums">
-                            {formatDateTime(session.createdAt, resolvedLocale)}
-                          </span>
-                          <span className="flex items-center gap-1.5 truncate">
-                            <span className="truncate">
-                              {session.jobTitle ??
-                                t("nextjob.interview.history.inProgress")}
+          {sessions.length === 0 ? (
+            <Empty className="border py-10">
+              <EmptyHeader>
+                <EmptyMedia variant="icon">
+                  <Icons.ChartNoAxesGantt />
+                </EmptyMedia>
+                <EmptyTitle>
+                  {t("nextjob.interview.history.emptyTitle")}
+                </EmptyTitle>
+                <EmptyDescription>
+                  {t("nextjob.interview.history.emptyDesc")}
+                </EmptyDescription>
+              </EmptyHeader>
+            </Empty>
+          ) : (
+            <Card>
+              <CardContent className="pt-6">
+                <div className="text-muted-foreground text-2xs hidden gap-4 px-4 pb-1 font-medium sm:grid sm:grid-cols-[minmax(0,2fr)_minmax(0,2fr)_auto_auto]">
+                  <span>{t("nextjob.interview.history.date")}</span>
+                  <span>{t("nextjob.interview.history.role")}</span>
+                  <span className="text-center">
+                    {t("nextjob.interview.history.questions")}
+                  </span>
+                  <span className="text-end">
+                    {t("nextjob.interview.history.avgScore")}
+                  </span>
+                </div>
+                <Accordion>
+                  {sessions.map((session) => {
+                    const avgScore = getAverageScore(session.rubricScores);
+                    return (
+                      <AccordionItem key={session.id} value={session.id}>
+                        <AccordionTrigger className="gap-3 py-3">
+                          <span className="grid w-full grid-cols-2 items-center gap-2 text-start text-xs sm:grid-cols-[minmax(0,2fr)_minmax(0,2fr)_auto_auto] sm:gap-4">
+                            <span className="truncate tabular-nums">
+                              {formatDateTime(
+                                session.createdAt,
+                                resolvedLocale,
+                              )}
                             </span>
-                            {session.completedAt === null && (
-                              <Badge
-                                variant="outline"
-                                className="shrink-0 text-[10px]"
-                              >
-                                {t("nextjob.interview.history.inProgress")}
-                              </Badge>
-                            )}
-                          </span>
-                          <span className="text-muted-foreground tabular-nums">
-                            {session.questions.length}
-                          </span>
-                          <span className="text-muted-foreground tabular-nums sm:text-end">
-                            {`${avgScore}`}
-                          </span>
-                        </span>
-                      </AccordionTrigger>
-                      <AccordionContent className="flex flex-col gap-3">
-                        {session.answers.length === 0 ? (
-                          <p className="text-muted-foreground text-xs">
-                            {t("nextjob.interview.history.noAnswers")}
-                          </p>
-                        ) : (
-                          <div className="flex flex-col gap-3">
-                            <RubricMeters
-                              scores={session.rubricScores}
-                              heading={t("nextjob.interview.mock.finalScores")}
-                            />
-                            <span className="text-foreground text-xs font-semibold">
-                              {t("nextjob.interview.history.answersHeading")}
+                            <span className="flex items-center gap-1.5 truncate">
+                              <span className="truncate">
+                                {session.jobTitle ??
+                                  t("nextjob.interview.history.inProgress")}
+                              </span>
+                              {session.completedAt === null && (
+                                <Badge
+                                  variant="outline"
+                                  className="text-2xs shrink-0"
+                                >
+                                  {t("nextjob.interview.history.inProgress")}
+                                </Badge>
+                              )}
                             </span>
-                            {session.answers.map((answer, idx) => (
-                              <div
-                                key={idx}
-                                className="flex flex-col gap-1 rounded-md border p-2.5"
-                              >
-                                <span className="text-xs font-medium">
-                                  {answer.question}
-                                </span>
-                                <p className="text-muted-foreground text-xs leading-relaxed">
-                                  {answer.answer}
-                                </p>
-                              </div>
-                            ))}
-                          </div>
-                        )}
-                      </AccordionContent>
-                    </AccordionItem>
-                  );
-                })}
-              </Accordion>
-            </CardContent>
-          </Card>
-        )}
-      </section>
+                            <span className="text-muted-foreground tabular-nums">
+                              {session.questions.length}
+                            </span>
+                            <span className="text-muted-foreground tabular-nums sm:text-end">
+                              {`${avgScore}`}
+                            </span>
+                          </span>
+                        </AccordionTrigger>
+                        <AccordionContent className="flex flex-col gap-3">
+                          {session.answers.length === 0 ? (
+                            <p className="text-muted-foreground text-xs">
+                              {t("nextjob.interview.history.noAnswers")}
+                            </p>
+                          ) : (
+                            <div className="flex flex-col gap-3">
+                              <RubricMeters
+                                scores={session.rubricScores}
+                                heading={t(
+                                  "nextjob.interview.mock.finalScores",
+                                )}
+                              />
+                              <span className="text-foreground text-xs font-semibold">
+                                {t("nextjob.interview.history.answersHeading")}
+                              </span>
+                              {session.answers.map((answer, idx) => (
+                                <div
+                                  key={idx}
+                                  className="flex flex-col gap-1 rounded-md border p-2.5"
+                                >
+                                  <span className="text-xs font-medium">
+                                    {answer.question}
+                                  </span>
+                                  <p className="text-muted-foreground text-xs leading-relaxed">
+                                    {answer.answer}
+                                  </p>
+                                </div>
+                              ))}
+                            </div>
+                          )}
+                        </AccordionContent>
+                      </AccordionItem>
+                    );
+                  })}
+                </Accordion>
+              </CardContent>
+            </Card>
+          )}
+        </section>
+      </div>
 
       {/* Story Editor Dialog */}
       <Dialog

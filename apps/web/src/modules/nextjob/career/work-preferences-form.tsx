@@ -226,8 +226,8 @@ export function WorkPreferencesForm({
         </CardHeader>
 
         <CardContent>
-          <dl className="flex flex-col gap-3 text-xs">
-            <div className="flex flex-col gap-1">
+          <dl className="grid grid-cols-2 gap-3 text-xs">
+            <div className="col-span-2 flex flex-col gap-1">
               <dt className="text-muted-foreground font-medium">
                 {t(`${PREFS_PREFIX}.targetRoles`)}
               </dt>
@@ -246,30 +246,28 @@ export function WorkPreferencesForm({
               </dd>
             </div>
 
-            <div className="grid grid-cols-2 gap-3">
-              <div className="flex flex-col gap-0.5">
-                <dt className="text-muted-foreground font-medium">
-                  {t(`${PREFS_PREFIX}.workModes`)}
-                </dt>
-                <dd className="font-medium">
-                  {preferences.workModes
-                    .map((mode) => t(`nextjob.dashboard.workMode.${mode}`))
-                    .join(", ") || t(`${PREFS_PREFIX}.anyMode`)}
-                </dd>
-              </div>
-              <div className="flex flex-col gap-0.5">
-                <dt className="text-muted-foreground font-medium">
-                  {t(`${PREFS_PREFIX}.minSalary`)}
-                </dt>
-                <dd className="font-medium tabular-nums">
-                  {preferences.minSalary !== null
-                    ? `${preferences.currency} ${preferences.minSalary.toLocaleString(i18n.language)}`
-                    : t(`${PREFS_PREFIX}.flexible`)}
-                </dd>
-              </div>
+            <div className="flex flex-col gap-0.5">
+              <dt className="text-muted-foreground font-medium">
+                {t(`${PREFS_PREFIX}.workModes`)}
+              </dt>
+              <dd className="font-medium">
+                {preferences.workModes
+                  .map((mode) => t(`nextjob.dashboard.workMode.${mode}`))
+                  .join(", ") || t(`${PREFS_PREFIX}.anyMode`)}
+              </dd>
+            </div>
+            <div className="flex flex-col gap-0.5">
+              <dt className="text-muted-foreground font-medium">
+                {t(`${PREFS_PREFIX}.minSalary`)}
+              </dt>
+              <dd className="font-medium tabular-nums">
+                {preferences.minSalary !== null
+                  ? `${preferences.currency} ${preferences.minSalary.toLocaleString(i18n.language)}`
+                  : t(`${PREFS_PREFIX}.flexible`)}
+              </dd>
             </div>
 
-            <div className="flex flex-col gap-0.5">
+            <div className="col-span-2 flex flex-col gap-0.5">
               <dt className="text-muted-foreground font-medium">
                 {t(`${PREFS_PREFIX}.locations`)}
               </dt>
@@ -279,28 +277,26 @@ export function WorkPreferencesForm({
               </dd>
             </div>
 
-            <div className="grid grid-cols-2 gap-3">
-              <div className="flex flex-col gap-0.5">
-                <dt className="text-muted-foreground font-medium">
-                  {t(`${PREFS_PREFIX}.workAuth`)}
-                </dt>
-                <dd>
-                  {preferences.workAuthorizationCountries.join(", ") ||
-                    t(`${PREFS_PREFIX}.unspecified`)}
-                </dd>
-              </div>
-              <div className="flex flex-col gap-0.5">
-                <dt className="text-muted-foreground font-medium">
-                  {t(`${PREFS_PREFIX}.visaSponsorship`)}
-                </dt>
-                <dd>
-                  {preferences.requiresSponsorship
-                    ? t(`${PREFS_PREFIX}.required`)
-                    : t(`${PREFS_PREFIX}.notRequired`)}
-                </dd>
-              </div>
+            <div className="flex flex-col gap-0.5">
+              <dt className="text-muted-foreground font-medium">
+                {t(`${PREFS_PREFIX}.workAuth`)}
+              </dt>
+              <dd>
+                {preferences.workAuthorizationCountries.join(", ") ||
+                  t(`${PREFS_PREFIX}.unspecified`)}
+              </dd>
             </div>
             <div className="flex flex-col gap-0.5">
+              <dt className="text-muted-foreground font-medium">
+                {t(`${PREFS_PREFIX}.visaSponsorship`)}
+              </dt>
+              <dd>
+                {preferences.requiresSponsorship
+                  ? t(`${PREFS_PREFIX}.required`)
+                  : t(`${PREFS_PREFIX}.notRequired`)}
+              </dd>
+            </div>
+            <div className="col-span-2 flex flex-col gap-0.5">
               <dt className="text-muted-foreground font-medium">
                 {t(`${PREFS_PREFIX}.excludedCompaniesLabel`)}
               </dt>

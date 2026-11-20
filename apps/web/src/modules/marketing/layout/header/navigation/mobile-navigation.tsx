@@ -46,8 +46,8 @@ export const MobileNavigation = ({
       <SheetContent
         side="top"
         showCloseButton={false}
-        className="z-30 rounded-b-md px-[1.7rem] pb-6 data-[side=top]:top-14 sm:px-8"
-        overlay={{ className: "top-14 z-30" }}
+        className="z-30 rounded-b-md px-[1.7rem] pb-6 data-[side=top]:top-[60px] sm:px-8"
+        overlay={{ className: "top-[60px] z-30" }}
       >
         <NavigationMenu className="w-full max-w-full py-2 [&>div]:w-full">
           <NavigationMenuList className="-mx-4 flex-col space-y-1">

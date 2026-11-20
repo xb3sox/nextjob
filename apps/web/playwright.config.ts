@@ -28,6 +28,7 @@ export default defineConfig({
   retries: isCI ? 2 : 0,
   workers: isCI ? 1 : undefined,
   globalSetup: "./e2e/setup/global-setup.ts",
+  globalTeardown: "./e2e/setup/global-teardown.ts",
   reporter: isCI
     ? [
         ["html", { open: "never", outputFolder: "./e2e/playwright-report" }],
@@ -74,7 +75,7 @@ export default defineConfig({
         command: `pnpm with-env pnpm turbo build --filter=web && pnpm --filter web start -H localhost -p ${PORT}`,
         cwd: repoRoot,
         reuseExistingServer: !isCI,
-        url: `${baseURL}/api/status`,
+        url: `${baseURL}/api/health`,
         timeout: 300_000,
       },
 });

@@ -3,7 +3,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 
 import { useTranslation } from "@workspace/i18n";
-import { Alert, AlertDescription } from "@workspace/ui-web/alert";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -38,10 +37,21 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@workspace/ui-web/dropdown-menu";
-import { Empty, EmptyDescription, EmptyTitle } from "@workspace/ui-web/empty";
+import {
+  Empty,
+  EmptyDescription,
+  EmptyHeader,
+  EmptyMedia,
+  EmptyTitle,
+} from "@workspace/ui-web/empty";
 import { Field, FieldGroup, FieldLabel } from "@workspace/ui-web/field";
 import { Icons } from "@workspace/ui-web/icons";
 import { Input } from "@workspace/ui-web/input";
+import {
+  InputGroup,
+  InputGroupAddon,
+  InputGroupInput,
+} from "@workspace/ui-web/input-group";
 import {
   Select,
   SelectContent,
@@ -86,6 +96,8 @@ import {
   DashboardHeaderDescription,
   DashboardHeaderTitle,
 } from "~/modules/common/layout/dashboard/header";
+
+import { InlineNotice } from "./inline-notice";
 
 import type {
   networkContactItemSchema,
@@ -199,6 +211,12 @@ export const NetworkWorkspace = ({
     };
   }, []);
   const requestSignal = () => abortRef.current?.signal ?? undefined;
+
+  // Staleness guards: in-flight responses are only applied while their
+  // contact/referral is still the active one (the shared unmount-only
+  // signal cannot cancel per-open requests).
+  const detailContactIdRef = useRef<string | null>(null);
+  const draftReferralIdRef = useRef<string | null>(null);
 
   // Cold-start hydration: RSC props come from the in-memory store which may
   // be pre-hydration on a fresh server; refetch through the API once mounted.
@@ -332,6 +350,7 @@ export const NetworkWorkspace = ({
         previous.filter((item) => item.contactId !== deletingContact.id),
       );
       setDetailContact(null);
+      detailContactIdRef.current = null;
       setDeletingContact(null);
     } catch {
       showBanner("nextjob.network.workspace.deleteFailed");
@@ -341,13 +360,16 @@ export const NetworkWorkspace = ({
   };
 
   const openDetail = (contact: Contact) => {
+    detailContactIdRef.current = contact.id;
     setDetailContact(contact);
     setVouchMatches([]);
     setReferralJobTitle("");
     setReferralCompany(contact.company ?? "");
     setActiveReferralId(null);
+    draftReferralIdRef.current = null;
     setDraftText("");
     setIsLoadingVouch(true);
+    const contactId = contact.id;
     fetch(
       `/api/nextjob/network/contacts/${encodeURIComponent(contact.id)}/vouch`,
       { cache: "no-store", signal: requestSignal() },
@@ -355,14 +377,20 @@ export const NetworkWorkspace = ({
       .then(async (res) => {
         if (!res.ok) throw new Error("vouch failed");
         const payload = (await res.json()) as { matches: typeof vouchMatches };
-        setVouchMatches(payload.matches);
+        if (detailContactIdRef.current === contactId) {
+          setVouchMatches(payload.matches);
+        }
         return null;
       })
       .catch(() => {
-        showBanner("nextjob.network.detail.loadVouchFailed");
+        if (detailContactIdRef.current === contactId) {
+          showBanner("nextjob.network.detail.loadVouchFailed");
+        }
       })
       .finally(() => {
-        setIsLoadingVouch(false);
+        if (detailContactIdRef.current === contactId) {
+          setIsLoadingVouch(false);
+        }
       });
   };
 
@@ -413,8 +441,10 @@ export const NetworkWorkspace = ({
     referral: Referral,
     requestedTone: "warm" | "direct" | "formal",
   ) => {
+    draftReferralIdRef.current = referral.id;
     setActiveReferralId(referral.id);
     setIsDrafting(true);
+    const referralId = referral.id;
     try {
       const res = await fetch("/api/nextjob/network/referrals/draft", {
         method: "POST",
@@ -428,11 +458,17 @@ export const NetworkWorkspace = ({
       });
       if (!res.ok) throw new Error("draft failed");
       const payload = (await res.json()) as { draft: string };
-      setDraftText(payload.draft);
+      if (draftReferralIdRef.current === referralId) {
+        setDraftText(payload.draft);
+      }
     } catch {
-      showBanner("nextjob.network.detail.draftFailed");
+      if (draftReferralIdRef.current === referralId) {
+        showBanner("nextjob.network.detail.draftFailed");
+      }
     } finally {
-      setIsDrafting(false);
+      if (draftReferralIdRef.current === referralId) {
+        setIsDrafting(false);
+      }
     }
   };
 
@@ -468,48 +504,44 @@ export const NetworkWorkspace = ({
   return (
     <div className="flex flex-col gap-6">
       <DashboardHeader>
-        <DashboardHeaderTitle>
-          {t("nextjob.network.workspace.pageTitle")}
-        </DashboardHeaderTitle>
-        <DashboardHeaderDescription>
-          {t("nextjob.network.workspace.pageSubtitle")}
-        </DashboardHeaderDescription>
+        <div className="flex flex-col gap-1">
+          <DashboardHeaderTitle>
+            {t("nextjob.network.workspace.pageTitle")}
+          </DashboardHeaderTitle>
+          <DashboardHeaderDescription>
+            {t("nextjob.network.workspace.pageSubtitle")}
+          </DashboardHeaderDescription>
+        </div>
       </DashboardHeader>
       {errorBanner && (
-        <Alert role="alert" variant="destructive">
-          <AlertDescription className="flex items-center justify-between gap-2">
-            <span>{errorBanner}</span>
-            <Button
-              aria-label={t("nextjob.network.workspace.dismiss")}
-              size="sm"
-              variant="ghost"
-              onClick={() => setErrorBanner(null)}
-            >
-              <Icons.X />
-            </Button>
-          </AlertDescription>
-        </Alert>
+        <InlineNotice
+          tone="error"
+          message={errorBanner}
+          onDismiss={() => setErrorBanner(null)}
+          dismissLabel={t("nextjob.network.workspace.dismiss")}
+        />
       )}
 
       <Card>
         <CardHeader>
-          <CardTitle>{t("nextjob.network.contacts.title")}</CardTitle>
+          <CardTitle as="h2">{t("nextjob.network.contacts.title")}</CardTitle>
           <CardDescription>
             {t("nextjob.network.contacts.subtitle")}
           </CardDescription>
         </CardHeader>
         <CardContent className="flex flex-col gap-4">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <div className="relative w-full max-w-64">
-              <Icons.Search className="text-muted-foreground pointer-events-none absolute inset-y-0 start-2 my-auto size-4" />
-              <Input
+            <InputGroup className="w-full max-w-64">
+              <InputGroupAddon align="inline-start">
+                <Icons.Search />
+              </InputGroupAddon>
+              <InputGroupInput
                 aria-label={t("nextjob.network.contacts.searchAria")}
-                className="ps-8"
                 placeholder={t("nextjob.network.contacts.searchPlaceholder")}
                 value={search}
                 onChange={(event) => setSearch(event.target.value)}
               />
-            </div>
+            </InputGroup>
             <Button onClick={openAddDialog}>
               <Icons.Plus data-icon="inline-start" />
               {t("nextjob.network.contacts.add")}
@@ -517,13 +549,18 @@ export const NetworkWorkspace = ({
           </div>
 
           {filteredContacts.length === 0 ? (
-            <Empty>
-              <EmptyTitle>
-                {t("nextjob.network.contacts.emptyTitle")}
-              </EmptyTitle>
-              <EmptyDescription>
-                {t("nextjob.network.contacts.emptyDesc")}
-              </EmptyDescription>
+            <Empty className="border py-12">
+              <EmptyHeader>
+                <EmptyMedia variant="icon">
+                  <Icons.UsersRound />
+                </EmptyMedia>
+                <EmptyTitle>
+                  {t("nextjob.network.contacts.emptyTitle")}
+                </EmptyTitle>
+                <EmptyDescription>
+                  {t("nextjob.network.contacts.emptyDesc")}
+                </EmptyDescription>
+              </EmptyHeader>
             </Empty>
           ) : (
             <ul className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-3">
@@ -532,71 +569,66 @@ export const NetworkWorkspace = ({
                   referralsByContact.get(contact.id) ?? [];
                 return (
                   <li key={contact.id}>
-                    <Card className="h-full">
-                      <CardContent className="flex h-full flex-col gap-3">
-                        <div className="flex items-center gap-3">
-                          <Avatar className="size-9">
-                            <AvatarFallback>
-                              {getContactInitials(contact.name)}
-                            </AvatarFallback>
-                          </Avatar>
-                          <div className="min-w-0 flex-1">
-                            <p className="text-foreground truncate text-sm font-medium">
-                              {contact.name}
-                            </p>
-                            <p className="text-muted-foreground truncate text-xs">
-                              {[contact.role, contact.company]
-                                .filter(Boolean)
-                                .join(" · ") ||
-                                t(
-                                  "nextjob.network.contacts.relationshipColumn",
-                                )}
-                            </p>
-                          </div>
-                          <Badge variant="secondary">
-                            {contact.relationship}
-                          </Badge>
+                    {/* A tinted tile, not a card: it sits inside the contacts card (DESIGN.md bans nested cards). */}
+                    <div className="bg-muted/40 flex h-full flex-col gap-3 rounded-md p-4">
+                      <div className="flex items-center gap-3">
+                        <Avatar className="size-9">
+                          <AvatarFallback>
+                            {getContactInitials(contact.name)}
+                          </AvatarFallback>
+                        </Avatar>
+                        <div className="min-w-0 flex-1">
+                          <p className="text-foreground truncate text-sm font-medium">
+                            {contact.name}
+                          </p>
+                          <p className="text-muted-foreground truncate text-xs">
+                            {[contact.role, contact.company]
+                              .filter(Boolean)
+                              .join(" · ") ||
+                              t("nextjob.network.contacts.relationshipColumn")}
+                          </p>
                         </div>
+                        <Badge variant="outline">{contact.relationship}</Badge>
+                      </div>
 
-                        <div className="text-muted-foreground flex flex-wrap gap-2 text-[11px]">
-                          {contactReferrals.length > 0 && (
-                            <span className="tabular-nums">
-                              {t("nextjob.network.contacts.referralsCount", {
-                                count: contactReferrals.length,
-                              })}
-                            </span>
-                          )}
-                        </div>
+                      <div className="text-muted-foreground text-2xs flex flex-wrap gap-2">
+                        {contactReferrals.length > 0 && (
+                          <span className="tabular-nums">
+                            {t("nextjob.network.contacts.referralsCount", {
+                              count: contactReferrals.length,
+                            })}
+                          </span>
+                        )}
+                      </div>
 
-                        <div className="mt-auto flex items-center gap-1">
+                      <div className="mt-auto flex items-center gap-1">
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          onClick={() => openDetail(contact)}
+                        >
+                          {t("nextjob.network.contacts.openDetails")}
+                        </Button>
+                        <div className="ms-auto flex items-center gap-1">
                           <Button
-                            size="sm"
-                            variant="outline"
-                            onClick={() => openDetail(contact)}
+                            aria-label={t("nextjob.network.contacts.edit")}
+                            size="icon-sm"
+                            variant="ghost"
+                            onClick={() => openEditDialog(contact)}
                           >
-                            {t("nextjob.network.contacts.openDetails")}
+                            <Icons.Edit />
                           </Button>
-                          <div className="ms-auto flex items-center gap-1">
-                            <Button
-                              aria-label={t("nextjob.network.contacts.edit")}
-                              size="icon-sm"
-                              variant="ghost"
-                              onClick={() => openEditDialog(contact)}
-                            >
-                              <Icons.Edit />
-                            </Button>
-                            <Button
-                              aria-label={t("nextjob.network.contacts.delete")}
-                              size="icon-sm"
-                              variant="ghost"
-                              onClick={() => setDeletingContact(contact)}
-                            >
-                              <Icons.Trash />
-                            </Button>
-                          </div>
+                          <Button
+                            aria-label={t("nextjob.network.contacts.delete")}
+                            size="icon-sm"
+                            variant="ghost"
+                            onClick={() => setDeletingContact(contact)}
+                          >
+                            <Icons.Trash />
+                          </Button>
                         </div>
-                      </CardContent>
-                    </Card>
+                      </div>
+                    </div>
                   </li>
                 );
               })}
@@ -607,20 +639,25 @@ export const NetworkWorkspace = ({
 
       <Card>
         <CardHeader>
-          <CardTitle>{t("nextjob.network.referrals.title")}</CardTitle>
+          <CardTitle as="h2">{t("nextjob.network.referrals.title")}</CardTitle>
           <CardDescription>
             {t("nextjob.network.referrals.subtitle")}
           </CardDescription>
         </CardHeader>
         <CardContent className="flex flex-col gap-4">
           {referrals.length === 0 ? (
-            <Empty>
-              <EmptyTitle>
-                {t("nextjob.network.referrals.emptyTitle")}
-              </EmptyTitle>
-              <EmptyDescription>
-                {t("nextjob.network.referrals.emptyDesc")}
-              </EmptyDescription>
+            <Empty className="border py-12">
+              <EmptyHeader>
+                <EmptyMedia variant="icon">
+                  <Icons.Send />
+                </EmptyMedia>
+                <EmptyTitle>
+                  {t("nextjob.network.referrals.emptyTitle")}
+                </EmptyTitle>
+                <EmptyDescription>
+                  {t("nextjob.network.referrals.emptyDesc")}
+                </EmptyDescription>
+              </EmptyHeader>
             </Empty>
           ) : (
             referrals.map((referral) => {
@@ -717,6 +754,7 @@ export const NetworkWorkspace = ({
                               openDetail(targetContact);
                             }
                             setActiveReferralId(referral.id);
+                            draftReferralIdRef.current = referral.id;
                             setDraftText(referral.outreachDraft ?? "");
                             if (!referral.outreachDraft) {
                               void draftOutreach(referral, draftTone);
@@ -948,7 +986,10 @@ export const NetworkWorkspace = ({
       <Sheet
         open={detailContact !== null}
         onOpenChange={(open) => {
-          if (!open) setDetailContact(null);
+          if (!open) {
+            setDetailContact(null);
+            detailContactIdRef.current = null;
+          }
         }}
       >
         <SheetContent
@@ -1160,7 +1201,7 @@ export const NetworkWorkspace = ({
                     }}
                   />
                   <div className="mt-2 flex items-center justify-between gap-2">
-                    <span className="text-muted-foreground flex items-center gap-1 text-[11px]">
+                    <span className="text-muted-foreground text-2xs flex items-center gap-1">
                       {t("nextjob.network.detail.submitHintCombo")}
                     </span>
                     <Button
@@ -1188,7 +1229,7 @@ export const NetworkWorkspaceSkeleton = () => {
     <div aria-busy="true" className="flex flex-col gap-6">
       <Card>
         <CardHeader>
-          <CardTitle>{t("nextjob.network.contacts.title")}</CardTitle>
+          <CardTitle as="h2">{t("nextjob.network.contacts.title")}</CardTitle>
           <CardDescription>
             {t("nextjob.network.contacts.subtitle")}
           </CardDescription>

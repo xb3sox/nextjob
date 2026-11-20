@@ -96,7 +96,8 @@ function getStatusBadgeVariant(status: CareerClaimItem["verificationStatus"]) {
       return "destructive";
     case "pending_review":
     case "unverified":
-      return "secondary";
+      // Waiting on the candidate to check it.
+      return "warning";
     default:
       return "outline";
   }
@@ -519,6 +520,7 @@ export function ClaimsLedger({
         </div>
 
         <ToggleGroup
+          aria-label={t(`${CLAIMS_PREFIX}.categoryFilterAria`)}
           variant="outline"
           size="sm"
           multiple={false}

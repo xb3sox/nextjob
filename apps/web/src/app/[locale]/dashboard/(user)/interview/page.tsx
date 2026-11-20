@@ -1,16 +1,13 @@
 import { redirect } from "next/navigation";
 import { Suspense } from "react";
 
-import {
-  hydrateWorkspaceFromPostgres,
-  listInterviewStories,
-  listMockSessions,
-} from "@workspace/api/nextjob";
+import { listInterviewStories, listMockSessions } from "@workspace/api/nextjob";
 
 import { pathsConfig } from "~/config/paths";
 import { getSession } from "~/lib/auth/server";
 import { getLocale } from "~/lib/i18n";
 import { getMetadata } from "~/lib/metadata";
+import { withRequestWorkspace } from "~/lib/nextjob/workspace";
 import {
   InterviewPrepWorkspace,
   InterviewPrepWorkspaceSkeleton,
@@ -29,10 +26,14 @@ export default async function InterviewPage() {
     return redirect(pathsConfig.auth.login);
   }
 
-  await hydrateWorkspaceFromPostgres(session.user.id);
-
-  const initialStories = listInterviewStories(session.user.id);
-  const initialSessions = listMockSessions(session.user.id);
+  const userId = session.user.id;
+  const { initialStories, initialSessions } = await withRequestWorkspace(
+    userId,
+    () => ({
+      initialStories: listInterviewStories(userId),
+      initialSessions: listMockSessions(userId),
+    }),
+  );
 
   return (
     <Suspense fallback={<InterviewPrepWorkspaceSkeleton />}>

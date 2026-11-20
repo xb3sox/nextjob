@@ -8,7 +8,8 @@
     "clean": "git clean -xdf .cache .next .turbo node_modules",
     "dev": "next dev",
     "test:e2e": "playwright test",
-    "start": "next start"
+    "start": "next start",
+    "test": "vitest run"
   },
   "dependencies": {
     "@ai-sdk/react": "4.0.60",
@@ -36,7 +37,7 @@
     "dayjs": "catalog:",
     "envin": "catalog:",
     "motion": "13.0.0",
-    "next": "16.4.1",
+    "next": "16.4.5",
     "next-i18n-router": "5.5.8",
     "next-themes": "0.4.6",
     "nuqs": "2.9.5",
@@ -49,6 +50,7 @@
     "zustand": "catalog:"
   },
   "devDependencies": {
+    "@axe-core/playwright": "4.14.0",
     "@playwright/test": "1.61.0",
     "@svgr/webpack": "8.1.0",
     "@tailwindcss/postcss": "4.3.3",

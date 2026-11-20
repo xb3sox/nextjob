@@ -2,12 +2,15 @@ import { redirect } from "next/navigation";
 import { Suspense } from "react";
 
 import { getUserStore, listApplicationsForUser } from "@workspace/api/nextjob";
-import { Skeleton } from "@workspace/ui-web/skeleton";
 
 import { pathsConfig } from "~/config/paths";
 import { getSession } from "~/lib/auth/server";
 import { getMetadata } from "~/lib/metadata";
-import { ApplicationsWorkspace } from "~/modules/nextjob/applications-workspace";
+import { withRequestWorkspace } from "~/lib/nextjob/workspace";
+import {
+  ApplicationsWorkspace,
+  ApplicationsWorkspaceSkeleton,
+} from "~/modules/nextjob/applications-workspace";
 
 export const generateMetadata = getMetadata({
   title: "common:applications",
@@ -22,21 +25,20 @@ export default async function ApplicationsPage() {
     return redirect(pathsConfig.auth.login);
   }
 
-  const store = getUserStore(session.user.id);
-  const initialApplications = listApplicationsForUser(session.user.id);
+  const userId = session.user.id;
+  const { initialApplications, initialDocuments } = await withRequestWorkspace(
+    userId,
+    () => ({
+      initialApplications: listApplicationsForUser(userId),
+      initialDocuments: getUserStore(userId).tailoredDocuments,
+    }),
+  );
 
   return (
-    <Suspense
-      fallback={
-        <div className="space-y-4">
-          <Skeleton className="h-10 w-64" />
-          <Skeleton className="h-[480px] w-full rounded-xl" />
-        </div>
-      }
-    >
+    <Suspense fallback={<ApplicationsWorkspaceSkeleton />}>
       <ApplicationsWorkspace
         initialApplications={initialApplications}
-        initialDocuments={store.tailoredDocuments}
+        initialDocuments={initialDocuments}
       />
     </Suspense>
   );

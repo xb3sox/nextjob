@@ -102,7 +102,7 @@ describe("Tailored Document Scores", () => {
     expect(scores.jdMatchPct).toBeGreaterThanOrEqual(0);
   });
 
-  it("round-trips the JSON Resume export and reports parse issues when invalid", () => {
+  it("round-trips the JSON Resume export and reports parse issues when invalid", async () => {
     const doc = generateTailoredDocumentForJob(userA, {
       jobId: "job-remotive-304",
       language: "en",
@@ -115,7 +115,7 @@ describe("Tailored Document Scores", () => {
     expect(scores.parseIssues).toEqual([]);
 
     // The same export logic must produce parseable JSON for the JSON export format.
-    const exported = exportTailoredDocument(userA, doc.id, "json");
+    const exported = await exportTailoredDocument(userA, doc.id, "json");
     expect(() => JSON.parse(exported.content)).not.toThrow();
   });
 

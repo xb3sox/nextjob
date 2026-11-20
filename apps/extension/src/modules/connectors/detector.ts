@@ -1,3 +1,10 @@
+import {
+  CONTACT_FIELD_KEYS,
+  classifyContactField,
+  mayFillContactField,
+} from "./contact-fields";
+import { findCustomAnswer } from "./custom-answers";
+
 import type {
   AtsPlatform,
   CandidateProfile,
@@ -6,6 +13,10 @@ import type {
   StandardFieldKey,
   SyntheticTestReport,
 } from "./types";
+
+/** The Easy Apply modal, wherever LinkedIn renders it. */
+export const LINKEDIN_EASY_APPLY_SELECTOR =
+  '.jobs-easy-apply-modal, [data-test-modal-id="easy-apply-modal"]';
 
 export const detectPlatform = (root: ParentNode = document): AtsPlatform => {
   // Hostname checks first: Indeed's apply form uses the same `#application-form`
@@ -21,6 +32,10 @@ export const detectPlatform = (root: ParentNode = document): AtsPlatform => {
     window.location.hostname.includes("indeed.com")
   ) {
     return "indeed";
+  }
+  // An Easy Apply modal in an about:blank iframe has no address to go by.
+  if (root.querySelector(LINKEDIN_EASY_APPLY_SELECTOR)) {
+    return "linkedin";
   }
   if (
     root.querySelector(
@@ -76,6 +91,28 @@ const normalizeCueText = (value: string): string =>
     .replace(/[_\-\s]+/g, " ")
     .trim();
 
+/**
+ * The visible label of a form control: `label[for=id]`, an enclosing
+ * label, or a sibling label, in that order. Original case and spacing.
+ */
+export const readFieldLabel = (el: HTMLElement): string => {
+  if (el.id && el.ownerDocument) {
+    // CSS.escape: a page-controlled id containing quotes would throw and
+    // crash the whole field-detection pass.
+    const label = el.ownerDocument.querySelector(
+      `label[for="${CSS.escape(el.id)}"]`,
+    );
+    if (label?.textContent) {
+      return label.textContent.trim();
+    }
+  }
+  const enclosing = el.closest("label")?.textContent;
+  if (enclosing) {
+    return enclosing.trim();
+  }
+  return el.parentElement?.querySelector("label")?.textContent?.trim() ?? "";
+};
+
 const resolveFieldKey = (
   el: HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement,
 ): {
@@ -94,21 +131,7 @@ const resolveFieldKey = (
     el.getAttribute("data-automation-id") || ""
   ).toLowerCase();
 
-  let labelText = "";
-  if (el.id && el.ownerDocument) {
-    const label = el.ownerDocument.querySelector(`label[for="${el.id}"]`);
-    if (label) {
-      labelText = (label.textContent || "").toLowerCase();
-    }
-  }
-  if (!labelText && el.closest("label")) {
-    labelText = (el.closest("label")?.textContent || "").toLowerCase();
-  }
-  if (!labelText && el.parentElement?.querySelector("label")) {
-    labelText = (
-      el.parentElement.querySelector("label")?.textContent || ""
-    ).toLowerCase();
-  }
+  const labelText = readFieldLabel(el).toLowerCase();
 
   const text = `${name} ${id} ${auto} ${placeholder} ${automationId} ${labelText}`;
 
@@ -139,22 +162,20 @@ const resolveFieldKey = (
   if (auto === "email" || el.type === "email" || text.includes("email")) {
     return { key: "email", confidence: 0.95 };
   }
-  if (
-    auto === "tel" ||
-    el.type === "tel" ||
-    text.includes("phone") ||
-    text.includes("tel")
-  ) {
-    return { key: "phone", confidence: 0.95 };
-  }
-  if (text.includes("linkedin")) {
-    return { key: "linkedin", confidence: 0.95 };
-  }
-  if (text.includes("github")) {
-    return { key: "github", confidence: 0.95 };
-  }
-  if (text.includes("portfolio") || text.includes("website")) {
-    return { key: "portfolio", confidence: 0.9 };
+  // Phone and profile links: whole-word, candidate-only matching (see
+  // contact-fields.ts). Raw attributes keep camelCase word boundaries.
+  const contactKey = classifyContactField({
+    identifiers: [
+      el.name,
+      el.id,
+      el.getAttribute("data-automation-id") ?? "",
+      readFieldLabel(el),
+    ],
+    autocomplete: el.autocomplete || "",
+    inputType: el.type,
+  });
+  if (contactKey) {
+    return { key: contactKey, confidence: 0.95 };
   }
   if (
     text.includes("authorized") ||
@@ -188,6 +209,8 @@ export const detectFields = (
       key,
       name:
         el.name || el.id || el.getAttribute("data-automation-id") || "unnamed",
+      id: el.id,
+      label: readFieldLabel(el),
       type: el.type || "select",
       required: el.required || el.getAttribute("aria-required") === "true",
       confidence,
@@ -291,7 +314,9 @@ export const isNonFillableElement = (
   NON_FILLABLE_INPUT_TYPES.has(element.type);
 
 export const isFillExcludedField = (field: DetectedField): boolean =>
-  isNonFillableElement(field.element);
+  isNonFillableElement(field.element) ||
+  // The candidate's contact details never overwrite a filled field.
+  (CONTACT_FIELD_KEYS.has(field.key) && !mayFillContactField(field.element));
 
 export const detectRequiredFileInputs = (
   container: ParentNode = document,
@@ -359,7 +384,10 @@ export const runSyntheticAtsFill = (
         break;
       case "custom":
       case "resume":
-        valueToFill = profile.customAnswers?.[field.name] ?? "";
+        valueToFill = findCustomAnswer(
+          [field.name, field.id, field.label],
+          profile.customAnswers,
+        );
         break;
     }
 
@@ -368,7 +396,8 @@ export const runSyntheticAtsFill = (
       if (success) {
         filledCount++;
         logs.push(
-          `[FILL:SUCCESS] ${field.key} (${field.name}) -> "${valueToFill}"`,
+          // Field and length only: values are personal data.
+          `[FILL:SUCCESS] ${field.key} (${field.name}) -> ${valueToFill.length} chars`,
         );
         results.push({
           fieldKey: field.key,
