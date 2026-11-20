@@ -98,6 +98,7 @@
       "retry": "Reintentar",
       "paymentRequired": "Alcanzaste el límite diario de postulaciones de tu plan. Actualiza para seguir guardando vacantes.",
       "actionFailed": "Algo salió mal. Inténtalo de nuevo.",
+      "verifiedClaimRequired": "Verifica al menos un logro en Mi carrera antes de guardar un borrador.",
       "compensationListed": "Compensación indicada",
       "pass": "Descartar",
       "stageDraft": "Guardar borrador",

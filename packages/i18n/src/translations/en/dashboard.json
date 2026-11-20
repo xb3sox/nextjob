@@ -98,6 +98,7 @@
       "retry": "Retry",
       "paymentRequired": "You've reached your plan's daily application limit. Upgrade to keep staging jobs.",
       "actionFailed": "Something went wrong. Please try again.",
+      "verifiedClaimRequired": "Verify at least one claim in My Career before staging a job.",
       "compensationListed": "Compensation Listed",
       "pass": "Pass",
       "stageDraft": "Stage Draft",

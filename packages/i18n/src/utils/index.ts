@@ -4,6 +4,7 @@ import { logger } from "@workspace/shared/logger";
 
 import { config } from "../config";
 import { translations } from "../translations";
+import { withPlainMessages } from "./validation";
 
 import type { TranslationKey } from "../client";
 import type {
@@ -62,9 +63,9 @@ export const loadLocaleResources = async (
 export const getValidationLocale = (locale?: string) => {
   if (locale && isLocaleSupported(locale)) {
     const localesMap = z.locales as Record<string, typeof z.locales.en>;
-    return localesMap[locale] ?? z.locales.en;
+    return withPlainMessages(locale, localesMap[locale] ?? z.locales.en);
   }
-  return z.locales.en;
+  return withPlainMessages("en", z.locales.en);
 };
 
 export const getPathname = ({
