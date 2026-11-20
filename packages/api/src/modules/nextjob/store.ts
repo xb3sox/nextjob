@@ -351,7 +351,7 @@ const getGlobalStoreState = (): NextJobGlobalStore => {
   if (!globalForNextJob.__nextjobGlobalStore) {
     globalForNextJob.__nextjobGlobalStore = {
       userStores: new Map<string, UserCareerStore>(),
-      globalJobCatalog: createInitialPublicJobListings(),
+      globalJobCatalog: createInitialJobCatalog(),
       userConsents: new Map<string, ConsentRecord>(),
       captureBudgets: new Map<string, number>(),
       persistedJobIds: new Set<string>(),
@@ -744,15 +744,65 @@ const createDefaultNotificationState = (userId: string): NotificationState => ({
   lastDigestSentAt: null,
 });
 
-const isSeedDataEnabled = (): boolean => {
+/** Environments that may start with sample data. Anything else gets none. */
+const SEED_DATA_ENVIRONMENTS: ReadonlySet<string> = new Set([
+  "development",
+  "test",
+]);
+
+export const isSeedDataEnabled = (): boolean => {
   // P0 security fix: the seed store contains fabricated "verified" career
-  // claims (fictional employers, education, certifications). Tailoring uses
-  // verified claims directly and db persistence syncs them to Postgres, so
-  // seeding must never run in production — real users start with an empty
-  // profile until they import or verify their own facts. Dev/test keep the
-  // seeds (vitest sets NODE_ENV=test).
-  return process.env.NODE_ENV !== "production";
+  // claims (fictional employers, education, certifications) and sample job
+  // listings. Tailoring uses verified claims directly and db persistence
+  // syncs them to Postgres, so seeding must never run in production — real
+  // users start with an empty profile until they import or verify their own
+  // facts. Fails closed: only an explicit development or test NODE_ENV
+  // (`next dev` and vitest set these) enables it, so a deploy that forgot to
+  // set NODE_ENV gets no sample data.
+  return SEED_DATA_ENVIRONMENTS.has(process.env.NODE_ENV ?? "");
 };
+
+/** How to recognize what a seeded store wrote for one user. */
+export interface SeedMarkers {
+  /** Ids of the sample claims, evidence and reusable answers. */
+  recordIds: ReadonlySet<string>;
+  headline: string;
+  summary: string;
+  targetRoles: readonly string[];
+  excludedCompanies: readonly string[];
+  /** The full seeded profile and preferences, to compare field by field. */
+  profile: UserCareerStore["profile"];
+  preferences: CareerPreferences;
+}
+
+/**
+ * What a seeded store creates for `userId`: fixed per-user ids, and profile
+ * and preference text no real user would type verbatim. Builds before the
+ * production seed gate (#315) persisted seeded workspaces; hydration uses
+ * these markers outside dev and test so none of it is served as the user's
+ * own facts. The rows stay in PostgreSQL; removing them is an owner
+ * decision (#341).
+ */
+export const seedMarkersFor = (userId: string): SeedMarkers => {
+  const seeded = createSeedStoreForUser(userId);
+  return {
+    recordIds: new Set([
+      ...seeded.claims.map((claim) => claim.id),
+      ...seeded.evidence.map((evidence) => evidence.id),
+      ...seeded.reusableAnswers.map((answer) => answer.id),
+    ]),
+    headline: seeded.profile.headline,
+    summary: seeded.profile.summary,
+    targetRoles: seeded.preferences.targetRoles,
+    excludedCompanies: seeded.preferences.excludedCompanies,
+    profile: seeded.profile,
+    preferences: seeded.preferences,
+  };
+};
+
+/** Ids of the sample claims, evidence and reusable answers for `userId`. */
+export const seedCareerRecordIdsFor = (userId: string): ReadonlySet<string> =>
+  seedMarkersFor(userId).recordIds;
 
 /**
  * The workspace a request reads and writes. In durable mode the store is
@@ -773,6 +823,18 @@ export const getActiveWorkspaceScope = (): WorkspaceScope | undefined =>
 /** Low-level scope entry. Application code uses `runWithWorkspace`. */
 export const runInWorkspaceScope = <T>(scope: WorkspaceScope, fn: () => T): T =>
   workspaceScopeStorage.run(scope, fn);
+
+/**
+ * Ids of the fictional sample listings. Production never starts with them,
+ * and the catalog refresh skips any that an earlier build wrote to
+ * PostgreSQL (rows a user saved or applied to still load for that user).
+ */
+export const SEED_JOB_IDS: readonly string[] =
+  createInitialPublicJobListings().map((job) => job.id);
+
+/** The catalog a process starts with: sample listings outside production. */
+const createInitialJobCatalog = (): RawJobListing[] =>
+  isSeedDataEnabled() ? createInitialPublicJobListings() : [];
 
 /** A new store for `userId`: seeded in dev and tests, empty in production. */
 export const createFreshUserStore = (userId: string): UserCareerStore =>
@@ -964,7 +1026,7 @@ export const discardActiveWorkspace = (userId: string): void => {
 export const resetStoreForTesting = (): void => {
   const state = getGlobalStoreState();
   state.userStores.clear();
-  state.globalJobCatalog = createInitialPublicJobListings();
+  state.globalJobCatalog = createInitialJobCatalog();
   state.userConsents.clear();
   state.captureBudgets.clear();
   state.persistedJobIds.clear();

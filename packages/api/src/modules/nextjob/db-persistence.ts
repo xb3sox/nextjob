@@ -43,15 +43,20 @@ import {
   getUserStore,
   isJobCatalogFresh,
   isJobVisibleTo,
+  isSeedDataEnabled,
   listUnpersistedJobListings,
   markJobCatalogRefreshed,
   markJobListingsPersisted,
   mergePersistedJobListings,
   normalizeToken,
+  SEED_JOB_IDS,
+  createFreshUserStore,
+  seedMarkersFor,
 } from "./store";
 
 import type {
   CareerClaimItem,
+  CareerPreferences,
   RawJobListing,
   TailoredDocumentItem,
   UserCareerStore,
@@ -881,6 +886,59 @@ export const syncUserWorkspaceWithPostgres = async (
   }
 };
 
+const SEEDED_PROFILE_FIELDS = [
+  "headline",
+  "summary",
+  "location",
+] as const satisfies readonly (keyof UserCareerStore["profile"])[];
+
+const SEEDED_PREFERENCE_FIELDS = [
+  "targetRoles",
+  "locations",
+  "workModes",
+  "minSalary",
+  "maxSalary",
+  "currency",
+  "seniorityLevels",
+  "employmentTypes",
+  "excludedCompanies",
+  "excludedKeywords",
+  "requireApprovalBeforeSubmit",
+  "requireApprovalForProfileChanges",
+  "workAuthorizationCountries",
+  "requiresSponsorship",
+  "automationMode",
+  "autoApplyMinMatchScore",
+  "dailyApplicationCap",
+  "autoApplyKeywords",
+] as const satisfies readonly (keyof CareerPreferences)[];
+
+const isSameSeedValue = (value: unknown, seeded: unknown): boolean =>
+  Array.isArray(value) && Array.isArray(seeded)
+    ? sameStrings(value.map(String), seeded.map(String))
+    : value === seeded;
+
+/** Puts `blank`'s value back in every listed field that still equals `seeded`. */
+const resetSeededFields = <T extends object, K extends keyof T>(
+  target: T,
+  seeded: T,
+  blank: T,
+  fields: readonly K[],
+): void => {
+  for (const field of fields) {
+    if (isSameSeedValue(target[field], seeded[field])) {
+      target[field] = blank[field];
+    }
+  }
+};
+
+/** Same members, ignoring order and duplicates. */
+const sameStrings = (a: readonly string[], b: readonly string[]): boolean => {
+  const left = new Set(a);
+  const right = new Set(b);
+  return left.size === right.size && [...left].every((item) => right.has(item));
+};
+
 type JobListingRow = typeof jobListing.$inferSelect;
 
 const toRawJobListing = (j: JobListingRow): RawJobListing => ({
@@ -998,7 +1056,14 @@ export const hydrateWorkspaceFromPostgres = async (
         : db
             .select()
             .from(jobListing)
-            .where(isNull(jobListing.capturedByUserId)),
+            .where(
+              and(
+                isNull(jobListing.capturedByUserId),
+                isSeedDataEnabled()
+                  ? undefined
+                  : notInArray(jobListing.id, [...SEED_JOB_IDS]),
+              ),
+            ),
       // This user's own captures, saved or not, on every hydration.
       db
         .select()
@@ -1006,8 +1071,19 @@ export const hydrateWorkspaceFromPostgres = async (
         .where(eq(jobListing.capturedByUserId, userId)),
     ]);
 
+    // Outside dev and test, what an earlier build seeded for this user is
+    // not their data: recognized by fixed ids and verbatim sample text.
+    const seedMarkers = isSeedDataEnabled() ? null : seedMarkersFor(userId);
+    const seedRecordIds = seedMarkers?.recordIds ?? new Set<string>();
+    const citesSeedRecord = (ids: readonly string[]) =>
+      ids.some((id) => seedRecordIds.has(id));
+
     const dbProfile = dbProfiles[0];
     store.workspaceVersion = dbProfile?.version ?? 0;
+    const isSeededProfile =
+      seedMarkers !== null &&
+      dbProfile?.headline === seedMarkers.headline &&
+      dbProfile.summary === seedMarkers.summary;
     if (dbProfile) {
       store.profile.headline = dbProfile.headline ?? store.profile.headline;
       store.profile.summary = dbProfile.summary ?? store.profile.summary;
@@ -1019,6 +1095,11 @@ export const hydrateWorkspaceFromPostgres = async (
     }
 
     const dbPref = dbPrefs[0];
+    const isSeededPreference =
+      seedMarkers !== null &&
+      dbPref !== undefined &&
+      sameStrings(dbPref.targetRoles, seedMarkers.targetRoles) &&
+      sameStrings(dbPref.excludedCompanies, seedMarkers.excludedCompanies);
     if (dbPref) {
       store.preferences.targetRoles = dbPref.targetRoles;
       store.preferences.locations = dbPref.locations;
@@ -1058,10 +1139,36 @@ export const hydrateWorkspaceFromPostgres = async (
       store.claims = store.claims.filter((c) => !c.id.endsWith(`-${userId}`));
     }
 
+    // A seeded row the user later edited keeps their edits: only fields
+    // still holding the seeded value fall back to the empty default, so a
+    // later sync rewrites the invented values and nothing else.
+    if (seedMarkers && (isSeededProfile || isSeededPreference)) {
+      const blank = createFreshUserStore(userId);
+      if (isSeededProfile) {
+        resetSeededFields(
+          store.profile,
+          seedMarkers.profile,
+          blank.profile,
+          SEEDED_PROFILE_FIELDS,
+        );
+      }
+      resetSeededFields(
+        store.preferences,
+        seedMarkers.preferences,
+        blank.preferences,
+        SEEDED_PREFERENCE_FIELDS,
+      );
+    }
+
     const existingClaimIds = new Set(store.claims.map((c) => c.id));
     let hydratedClaims = 0;
-
     for (const row of dbClaims) {
+      if (
+        seedRecordIds.has(row.id) ||
+        (row.evidenceId !== null && seedRecordIds.has(row.evidenceId))
+      ) {
+        continue;
+      }
       if (!existingClaimIds.has(row.id)) {
         const contentObj = row.content ?? {};
         store.claims.push({
@@ -1154,6 +1261,15 @@ export const hydrateWorkspaceFromPostgres = async (
         .map((sectionItem) => tailoredStatementSchema.safeParse(sectionItem))
         .filter((res) => res.success)
         .map((res) => res.data);
+      // A document written from sample claims repeats their invented facts.
+      if (
+        citesSeedRecord(readStringArray(traceMeta.sourceClaimIds)) ||
+        parsedStatements.some((statement) =>
+          citesSeedRecord(statement.sourceClaimIds),
+        )
+      ) {
+        continue;
+      }
       const job = row.jobId ? jobMap.get(row.jobId) : undefined;
       const documentType: TailoredDocumentItem["documentType"] =
         row.kind === "cover_letter" ? "cover_letter" : "resume";
@@ -1291,8 +1407,11 @@ export const hydrateWorkspaceFromPostgres = async (
     }
 
     // Reusable answers: the database copy replaces any seeded answers.
-    if (dbReusableAnswers.length > 0) {
-      store.reusableAnswers = dbReusableAnswers.map((row) => ({
+    const ownReusableAnswers = dbReusableAnswers.filter(
+      (row) => !seedRecordIds.has(row.id),
+    );
+    if (ownReusableAnswers.length > 0) {
+      store.reusableAnswers = ownReusableAnswers.map((row) => ({
         id: row.id,
         userId,
         questionCategory: row.category,
@@ -1311,6 +1430,7 @@ export const hydrateWorkspaceFromPostgres = async (
     const existingStoryIds = new Set(store.interviewStories.map((s) => s.id));
     for (const row of dbStories) {
       if (existingStoryIds.has(row.id)) continue;
+      if (citesSeedRecord(readStringArray(row.sourceClaimIds))) continue;
       store.interviewStories.push({
         id: row.id,
         userId,

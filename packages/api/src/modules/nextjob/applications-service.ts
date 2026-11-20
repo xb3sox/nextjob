@@ -269,7 +269,17 @@ export const recordApplicationSubmission = (
   const doc = store.tailoredDocuments.find(
     (d) => d.id === app.tailoredDocumentId,
   );
-  const currentPayloadHash = doc?.payloadHash ?? app.approvedPayloadHash;
+  // Approval is always of a document. Without the document (never linked,
+  // its link cleared when it was deleted, erased, or a sample-data document
+  // no longer served) the approval cannot be checked: never submit.
+  if (!doc) {
+    throw new HttpException(HttpStatusCode.CONFLICT, {
+      code: "error.invalid",
+      message:
+        "The approved document is no longer available. Tailor and approve a document again before submitting.",
+    });
+  }
+  const currentPayloadHash = doc.payloadHash;
 
   // Guard: Must be explicitly approved for the exact current payload hash
   if (
