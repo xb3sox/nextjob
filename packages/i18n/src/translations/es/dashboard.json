@@ -1168,6 +1168,58 @@
         "finalSubmitValue": "Siempre tuyo",
         "openApplications": "Abrir solicitudes y recibos"
       }
+    },
+    "today": {
+      "title": "Hoy",
+      "description": "Lo que te necesita ahora, lo más urgente primero.",
+      "empty": "Nada te necesita ahora mismo.",
+      "emptyHint": "Aquí aparecerán nuevas coincidencias fuertes, aprobaciones y recordatorios.",
+      "emptyCta": "Buscar empleos",
+      "more": "+{{count}} más",
+      "dates": {
+        "submitted": "Enviada el {{date}}",
+        "approved": "Aprobada el {{date}}",
+        "scheduled": "El {{date}}",
+        "due": "Vence el {{date}}",
+        "posted": "Publicada el {{date}}"
+      },
+      "actions": {
+        "verifySubmission": {
+          "title": "Confirma estos envíos",
+          "hint": "No pudimos confirmar que llegaron a la empresa. Revisa y registra lo que pasó.",
+          "cta": "Abrir postulaciones"
+        },
+        "approveApplication": {
+          "title": "Aprueba postulaciones",
+          "hint": "Preparadas y esperando tu aprobación. No se envía nada antes de que apruebes.",
+          "cta": "Revisar"
+        },
+        "submitApplication": {
+          "title": "Envía las postulaciones aprobadas",
+          "hint": "Ya las aprobaste. Envíalas en el sitio de la empresa.",
+          "cta": "Abrir postulaciones"
+        },
+        "prepareInterview": {
+          "title": "Prepárate para entrevistas",
+          "hint": "Programadas en los próximos 7 días.",
+          "cta": "Preparar entrevistas"
+        },
+        "followUp": {
+          "title": "Haz seguimiento",
+          "hint": "Ha pasado tiempo suficiente para preguntar. NextJob redacta la nota; tú la envías.",
+          "cta": "Abrir postulaciones"
+        },
+        "reviewClaim": {
+          "title": "Revisa tus datos profesionales",
+          "hint": "Revísalos antes de que se usen en una postulación.",
+          "cta": "Mi carrera"
+        },
+        "newMatches": {
+          "title": "Nuevas coincidencias fuertes",
+          "hint": "Puestos para los que eres elegible y que encajan bien con tu perfil.",
+          "cta": "Buscar empleos"
+        }
+      }
     }
   }
 }

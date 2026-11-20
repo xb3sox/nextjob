@@ -61,7 +61,7 @@ export const DashboardSidebar = memo<DashboardSidebarProps>(
         <SidebarHeader>
           {header ?? (
             <TurboLink
-              href={pathsConfig.dashboard.user.jobs}
+              href={pathsConfig.dashboard.user.index}
               className="flex items-center gap-2.5 p-2 transition-[padding] group-data-[collapsible=icon]:p-0.5"
             >
               <Icons.Logo className="text-primary size-6 shrink-0" />

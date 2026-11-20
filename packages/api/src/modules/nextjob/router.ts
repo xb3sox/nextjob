@@ -131,6 +131,7 @@ import {
   exportTailoredDocument,
   updateTailoredStatement,
 } from "./tailoring-service";
+import { getTodayActionQueue } from "./today-service";
 import { atsWebhookRouter } from "./webhook-router";
 import { commitWorkspaceChange, runWithWorkspace } from "./workspace-context";
 
@@ -296,6 +297,10 @@ export const nextjobRouter = new Hono()
   .get("/today", (c) => {
     c.header("Cache-Control", "private, no-cache, no-store, must-revalidate");
     return c.json(getTodayDashboardForUser(c.var.user.id));
+  })
+  .get("/today/actions", (c) => {
+    c.header("Cache-Control", "private, no-cache, no-store, must-revalidate");
+    return c.json({ actions: getTodayActionQueue(c.var.user.id) });
   })
   .get("/career", (c) => {
     c.header("Cache-Control", "private, no-cache, no-store, must-revalidate");

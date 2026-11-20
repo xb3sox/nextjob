@@ -270,7 +270,12 @@ export const buildDigestForUser = (
 
   const upcomingInterviews = store.applications
     .filter((application) => {
-      if (!application.interviewScheduledAt) {
+      // Only while the application is at the interview stage: the date
+      // stays on it after an offer, a rejection or a withdrawal.
+      if (
+        application.uiStatus !== "Interview" ||
+        !application.interviewScheduledAt
+      ) {
         return false;
       }
       const scheduledMs = new Date(application.interviewScheduledAt).getTime();
@@ -335,7 +340,12 @@ export const listFollowUpsAndInterviews = (
 
   const upcomingInterviews = store.applications
     .filter((application) => {
-      if (!application.interviewScheduledAt) {
+      // Only while the application is at the interview stage: the date
+      // stays on it after an offer, a rejection or a withdrawal.
+      if (
+        application.uiStatus !== "Interview" ||
+        !application.interviewScheduledAt
+      ) {
         return false;
       }
       const scheduledMs = new Date(application.interviewScheduledAt).getTime();
