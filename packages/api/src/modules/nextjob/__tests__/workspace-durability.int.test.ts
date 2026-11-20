@@ -257,6 +257,43 @@ describe.skipIf(!TEST_DATABASE_URL)(
       expect(status).toBe("Rejected");
     });
 
+    it("records a delivery once even when another instance replays it", async () => {
+      resetWebhookDedupForTesting();
+      const userId = await createTestUser();
+      const company = `Replay Robotics ${randomUUID().slice(0, 8)}`;
+      const title = "Staff Platform Engineer";
+      const jobId = await createTestJob(company, title);
+      await runWithWorkspace(userId, async () => {
+        createOrPrepareApplication(userId, { jobId, language: "en" });
+        await requireDurableSync(userId);
+      });
+      const delivery = {
+        event: "candidateStageChange",
+        data: { company, position: title },
+      };
+
+      simulateColdInstance();
+      expect(
+        (await processAtsWebhookEventDurably("lever", delivery)).handled,
+      ).toBe(true);
+
+      // Another instance (or a restart): no in-memory dedup survives.
+      resetWebhookDedupForTesting();
+      simulateColdInstance();
+      const replay = await processAtsWebhookEventDurably("lever", delivery);
+      expect(replay.handled).toBe(false);
+      expect(replay.details?.resolution).toBe("duplicate_suppressed");
+
+      simulateColdInstance();
+      const webhookEvents = await runWithWorkspace(userId, async () =>
+        (
+          listApplicationsForUser(userId).find((app) => app.jobId === jobId)
+            ?.events ?? []
+        ).filter((event) => event.reason.startsWith("ATS webhook event")),
+      );
+      expect(webhookEvents).toHaveLength(1);
+    });
+
     it("returns a claim written by one instance from a cold instance", async () => {
       const userId = await createTestUser();
       const title = `Durability claim ${randomUUID()}`;
