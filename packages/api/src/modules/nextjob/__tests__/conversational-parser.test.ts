@@ -76,6 +76,26 @@ describe("conversational career updates", () => {
     });
   });
 
+  it.each([
+    [
+      "تَمَّتْ تَرْقِيَتِي إِلَى مُدِيرِ مُنْتَجٍ فِي شَرِكَةِ نَمَاء",
+      { category: "experience", title: "مُدِيرِ مُنْتَجٍ", organization: "شَرِكَةِ نَمَاء" },
+    ],
+    [
+      "حَصَلْتُ عَلَى شَهَادَةِ PMP",
+      { category: "certification", title: "شَهَادَةِ PMP", organization: null },
+    ],
+    [
+      "تعـلّمت Rust وَ Go",
+      { category: "skill", title: "Rust, Go", organization: null },
+    ],
+  ] as const)(
+    "reads Arabic written with vowel marks or tatweel: %s",
+    (message, expected) => {
+      expect(parseConversationalUpdate(message)).toMatchObject(expected);
+    },
+  );
+
   it("leaves what it cannot read empty instead of making it up", () => {
     expect(parseConversationalUpdate("Things are going well at work")).toEqual({
       category: "experience",
