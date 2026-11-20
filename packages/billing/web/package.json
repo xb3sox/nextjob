@@ -5,6 +5,7 @@
   "type": "module",
   "exports": {
     "./env": "./src/env.ts",
+    "./lemon-squeezy/verify": "./src/providers/lemon-squeezy/webhook/verify.ts",
     "./server": "./src/server.ts",
     "./schema": "./src/schema/index.ts"
   },
