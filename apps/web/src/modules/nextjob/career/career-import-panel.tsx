@@ -136,6 +136,8 @@ export function CareerImportPanel({
                 type="button"
                 variant="secondary"
                 size="xs"
+                // Long translations wrap instead of widening the page.
+                className="h-auto max-w-full py-1 text-start whitespace-normal"
                 onClick={() => setPrompt(suggestion)}
               >
                 <Icons.Plus data-icon="inline-start" />

@@ -1,3 +1,4 @@
+import { findCustomAnswer } from "./custom-answers";
 import { detectFields, fillField, isFillExcludedField } from "./detector";
 import {
   clearSubmissionRecords,
@@ -11,6 +12,7 @@ import type {
   ConnectorDetectionResult,
   ConnectorFillPayload,
   ConnectorFillResult,
+  DetectedField,
   FilledFieldReport,
   SubmissionRecord,
 } from "./types";
@@ -58,11 +60,11 @@ const computeSubmissionHash = async (
 };
 
 const resolveProfileFieldValue = (
-  key: string,
-  fieldName: string,
+  field: Pick<DetectedField, "key" | "name" | "id" | "label">,
   profile: CandidateProfile,
   answers?: Record<string, string>,
 ): string => {
+  const { key } = field;
   const combinedCustom = { ...profile.customAnswers, ...answers };
   switch (key) {
     case "firstName":
@@ -93,15 +95,12 @@ const resolveProfileFieldValue = (
           ? "1"
           : "0"
         : "";
-    default: {
-      const loweredName = fieldName.toLowerCase();
-      for (const [qKey, qVal] of Object.entries(combinedCustom)) {
-        if (loweredName.includes(qKey.toLowerCase())) {
-          return qVal;
-        }
-      }
-      return "";
-    }
+    default:
+      // Exact category match on the field's name, id or visible label.
+      return findCustomAnswer(
+        [field.name, field.id, field.label],
+        combinedCustom,
+      );
   }
 };
 
@@ -218,8 +217,7 @@ export const createParameterizedAtsConnector = (
       if (isFillExcludedField(field)) continue;
 
       const value = resolveProfileFieldValue(
-        field.key,
-        field.name,
+        field,
         payload.profile,
         payload.answers,
       );

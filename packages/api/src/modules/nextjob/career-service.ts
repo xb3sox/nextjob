@@ -1,6 +1,7 @@
 import { HttpStatusCode } from "@workspace/shared/constants";
 import { HttpException } from "@workspace/shared/utils";
 
+import { defaultPolicyEvaluator } from "./policy-service";
 import {
   assertResourceOwnership,
   computeSha256,
@@ -412,9 +413,45 @@ export const getCareerWorkspace = (userId: string) => {
     evidence: store.evidence,
     revisions: store.revisions,
     preferences: store.preferences,
-    reusableAnswers: store.reusableAnswers,
+    reusableAnswers: store.reusableAnswers.map((answer) => ({
+      ...answer,
+      autoFillMode: answerAutoFillMode(answer),
+    })),
   };
 };
+
+/**
+ * Server-side policy (FR-03): an answer is offered for automatic filling
+ * only when the candidate approved it for reuse and the policy evaluator
+ * classifies its category as `auto_fill`. Sensitive categories classify as
+ * `user_only_input` and are excluded. The extension autofill bundle and the
+ * My Career workspace both use this rule.
+ */
+export const answerAutoFillMode = (
+  answer: Pick<
+    ReusableAnswerItem,
+    "isApprovedForReuse" | "questionCategory" | "questionPattern"
+  >,
+): "automatic" | "confirm" | "never" => {
+  if (!answer.isApprovedForReuse) {
+    return "never";
+  }
+  const classification = defaultPolicyEvaluator.evaluateField({
+    key: answer.questionCategory.toLowerCase(),
+    label: answer.questionCategory,
+    category: answer.questionCategory.toLowerCase(),
+    contextQuestion: answer.questionPattern,
+  }).effectiveClassification;
+  if (classification.action === "auto_fill" && classification.canAutoFill) {
+    return "automatic";
+  }
+  return classification.action === "suggest_and_review" ? "confirm" : "never";
+};
+
+/** Whether the extension may fill the answer without asking. */
+export const isAnswerAutoFillEligible = (
+  answer: Parameters<typeof answerAutoFillMode>[0],
+): boolean => answerAutoFillMode(answer) === "automatic";
 
 /**
  * Section 10 Acceptance Scenario #1 & #2:
@@ -424,10 +461,18 @@ export const getCareerWorkspace = (userId: string) => {
 export const importCareerDocument = (
   userId: string,
   payload: z.infer<typeof importCareerPayloadSchema>,
+  options: {
+    /**
+     * The document the candidate supplied, when `payload.content` is
+     * derived from it (AI extraction). The evidence hash identifies the
+     * original, so the record can be traced back to the uploaded CV.
+     */
+    sourceContent?: string;
+  } = {},
 ) => {
   const store = getUserStore(userId);
   const now = new Date().toISOString();
-  const contentHash = computeSha256(payload.content);
+  const contentHash = computeSha256(options.sourceContent ?? payload.content);
 
   let extractedFacts: ExtractedCandidateFact[] = [];
   if (payload.format === "json_resume") {
@@ -928,6 +973,25 @@ export const upsertReusableAnswer = (
   };
   store.reusableAnswers.unshift(created);
   return created;
+};
+
+/** Removes one of the candidate's reusable answers. */
+export const deleteReusableAnswer = (
+  userId: string,
+  answerId: string,
+): { deletedId: string } => {
+  const store = getUserStore(userId);
+  const index = store.reusableAnswers.findIndex((a) => a.id === answerId);
+  const existing = store.reusableAnswers[index];
+  if (!existing) {
+    throw new HttpException(HttpStatusCode.NOT_FOUND, {
+      code: "error.notFound",
+      message: "Reusable answer not found.",
+    });
+  }
+  assertResourceOwnership(userId, existing.userId, "reusable answer");
+  store.reusableAnswers.splice(index, 1);
+  return { deletedId: answerId };
 };
 
 export const exportProfileAsJsonResume = (userId: string) => {

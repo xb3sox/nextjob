@@ -406,7 +406,13 @@
         "cancel": "Cancelar",
         "importing": "Importando...",
         "importSubmit": "Importar CV",
-        "importedHint": "Tus elementos importados esperan revisión en Mi Carrera."
+        "importedHint": "Tus elementos importados esperan revisión en Mi Carrera.",
+        "useAiLabel": "Extraer datos con IA",
+        "useAiHint": "Funciona mejor con formatos poco habituales. Solo usa IA si permitiste el análisis con IA; cada dato sigue esperando tu revisión.",
+        "aiUsedNotice": "La IA extrajo los datos; revisa cada uno antes de usarlo.",
+        "aiNotUsedNotice": "No se usó IA (el análisis con IA está desactivado o no disponible), así que lo importó el analizador estándar.",
+        "rateLimitedError": "Demasiadas importaciones en poco tiempo. Espera un minuto e inténtalo de nuevo.",
+        "aiTooLongNotice": "El CV es demasiado largo para la extracción con IA, así que el analizador estándar lo importó completo."
       },
       "claims": {
         "categories": {
@@ -551,6 +557,49 @@
         "claimsAria": "Logros por estado de verificación y completitud del perfil",
         "claimsEmpty": "Aún no hay logros.",
         "completeness": "Perfil {{value}}% completo"
+      },
+      "answers": {
+        "title": "Respuestas reutilizables",
+        "description": "Escribe una vez la respuesta a las preguntas que se repiten en las solicitudes. Las respuestas aprobadas pueden rellenar formularios por ti.",
+        "add": "Añadir respuesta",
+        "emptyTitle": "Aún no hay respuestas guardadas",
+        "emptyDesc": "Añade respuestas a preguntas frecuentes, como tu plazo de preaviso o tu permiso de trabajo.",
+        "addTitle": "Añadir una respuesta reutilizable",
+        "editTitle": "Editar respuesta",
+        "dialogDesc": "Solo afirmaciones verdaderas. Puedes cambiar o eliminar esta respuesta en cualquier momento.",
+        "categoryLabel": "Categoría",
+        "categoryHint": "Una etiqueta breve, como Plazo de preaviso. Las respuestas de categorías sensibles, como discapacidad o género, nunca se rellenan automáticamente.",
+        "questionLabel": "Pregunta que responde",
+        "questionPlaceholder": "¿Cuándo podrías empezar?",
+        "answerLabel": "Tu respuesta",
+        "answerHint": "Los números de identidad se eliminan antes de guardar.",
+        "approvedLabel": "Aprobada para reutilizar",
+        "approvedHint": "Si está desactivada, la respuesta se guarda solo como referencia y nunca se rellena automáticamente.",
+        "save": "Guardar respuesta",
+        "cancel": "Cancelar",
+        "saved": "Respuesta guardada.",
+        "saveFailed": "No se pudo guardar la respuesta. Inténtalo de nuevo.",
+        "deleted": "Respuesta eliminada.",
+        "deleteFailed": "No se pudo eliminar la respuesta. Inténtalo de nuevo.",
+        "networkError": "No se puede conectar con el servidor. Comprueba tu conexión e inténtalo de nuevo.",
+        "requiredError": "Completa la categoría, la pregunta y tu respuesta.",
+        "editAria": "Editar la respuesta de {{category}}",
+        "deleteAria": "Eliminar la respuesta de {{category}}",
+        "deleteTitle": "¿Eliminar esta respuesta?",
+        "deleteDesc": "Tu respuesta de {{category}} dejará de sugerirse o rellenarse en las solicitudes.",
+        "confirmDelete": "Eliminar respuesta",
+        "badgeAutoFill": "Se rellena automáticamente",
+        "badgeSensitive": "Sensible: respondes cada vez",
+        "badgeNotApproved": "No aprobada para reutilizar",
+        "suggestions": {
+          "workAuthorization": "Permiso de trabajo",
+          "noticePeriod": "Plazo de preaviso",
+          "salaryExpectations": "Expectativas salariales",
+          "relocation": "Reubicación",
+          "remotePreference": "Trabajo en remoto",
+          "whyThisCompany": "Por qué esta empresa"
+        },
+        "badgeConfirm": "La confirmas cada vez"
       }
     },
     "onboarding": {

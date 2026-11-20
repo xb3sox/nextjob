@@ -124,8 +124,21 @@ const SENSITIVE_KEYWORDS = [
   "veteran",
   "military_service",
   "religion",
+  "religious",
   "creed",
   "demographic",
+  "self_identification",
+  "self_identify",
+  "eeo",
+  "equal_employment",
+  "equal_opportunity",
+  "pronoun",
+  "date_of_birth",
+  "birthdate",
+  "pregnan",
+  "marital",
+  "national_origin",
+  "accommodation",
 ] as const;
 
 const UNSUPPORTED_KEYWORDS = [
@@ -196,6 +209,10 @@ export const getAuthorityPriority = (authority: PolicyAuthority): number => {
   return index === -1 ? 999 : index;
 };
 
+/** Lowercase, with every run of non-alphanumerics as one underscore. */
+const toKeywordForm = (text: string): string =>
+  text.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, "_");
+
 /**
  * Classifies an application form field into its baseline risk level
  * following FR-03, FR-07, and compliance standards.
@@ -207,7 +224,12 @@ export const classifyField = (field: FieldMetadata): FieldClassification => {
   const normalizedCategory = (field.category || "").toLowerCase();
   const normalizedQuestion = (field.contextQuestion || "").toLowerCase();
 
-  const combinedText = `${normalizedKey} ${normalizedLabel} ${normalizedName} ${normalizedCategory} ${normalizedQuestion}`;
+  // Keywords are written in snake_case ("notice_period"); free text such as
+  // a candidate's category "Notice period" or "Self-identification" is
+  // brought to the same form, so wording cannot slip past a rule.
+  const combinedText = toKeywordForm(
+    `${normalizedKey} ${normalizedLabel} ${normalizedName} ${normalizedCategory} ${normalizedQuestion}`,
+  );
 
   for (const kw of SENSITIVE_KEYWORDS) {
     if (combinedText.includes(kw)) {

@@ -20,6 +20,7 @@ import {
 
 import { CareerImportPanel } from "./career/career-import-panel";
 import { ClaimsLedger } from "./career/claims-ledger";
+import { ReusableAnswersCard } from "./career/reusable-answers-card";
 import { WorkPreferencesForm } from "./career/work-preferences-form";
 import { ClaimsChart } from "./charts/claims-chart";
 
@@ -443,7 +444,9 @@ export function MyCareerWorkspace({ initialData }: MyCareerWorkspaceProps) {
             onImportOpenChange={setIsImportOpen}
             onSuccessMessage={(message) => {
               setErrorMessage(null);
-              setStatusMessage(message);
+              // A toast, not inline status: the refresh after an import
+              // remounts this workspace and would drop inline state (#355).
+              toast.add({ title: message, type: "success" });
             }}
             onErrorMessage={(message) => {
               setStatusMessage(null);
@@ -490,6 +493,10 @@ export function MyCareerWorkspace({ initialData }: MyCareerWorkspaceProps) {
             preferences={data.preferences}
             onSavePreferences={handleSavePreferences}
             onResetPreferences={handleResetPreferences}
+          />
+          <ReusableAnswersCard
+            answers={data.reusableAnswers}
+            onChanged={refreshWorkspace}
           />
         </aside>
       </div>

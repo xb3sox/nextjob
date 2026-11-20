@@ -165,6 +165,15 @@ export const reusableAnswerItemSchema = z.object({
   verifiedAnswer: z.string(),
   isApprovedForReuse: z.boolean(),
   updatedAt: z.string(),
+  /**
+   * How the extension may use this answer, from the autofill policy:
+   * `automatic` fills it; `confirm` suggests it for the candidate to
+   * confirm (high-impact questions such as salary or notice period);
+   * `never` leaves the question to the candidate (protected status:
+   * disability, gender, demographics) or the answer is not approved for
+   * reuse. Present on workspace responses only; not stored.
+   */
+  autoFillMode: z.enum(["automatic", "confirm", "never"]).optional(),
 });
 
 /**
@@ -224,11 +233,30 @@ export const conversationalUpdatePayloadSchema = z.object({
   message: z.string().min(3),
 });
 
+/** Bounds for one reusable application answer. */
+export const REUSABLE_ANSWER_LIMITS = {
+  questionCategory: 80,
+  questionPattern: 500,
+  verifiedAnswer: 4000,
+} as const;
+
 export const upsertReusableAnswerPayloadSchema = z.object({
-  id: z.string().optional(),
-  questionCategory: z.string().min(1),
-  questionPattern: z.string().min(1),
-  verifiedAnswer: z.string().min(1),
+  id: z.string().max(120).optional(),
+  questionCategory: z
+    .string()
+    .trim()
+    .min(1)
+    .max(REUSABLE_ANSWER_LIMITS.questionCategory),
+  questionPattern: z
+    .string()
+    .trim()
+    .min(1)
+    .max(REUSABLE_ANSWER_LIMITS.questionPattern),
+  verifiedAnswer: z
+    .string()
+    .trim()
+    .min(1)
+    .max(REUSABLE_ANSWER_LIMITS.verifiedAnswer),
   isApprovedForReuse: z.boolean().default(true),
 });
 
