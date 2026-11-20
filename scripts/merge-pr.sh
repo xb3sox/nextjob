@@ -69,6 +69,12 @@ fi
 
 [[ "$fail" -eq 0 ]] || { echo "REFUSE: checks not satisfied" >&2; exit 1; }
 
+# main may have moved while the checks were read (another merge). The merge
+# API cannot pin the base, so re-check as late as possible and run merges
+# one at a time.
+[[ "$(gh api "repos/$repo/branches/main" --jq .commit.sha)" == "$base_sha" ]] ||
+  { echo "REFUSE: main moved during the checks; re-run after CI on the updated branch" >&2; exit 1; }
+
 gh pr merge "$pr" --squash --delete-branch --match-head-commit "$sha"
 echo "merged: #$pr -> main (squash)"
 
