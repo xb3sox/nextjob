@@ -6,6 +6,7 @@ import { useTranslation } from "@workspace/i18n";
 import { cn } from "@workspace/ui";
 
 import { Icons } from "#components/icons";
+
 function Breadcrumb({ className, ...props }: React.ComponentProps<"nav">) {
   return (
     <nav
@@ -86,7 +87,7 @@ function BreadcrumbSeparator({
       className={cn("[&>svg]:size-3.5", className)}
       {...props}
     >
-      {children ?? <Icons.ChevronRight />}
+      {children ?? <Icons.ChevronRight className="rtl:rotate-180" />}
     </li>
   );
 }
