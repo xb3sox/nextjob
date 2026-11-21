@@ -12,15 +12,39 @@ import { Text } from "@workspace/ui-mobile/text";
 
 import { api } from "~/lib/api";
 
+import type { applicationUiStatusSchema } from "@workspace/api/schema";
+
+type ApplicationUiStatus =
+  (typeof applicationUiStatusSchema)["options"][number];
+
 interface ApplicationItem {
   id: string;
   company: string;
   title: string;
-  status: string;
-  date: string;
+  status: ApplicationUiStatus;
+  updatedAt: string;
 }
 
-function getStatusClasses(status: string): { badge: string; text: string } {
+// Same keys as the web workspace, in the shared dashboard namespace.
+const STATUS_LABEL_KEYS = {
+  Saved: "saved",
+  Preparing: "preparing",
+  "Needs Approval": "needsApproval",
+  Ready: "ready",
+  Submitting: "submitting",
+  "Submission Uncertain": "submissionUncertain",
+  Confirmed: "confirmed",
+  Interview: "interview",
+  Offer: "offer",
+  Rejected: "rejected",
+  Withdrawn: "withdrawn",
+  Failed: "failed",
+} as const satisfies Record<ApplicationUiStatus, string>;
+
+function getStatusClasses(status: ApplicationUiStatus): {
+  badge: string;
+  text: string;
+} {
   switch (status) {
     case "Needs Approval":
     case "Submission Uncertain":
@@ -56,7 +80,7 @@ function getStatusClasses(status: string): { badge: string; text: string } {
 }
 
 export function ApplicationsList() {
-  const { t } = useTranslation("dashboard");
+  const { t, i18n } = useTranslation("dashboard");
   const queryClient = useQueryClient();
 
   const {
@@ -77,10 +101,7 @@ export function ApplicationsList() {
         company: app.company,
         title: app.roleTitle,
         status: app.uiStatus,
-        date: new Date(app.updatedAt).toLocaleDateString(undefined, {
-          month: "short",
-          day: "numeric",
-        }),
+        updatedAt: app.updatedAt,
       }));
     },
   });
@@ -208,14 +229,19 @@ export function ApplicationsList() {
                 <View className="mt-2 flex-row items-center justify-between">
                   <Badge variant="outline" className={colors.badge}>
                     <Text className={`text-xs font-semibold ${colors.text}`}>
-                      {app.status}
+                      {t(
+                        `nextjob.applications.workspace.statuses.${STATUS_LABEL_KEYS[app.status]}`,
+                      )}
                     </Text>
                   </Badge>
                   <Text
                     style={{ fontVariant: ["tabular-nums"] }}
                     className="text-muted-foreground text-xs"
                   >
-                    {app.date}
+                    {new Date(app.updatedAt).toLocaleDateString(i18n.language, {
+                      month: "short",
+                      day: "numeric",
+                    })}
                   </Text>
                 </View>
 
