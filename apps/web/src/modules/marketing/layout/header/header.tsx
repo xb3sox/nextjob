@@ -16,12 +16,12 @@ import type { Session } from "~/lib/auth/client";
 const links = [
   // Visitors explore the page first; the dashboard is behind sign-in.
   {
-    label: "marketing:nav.features",
-    href: `${pathsConfig.index}#features`,
-  },
-  {
     label: "marketing:nav.howItWorks",
     href: `${pathsConfig.index}#how-it-works`,
+  },
+  {
+    label: "marketing:nav.guarantees",
+    href: `${pathsConfig.index}#guarantees`,
   },
   {
     label: "billing:pricing.label",
@@ -40,7 +40,7 @@ export const Header = ({
 }) => {
   return (
     <header className="bg-background border-border/60 sticky inset-0 top-(--banner-height,0px) z-40 w-full border-b py-3">
-      <div className="flex items-center justify-between px-6 pe-4 sm:container">
+      <div className="mx-auto flex w-full max-w-6xl items-center justify-between px-6">
         <TurboLink
           href={pathsConfig.index}
           className="flex shrink-0 items-center gap-3"

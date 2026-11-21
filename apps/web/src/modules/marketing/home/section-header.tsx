@@ -1,42 +1,39 @@
 import { cn } from "@workspace/ui";
+import { BlurFade } from "@workspace/ui-web/blur-fade";
 
 import type { ComponentProps } from "react";
 
 interface SectionHeaderProps extends ComponentProps<"header"> {
-  kicker: string;
   title: string;
   description?: string;
   descriptionClassName?: string;
 }
 
+/** The one heading style every homepage section uses. */
 export const SectionHeader = ({
-  kicker,
   title,
   description,
   descriptionClassName,
   className,
+  children,
   ...props
 }: SectionHeaderProps) => (
-  <header
-    className={cn("flex flex-col items-start gap-3", className)}
-    {...props}
-  >
-    <p className="text-brass-ink dark:text-brass-bright flex items-center gap-2.5 font-mono text-xs tracking-[0.02em]">
-      <span aria-hidden className="h-px w-7 bg-current opacity-70" />
-      {kicker}
-    </p>
-    <h2 className="mt-1 text-4xl leading-none font-semibold tracking-tighter text-balance md:text-5xl">
-      {title}
-    </h2>
-    {description ? (
-      <p
-        className={cn(
-          "text-muted-foreground",
-          descriptionClassName ?? "max-w-[60ch]",
-        )}
-      >
-        {description}
-      </p>
-    ) : null}
-  </header>
+  <BlurFade inView className={cn("max-w-2xl", className)}>
+    <header className="flex flex-col items-start" {...props}>
+      <h2 className="text-[clamp(2rem,1.5rem+2vw,3rem)] leading-[1.05] font-semibold tracking-tighter text-balance">
+        {title}
+      </h2>
+      {description ? (
+        <p
+          className={cn(
+            "text-muted-foreground mt-4 text-lg text-pretty",
+            descriptionClassName,
+          )}
+        >
+          {description}
+        </p>
+      ) : null}
+      {children}
+    </header>
+  </BlurFade>
 );
