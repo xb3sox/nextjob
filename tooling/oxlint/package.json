@@ -10,12 +10,12 @@
     "clean": "git clean -xdf .cache .turbo dist node_modules"
   },
   "dependencies": {
-    "@tanstack/eslint-plugin-query": "5.102.8",
-    "eslint-plugin-expo": "1.0.3",
-    "eslint-plugin-i18next": "6.1.4",
+    "@tanstack/eslint-plugin-query": "5.108.0",
+    "eslint-plugin-expo": "1.2.1",
+    "eslint-plugin-i18next": "6.1.5",
     "eslint-plugin-turbo": "catalog:turbo",
     "eslint-plugin-unused-imports": "4.4.1",
-    "oxlint": "1.79.0",
-    "oxlint-tsgolint": "0.22.1"
+    "oxlint": "1.94.0",
+    "oxlint-tsgolint": "7.0.2007"
   }
 }

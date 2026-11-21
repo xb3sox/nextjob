@@ -18,7 +18,9 @@
     "user": {
       "details": {
         "role": {
-          "update": { "success": "¡Rol de usuario actualizado exitosamente!" }
+          "update": {
+            "success": "¡Rol de usuario actualizado exitosamente!"
+          }
         },
         "name": {
           "update": {
@@ -30,20 +32,26 @@
         "description": "Banear a este usuario de la plataforma. Puedes especificar un motivo y una fecha de expiración opcional.",
         "success": "¡Usuario baneado exitosamente!",
         "form": {
-          "reason": { "info": "Ingresa el motivo del baneo." },
+          "reason": {
+            "info": "Ingresa el motivo del baneo."
+          },
           "expiresIn": {
             "info": "Ingresa la fecha de expiración o deja en blanco para que no expire."
           }
         }
       },
-      "unban": { "success": "¡Usuario desbaneado exitosamente!" },
+      "unban": {
+        "success": "¡Usuario desbaneado exitosamente!"
+      },
       "delete": {
         "title": "Eliminar {{name}}",
         "disclaimer": "Estás a punto de eliminar este usuario. \n\nTras eliminarlo, todos sus datos (incluidas sesiones y permisos) se eliminarán permanentemente y no podrán recuperarse. \n\n¿Deseas continuar?",
         "success": "¡Usuario eliminado exitosamente!"
       },
       "accounts": {
-        "delete": { "success": "¡Cuenta eliminada exitosamente!" },
+        "delete": {
+          "success": "¡Cuenta eliminada exitosamente!"
+        },
         "password": {
           "update": {
             "title": "Actualizar la contraseña de {{name}}",
@@ -91,7 +99,9 @@
       "description": "Gestiona tus clientes y sus suscripciones."
     },
     "customer": {
-      "delete": { "success": "¡Cliente eliminado exitosamente!" },
+      "delete": {
+        "success": "¡Cliente eliminado exitosamente!"
+      },
       "updatePlan": {
         "title": "Actualizar el plan de {{name}}",
         "description": "Elige un plan y un estado para el cliente. Esta acción actualizará inmediatamente el plan y el estado.",
@@ -116,6 +126,8 @@
     "cannotRevokeUsersSessions": "No puedes revocar sesiones de usuarios.",
     "cannotSetUsersPassword": "No puedes establecer contraseñas de usuarios.",
     "cannotSetUsersEmail": "No puedes establecer el correo de usuarios.",
-    "cannotUpdateUsersPassword": "No puedes actualizar la contraseña de un usuario mediante actualizar usuario."
+    "cannotUpdateUsersPassword": "No puedes actualizar la contraseña de un usuario mediante actualizar usuario.",
+    "cannotSetUsersPhoneNumber": "No puedes establecer los números de teléfono de los usuarios.",
+    "cannotUpdateUserId": "El ID de un usuario no se puede cambiar."
   }
 }
