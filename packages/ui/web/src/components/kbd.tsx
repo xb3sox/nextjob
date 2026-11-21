@@ -1,5 +1,3 @@
-import * as React from "react";
-
 import { cn } from "@workspace/ui";
 
 function Kbd({ className, ...props }: React.ComponentProps<"kbd">) {
