@@ -16,9 +16,9 @@
     "test": "vitest run"
   },
   "dependencies": {
-    "@ai-sdk/openai": "4.0.35",
-    "@hono/node-server": "2.1.6",
-    "@hono/zod-validator": "0.8.0",
+    "@ai-sdk/openai": "4.0.121",
+    "@hono/node-server": "2.1.9",
+    "@hono/zod-validator": "0.9.1",
     "@workspace/analytics-web": "workspace:*",
     "@workspace/auth": "workspace:*",
     "@workspace/billing": "workspace:*",
@@ -30,17 +30,17 @@
     "@workspace/monitoring-web": "workspace:*",
     "@workspace/shared": "workspace:*",
     "@workspace/storage": "workspace:*",
-    "ai": "7.0.57",
-    "docx": "9.15.1",
+    "ai": "7.0.176",
+    "docx": "9.15.4",
     "envin": "catalog:",
-    "hono": "4.13.16",
-    "hono-status-monitor": "1.0.8",
+    "hono": "4.13.19",
+    "hono-status-monitor": "1.0.9",
     "zod": "catalog:"
   },
   "devDependencies": {
     "@workspace/tsconfig": "workspace:*",
     "@workspace/vitest-config": "workspace:*",
-    "fflate": "0.4.9",
+    "fflate": "0.8.3",
     "typescript": "catalog:",
     "vitest": "catalog:"
   }

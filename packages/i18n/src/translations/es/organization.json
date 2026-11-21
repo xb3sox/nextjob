@@ -22,10 +22,18 @@
       "title": "Has sido invitado a unirte a una organización",
       "description": "Inicia sesión o crea una cuenta para aceptar la invitación y unirte a la organización."
     },
-    "resend": { "success": "¡Invitación reenviada exitosamente!" },
-    "cancel": { "success": "¡Invitación cancelada exitosamente!" },
-    "accept": { "success": "¡Ahora eres miembro de {{organization}}!" },
-    "reject": { "success": "Has rechazado unirte a {{organization}}." },
+    "resend": {
+      "success": "¡Invitación reenviada exitosamente!"
+    },
+    "cancel": {
+      "success": "¡Invitación cancelada exitosamente!"
+    },
+    "accept": {
+      "success": "¡Ahora eres miembro de {{organization}}!"
+    },
+    "reject": {
+      "success": "Has rechazado unirte a {{organization}}."
+    },
     "expired": {
       "title": "Invitación no encontrada o expirada",
       "description": "La invitación que estás buscando está expirada o no existe. Contacta al propietario de la organización para renovar la invitación.",
@@ -92,7 +100,9 @@
         "success": "¡Rol del miembro actualizado exitosamente!"
       }
     },
-    "remove": { "success": "¡Miembro eliminado exitosamente!" }
+    "remove": {
+      "success": "¡Miembro eliminado exitosamente!"
+    }
   },
   "name": {
     "edit": {
@@ -194,7 +204,8 @@
       "emailVerificationRequired": "Se requiere verificación de correo antes de aceptar o rechazar una invitación.",
       "emailVerificationRequiredForInvitation": "Se requiere verificación de correo para aceptar esta invitación.",
       "failedToRetrieve": "No pudimos recuperar la invitación.",
-      "limitReached": "Has alcanzado el límite de invitaciones para esta organización."
+      "limitReached": "Has alcanzado el límite de invitaciones para esta organización.",
+      "cannotList": "No puedes ver las invitaciones de esta organización."
     },
     "ac": {
       "roleAssignedToMembers": "El rol está asignado a miembros.",

@@ -106,14 +106,14 @@ const lastDigestSentAt = async (userId: string): Promise<Date | null> => {
   return row?.sentAt ?? null;
 };
 
+const emailsTo = (address: string): SentEmail[] =>
+  sendEmail.mock.calls
+    .map(([input]) => input)
+    .filter(isSentEmail)
+    .filter((input) => input.to === address);
+
 describe.skipIf(!TEST_DATABASE_URL)("digest by email (M3f)", () => {
   const userIds: string[] = [];
-
-  const emailsTo = (address: string): SentEmail[] =>
-    sendEmail.mock.calls
-      .map(([input]) => input)
-      .filter(isSentEmail)
-      .filter((input) => input.to === address);
 
   /**
    * A candidate whose workspace has a follow-up due (so the digest has

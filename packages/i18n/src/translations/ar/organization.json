@@ -216,7 +216,8 @@
       "emailVerificationRequired": "يلزم تأكيد البريد الإلكتروني قبل قبول الدعوة أو رفضها.",
       "emailVerificationRequiredForInvitation": "يلزم تأكيد البريد الإلكتروني لقبول هذه الدعوة.",
       "failedToRetrieve": "تعذّر استرجاع الدعوة.",
-      "limitReached": "لقد بلغت حد الدعوات لهذه المؤسسة."
+      "limitReached": "لقد بلغت حد الدعوات لهذه المؤسسة.",
+      "cannotList": "لا يمكنك عرض دعوات هذه المؤسسة."
     },
     "ac": {
       "roleAssignedToMembers": "الدور مُسند إلى أعضاء.",

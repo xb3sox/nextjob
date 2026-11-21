@@ -150,10 +150,10 @@ describe("permission guards", () => {
   });
 });
 
-describe("enforceMembership", () => {
-  const membership = (role: MemberRole | undefined) =>
-    guarded(enforceAuth, enforceMembership({ organizationId: "org-1", role }));
+const membership = (role: MemberRole | undefined) =>
+  guarded(enforceAuth, enforceMembership({ organizationId: "org-1", role }));
 
+describe("enforceMembership", () => {
   beforeEach(() => {
     getSession.mockResolvedValue({ user: userWith("user") });
   });

@@ -917,7 +917,7 @@ export const updateCareerPreferences = (
     reason:
       "Updated career goals, salary expectations, and automation preferences.",
     previousValue: null,
-    newValue: enforcedPreferences as unknown as Record<string, unknown>,
+    newValue: enforcedPreferences,
     createdAt: new Date().toISOString(),
   });
 

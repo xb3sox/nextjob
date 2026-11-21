@@ -77,6 +77,8 @@ const REACT_ROOT = Symbol.for("@turbostarter/extension.reactRoot");
 type RootContainer = HTMLElement & { [REACT_ROOT]?: Root };
 
 export const render = (id: string, element: React.ReactElement) => {
+  // Widens the element with the symbol-keyed root; tsgolint misreads it.
+  // oxlint-disable-next-line typescript/no-unnecessary-type-assertion
   const container = document.getElementById(id) as RootContainer | null;
   if (!container) {
     return;
