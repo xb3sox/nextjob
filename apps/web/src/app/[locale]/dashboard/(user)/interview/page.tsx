@@ -19,6 +19,28 @@ export const generateMetadata = getMetadata({
   path: pathsConfig.dashboard.user.interview,
 });
 
+async function InterviewPrepWorkspaceStream({
+  userId,
+}: {
+  readonly userId: string;
+}) {
+  const [locale, { initialStories, initialSessions }] = await Promise.all([
+    getLocale(),
+    withRequestWorkspace(userId, () => ({
+      initialStories: listInterviewStories(userId),
+      initialSessions: listMockSessions(userId),
+    })),
+  ]);
+
+  return (
+    <InterviewPrepWorkspace
+      locale={locale}
+      initialSessions={initialSessions}
+      initialStories={initialStories}
+    />
+  );
+}
+
 export default async function InterviewPage() {
   const session = await getSession();
 
@@ -26,22 +48,9 @@ export default async function InterviewPage() {
     return redirect(pathsConfig.auth.login);
   }
 
-  const userId = session.user.id;
-  const { initialStories, initialSessions } = await withRequestWorkspace(
-    userId,
-    () => ({
-      initialStories: listInterviewStories(userId),
-      initialSessions: listMockSessions(userId),
-    }),
-  );
-
   return (
     <Suspense fallback={<InterviewPrepWorkspaceSkeleton />}>
-      <InterviewPrepWorkspace
-        locale={await getLocale()}
-        initialSessions={initialSessions}
-        initialStories={initialStories}
-      />
+      <InterviewPrepWorkspaceStream userId={session.user.id} />
     </Suspense>
   );
 }
