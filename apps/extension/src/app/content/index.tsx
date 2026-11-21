@@ -284,7 +284,9 @@ const ContentScriptUI = ({ platform, detectedCount }: ContentScriptUIProps) => {
         );
       };
       const submitOptions = isMultiStep ? { isFinal: isFinalStepSubmit } : {};
-      let hasFilled = false;
+      // True when the form was recognised and its fields are filled, whether
+      // just now or on an earlier step (unchanged fields count as done).
+      let isAutofilled = false;
       try {
         // A click on a later step continues the same application: only
         // empty fields, and not a duplicate of itself.
@@ -292,7 +294,7 @@ const ContentScriptUI = ({ platform, detectedCount }: ContentScriptUIProps) => {
           isContinuation: Boolean(activeWatch),
         });
         // Fields left unchanged on a later step were filled earlier: still done.
-        hasFilled =
+        isAutofilled =
           result.success &&
           result.filledFieldCount + result.skippedFieldCount > 0;
         const messages: StatusPart[] = [];
@@ -394,7 +396,7 @@ const ContentScriptUI = ({ platform, detectedCount }: ContentScriptUIProps) => {
           fileNotice ? [t("autofillFailed"), fileNotice] : t("autofillFailed"),
         );
       }
-      return hasFilled;
+      return isAutofilled;
     }
 
     const report = runSyntheticAtsFill(document, profile);
@@ -484,7 +486,7 @@ const ContentScriptUI = ({ platform, detectedCount }: ContentScriptUIProps) => {
       ) {
         return handleAutofillRef
           .current()
-          .then((hasFilled) => ({ ok: hasFilled }));
+          .then((isAutofilled) => ({ ok: isAutofilled }));
       }
       return undefined;
     };
