@@ -291,7 +291,10 @@ const ContentScriptUI = ({ platform, detectedCount }: ContentScriptUIProps) => {
         const result = await connector.fill(document, payload, {
           isContinuation: Boolean(activeWatch),
         });
-        hasFilled = result.success && result.filledFieldCount > 0;
+        // Fields left unchanged on a later step were filled earlier: still done.
+        hasFilled =
+          result.success &&
+          result.filledFieldCount + result.skippedFieldCount > 0;
         const messages: StatusPart[] = [];
         if (result.success) {
           messages.push(
