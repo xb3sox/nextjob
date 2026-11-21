@@ -485,6 +485,15 @@ export const isAnswerAutoFillEligible = (
  * Importing a CV produces proposed facts (`pending_review` or `disputed`) that the user can inspect and edit,
  * never silently replacing verified career facts.
  */
+/**
+ * The most facts one import may create. A real CV holds well under a hundred;
+ * the character limit alone still allows tens of thousands of empty entries
+ * (`{},` is three characters), and every fact is checked against all
+ * existing claims and prepended to the claim list, so the work grows
+ * quadratically and blocks the process for everyone.
+ */
+export const MAX_IMPORTED_FACTS = 300;
+
 export const importCareerDocument = (
   userId: string,
   payload: z.infer<typeof importCareerPayloadSchema>,
@@ -513,6 +522,13 @@ export const importCareerDocument = (
     }
   } else {
     extractedFacts = parseUnstructuredResumeText(payload.content);
+  }
+
+  if (extractedFacts.length > MAX_IMPORTED_FACTS) {
+    throw new HttpException(HttpStatusCode.BAD_REQUEST, {
+      code: "error.invalid",
+      message: `The document has too many entries to import (limit ${MAX_IMPORTED_FACTS}).`,
+    });
   }
 
   const evidenceId = createId("ev");
