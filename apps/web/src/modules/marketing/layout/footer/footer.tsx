@@ -6,7 +6,6 @@ import { getTranslation } from "~/lib/i18n";
 import { I18nControls } from "~/modules/common/i18n/controls";
 import { TurboLink } from "~/modules/common/turbo-link";
 import { FooterNavigation } from "~/modules/marketing/layout/footer/navigation";
-import { StatusIndicator } from "~/modules/marketing/layout/status-indicator";
 
 export const Footer = async () => {
   const { t } = await getTranslation({
@@ -44,7 +43,6 @@ export const Footer = async () => {
                 &copy; {new Date().getFullYear()} {appConfig.name}.{" "}
                 {t("legal.copyright")}.
               </p>
-              <StatusIndicator />
             </div>
 
             <div className="flex flex-col items-center gap-1 sm:items-end">
