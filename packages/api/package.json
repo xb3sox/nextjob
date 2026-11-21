@@ -30,7 +30,7 @@
     "@workspace/monitoring-web": "workspace:*",
     "@workspace/shared": "workspace:*",
     "@workspace/storage": "workspace:*",
-    "ai": "7.0.176",
+    "ai": "7.0.177",
     "docx": "9.15.4",
     "envin": "catalog:",
     "hono": "4.13.19",

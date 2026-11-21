@@ -20,7 +20,7 @@
     "@workspace/shared": "workspace:*",
     "mixpanel": "0.24.0",
     "mixpanel-browser": "2.86.0",
-    "posthog-js": "1.450.1",
+    "posthog-js": "1.451.2",
     "posthog-node": "5.48.1",
     "zod": "catalog:"
   },

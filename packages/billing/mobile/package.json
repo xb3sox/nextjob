@@ -21,7 +21,7 @@
     "dayjs": "catalog:",
     "envin": "catalog:",
     "expo-iap": "4.2.3",
-    "expo-superwall": "1.7.0",
+    "expo-superwall": "1.8.0",
     "react-native-purchases": "10.13.0",
     "react-native-purchases-ui": "10.13.0",
     "zod": "catalog:"
