@@ -1,7 +1,7 @@
 {
   "nav": {
-    "features": "Features",
-    "howItWorks": "How it works"
+    "howItWorks": "How it works",
+    "guarantees": "Guarantees"
   },
   "home": {
     "seo": {
@@ -37,34 +37,48 @@
     }
   },
   "hero": {
-    "kicker": "Built on verifiable guarantees",
     "headline": {
-      "lead": "The AI job-search assistant",
+      "lead": "The AI job‑search assistant",
       "accent": "you can verify."
     },
-    "note": "Nothing goes out without your approval.",
-    "trust": {
-      "receipts": "SHA-256 receipts",
-      "gates": "Human approval gates",
-      "languages": "English, Arabic, Spanish"
-    },
-    "receipt": {
-      "title": "Submission receipt",
-      "tag": "Example",
-      "removed": "Responsible for managing migrations to AWS and improving uptime.",
-      "added": "Cut deployment rollbacks 38% by moving staging migrations to AWS (from your verified experience).",
-      "traceVerify": "Checked against your verified experience",
-      "traceApprove": "Waiting for your approval",
-      "traceSubmit": "You submit",
-      "traceReceipt": "Confirmation saved",
-      "statusDone": "done",
-      "payload": "Document fingerprint",
-      "digest": "a3f9c2d1…7be10492"
+    "description": "NextJob tailors every application from experience you have verified, waits for your approval, and keeps a receipt of exactly what was sent.",
+    "previewCta": "Try it on a job post",
+    "note": "The preview needs no account and saves nothing.",
+    "platforms": "Captures jobs and autofills on",
+    "demo": {
+      "label": "Example: one application moving from a verified claim to a receipt",
+      "role": "Senior Platform Engineer · Northwind",
+      "pause": "Pause the example",
+      "play": "Play the example",
+      "verify": {
+        "label": "Verify",
+        "claim": "Cut deployment rollbacks 38% by moving staging migrations to AWS",
+        "source": "Source: 2024 performance review, confirmed by you",
+        "status": "Verified"
+      },
+      "tailor": {
+        "label": "Tailor",
+        "removed": "Responsible for managing migrations to AWS and improving uptime.",
+        "added": "Cut deployment rollbacks 38% by moving staging migrations to AWS.",
+        "stamp": "Every line traces to a verified claim"
+      },
+      "approve": {
+        "label": "Approve",
+        "resume": "Tailored resume",
+        "answers": "Answers to 4 screening questions",
+        "letter": "Cover letter",
+        "status": "Waiting for your approval",
+        "action": "Approve and submit"
+      },
+      "receipt": {
+        "label": "Receipt",
+        "sentLabel": "Sent",
+        "sentValue": "2026-11-14 09:32",
+        "digestLabel": "SHA-256 of what was sent",
+        "digestValue": "a3f9c2d1…7be10492",
+        "status": "Receipt saved, re-verifiable"
+      }
     }
-  },
-  "platforms": {
-    "label": "Captures postings and autofills on",
-    "note": "Chrome, Firefox, and Edge"
   },
   "footer": {
     "resources": "Resources"
@@ -78,148 +92,10 @@
     "title": "We're working on it!",
     "description": "{{feature}} is currently not available. We're working on it and it will be available soon."
   },
-  "features": {
-    "label": "Entry 02: Capabilities",
-    "title": "Apply faster without giving up control",
-    "description": "NextJob pairs AI tailoring with verifiable guardrails, so you always know what was sent and why.",
-    "flagship": {
-      "kicker": "Entry 01: Career ledger",
-      "title": "One verified record for your whole career",
-      "checklist": {
-        "trace": {
-          "title": "Claims trace to sources.",
-          "detail": "Employers, dates, and skills each link to evidence you confirmed."
-        },
-        "confidence": {
-          "title": "Confidence before use.",
-          "detail": "Only claims at 0.8 confidence or higher feed your documents."
-        },
-        "conversation": {
-          "title": "Conversation updates it.",
-          "detail": "A promotion you mention becomes a pending proposal you approve."
-        }
-      }
-    },
-    "items": {
-      "ledger": {
-        "title": "Verified career ledger",
-        "description": "Build one career record from claims you verify, so every statement traces back to its source.",
-        "mini": {
-          "head": "CAREER LEDGER",
-          "count": "18 verified, 2 pending",
-          "row1Claim": "Cut deployment rollbacks 38% at Northwind",
-          "row1Source": "PAYROLL REVIEW 2024, CONF 0.95",
-          "row1Delta": "+38%",
-          "row2Claim": "Led a 6-person platform team",
-          "row2Source": "MANAGER EMAIL, CONF 0.92",
-          "row3Claim": "AWS Solutions Architect certification",
-          "row3Source": "CERTIFICATE ID, CONF 1.00"
-        }
-      },
-      "tailoring": {
-        "title": "Zero-fabrication tailoring",
-        "description": "Resumes are tailored only from your verified claims; invented employers, dates, or skills are blocked before review.",
-        "mini": {
-          "seg1": "Cut deployment rollbacks ",
-          "term1": "38%",
-          "seg2": " by moving staging migrations to ",
-          "term2": "AWS",
-          "seg3": ".",
-          "stamp": "0 invented terms"
-        }
-      },
-      "gates": {
-        "title": "Human-gated submissions",
-        "description": "Nothing is sent until you review and approve the exact payload that will be submitted."
-      },
-      "receipts": {
-        "title": "Receipts and audit trail",
-        "description": "Every submission leaves a SHA-256 receipt with a verify endpoint, so you can re-check it any time.",
-        "mini": {
-          "applicationLabel": "APPLICATION",
-          "applicationValue": "Northwind, Senior Platform",
-          "sentLabel": "SENT",
-          "sentValue": "2026-11-14 09:32",
-          "payloadLabel": "PAYLOAD SHA-256",
-          "statusLabel": "STATUS",
-          "statusValue": "APPROVED",
-          "verify": "RE-VERIFIED 2026-11-15"
-        }
-      },
-      "fit": {
-        "title": "Explainable job fit",
-        "description": "Match results come with reason codes that show why a role fits you, or why it does not.",
-        "mini": {
-          "chip1": "+ 6 yrs backend",
-          "chip2": "+ AWS certified",
-          "chip3": "− CET timezone"
-        }
-      },
-      "languages": {
-        "title": "Trilingual, including Arabic RTL",
-        "description": "The interface works in English, Arabic, and Spanish, and exports support right-to-left Arabic documents.",
-        "mini": {
-          "note": "RTL exports for DOCX and PDF"
-        }
-      }
-    }
-  },
-  "howItWorks": {
-    "kicker": "Entry 03: The pipeline",
-    "title": "From raw resume to verified submission",
-    "description": "Five steps, two of them yours. The machine drafts; you decide.",
-    "steps": {
-      "import": {
-        "title": "Import",
-        "description": "Bring your resume as PDF, DOCX, or JSON Resume. Claims are extracted into your ledger."
-      },
-      "verify": {
-        "title": "Verify",
-        "description": "Confirm each claim against its source until it reaches 0.8 confidence."
-      },
-      "tailor": {
-        "title": "Tailor",
-        "description": "The AI drafts your application using verified claims only, with every line checked."
-      },
-      "approve": {
-        "title": "Approve",
-        "description": "Review the exact diff. Nothing leaves the app until you approve the payload."
-      },
-      "submit": {
-        "title": "Submit",
-        "description": "Send it, and keep a SHA-256 receipt you can re-verify any time."
-      }
-    }
-  },
   "proof": {
-    "kicker": "Entry 04: The guarantees",
     "title": "The guarantees, and where to check them",
     "description": "Each guarantee maps to a mechanism that exists in the product today, not a promise on a slide.",
-    "colGuarantee": "Guarantee",
-    "colMechanism": "Mechanism",
     "colWhere": "Where to check",
-    "stats": {
-      "pipeline": {
-        "label": "Pipeline",
-        "value": "12",
-        "note": "states, human-gated"
-      },
-      "receipt": {
-        "label": "Receipt per send",
-        "value": "SHA-256",
-        "note": "re-verifiable"
-      },
-      "languages": {
-        "label": "Languages",
-        "value": "3",
-        "note": "including RTL Arabic"
-      },
-      "platforms": {
-        "label": "ATS platforms",
-        "value": "4",
-        "note": "autofilled natively"
-      }
-    },
     "items": {
       "fabrication": {
         "title": "Zero-fabrication tailoring",
@@ -243,40 +119,12 @@
       }
     }
   },
-  "personas": {
-    "kicker": "Entry 05: Built for",
-    "title": "Three ways candidates use it",
-    "description": "Different starting points, the same promise: nothing goes out unverified.",
-    "items": {
-      "engineer": {
-        "tag": "Senior engineer",
-        "statement": "Applying up without starting over every time.",
-        "chipA": "Tailored diffs",
-        "chipB": "Fit reason codes"
-      },
-      "switcher": {
-        "tag": "Career switcher",
-        "statement": "A record that proves the pivot, not just claims it.",
-        "chipA": "Verified claims",
-        "chipB": "Explainable fit"
-      },
-      "arabic": {
-        "tag": "Arabic-first candidate",
-        "statement": "Arabic in, Arabic out, right to left throughout.",
-        "chipA": "RTL exports",
-        "chipB": "Trilingual UI"
-      }
-    }
-  },
   "pricingTeaser": {
-    "kicker": "Entry 06: Plans",
     "title": "Start free, upgrade when you apply more",
     "description": "Every plan keeps the same guarantees: claims you verified, nothing sent without your approval, and a receipt for each submission.",
-    "cta": "Compare plans",
-    "start": "Start here"
+    "cta": "Compare plans"
   },
   "faq": {
-    "label": "Entry 07: Questions",
     "title": "Frequently asked questions",
     "description": "How NextJob protects your data, prevents fabrication, and keeps you in control.",
     "cta": "Contact us",
@@ -422,8 +270,7 @@
   },
   "finalCta": {
     "title": "Ready when your record is.",
-    "description": "Import your resume once. NextJob tailors it from your verified claims and only submits what you approve.",
-    "note": "Every submission leaves a receipt you can re-verify."
+    "description": "Import your resume once. NextJob tailors it from your verified claims and only submits what you approve."
   },
   "buyCta": {
     "title": "NextJob",
@@ -469,5 +316,58 @@
     "ctaDescription": "Create a free account to import this resume as verified claims, tailor applications on top of them, and send with receipts.",
     "ctaButton": "Start free",
     "another": "Try another job"
-  }
+  },
+  "flow": {
+    "title": "From your resume to a receipt, in four steps",
+    "description": "The AI drafts. You decide what is true and what gets sent.",
+    "languages": "Works in English, Arabic and Spanish, with right-to-left Arabic exports.",
+    "steps": {
+      "record": {
+        "title": "Build one verified record",
+        "body": "Import a resume as PDF, DOCX or JSON Resume. Each claim lands in your career ledger, and only claims you confirm to 0.8 confidence or higher are used in applications."
+      },
+      "tailor": {
+        "title": "Tailor without inventing",
+        "body": "Each application is written from your verified claims. Invented employers, dates or skills are blocked before you review the draft."
+      },
+      "approve": {
+        "title": "Approve the exact payload",
+        "body": "You see the resume, answers and cover letter exactly as they will be sent. Nothing leaves the app until you approve it."
+      },
+      "receipt": {
+        "title": "Keep a receipt",
+        "body": "Every approved submission gets a SHA-256 fingerprint of what was sent, with a verify endpoint you can use at any time."
+      }
+    },
+    "visual": {
+      "ledger": {
+        "head": "Career ledger",
+        "count": "18 verified, 2 pending",
+        "row1Claim": "Cut deployment rollbacks 38% at Northwind",
+        "row1Source": "2024 performance review · confidence 0.95",
+        "row2Claim": "Led a 6-person platform team",
+        "row2Source": "Manager email · confidence 0.92",
+        "row3Claim": "AWS Solutions Architect certification",
+        "row3Source": "Certificate ID · confidence 1.00"
+      },
+      "tailor": {
+        "head": "Tailored line, with the verified terms it uses",
+        "seg1": "Cut deployment rollbacks ",
+        "term1": "38%",
+        "seg2": " by moving staging migrations to ",
+        "term2": "AWS",
+        "seg3": ".",
+        "stamp": "0 invented terms"
+      },
+      "receipt": {
+        "applicationLabel": "APPLICATION",
+        "applicationValue": "Northwind, Senior Platform",
+        "sentLabel": "SENT",
+        "sentValue": "2026-11-14 09:32",
+        "payloadLabel": "PAYLOAD SHA-256",
+        "verify": "RE-VERIFIED 2026-11-15"
+      }
+    }
+  },
+  "skipToContent": "Skip to content"
 }
