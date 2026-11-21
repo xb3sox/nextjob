@@ -19,6 +19,24 @@ export const generateMetadata = getMetadata({
   path: pathsConfig.dashboard.user.network,
 });
 
+async function NetworkWorkspaceStream({ userId }: { readonly userId: string }) {
+  const [locale, { initialContacts, initialReferrals }] = await Promise.all([
+    getLocale(),
+    withRequestWorkspace(userId, () => ({
+      initialContacts: listContacts(userId),
+      initialReferrals: listReferrals(userId),
+    })),
+  ]);
+
+  return (
+    <NetworkWorkspace
+      initialContacts={initialContacts}
+      initialReferrals={initialReferrals}
+      locale={locale}
+    />
+  );
+}
+
 export default async function NetworkPage() {
   const session = await getSession();
 
@@ -26,22 +44,9 @@ export default async function NetworkPage() {
     return redirect(pathsConfig.auth.login);
   }
 
-  const userId = session.user.id;
-  const { initialContacts, initialReferrals } = await withRequestWorkspace(
-    userId,
-    () => ({
-      initialContacts: listContacts(userId),
-      initialReferrals: listReferrals(userId),
-    }),
-  );
-
   return (
     <Suspense fallback={<NetworkWorkspaceSkeleton />}>
-      <NetworkWorkspace
-        initialContacts={initialContacts}
-        initialReferrals={initialReferrals}
-        locale={await getLocale()}
-      />
+      <NetworkWorkspaceStream userId={session.user.id} />
     </Suspense>
   );
 }
