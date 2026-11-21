@@ -24,6 +24,14 @@ describe("throwIfConsentRequired", () => {
     await expect(response.json()).resolves.toEqual({ ok: true });
   });
 
+  it("leaves the body of a non-consent 403 readable", async () => {
+    const response = json(403, { code: "error.forbidden" });
+    await throwIfConsentRequired(response);
+    await expect(response.json()).resolves.toEqual({
+      code: "error.forbidden",
+    });
+  });
+
   it("ignores other 403s", async () => {
     await expect(
       throwIfConsentRequired(json(403, { code: "error.forbidden" })),
