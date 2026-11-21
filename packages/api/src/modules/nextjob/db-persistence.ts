@@ -1055,10 +1055,22 @@ export const hydrateWorkspaceFromPostgres = async (
     const { db } = await import("@workspace/db/server");
     const store = getUserStore(userId);
 
-    // All user-scoped reads run in parallel: this runs once per request, so
-    // its latency is the slowest query rather than the sum of all of them.
+    // The workspace version is read first, on its own. Each query below runs
+    // in its own snapshot, so if the version were read in the same batch, a
+    // commit by a concurrent request could land after a data read but before
+    // the version read: the version would count that commit while the data
+    // lacks its rows, the save that follows would claim the version
+    // successfully, and its delete-by-absence would remove those rows. Read
+    // first, any later commit changes the version and the guarded save loses
+    // the race (409) instead of deleting.
+    const dbProfiles = await db
+      .select()
+      .from(careerProfile)
+      .where(eq(careerProfile.userId, userId));
+
+    // The remaining user-scoped reads run in parallel: this runs once per
+    // request, so its latency is the slowest query rather than the sum.
     const [
-      dbProfiles,
       dbPrefs,
       dbClaims,
       dbDocs,
@@ -1076,7 +1088,6 @@ export const hydrateWorkspaceFromPostgres = async (
       dbCatalogJobs,
       dbOwnCapturedJobs,
     ] = await Promise.all([
-      db.select().from(careerProfile).where(eq(careerProfile.userId, userId)),
       db
         .select()
         .from(careerPreference)
