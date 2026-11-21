@@ -136,7 +136,7 @@ export const verifyGreenhouseSignature = (
 
 /**
  * Replay window for webhook timestamps. A signature over
- * `${secret}${triggeredAt}` stays valid forever, and the header/raw-body
+ * `${token}${triggeredAt}` stays valid forever, and the header/raw-body
  * HMAC scheme signs the whole body with no timestamp of its own — so every
  * Lever payload that carries `triggeredAt` is freshness-checked on all
  * acceptance paths. Greenhouse bodies (verified via header HMAC only) carry
@@ -242,6 +242,18 @@ const computeWebhookDedupKey = (
     typeof payload.id === "string" && payload.id.trim().length > 0
       ? payload.id.trim()
       : undefined;
+  // Lever signs only token + triggeredAt, not the body, and a token is random
+  // per delivery. Keying on it means a captured delivery replayed with a
+  // rewritten body and a fresh `id` is still a duplicate.
+  const leverToken =
+    provider === "lever" &&
+    typeof payload.token === "string" &&
+    payload.token.length > 0
+      ? payload.token
+      : undefined;
+  if (leverToken) {
+    return computeSha256(canonicalJson({ provider, leverToken }));
+  }
   return computeSha256(
     providerEventId
       ? canonicalJson({ provider, providerEventId })
@@ -263,8 +275,9 @@ export const resetWebhookDedupForTesting = (): void => {
 
 /**
  * Verifies Lever webhook payload signature.
- * Lever embeds `signature` and `triggeredAt` directly inside the JSON body,
- * signing `${secret}${triggeredAt}` with the secret token.
+ * Lever embeds `token`, `triggeredAt` and `signature` inside the JSON body;
+ * the signature is HMAC-SHA256 of `${token}${triggeredAt}` keyed with the
+ * signature token (Lever API docs, Webhooks > Securing webhooks).
  * Alternatively, if sent via HTTP headers (`X-Lever-Signature` or `Signature`),
  * the raw payload is verified.
  */
@@ -292,16 +305,23 @@ export const verifyLeverSignature = (
     }
   }
 
-  // 1. Lever native body-embedded specification:
-  // Data to sign is `${signatureToken}${triggeredAt}`
+  // 1. Lever's documented body-embedded scheme (Lever API docs, Webhooks >
+  // Securing webhooks > Request signing): concatenate the payload's own
+  // `token` and `triggeredAt`, HMAC-SHA256 with the signature token as the
+  // key, compare the hex digest with `signature`. Only those two fields are
+  // signed, never the rest of the body, so the body is not authenticated by
+  // Lever's design; processAtsWebhookEvent therefore refuses to honour a
+  // token twice (the one-time-token replay defense Lever recommends).
   if (
     parsedBody &&
     typeof parsedBody.signature === "string" &&
+    typeof parsedBody.token === "string" &&
+    parsedBody.token.length > 0 &&
     (typeof parsedBody.triggeredAt === "number" ||
       typeof parsedBody.triggeredAt === "string")
   ) {
     const triggeredAtStr = String(parsedBody.triggeredAt);
-    const dataToSign = `${secret}${triggeredAtStr}`;
+    const dataToSign = `${parsedBody.token}${triggeredAtStr}`;
     const expectedHex = computeHmacSha256(dataToSign, secret, "hex");
     if (
       timingSafeCompare(expectedHex, normalizeSignature(parsedBody.signature))
@@ -395,7 +415,11 @@ export const createAtsWebhookSignature = (
       ? Number(payload.triggeredAt)
       : Date.now());
 
-  const dataToSign = `${secret}${triggeredAt}`;
+  const token =
+    typeof payload === "object" && payload && typeof payload.token === "string"
+      ? payload.token
+      : "";
+  const dataToSign = `${token}${triggeredAt}`;
   const digestHex = computeHmacSha256(dataToSign, secret, "hex");
 
   return {
