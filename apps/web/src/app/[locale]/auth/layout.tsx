@@ -49,21 +49,21 @@ export default async function AuthLayout({
           <ReceiptMini
             lines={[
               {
-                label: tm("features.items.receipts.mini.applicationLabel"),
-                value: tm("features.items.receipts.mini.applicationValue"),
+                label: tm("flow.visual.receipt.applicationLabel"),
+                value: tm("flow.visual.receipt.applicationValue"),
                 strong: true,
               },
               {
-                label: tm("features.items.receipts.mini.sentLabel"),
-                value: tm("features.items.receipts.mini.sentValue"),
+                label: tm("flow.visual.receipt.sentLabel"),
+                value: tm("flow.visual.receipt.sentValue"),
                 strong: true,
               },
               {
-                label: tm("features.items.receipts.mini.payloadLabel"),
-                value: tm("hero.receipt.digest"),
+                label: tm("flow.visual.receipt.payloadLabel"),
+                value: tm("hero.demo.receipt.digestValue"),
               },
             ]}
-            verify={tm("features.items.receipts.mini.verify")}
+            verify={tm("flow.visual.receipt.verify")}
           />
         </div>
       </aside>

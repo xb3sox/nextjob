@@ -6,7 +6,6 @@ import { getTranslation } from "~/lib/i18n";
 import { I18nControls } from "~/modules/common/i18n/controls";
 import { TurboLink } from "~/modules/common/turbo-link";
 import { FooterNavigation } from "~/modules/marketing/layout/footer/navigation";
-import { StatusIndicator } from "~/modules/marketing/layout/status-indicator";
 
 export const Footer = async () => {
   const { t } = await getTranslation({
@@ -14,8 +13,8 @@ export const Footer = async () => {
   });
 
   return (
-    <footer className="mt-auto w-full border-t px-6 pt-8 pb-6 sm:pt-10 sm:pb-8 md:pt-14 md:pb-10 lg:pt-16">
-      <div className="sm:container">
+    <footer className="mt-auto w-full border-t pt-8 pb-6 sm:pt-10 sm:pb-8 md:pt-14 md:pb-10 lg:pt-16">
+      <div className="mx-auto w-full max-w-6xl px-6">
         <div className="flex w-full flex-col items-start justify-between gap-10 md:gap-16 lg:flex-row lg:gap-24 xl:gap-32">
           <div className="flex flex-col items-start justify-center gap-2">
             <TurboLink
@@ -44,7 +43,6 @@ export const Footer = async () => {
                 &copy; {new Date().getFullYear()} {appConfig.name}.{" "}
                 {t("legal.copyright")}.
               </p>
-              <StatusIndicator />
             </div>
 
             <div className="flex flex-col items-center gap-1 sm:items-end">

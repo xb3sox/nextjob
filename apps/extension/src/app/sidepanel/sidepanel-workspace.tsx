@@ -228,19 +228,27 @@ export const SidepanelWorkspace = () => {
     if (isPaused) return;
     setAutofilling(true);
     try {
+      let hasFilled = false;
       if (typeof browser !== "undefined" && browser.tabs) {
         const [tab] = await browser.tabs.query({
           active: true,
           currentWindow: true,
         });
         if (tab?.id) {
-          await browser.tabs.sendMessage(tab.id, {
+          // The page's content script answers { ok } with whether it filled
+          // anything; no answer means no form here.
+          const response: unknown = await browser.tabs.sendMessage(tab.id, {
             type: "NEXTJOB_TRIGGER_AUTOFILL",
             payload: { requireReview: true },
           });
+          hasFilled =
+            typeof response === "object" &&
+            response !== null &&
+            "ok" in response &&
+            response.ok === true;
         }
       }
-      setAutofilled(true);
+      setAutofilled(hasFilled);
     } catch {
       setAutofilled(false);
     } finally {
