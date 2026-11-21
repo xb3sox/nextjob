@@ -30,23 +30,17 @@ html:root[data-theme] {
   --legal-links-text-decoration-hover: none;
 }
 
-/* Homepage: gentle float for the hero seal; honors reduced motion. */
-@keyframes home-float {
-  0%,
-  100% {
-    transform: rotate(-8deg) translateY(0);
+/* Homepage demo: the active step fills over its dwell time. The element
+   is re-keyed for each step, so the animation restarts from zero. */
+@keyframes flow-progress {
+  from {
+    transform: scaleX(0);
   }
-  50% {
-    transform: rotate(-8deg) translateY(-5px);
+  to {
+    transform: scaleX(1);
   }
 }
 
-.home-float {
-  animation: home-float 7s ease-in-out infinite;
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .home-float {
-    animation: none;
-  }
+.flow-progress {
+  animation: flow-progress linear forwards;
 }

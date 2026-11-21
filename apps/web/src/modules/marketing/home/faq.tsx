@@ -58,13 +58,11 @@ export const Faq = async () => {
   return (
     <Section
       id="faq"
-      className="items-start! gap-10! py-24! sm:max-w-6xl! md:gap-12! md:py-32! lg:flex-row lg:items-start lg:gap-14"
+      className="items-start! gap-10! border-t py-20! md:gap-16! md:py-28! lg:flex-row lg:items-start lg:gap-14"
     >
       <SectionHeader
-        kicker={t("faq.label")}
         title={t("faq.title")}
         description={t("faq.description")}
-        descriptionClassName="max-w-[44ch]"
         className="grow basis-0"
       >
         <div className="pt-2">

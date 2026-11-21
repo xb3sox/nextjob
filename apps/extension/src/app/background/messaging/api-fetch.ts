@@ -1,12 +1,14 @@
 import { extensionFetch } from "~/lib/api/fetch";
 import { Message, onMessage } from "~/lib/messaging";
 
+import { isRelayablePath } from "./relay-path";
+
 import type { ApiFetchRequest, ApiFetchResponse } from "~/lib/messaging";
 
 // Relay handler for content-script API calls. The background service worker
 // fetches with host_permissions, so requests are CORS-exempt and receive
 // first-party cookie treatment — unlike direct fetches from the page origin.
-const isRelayablePath = (path: string): boolean => /^\/(?!\/)/.test(path);
+// Only NextJob endpoints are relayed (see isRelayablePath).
 
 const relayApiFetch = async (
   request: ApiFetchRequest,

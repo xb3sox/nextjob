@@ -25,7 +25,7 @@ export const LedgerMini = ({ head, count, rows }: LedgerMiniProps) => (
     aria-hidden
     className="bg-card overflow-hidden rounded-xl border shadow-xs"
   >
-    <div className="text-muted-foreground text-2xs flex items-center justify-between gap-4 border-b px-4.5 py-3 font-mono">
+    <div className="text-muted-foreground flex items-center justify-between gap-4 border-b px-4.5 py-3 text-xs">
       <span>{head}</span>
       <span>{count}</span>
     </div>
@@ -39,9 +39,7 @@ export const LedgerMini = ({ head, count, rows }: LedgerMiniProps) => (
         </span>
         <div className="min-w-0">
           <p className="leading-snug">{row.claim}</p>
-          <p className="text-muted-foreground text-2xs mt-0.5 font-mono tracking-[0.04em]">
-            {row.source}
-          </p>
+          <p className="text-muted-foreground mt-0.5 text-xs">{row.source}</p>
         </div>
         {row.delta ? (
           <span
@@ -106,8 +104,8 @@ export const TailorMini = ({ segments, stamp }: TailorMiniProps) => (
           <span
             key={segment.text}
             className={cn(
-              "text-2xs mx-0.5 rounded-sm border-b px-1 py-px font-mono",
-              "border-brass dark:border-brass-bright text-brass-ink dark:text-brass-bright bg-brass/15 dark:bg-brass-bright/15",
+              "mx-0.5 rounded-sm border-b px-1 py-px font-medium",
+              "border-success/50 text-success bg-success/10 dark:bg-success/20",
             )}
           >
             {segment.text}
@@ -117,155 +115,9 @@ export const TailorMini = ({ segments, stamp }: TailorMiniProps) => (
         ),
       )}
     </p>
-    <span className="border-success/40 text-success text-2xs mt-3 inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 font-mono">
+    <span className="bg-success/10 text-success dark:bg-success/20 mt-4 inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-medium">
       <Icons.Check className="size-2.5" strokeWidth={3} />
       {stamp}
     </span>
   </div>
-);
-
-interface FitMiniProps {
-  score: number;
-  chips: Array<{ text: string; tone: "plus" | "minus" }>;
-}
-
-export const FitMini = ({ score, chips }: FitMiniProps) => {
-  // Needle position on a semicircle: 0 sweeps left, 100 sweeps right.
-  const angle = (score / 100) * Math.PI;
-  const needleX = 90 - 76 * Math.cos(angle);
-  const needleY = 96 - 76 * Math.sin(angle);
-
-  return (
-    <div aria-hidden className="mt-4 grid justify-items-center">
-      <div dir="ltr">
-        <svg viewBox="0 0 180 104" fill="none" className="w-[180px]">
-          <path
-            d="M 14 96 A 76 76 0 0 1 166 96"
-            stroke="var(--color-border)"
-            strokeWidth="8"
-            strokeLinecap="round"
-          />
-          <path
-            d={`M 14 96 A 76 76 0 0 1 ${needleX.toFixed(1)} ${needleY.toFixed(1)}`}
-            stroke="var(--color-brass)"
-            className="dark:stroke-brass-bright"
-            strokeWidth="8"
-            strokeLinecap="round"
-          />
-          <circle
-            cx={needleX.toFixed(1)}
-            cy={needleY.toFixed(1)}
-            r="6"
-            fill="var(--color-card)"
-            stroke="var(--color-brass)"
-            className="dark:stroke-brass-bright"
-            strokeWidth="1.5"
-          />
-          <text
-            x="90"
-            y="88"
-            textAnchor="middle"
-            fill="var(--color-foreground)"
-            fontFamily="var(--font-sans)"
-            fontSize="26"
-            fontWeight="600"
-          >
-            {score}
-          </text>
-          <text
-            x="14"
-            y="30"
-            fill="var(--color-muted-foreground)"
-            fontFamily="var(--font-mono)"
-            fontSize="8"
-          >
-            /100
-          </text>
-        </svg>
-      </div>
-      <div className="mt-2.5 flex flex-wrap justify-center gap-2">
-        {chips.map((chip) => (
-          <span
-            key={chip.text}
-            className={cn(
-              "bg-background text-2xs rounded-full border px-2.5 py-0.5 font-mono",
-              chip.tone === "plus"
-                ? "border-success/40 text-success"
-                : "border-brass/35 dark:border-brass-bright/35 text-brass-ink dark:text-brass-bright",
-            )}
-          >
-            {chip.text}
-          </span>
-        ))}
-      </div>
-    </div>
-  );
-};
-
-export const GatesMini = () => (
-  <div aria-hidden className="mt-4 flex items-center gap-2.5">
-    <span className="border-border bg-background text-muted-foreground grid size-[34px] place-items-center rounded-lg border">
-      <Icons.Eye className="size-4" />
-    </span>
-    <span className="w-5 border-t border-dashed" />
-    <span
-      className={cn(
-        "grid size-[34px] place-items-center rounded-lg border",
-        BRASS,
-      )}
-    >
-      <Icons.Check className="size-4" strokeWidth={2.5} />
-    </span>
-    <span className="w-5 border-t border-dashed" />
-    <span className="border-border bg-background text-muted-foreground grid size-[34px] place-items-center rounded-lg border">
-      <Icons.ArrowRight className="size-4 rtl:rotate-180" />
-    </span>
-  </div>
-);
-
-interface LanguagesMiniProps {
-  langs: ReadonlyArray<{ label: string; active?: boolean }>;
-  note: string;
-}
-
-export const LanguagesMini = ({ langs, note }: LanguagesMiniProps) => (
-  <div aria-hidden className="mt-4 flex flex-wrap items-center gap-2.5">
-    {langs.map((lang) => (
-      <span
-        key={lang.label}
-        className={cn(
-          "bg-background rounded-lg border px-3 py-1 font-mono text-xs",
-          lang.active
-            ? "text-foreground border-foreground font-semibold"
-            : "text-muted-foreground",
-        )}
-      >
-        {lang.label}
-      </span>
-    ))}
-    <svg
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="1.8"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      className="text-brass dark:text-brass-bright size-4"
-    >
-      <path d="M8 3 4 7l4 4" />
-      <path d="M4 7h16" />
-      <path d="m16 21 4-4-4-4" />
-      <path d="M20 17H4" />
-    </svg>
-    <span className="text-muted-foreground bg-background text-2xs rounded-full border px-2.5 py-0.5 font-mono">
-      {note}
-    </span>
-  </div>
-);
-
-/** The tiny "Fig. 02" catalogue label that ties every mockup to the ledger. */
-export const FigLabel = ({ children }: { children: React.ReactNode }) => (
-  <p className="text-muted-foreground text-2xs font-mono tracking-[0.12em] uppercase">
-    {children}
-  </p>
 );

@@ -57,6 +57,10 @@ import {
 
 import { pathsConfig } from "~/config/paths";
 import {
+  ConsentRequiredError,
+  throwIfConsentRequired,
+} from "~/lib/api/consent-required";
+import {
   DashboardHeader,
   DashboardHeaderDescription,
   DashboardHeaderTitle,
@@ -116,6 +120,7 @@ async function requestFilteredJobs(
     cache: "no-store",
     signal,
   });
+  await throwIfConsentRequired(res);
   if (!res.ok) return null;
   const data = (await res.json()) as { jobs: JobWithFit[] };
   return data.jobs;
@@ -287,11 +292,13 @@ export const FindJobsWorkspace = ({
   // Query failures derive at render (no effect-setState); mutation failures
   // are event-driven state. Mutations win so their specific copy isn't
   // clobbered by a background refetch.
-  const queryErrorMessage = jobsQuery.isError
-    ? jobsQuery.error instanceof TypeError
-      ? t("nextjob.findJobs.workspace.connectionError")
-      : filterError
-    : null;
+  // A consent refusal is explained by the dashboard's own notice.
+  const queryErrorMessage =
+    jobsQuery.isError && !(jobsQuery.error instanceof ConsentRequiredError)
+      ? jobsQuery.error instanceof TypeError
+        ? t("nextjob.findJobs.workspace.connectionError")
+        : filterError
+      : null;
   const errorMessage = mutationErrorMessage ?? queryErrorMessage;
 
   const syncMutation = useMutation({
