@@ -37,6 +37,7 @@ import {
   watchFormSubmission,
 } from "~/modules/connectors";
 
+import { extractJobPageText } from "./job-text";
 import {
   createPanelText,
   formatStatus,
@@ -61,24 +62,6 @@ const ATS_CONNECTORS = {
   linkedin: createLinkedinConnector(),
   indeed: createIndeedConnector(),
 } as const;
-
-const MAX_CAPTURE_TEXT_CHARS = 15000;
-const MIN_CAPTURE_CANDIDATE_CHARS = 200;
-
-const extractJobPageText = (): string => {
-  const selectorGroups = ['[class*="job"]', "[data-qa]", "article", "main"];
-  for (const selector of selectorGroups) {
-    for (const el of document.querySelectorAll<HTMLElement>(selector)) {
-      const text = (el.innerText || "").trim();
-      if (text.length >= MIN_CAPTURE_CANDIDATE_CHARS) {
-        return text.slice(0, MAX_CAPTURE_TEXT_CHARS);
-      }
-    }
-  }
-  return (document.body?.innerText || "")
-    .trim()
-    .slice(0, MAX_CAPTURE_TEXT_CHARS);
-};
 
 const SUBMISSION_STATUS_KEY: Record<SubmissionReportOutcome, string> = {
   recorded: "submission.recorded",
@@ -208,7 +191,8 @@ const ContentScriptUI = ({ platform, detectedCount }: ContentScriptUIProps) => {
     };
   }, []);
 
-  const handleAutofill = async () => {
+  /** Fills the form on this page; resolves true when any field was filled. */
+  const handleAutofill = async (): Promise<boolean> => {
     const t = statusPart;
     setStatusText(t("fetchingProfile"));
     let profile: CandidateProfile | null = null;
@@ -237,7 +221,7 @@ const ContentScriptUI = ({ platform, detectedCount }: ContentScriptUIProps) => {
         } | null;
         if (data?.automationPaused) {
           setStatusText(t("autofillPaused"));
-          return;
+          return false;
         }
         if (data?.profile) {
           // Map backend profile structure to CandidateProfile if necessary
@@ -266,7 +250,7 @@ const ContentScriptUI = ({ platform, detectedCount }: ContentScriptUIProps) => {
 
     if (!profile) {
       setStatusText(t("profileLoadFailed"));
-      return;
+      return false;
     }
 
     const fileNotice =
@@ -300,12 +284,14 @@ const ContentScriptUI = ({ platform, detectedCount }: ContentScriptUIProps) => {
         );
       };
       const submitOptions = isMultiStep ? { isFinal: isFinalStepSubmit } : {};
+      let hasFilled = false;
       try {
         // A click on a later step continues the same application: only
         // empty fields, and not a duplicate of itself.
         const result = await connector.fill(document, payload, {
           isContinuation: Boolean(activeWatch),
         });
+        hasFilled = result.success && result.filledFieldCount > 0;
         const messages: StatusPart[] = [];
         if (result.success) {
           messages.push(
@@ -405,7 +391,7 @@ const ContentScriptUI = ({ platform, detectedCount }: ContentScriptUIProps) => {
           fileNotice ? [t("autofillFailed"), fileNotice] : t("autofillFailed"),
         );
       }
-      return;
+      return hasFilled;
     }
 
     const report = runSyntheticAtsFill(document, profile);
@@ -425,6 +411,7 @@ const ContentScriptUI = ({ platform, detectedCount }: ContentScriptUIProps) => {
       genericMessages.push(fileNotice);
     }
     setStatusText(genericMessages);
+    return report.filledCount > 0;
   };
 
   const handleSaveJob = async () => {
@@ -432,6 +419,11 @@ const ContentScriptUI = ({ platform, detectedCount }: ContentScriptUIProps) => {
     const pageUrl = window.location.href;
     if (capturedUrlsRef.current.has(pageUrl)) {
       setStatusText(t("jobAlreadySaved"));
+      return;
+    }
+    const text = extractJobPageText();
+    if (!text) {
+      setStatusText(t("notJobPosting"));
       return;
     }
     setIsSavingJob(true);
@@ -443,7 +435,7 @@ const ContentScriptUI = ({ platform, detectedCount }: ContentScriptUIProps) => {
         body: {
           url: pageUrl,
           title: document.title,
-          text: extractJobPageText(),
+          text,
         },
       });
       if (response.ok) {
@@ -472,7 +464,7 @@ const ContentScriptUI = ({ platform, detectedCount }: ContentScriptUIProps) => {
 
   // Keep the message listener registration mount-only; the latest handler is
   // reached through a ref so re-renders never re-register the listener.
-  const handleAutofillRef = useRef<() => Promise<void>>(handleAutofill);
+  const handleAutofillRef = useRef<() => Promise<boolean>>(handleAutofill);
   useEffect(() => {
     handleAutofillRef.current = handleAutofill;
   });
@@ -487,7 +479,9 @@ const ContentScriptUI = ({ platform, detectedCount }: ContentScriptUIProps) => {
         message !== null &&
         (message as { type?: string }).type === "NEXTJOB_TRIGGER_AUTOFILL"
       ) {
-        return handleAutofillRef.current().then(() => ({ ok: true }));
+        return handleAutofillRef
+          .current()
+          .then((hasFilled) => ({ ok: hasFilled }));
       }
       return undefined;
     };
