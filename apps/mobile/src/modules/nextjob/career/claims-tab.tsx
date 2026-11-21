@@ -103,7 +103,7 @@ const isActionable = (status: ClaimStatus): boolean =>
   ACTIONABLE_STATUSES.has(status);
 
 export function ClaimsTab() {
-  const { t } = useTranslation("dashboard");
+  const { t, i18n } = useTranslation("dashboard");
   const queryClient = useQueryClient();
   const {
     ref: sheetRef,
@@ -289,7 +289,7 @@ export function ClaimsTab() {
                   style={{ fontVariant: ["tabular-nums"] }}
                   className="text-muted-foreground text-xs"
                 >
-                  {new Date(claim.updatedAt).toLocaleDateString(undefined, {
+                  {new Date(claim.updatedAt).toLocaleDateString(i18n.language, {
                     month: "short",
                     day: "numeric",
                   })}

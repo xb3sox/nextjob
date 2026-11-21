@@ -14,6 +14,10 @@ import { Skeleton } from "@workspace/ui-web/skeleton";
 import { toast } from "@workspace/ui-web/toast";
 
 import {
+  ConsentRequiredError,
+  throwIfConsentRequired,
+} from "~/lib/api/consent-required";
+import {
   DashboardHeader,
   DashboardHeaderTitle,
 } from "~/modules/common/layout/dashboard/header";
@@ -62,6 +66,7 @@ export function MyCareerWorkspace({ initialData }: MyCareerWorkspaceProps) {
       const response = await fetch("/api/nextjob/career", {
         cache: "no-store",
       });
+      await throwIfConsentRequired(response);
       if (!response.ok) {
         throw new Error("career-fetch-failed");
       }
@@ -75,9 +80,11 @@ export function MyCareerWorkspace({ initialData }: MyCareerWorkspaceProps) {
   const data = careerQuery.data ?? initialData;
   // Background-refetch failure keeps stale data but must not stay silent —
   // parity with the find-jobs workspace's derived error banner.
-  const queryErrorMessage = careerQuery.isError
-    ? t("nextjob.career.workspace.refreshFailed")
-    : null;
+  // A consent refusal is explained by the dashboard's own notice.
+  const queryErrorMessage =
+    careerQuery.isError && !(careerQuery.error instanceof ConsentRequiredError)
+      ? t("nextjob.career.workspace.refreshFailed")
+      : null;
   const errorMessage = errorMessageState ?? queryErrorMessage;
 
   async function refreshWorkspace() {

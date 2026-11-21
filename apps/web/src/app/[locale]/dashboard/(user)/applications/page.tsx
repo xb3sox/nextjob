@@ -18,14 +18,11 @@ export const generateMetadata = getMetadata({
   path: pathsConfig.dashboard.user.applications,
 });
 
-export default async function ApplicationsPage() {
-  const session = await getSession();
-
-  if (!session?.user) {
-    return redirect(pathsConfig.auth.login);
-  }
-
-  const userId = session.user.id;
+async function ApplicationsWorkspaceStream({
+  userId,
+}: {
+  readonly userId: string;
+}) {
   const { initialApplications, initialDocuments } = await withRequestWorkspace(
     userId,
     () => ({
@@ -35,11 +32,23 @@ export default async function ApplicationsPage() {
   );
 
   return (
+    <ApplicationsWorkspace
+      initialApplications={initialApplications}
+      initialDocuments={initialDocuments}
+    />
+  );
+}
+
+export default async function ApplicationsPage() {
+  const session = await getSession();
+
+  if (!session?.user) {
+    return redirect(pathsConfig.auth.login);
+  }
+
+  return (
     <Suspense fallback={<ApplicationsWorkspaceSkeleton />}>
-      <ApplicationsWorkspace
-        initialApplications={initialApplications}
-        initialDocuments={initialDocuments}
-      />
+      <ApplicationsWorkspaceStream userId={session.user.id} />
     </Suspense>
   );
 }

@@ -18,6 +18,18 @@ export const generateMetadata = getMetadata({
   path: pathsConfig.dashboard.user.career,
 });
 
+async function MyCareerWorkspaceStream({
+  userId,
+}: {
+  readonly userId: string;
+}) {
+  const initialData = await withRequestWorkspace(userId, () =>
+    getCareerWorkspace(userId),
+  );
+
+  return <MyCareerWorkspace initialData={initialData} />;
+}
+
 export default async function MyCareerPage() {
   const session = await getSession();
 
@@ -25,14 +37,9 @@ export default async function MyCareerPage() {
     return redirect(pathsConfig.auth.login);
   }
 
-  const userId = session.user.id;
-  const initialData = await withRequestWorkspace(userId, () =>
-    getCareerWorkspace(userId),
-  );
-
   return (
     <Suspense fallback={<MyCareerWorkspaceSkeleton />}>
-      <MyCareerWorkspace initialData={initialData} />
+      <MyCareerWorkspaceStream userId={session.user.id} />
     </Suspense>
   );
 }
