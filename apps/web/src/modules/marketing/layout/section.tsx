@@ -7,7 +7,7 @@ export const Section = (props: ComponentProps<"section">) => {
     <section
       {...props}
       className={cn(
-        "mx-auto flex flex-col items-center gap-10 px-6 py-10 sm:container sm:gap-12 sm:py-12 md:gap-16 md:py-16 lg:gap-20 lg:py-20",
+        "mx-auto flex w-full max-w-6xl flex-col items-center gap-10 px-6 py-10 sm:gap-12 sm:py-12 md:gap-16 md:py-16 lg:gap-20 lg:py-20",
         props.className,
       )}
     />

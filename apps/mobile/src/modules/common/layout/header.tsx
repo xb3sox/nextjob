@@ -59,6 +59,7 @@ export const BaseHeader = ({ onBack, title }: BaseHeaderProps) => {
 
 export const UserHeader = () => {
   const insets = useSafeAreaInsets();
+  const { t } = useTranslation("common");
 
   return (
     <View
@@ -72,7 +73,11 @@ export const UserHeader = () => {
     >
       <AccountSwitcher />
       <ThemeSettings>
-        <Button size="icon" variant="ghost">
+        <Button
+          size="icon"
+          variant="ghost"
+          accessibilityLabel={t("theme.customization.label")}
+        >
           <Icons.PaintBucket size={20} className="text-primary" />
         </Button>
       </ThemeSettings>

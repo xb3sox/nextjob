@@ -234,7 +234,7 @@ const Content = () => {
     }
   }, [visible, positionY, offset, height]);
 
-  if (!isUpdateAvailable || !isUpdatePending) {
+  if (!isUpdateAvailable && !isUpdatePending) {
     return null;
   }
 
