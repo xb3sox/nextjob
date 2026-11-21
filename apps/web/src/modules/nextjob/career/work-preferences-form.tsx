@@ -196,14 +196,14 @@ export function WorkPreferencesForm({
       {/* Anchor target for the onboarding checklist "Set your work
           preferences" step (linked as /dashboard/career#work-preferences). */}
       <Card id="work-preferences">
-        <CardHeader className="flex flex-row items-start justify-between gap-2">
+        <CardHeader className="flex flex-col gap-3">
           <div className="flex flex-col gap-1">
             <CardTitle className="text-base">
               {t(`${PREFS_PREFIX}.cardTitle`)}
             </CardTitle>
             <CardDescription>{t(`${PREFS_PREFIX}.cardDesc`)}</CardDescription>
           </div>
-          <div className="flex flex-wrap items-center justify-end gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             <Button
               type="button"
               size="sm"
