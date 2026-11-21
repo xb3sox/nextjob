@@ -200,7 +200,8 @@
       "emailVerificationRequired": "Email verification is required before accepting or rejecting an invitation.",
       "emailVerificationRequiredForInvitation": "Email verification is required to accept this invitation.",
       "failedToRetrieve": "We couldn't retrieve the invitation.",
-      "limitReached": "You have reached the invitation limit for this organization."
+      "limitReached": "You have reached the invitation limit for this organization.",
+      "cannotList": "You cannot view this organization's invitations."
     },
     "ac": {
       "roleAssignedToMembers": "The role is assigned to members.",

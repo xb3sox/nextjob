@@ -2,7 +2,7 @@ import { standardSchemaResolver } from "@hookform/resolvers/standard-schema";
 import { useTheme } from "next-themes";
 import { useMemo, useState } from "react";
 import { Controller, useForm } from "react-hook-form";
-import QRCode from "react-qr-code";
+import { QRCode } from "react-qr-code";
 
 import { otpSchema } from "@workspace/auth";
 import { useTranslation } from "@workspace/i18n";

@@ -76,7 +76,7 @@ describe("findPlanById", () => {
   );
 
   it("should return undefined for non-existent plan ID", () => {
-    const result = findPlanById("non-existent-plan" as BillingPlan);
+    const result = findPlanById("non-existent-plan");
 
     expect(result).toBeUndefined();
   });
@@ -95,7 +95,7 @@ describe("findPlanIndexById", () => {
   });
 
   it("should return -1 for non-existent plan ID", () => {
-    const result = findPlanIndexById("non-existent-plan" as BillingPlan);
+    const result = findPlanIndexById("non-existent-plan");
 
     expect(result).toBe(-1);
   });
@@ -131,7 +131,7 @@ describe("getPlanFeatures", () => {
   });
 
   it("should return empty array for non-existent plan", () => {
-    const result = getPlanFeatures("non-existent-plan" as BillingPlan);
+    const result = getPlanFeatures("non-existent-plan");
 
     expect(result).toEqual([]);
   });

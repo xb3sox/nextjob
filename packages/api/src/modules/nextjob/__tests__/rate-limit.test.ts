@@ -232,5 +232,6 @@ describe("Guest IP Sliding-Window Rate Limiter", () => {
     } finally {
       vi.useRealTimers();
     }
-  });
+    // 12,000 requests: seconds of work, longer when every package tests at once.
+  }, 20_000);
 });

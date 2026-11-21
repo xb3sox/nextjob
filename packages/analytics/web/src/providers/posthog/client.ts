@@ -54,12 +54,10 @@ export const schedulePostHogInit = () => {
 
   initScheduled = true;
 
-  const run = () => initPostHog();
-
   if (typeof window.requestIdleCallback === "function") {
-    window.requestIdleCallback(run, { timeout: 4000 });
+    window.requestIdleCallback(initPostHog, { timeout: 4000 });
   } else {
-    setTimeout(run, 2000);
+    setTimeout(initPostHog, 2000);
   }
 };
 

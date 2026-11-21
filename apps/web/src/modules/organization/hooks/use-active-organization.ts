@@ -11,8 +11,6 @@ import { authClient } from "~/lib/auth/client";
 
 import { organization } from "../lib/api";
 
-import type { MemberRole } from "@workspace/auth";
-
 const DEBOUNCE_SET_ACTIVE_MS = 1000;
 
 export const useActiveOrganization = () => {
@@ -54,9 +52,7 @@ export const useActiveOrganization = () => {
     DEBOUNCE_SET_ACTIVE_MS,
   );
 
-  const activeMember = member
-    ? { ...member, role: member.role as MemberRole }
-    : null;
+  const activeMember = member ?? null;
 
   const sessionActiveOrganizationId =
     session.data?.session.activeOrganizationId ?? null;

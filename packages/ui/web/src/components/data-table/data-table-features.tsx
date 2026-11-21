@@ -53,6 +53,8 @@ export const features = tableFeatures({
   facetedMinMaxValues: createFacetedMinMaxValues(),
   filterFns: { includesString: filterFn_includesString },
   sortFns: { alphanumeric: sortFn_alphanumeric, text: sortFn_text },
+  // The empty object only carries the column-meta type; tsgolint misreads it.
+  // oxlint-disable-next-line typescript/no-unnecessary-type-assertion
   columnMeta: {} as DataTableColumnMeta,
 });
 

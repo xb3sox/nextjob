@@ -57,6 +57,9 @@ describe("createPanelText", () => {
   });
 });
 
+/** A background that never answers. */
+const neverAnswers = (): Promise<never> => new Promise(() => undefined);
+
 describe("loadPanelText", () => {
   const arabicCopy = {
     locale: "ar",
@@ -71,8 +74,7 @@ describe("loadPanelText", () => {
   });
 
   it("gives up after the timeout when the background never answers", async () => {
-    const never = () => new Promise<typeof arabicCopy>(() => undefined);
-    expect(await loadPanelText(never, 20)).toBeNull();
+    expect(await loadPanelText(neverAnswers, 20)).toBeNull();
   });
 
   it("returns null for an empty answer, so English stays", async () => {

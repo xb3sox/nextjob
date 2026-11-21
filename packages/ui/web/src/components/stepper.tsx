@@ -1,9 +1,10 @@
 "use client";
 
-import { CheckIcon } from "lucide-react";
 import * as React from "react";
 
 import { cn } from "@workspace/ui";
+
+import { Icons } from "#components/icons";
 
 // Hand-built composite (no Base UI stepper primitive) — RTL-safe: all
 // connector/spacing classes use logical properties (ms/me/start/end).
@@ -96,7 +97,7 @@ function StepperIndicator({
       {...props}
     >
       {children ?? (
-        <CheckIcon
+        <Icons.Check
           className="hidden group-data-[state=completed]/step:block [&_svg:not([class*='size-'])]:size-4"
           data-icon="inline"
         />

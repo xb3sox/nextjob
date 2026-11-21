@@ -13,10 +13,6 @@ function PopoverTrigger({ ...props }: PopoverPrimitive.Trigger.Props) {
   return <PopoverPrimitive.Trigger data-slot="popover-trigger" {...props} />;
 }
 
-function PopoverPortal({ ...props }: PopoverPrimitive.Portal.Props) {
-  return <PopoverPrimitive.Portal data-slot="popover-portal" {...props} />;
-}
-
 function PopoverContent({
   className,
   align = "center",
@@ -25,15 +21,14 @@ function PopoverContent({
   sideOffset = 4,
   portal,
   ...props
-}: PopoverPrimitive.Popup.Props &
-  Pick<
+}: PopoverPrimitive.Popup.Props & {
+  portal?: PopoverPrimitive.Portal.Props;
+} & Pick<
     PopoverPrimitive.Positioner.Props,
     "align" | "alignOffset" | "side" | "sideOffset"
-  > & {
-    portal?: PopoverPrimitive.Portal.Props;
-  }) {
+  >) {
   return (
-    <PopoverPortal {...portal}>
+    <PopoverPrimitive.Portal {...portal}>
       <PopoverPrimitive.Positioner
         align={align}
         alignOffset={alignOffset}
@@ -44,13 +39,13 @@ function PopoverContent({
         <PopoverPrimitive.Popup
           data-slot="popover-content"
           className={cn(
-            "bg-popover text-popover-foreground data-open:animate-in data-closed:animate-out data-closed:fade-out-0 data-open:fade-in-0 data-closed:zoom-out-95 data-open:zoom-in-95 data-[side=bottom]:slide-in-from-top-2 data-[side=left]:slide-in-from-right-2 data-[side=right]:slide-in-from-left-2 data-[side=top]:slide-in-from-bottom-2 z-50 flex w-72 origin-(--transform-origin) flex-col gap-4 rounded-md border p-4 text-sm shadow-md outline-hidden duration-100",
+            "bg-popover text-popover-foreground ring-foreground/10 data-[side=bottom]:slide-in-from-top-2 data-[side=inline-end]:slide-in-from-start-2 data-[side=inline-start]:slide-in-from-end-2 data-[side=left]:slide-in-from-right-2 data-[side=right]:slide-in-from-left-2 data-[side=top]:slide-in-from-bottom-2 data-open:animate-in data-open:fade-in-0 data-open:zoom-in-95 data-closed:animate-out data-closed:fade-out-0 data-closed:zoom-out-95 z-50 flex w-72 origin-(--transform-origin) flex-col gap-4 rounded-md p-4 text-sm shadow-md ring-1 outline-hidden duration-100",
             className,
           )}
           {...props}
         />
       </PopoverPrimitive.Positioner>
-    </PopoverPortal>
+    </PopoverPrimitive.Portal>
   );
 }
 
@@ -89,7 +84,6 @@ function PopoverDescription({
 
 export {
   Popover,
-  PopoverPortal,
   PopoverContent,
   PopoverDescription,
   PopoverHeader,

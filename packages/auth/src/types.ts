@@ -98,6 +98,7 @@ const ERROR_MESSAGES = {
   CROSS_SITE_NAVIGATION_LOGIN_BLOCKED:
     "auth:error.crossSiteNavigationLoginBlocked",
   INVALID_ORIGIN: "auth:error.invalidOrigin",
+  ORIGIN_NOT_CONFIGURED: "auth:error.originNotConfigured",
   YOU_ARE_NOT_ALLOWED_TO_CHANGE_USERS_ROLE: "auth:error.user.cannotChangeRole",
   YOU_ARE_NOT_ALLOWED_TO_CREATE_USERS: "admin:error.cannotCreateUsers",
   YOU_ARE_NOT_ALLOWED_TO_LIST_USERS: "admin:error.cannotListUsers",
@@ -113,6 +114,9 @@ const ERROR_MESSAGES = {
   YOU_ARE_NOT_ALLOWED_TO_SET_USERS_PASSWORD:
     "admin:error.cannotSetUsersPassword",
   YOU_ARE_NOT_ALLOWED_TO_SET_USERS_EMAIL: "admin:error.cannotSetUsersEmail",
+  YOU_ARE_NOT_ALLOWED_TO_SET_USERS_PHONE_NUMBER:
+    "admin:error.cannotSetUsersPhoneNumber",
+  USER_ID_CANNOT_BE_UPDATED: "admin:error.cannotUpdateUserId",
   PASSWORD_CANNOT_BE_UPDATED_VIA_UPDATE_USER:
     "admin:error.cannotUpdateUsersPassword",
   BANNED_USER: "auth:error.user.banned",
@@ -202,6 +206,8 @@ const ERROR_MESSAGES = {
     "organization:error.invitation.emailVerificationRequired",
   EMAIL_VERIFICATION_REQUIRED_FOR_INVITATION:
     "organization:error.invitation.emailVerificationRequiredForInvitation",
+  YOU_ARE_NOT_ALLOWED_TO_LIST_INVITATIONS:
+    "organization:error.invitation.cannotList",
   FAILED_TO_RETRIEVE_INVITATION:
     "organization:error.invitation.failedToRetrieve",
   YOU_ARE_NOT_ALLOWED_TO_UPDATE_THIS_MEMBER:
