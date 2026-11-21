@@ -26,13 +26,8 @@ export const Proof = async () => {
 
       <ul className="grid w-full grid-cols-1 gap-x-16 gap-y-12 md:grid-cols-2">
         {GUARANTEES.map((key, index) => (
-          <BlurFade
-            key={key}
-            inView
-            delay={(index % 2) * 0.06}
-            className="flex gap-4"
-          >
-            <li className="contents">
+          <li key={key}>
+            <BlurFade inView delay={(index % 2) * 0.06} className="flex gap-4">
               <span className="bg-success/10 text-success dark:bg-success/20 mt-0.5 grid size-7 shrink-0 place-items-center rounded-full">
                 <Icons.Check className="size-3.5" strokeWidth={3} aria-hidden />
               </span>
@@ -50,8 +45,8 @@ export const Proof = async () => {
                   {t(`proof.items.${key}.where`)}
                 </p>
               </div>
-            </li>
-          </BlurFade>
+            </BlurFade>
+          </li>
         ))}
       </ul>
     </Section>

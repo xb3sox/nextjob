@@ -89,20 +89,18 @@ export const FlowDemo = ({ text }: { text: FlowDemoText }) => {
     >
       <div className="flex items-center justify-between gap-4 border-b px-5 py-3.5">
         <p className="min-w-0 truncate text-sm font-medium">{text.role}</p>
-        {prefersReducedMotion ? null : (
-          <button
-            type="button"
-            onClick={() => setIsPaused((paused) => !paused)}
-            className="text-muted-foreground hover:text-foreground focus-visible:ring-ring -me-1.5 grid size-8 shrink-0 place-items-center rounded-md transition-colors focus-visible:ring-2 focus-visible:outline-none"
-            aria-label={isPaused ? text.play : text.pause}
-          >
-            {isPaused ? (
-              <Icons.Play className="size-3.5" aria-hidden />
-            ) : (
-              <Icons.Pause className="size-3.5" aria-hidden />
-            )}
-          </button>
-        )}
+        <button
+          type="button"
+          onClick={() => setIsPaused((paused) => !paused)}
+          className="text-muted-foreground hover:text-foreground focus-visible:ring-ring -me-1.5 grid size-8 shrink-0 place-items-center rounded-md transition-colors focus-visible:ring-2 focus-visible:outline-none motion-reduce:hidden"
+          aria-label={isPaused ? text.play : text.pause}
+        >
+          {isPaused ? (
+            <Icons.Play className="size-3.5" aria-hidden />
+          ) : (
+            <Icons.Pause className="size-3.5" aria-hidden />
+          )}
+        </button>
       </div>
 
       <div className="relative min-h-[212px] px-5 py-5 sm:min-h-[196px]">
