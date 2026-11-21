@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it } from "vitest";
 
 import { MAX_CAREER_IMPORT_CHARS } from "../../../schema/nextjob";
 import { importCareerDocument, MAX_IMPORTED_FACTS } from "../career-service";
-import { resetStoreForTesting } from "../store";
+import { getUserStore, resetStoreForTesting } from "../store";
 
 const userId = "import-bounds-user";
 
@@ -32,26 +32,77 @@ describe("career import bounds", () => {
     ).toThrowError(expect.objectContaining({ status: 400 }));
   });
 
-  it("refuses without creating any claim", () => {
-    const content = resumeWithEmptyJobs(MAX_IMPORTED_FACTS + 1);
-    try {
-      importCareerDocument(userId, { format: "json_resume", content });
-    } catch {
-      // expected
-    }
-    const result = importCareerDocument(userId, {
-      format: "json_resume",
-      content: resumeWithEmptyJobs(1),
-    });
-    expect(result.importedClaims).toHaveLength(1);
+  it("refuses without creating any claim, revision or evidence", () => {
+    const store = getUserStore(userId);
+    const before = {
+      claims: store.claims.length,
+      revisions: store.revisions.length,
+      evidence: store.evidence.length,
+    };
+
+    expect(() =>
+      importCareerDocument(userId, {
+        format: "json_resume",
+        content: resumeWithEmptyJobs(MAX_IMPORTED_FACTS + 1),
+      }),
+    ).toThrow(/too many entries/);
+
+    const after = getUserStore(userId);
+    expect(after.claims).toHaveLength(before.claims);
+    expect(after.revisions).toHaveLength(before.revisions);
+    expect(after.evidence).toHaveLength(before.evidence);
   });
 
-  it("still imports a realistic JSON Resume", () => {
+  it("still imports a document exactly at the limit", () => {
     const content = resumeWithEmptyJobs(MAX_IMPORTED_FACTS);
     const result = importCareerDocument(userId, {
       format: "json_resume",
       content,
     });
     expect(result.importedClaims).toHaveLength(MAX_IMPORTED_FACTS);
+  });
+
+  it("still imports a realistic, populated JSON Resume", () => {
+    const resume = {
+      basics: { name: "Sam Example", summary: "Backend engineer." },
+      work: [
+        {
+          name: "Acme",
+          position: "Senior Engineer",
+          startDate: "2021-01",
+          summary: "Built the billing service in TypeScript.",
+          highlights: ["Cut p95 latency by 40%", "Led a team of five"],
+        },
+        {
+          name: "Globex",
+          position: "Engineer",
+          startDate: "2018-03",
+          endDate: "2020-12",
+          summary: "Maintained a Postgres-backed API.",
+          highlights: ["Migrated 2 TB of data"],
+        },
+      ],
+      education: [
+        {
+          institution: "State University",
+          area: "Computer Science",
+          studyType: "BSc",
+        },
+      ],
+      projects: [
+        { name: "Open source CLI", description: "A small developer tool." },
+      ],
+      skills: [{ name: "TypeScript" }, { name: "PostgreSQL" }],
+    };
+
+    const result = importCareerDocument(userId, {
+      format: "json_resume",
+      content: JSON.stringify(resume),
+    });
+
+    expect(result.importedClaims.length).toBeGreaterThanOrEqual(4);
+    expect(result.importedClaims.length).toBeLessThanOrEqual(
+      MAX_IMPORTED_FACTS,
+    );
   });
 });
