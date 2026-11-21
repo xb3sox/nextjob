@@ -21,6 +21,8 @@ import {
 describe("Inbound Enterprise ATS Webhook Verification (Issue #311)", () => {
   const greenhouseSecret = "gh_sec_test_secret_key_998877";
   const leverSecret = "lever_sec_test_token_445566";
+  // Lever puts a random 48-character token in every delivery.
+  const leverToken = "lever-token-".padEnd(48, "x");
 
   const webhookSuccessSchema = z.object({
     success: z.boolean(),
@@ -214,17 +216,84 @@ describe("Inbound Enterprise ATS Webhook Verification (Issue #311)", () => {
   // Lever ATS Webhook Verification
   // --------------------------------------------------------------------------
   describe("Lever Webhook Verification", () => {
-    it("verifies valid Lever body-embedded signatures (`secret + triggeredAt`)", () => {
+    it("verifies Lever's documented scheme: HMAC-SHA256 of payload token + triggeredAt, keyed with the signature token", () => {
+      // Computed here, not with the helper, so the vendor's scheme is pinned
+      // independently of our signing code. Source: Lever API docs, Webhooks >
+      // Securing webhooks > Request signing.
+      const triggeredAt = Date.now();
+      const signature = computeHmacSha256(
+        `${leverToken}${triggeredAt}`,
+        leverSecret,
+        "hex",
+      );
+      const body: Record<string, unknown> = {
+        id: "evt-doc-1",
+        event: "candidateStageChange",
+        token: leverToken,
+        triggeredAt,
+        signature,
+        data: { candidateId: "cand-001" },
+      };
+
+      expect(
+        verifyLeverSignature(JSON.stringify(body), {
+          parsedBody: body,
+          secret: leverSecret,
+        }),
+      ).toBe(true);
+    });
+
+    it("rejects the old scheme that signed the configured secret instead of the payload token", () => {
+      const triggeredAt = Date.now();
+      const body: Record<string, unknown> = {
+        event: "candidateStageChange",
+        token: leverToken,
+        triggeredAt,
+        signature: computeHmacSha256(
+          `${leverSecret}${triggeredAt}`,
+          leverSecret,
+          "hex",
+        ),
+        data: { candidateId: "cand-001" },
+      };
+
+      expect(
+        verifyLeverSignature(JSON.stringify(body), {
+          parsedBody: body,
+          secret: leverSecret,
+        }),
+      ).toBe(false);
+    });
+
+    it("rejects a body-embedded signature when the payload carries no token", () => {
+      const triggeredAt = Date.now();
+      const body: Record<string, unknown> = {
+        event: "candidateStageChange",
+        triggeredAt,
+        signature: computeHmacSha256(`${triggeredAt}`, leverSecret, "hex"),
+        data: { candidateId: "cand-001" },
+      };
+
+      expect(
+        verifyLeverSignature(JSON.stringify(body), {
+          parsedBody: body,
+          secret: leverSecret,
+        }),
+      ).toBe(false);
+    });
+
+    it("verifies valid Lever body-embedded signatures (token + triggeredAt)", () => {
       const triggeredAt = Date.now();
       const { signature } = createAtsWebhookSignature(
         "lever",
-        {},
+        { token: leverToken },
         leverSecret,
         { triggeredAt },
       );
 
       const leverBody: Record<string, unknown> = {
         event: "candidateStageChange",
+        token: leverToken,
         triggeredAt,
         signature,
         data: {
@@ -246,13 +315,14 @@ describe("Inbound Enterprise ATS Webhook Verification (Issue #311)", () => {
       const triggeredAt = Date.now();
       const { signature } = createAtsWebhookSignature(
         "lever",
-        {},
+        { token: leverToken },
         leverSecret,
         { triggeredAt },
       );
 
       const tamperedBody: Record<string, unknown> = {
         event: "candidateStageChange",
+        token: leverToken,
         triggeredAt,
         signature: signature.slice(0, -2) + "aa",
         data: { candidateId: "cand-001" },
@@ -270,13 +340,14 @@ describe("Inbound Enterprise ATS Webhook Verification (Issue #311)", () => {
       const triggeredAt = Date.now();
       const { signature } = createAtsWebhookSignature(
         "lever",
-        {},
+        { token: leverToken },
         leverSecret,
         { triggeredAt },
       );
 
       const alteredTimestampBody: Record<string, unknown> = {
         event: "candidateStageChange",
+        token: leverToken,
         triggeredAt: triggeredAt + 5000,
         signature,
         data: { candidateId: "cand-001" },
@@ -296,13 +367,14 @@ describe("Inbound Enterprise ATS Webhook Verification (Issue #311)", () => {
       const triggeredAt = 1710000000000;
       const { signature } = createAtsWebhookSignature(
         "lever",
-        {},
+        { token: leverToken },
         leverSecret,
         { triggeredAt },
       );
 
       const staleBody: Record<string, unknown> = {
         event: "candidateStageChange",
+        token: leverToken,
         triggeredAt,
         signature,
         data: { candidateId: "cand-001" },
@@ -320,13 +392,14 @@ describe("Inbound Enterprise ATS Webhook Verification (Issue #311)", () => {
       const triggeredAt = Date.now() + 60 * 60 * 1000; // 1 hour ahead
       const { signature } = createAtsWebhookSignature(
         "lever",
-        {},
+        { token: leverToken },
         leverSecret,
         { triggeredAt },
       );
 
       const futureBody: Record<string, unknown> = {
         event: "candidateStageChange",
+        token: leverToken,
         triggeredAt,
         signature,
         data: { candidateId: "cand-001" },
@@ -344,13 +417,14 @@ describe("Inbound Enterprise ATS Webhook Verification (Issue #311)", () => {
       const triggeredAt = Math.floor(Date.now() / 1000); // epoch seconds
       const { signature } = createAtsWebhookSignature(
         "lever",
-        {},
+        { token: leverToken },
         leverSecret,
         { triggeredAt },
       );
 
       const secondsBody: Record<string, unknown> = {
         event: "candidateStageChange",
+        token: leverToken,
         triggeredAt,
         signature,
         data: { candidateId: "cand-001" },
@@ -367,6 +441,7 @@ describe("Inbound Enterprise ATS Webhook Verification (Issue #311)", () => {
     it("rejects non-finite triggeredAt values", () => {
       const body: Record<string, unknown> = {
         event: "candidateStageChange",
+        token: leverToken,
         triggeredAt: "not-a-timestamp",
         signature: "irrelevant",
         data: { candidateId: "cand-001" },
@@ -437,11 +512,16 @@ describe("Inbound Enterprise ATS Webhook Verification (Issue #311)", () => {
       const triggeredAt = Date.now();
       const { signature: leverSig } = createAtsWebhookSignature(
         "lever",
-        {},
+        { token: leverToken },
         leverSecret,
         { triggeredAt },
       );
-      const leverBody = { event: "ping", triggeredAt, signature: leverSig };
+      const leverBody = {
+        event: "ping",
+        token: leverToken,
+        triggeredAt,
+        signature: leverSig,
+      };
 
       const leverResult = verifyAtsWebhookSignature({
         provider: "lever",
@@ -560,13 +640,14 @@ describe("Inbound Enterprise ATS Webhook Verification (Issue #311)", () => {
       const triggeredAt = Date.now();
       const { signature } = createAtsWebhookSignature(
         "lever",
-        {},
+        { token: leverToken },
         leverSecret,
         { triggeredAt },
       );
 
       const leverPayload = JSON.stringify({
         event: "candidateStageChange",
+        token: leverToken,
         triggeredAt,
         signature,
         data: { candidateId: "cand_lever_99" },
