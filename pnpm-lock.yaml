@@ -1178,8 +1178,8 @@ importers:
         specifier: 'catalog:'
         version: 1.3.1(arktype@2.2.3)(typescript@7.0.2)(valibot@1.4.2(typescript@7.0.2))(zod@4.6.7)
       stripe:
-        specifier: 22.4.0
-        version: 22.4.0(@types/node@26.1.2)
+        specifier: 23.2.0
+        version: 23.2.0(@types/node@26.1.2)
       zod:
         specifier: 'catalog:'
         version: 4.6.7
@@ -12458,11 +12458,11 @@ packages:
   strip-literal@4.0.0:
     resolution: {integrity: sha512-PaqAvfUZKBwc/SLmNZtHmzK+v19Z4O4eS3cKPeGvbIv/U3pnyEq4Tuw3/4v/FwfM8VQaEawsyCcOQ0P+kpwWWw==}
 
-  stripe@22.4.0:
-    resolution: {integrity: sha512-LVJ+tcSYeqOSnXr3i+Kz2tZ7y0crLLdP2uwD/4wccrmEVyn0g/Heo0pF7as7rxS/sOjJzrb1lxgZY0Y0Dx1pSA==}
-    engines: {node: '>=18'}
+  stripe@23.2.0:
+    resolution: {integrity: sha512-0W0J4yA9qFO2rnF61v8Y62OiO2SmAR+Cv04VJaFUMpCxiq8lG5bxEYbeSMSpMDR9ofFZGd+Z/iUIgSFbOolmUw==}
+    engines: {node: '>=20'}
     peerDependencies:
-      '@types/node': '>=18'
+      '@types/node': '>=20'
     peerDependenciesMeta:
       '@types/node':
         optional: true
@@ -25765,7 +25765,7 @@ snapshots:
     dependencies:
       js-tokens: 10.0.0
 
-  stripe@22.4.0(@types/node@26.1.2):
+  stripe@23.2.0(@types/node@26.1.2):
     optionalDependencies:
       '@types/node': 26.1.2
 
