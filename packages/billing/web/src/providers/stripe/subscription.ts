@@ -95,6 +95,14 @@ export const subscriptionStatusChangeHandler = async ({
     ? dayjs.unix(subscription.trial_end).toDate()
     : null;
 
+  // The portal sets `cancel_at` (a date); the API can also set
+  // `cancel_at_period_end`, which means the period end.
+  const cancelAt = subscription.cancel_at
+    ? dayjs.unix(subscription.cancel_at).toDate()
+    : subscription.cancel_at_period_end
+      ? periodEndsAt
+      : null;
+
   await upsertSubscription({
     customerId: customer.id,
     externalId: id,
@@ -105,6 +113,7 @@ export const subscriptionStatusChangeHandler = async ({
     periodEndsAt,
     trialStartsAt,
     trialEndsAt,
+    cancelAt,
   });
 
   logger.info(

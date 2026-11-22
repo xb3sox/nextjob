@@ -7,6 +7,7 @@ import {
   BillingType,
   findPlanByVariantId,
   SubscriptionStatus,
+  getScheduledCancellation,
   isSubscriptionActive,
 } from "@workspace/billing";
 import { isKey, useTranslation } from "@workspace/i18n";
@@ -81,6 +82,7 @@ export const SubscriptionsListItem = ({
 
   const { plan, variant } = findPlanByVariantId(subscription.variantId);
 
+  const cancelsAt = getScheduledCancellation(subscription);
   const name = plan?.name;
   const description = plan?.description;
   const statusKey = `subscription.status.${subscription.status
@@ -112,6 +114,16 @@ export const SubscriptionsListItem = ({
           >
             {isKey(statusKey, i18n, "billing") ? t(statusKey) : statusKey}
           </Badge>
+          {cancelsAt && (
+            <Badge variant="outline">
+              {t("subscription.cancelsOn", {
+                ns: "billing",
+                date: new Intl.DateTimeFormat(i18n.language, {
+                  dateStyle: "medium",
+                }).format(cancelsAt),
+              })}
+            </Badge>
+          )}
         </div>
         {description && (
           <p className="text-muted-foreground text-sm">

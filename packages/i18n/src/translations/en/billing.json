@@ -124,6 +124,7 @@
     "subscriptionUpdate": "Unable to update the subscription in the billing provider."
   },
   "subscription": {
+    "cancelsOn": "Cancels on {{date}}",
     "status": {
       "active": "Active",
       "canceled": "Canceled",

@@ -70,6 +70,7 @@ export const subscription = pgTable(
     periodEndsAt: timestamp().notNull(),
     trialStartsAt: timestamp(),
     trialEndsAt: timestamp(),
+    cancelAt: timestamp(),
     createdAt: timestamp().notNull().defaultNow(),
     updatedAt: timestamp()
       .notNull()

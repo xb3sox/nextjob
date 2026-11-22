@@ -124,6 +124,7 @@
     "subscriptionUpdate": "تعذّر تحديث الاشتراك لدى مزوّد الفوترة."
   },
   "subscription": {
+    "cancelsOn": "يُلغى في {{date}}",
     "status": {
       "active": "نشط",
       "canceled": "ملغى",
