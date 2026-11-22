@@ -157,6 +157,29 @@ export const careerPreferencesSchema = z.object({
   autoApplyKeywords: z.array(z.string()).default([]),
 });
 
+/** The web form caps tags at 30 of 80 characters; the server enforces the same. */
+export const MAX_PREFERENCE_ITEMS = 30;
+export const MAX_PREFERENCE_ITEM_LENGTH = 80;
+
+const preferenceList = z
+  .array(z.string().max(MAX_PREFERENCE_ITEM_LENGTH))
+  .max(MAX_PREFERENCE_ITEMS);
+
+/**
+ * What the save route accepts. Bounds apply to input only, so data stored
+ * before the bounds existed still loads and is returned unchanged.
+ */
+export const careerPreferencesInputSchema = careerPreferencesSchema.extend({
+  targetRoles: preferenceList,
+  locations: preferenceList,
+  seniorityLevels: preferenceList,
+  employmentTypes: preferenceList,
+  excludedCompanies: preferenceList,
+  excludedKeywords: preferenceList,
+  workAuthorizationCountries: preferenceList,
+  autoApplyKeywords: preferenceList.default([]),
+});
+
 export const reusableAnswerItemSchema = z.object({
   id: z.string(),
   userId: z.string(),
