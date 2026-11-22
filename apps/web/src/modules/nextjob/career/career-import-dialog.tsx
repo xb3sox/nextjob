@@ -36,11 +36,22 @@ import { Spinner } from "@workspace/ui-web/spinner";
 import { Textarea } from "@workspace/ui-web/textarea";
 import { ToggleGroup, ToggleGroupItem } from "@workspace/ui-web/toggle-group";
 
+import { checkImportFile } from "./import-file";
+
 type ImportFormat = "text" | "json_resume";
 
 const IMPORT_FORMAT_OPTIONS: readonly ImportFormat[] = ["text", "json_resume"];
 
 const IMPORT_PREFIX = "nextjob.career.import";
+
+// Only a drag that carries files is a drop target, not a dragged text selection.
+const hasFiles = (event: React.DragEvent): boolean =>
+  event.dataTransfer.types.includes("Files");
+
+// Without preventDefault the browser opens the dropped file instead of firing drop.
+const handleDragOver = (event: React.DragEvent) => {
+  if (hasFiles(event)) event.preventDefault();
+};
 
 interface CareerImportDialogProps {
   readonly isImportOpen: boolean;
@@ -73,6 +84,11 @@ export function CareerImportDialog({
   const isAiImport = useAi && format === "text";
   const [dialogError, setDialogError] = useState<string | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
+  // dragenter and dragleave also fire for the form's children, so the count
+  // (not a boolean) says whether the pointer is still over the form.
+  const dragDepthRef = useRef(0);
+  const [isDragging, setIsDragging] = useState(false);
+  const [loadedNotice, setLoadedNotice] = useState("");
 
   // Each count is a plural key, so every language (Arabic's dual and
   // few/many forms included) words it; the summary composes the two.
@@ -167,16 +183,29 @@ export function CareerImportDialog({
     }
   }
 
-  async function handleFileUpload(event: React.ChangeEvent<HTMLInputElement>) {
-    const file = event.target.files?.[0];
-    if (!file) return;
+  function resetFileInput() {
+    if (fileInputRef.current) {
+      fileInputRef.current.value = "";
+    }
+  }
+
+  // The picker and a dropped file take the same path, so both are checked and
+  // read the same way.
+  async function loadFile(file: File) {
     setDialogError(null);
-    const lowerName = file.name.toLowerCase();
-    if (lowerName.endsWith(".pdf") || lowerName.endsWith(".docx")) {
-      setDialogError(t(`${IMPORT_PREFIX}.binaryFileError`));
-      if (fileInputRef.current) {
-        fileInputRef.current.value = "";
-      }
+    setLoadedNotice("");
+    const check = checkImportFile(file.name, file.size);
+    if (!check.ok) {
+      setDialogError(
+        t(
+          check.reason === "binary"
+            ? `${IMPORT_PREFIX}.binaryFileError`
+            : check.reason === "tooLarge"
+              ? `${IMPORT_PREFIX}.fileTooLargeError`
+              : `${IMPORT_PREFIX}.unsupportedFileError`,
+        ),
+      );
+      resetFileInput();
       return;
     }
 
@@ -184,18 +213,42 @@ export function CareerImportDialog({
       const text = await file.text();
       setFileName(file.name);
       setSelectedFileSizeKb(Math.max(1, Math.round(file.size / 1024)));
-      if (lowerName.endsWith(".json")) {
-        setFormat("json_resume");
-      } else {
-        setFormat("text");
-      }
+      setFormat(check.format);
       setContent(text);
+      setLoadedNotice(
+        t(`${IMPORT_PREFIX}.fileLoadedNotice`, { name: file.name }),
+      );
     } catch {
       setDialogError(t(`${IMPORT_PREFIX}.fileReadError`));
-      if (fileInputRef.current) {
-        fileInputRef.current.value = "";
-      }
+      resetFileInput();
     }
+  }
+
+  async function handleFileUpload(event: React.ChangeEvent<HTMLInputElement>) {
+    const file = event.target.files?.[0];
+    if (file) await loadFile(file);
+  }
+
+  function handleDragEnter(event: React.DragEvent) {
+    if (!hasFiles(event)) return;
+    event.preventDefault();
+    dragDepthRef.current += 1;
+    setIsDragging(true);
+  }
+
+  function handleDragLeave(event: React.DragEvent) {
+    if (!hasFiles(event)) return;
+    dragDepthRef.current = Math.max(0, dragDepthRef.current - 1);
+    if (dragDepthRef.current === 0) setIsDragging(false);
+  }
+
+  async function handleDrop(event: React.DragEvent) {
+    if (!hasFiles(event)) return;
+    event.preventDefault();
+    dragDepthRef.current = 0;
+    setIsDragging(false);
+    const file = event.dataTransfer.files[0];
+    if (file) await loadFile(file);
   }
 
   function handleClearAttachment() {
@@ -203,14 +256,13 @@ export function CareerImportDialog({
     setSelectedFileSizeKb(null);
     setContent("");
     setDialogError(null);
-    if (fileInputRef.current) {
-      fileInputRef.current.value = "";
-    }
+    setLoadedNotice("");
+    resetFileInput();
   }
 
   return (
     <Dialog open={isImportOpen} onOpenChange={handleDialogOpenChange}>
-      <DialogContent className="max-h-[85vh] sm:max-w-xl">
+      <DialogContent className="max-h-[85vh] overflow-y-auto sm:max-w-xl">
         <DialogHeader>
           <DialogTitle>{t(`${IMPORT_PREFIX}.dialogTitle`)}</DialogTitle>
           <DialogDescription>
@@ -225,7 +277,15 @@ export function CareerImportDialog({
           </Alert>
         ) : null}
 
-        <form onSubmit={handleImportSubmit} className="flex flex-col gap-4">
+        <form
+          onSubmit={handleImportSubmit}
+          onDragEnter={handleDragEnter}
+          onDragOver={handleDragOver}
+          onDragLeave={handleDragLeave}
+          onDrop={handleDrop}
+          data-dragging={isDragging || undefined}
+          className="data-[dragging]:bg-muted data-[dragging]:ring-ring flex flex-col gap-4 rounded-md data-[dragging]:ring-2 data-[dragging]:ring-offset-8"
+        >
           <FieldGroup>
             <Field>
               <FieldLabel id="import-source-format-label">
@@ -274,7 +334,17 @@ export function CareerImportDialog({
                   type="file"
                   accept=".txt,.md,.json,.csv"
                   onChange={handleFileUpload}
+                  aria-describedby="import-file-hint"
                 />
+                <p
+                  id="import-file-hint"
+                  className="text-muted-foreground text-xs"
+                >
+                  {t(`${IMPORT_PREFIX}.dropHint`)}
+                </p>
+                <p role="status" className="sr-only">
+                  {loadedNotice}
+                </p>
               </Field>
             </div>
 
@@ -339,7 +409,7 @@ export function CareerImportDialog({
             ) : null}
           </FieldGroup>
 
-          <DialogFooter className="bg-background sticky bottom-0">
+          <DialogFooter className="bg-popover sticky bottom-0">
             <Button
               type="button"
               variant="outline"
