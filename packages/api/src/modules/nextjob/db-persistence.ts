@@ -1276,8 +1276,7 @@ export const hydrateWorkspaceFromPostgres = async (
     if (dbEvidence.length > 0) {
       const storedEvidence = dbEvidence
         .filter((row) => !seedRecordIds.has(row.id))
-        .map(evidenceFromRow)
-        .sort((a, b) => b.importedAt.localeCompare(a.importedAt));
+        .map(evidenceFromRow);
       const storedEvidenceIds = new Set(storedEvidence.map((item) => item.id));
       store.evidence = [
         ...storedEvidence,
@@ -1285,7 +1284,7 @@ export const hydrateWorkspaceFromPostgres = async (
           (item) =>
             !storedEvidenceIds.has(item.id) && !item.id.endsWith(`-${userId}`),
         ),
-      ];
+      ].sort((a, b) => b.importedAt.localeCompare(a.importedAt));
     }
 
     // A seeded row the user later edited keeps their edits: only fields

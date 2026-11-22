@@ -27,12 +27,19 @@ const resume = JSON.stringify({
 });
 
 describe.skipIf(!TEST_DATABASE_URL)("career evidence round trip (#437)", () => {
+  let previousDatabaseUrl: string | undefined;
+
   beforeAll(() => {
+    previousDatabaseUrl = process.env.DATABASE_URL;
     process.env.DATABASE_URL = TEST_DATABASE_URL;
   });
 
   afterAll(() => {
-    delete process.env.DATABASE_URL;
+    if (previousDatabaseUrl === undefined) {
+      delete process.env.DATABASE_URL;
+    } else {
+      process.env.DATABASE_URL = previousDatabaseUrl;
+    }
   });
 
   it("keeps the evidence record and each claim's link to it across a reload", async () => {
