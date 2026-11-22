@@ -17,6 +17,7 @@ import { I18nControls } from "~/modules/common/i18n/controls";
 import { ThemeControls } from "~/modules/common/theme";
 import { TurboLink } from "~/modules/common/turbo-link";
 
+import { CommandPalette } from "./command-palette";
 import { useMenu } from "./sidebar/use-menu";
 
 import type { Item, Menu } from "./sidebar/types";
@@ -105,6 +106,7 @@ export const DashboardActionBar = ({ menu }: { readonly menu: Menu }) => {
       </div>
 
       <div className="ms-auto flex shrink-0 items-center gap-1.5">
+        <CommandPalette menu={menu} />
         <ThemeControls />
         <I18nControls />
       </div>
