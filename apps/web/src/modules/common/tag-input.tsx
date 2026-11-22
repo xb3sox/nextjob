@@ -151,7 +151,6 @@ export function TagInput({
         value={draft}
         disabled={disabled}
         placeholder={placeholder}
-        maxLength={MAX_TAG_LENGTH}
         aria-describedby={hasDraft ? `${id}-hint` : undefined}
         onChange={(event) => {
           setDraft(event.target.value);

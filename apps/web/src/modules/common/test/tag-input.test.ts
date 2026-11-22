@@ -224,9 +224,17 @@ describe("TagInput", () => {
     expect(container.textContent).toContain("tagInputRejected");
   });
 
-  it("limits what can be typed to the entry length", () => {
+  it("keeps an overlong entry intact and rejects it visibly, never cutting it", () => {
     mount();
-    expect(field().maxLength).toBe(MAX_TAG_LENGTH);
+    // The browser's own maxLength would quietly cut a pasted entry, so the
+    // field has none: the text stays whole and the rejection explains why.
+    expect(field().hasAttribute("maxlength")).toBe(false);
+    const tooLong = "x".repeat(MAX_TAG_LENGTH + 5);
+    type(tooLong);
+    press("Enter");
+    expect(onChange).not.toHaveBeenCalled();
+    expect(field().value).toBe(tooLong);
+    expect(container.textContent).toContain("tagInputRejected");
   });
 
   it("shows the add reminder only while there is text to add", () => {
