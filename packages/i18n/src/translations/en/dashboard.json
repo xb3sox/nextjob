@@ -380,7 +380,9 @@
       "import": {
         "formatLabels": {
           "text": "Plain Text",
-          "json_resume": "JSON Resume"
+          "json_resume": "JSON Resume",
+          "pdf": "PDF",
+          "docx": "Word document"
         },
         "quickSuggestion1": "Built scalable TypeScript APIs serving 500k users",
         "quickSuggestion2": "Led migration from legacy monolith to Kubernetes",
@@ -396,10 +398,14 @@
         "importedItems_other": "{{count}} items",
         "importedConflicts_one": "{{count}} conflict",
         "importedConflicts_other": "{{count}} conflicts",
-        "binaryFileError": "Binary .pdf and .docx files cannot be read directly in browser text mode. Upload a .txt, .md, .json, or .csv file, or paste your resume text below.",
-        "fileTooLargeError": "This file is larger than 1 MB, which is far more than a resume needs. Choose a smaller file or paste your resume text below.",
-        "unsupportedFileError": "This file type is not supported. Use a .txt, .md, .json, or .csv file, or paste your resume text below.",
-        "dropHint": "Or drop a .txt, .md, .json, or .csv file anywhere in this form.",
+        "documentUnreadableError": "This file could not be read. It may be damaged or password-protected. Try another copy or paste your resume text below.",
+        "documentNoTextError": "No text was found in this file. A scanned PDF is a picture of text and cannot be read here. Export a text PDF or Word file, or paste your resume text below.",
+        "documentTooLongError": "This document has more text than a resume import can take (100,000 characters). Import a shorter version or paste the sections you need.",
+        "documentTooManyPagesError": "This PDF has more than 40 pages, which is too many for a resume. Choose your resume file or paste the text below.",
+        "readingDocument": "Reading the document in your browser. It is not uploaded.",
+        "fileTooLargeError": "This file is too large for a resume (the limit is 1 MB for text files and 10 MB for PDF and Word). Choose a smaller file or paste your resume text below.",
+        "unsupportedFileError": "This file type is not supported. Use a PDF, Word (.docx), .txt, .md, .json, or .csv file, or paste your resume text below.",
+        "dropHint": "Or drop a PDF, Word, .txt, .md, .json, or .csv file anywhere in this form.",
         "fileLoadedNotice": "Loaded {{name}}. Review the text below before importing.",
         "fileReadError": "Could not read the selected file. Please try another text file or paste your resume below.",
         "quickAddAria": "Quickly add a role, skill, or achievement",
@@ -410,7 +416,7 @@
         "dialogDesc": "Paste or upload your resume to review extracted details before saving them to your profile.",
         "sourceFormatLabel": "Source Format",
         "sourceLabel": "Source Label",
-        "loadFileLabel": "Load Text/JSON File",
+        "loadFileLabel": "Load a resume file",
         "clearFileAria": "Clear selected file",
         "kbUnit": "KB",
         "charsUnit": "{{count}} chars",

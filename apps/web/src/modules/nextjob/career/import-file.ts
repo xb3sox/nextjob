@@ -1,48 +1,47 @@
 /**
  * What the CV import dialog does with a chosen or dropped file. Pure so the
- * rules are tested without a browser: only plain-text formats are read in the
- * browser, and the size is checked before the file is read into memory.
+ * rules are tested without a browser: the size is checked before the file is
+ * read into memory, and the file's type decides how it is read (text as is,
+ * PDF and Word through the document reader).
  */
 
 /** Well above any real CV (the server caps the text at 100k characters). */
 export const MAX_IMPORT_FILE_BYTES = 1_000_000;
 
+/** A PDF or Word resume is larger than its text; still far above a real one. */
+export const MAX_DOCUMENT_BYTES = 10_000_000;
+
 const TEXT_EXTENSIONS = new Set([".txt", ".md", ".csv"]);
-const JSON_EXTENSION = ".json";
-const BINARY_EXTENSIONS = new Set([".pdf", ".docx"]);
+
+export type ImportFileFormat = "text" | "json_resume" | "pdf" | "docx";
 
 export type ImportFileCheck =
-  | { readonly ok: true; readonly format: "text" | "json_resume" }
-  | {
-      readonly ok: false;
-      readonly reason: "binary" | "unsupported" | "tooLarge";
-    };
+  | { readonly ok: true; readonly format: ImportFileFormat }
+  | { readonly ok: false; readonly reason: "unsupported" | "tooLarge" };
 
 const extensionOf = (name: string): string => {
   const dot = name.lastIndexOf(".");
   return dot === -1 ? "" : name.slice(dot).toLowerCase();
 };
 
+const formatOf = (extension: string): ImportFileFormat | null => {
+  if (TEXT_EXTENSIONS.has(extension)) return "text";
+  if (extension === ".json") return "json_resume";
+  if (extension === ".pdf") return "pdf";
+  if (extension === ".docx") return "docx";
+  return null;
+};
+
 export const checkImportFile = (
   name: string,
   size: number,
 ): ImportFileCheck => {
-  const extension = extensionOf(name);
+  const format = formatOf(extensionOf(name));
+  if (!format) return { ok: false, reason: "unsupported" };
 
-  // A binary document is named first so the person sees the real reason, not
-  // "too large", for a PDF that happens to be big.
-  if (BINARY_EXTENSIONS.has(extension)) {
-    return { ok: false, reason: "binary" };
-  }
+  const isDocument = format === "pdf" || format === "docx";
+  const cap = isDocument ? MAX_DOCUMENT_BYTES : MAX_IMPORT_FILE_BYTES;
+  if (size > cap) return { ok: false, reason: "tooLarge" };
 
-  const isJson = extension === JSON_EXTENSION;
-  if (!isJson && !TEXT_EXTENSIONS.has(extension)) {
-    return { ok: false, reason: "unsupported" };
-  }
-
-  if (size > MAX_IMPORT_FILE_BYTES) {
-    return { ok: false, reason: "tooLarge" };
-  }
-
-  return { ok: true, format: isJson ? "json_resume" : "text" };
+  return { ok: true, format };
 };

@@ -1,6 +1,10 @@
 import { describe, expect, it } from "vitest";
 
-import { checkImportFile, MAX_IMPORT_FILE_BYTES } from "../import-file";
+import {
+  checkImportFile,
+  MAX_DOCUMENT_BYTES,
+  MAX_IMPORT_FILE_BYTES,
+} from "../import-file";
 
 describe("checkImportFile", () => {
   it("accepts plain text formats and picks the import format", () => {
@@ -22,14 +26,14 @@ describe("checkImportFile", () => {
     });
   });
 
-  it("names binary documents so the dialog can explain them", () => {
+  it("accepts PDF and Word documents as their own formats", () => {
     expect(checkImportFile("cv.pdf", 2_000)).toEqual({
-      ok: false,
-      reason: "binary",
+      ok: true,
+      format: "pdf",
     });
-    expect(checkImportFile("cv.DOCX", 2_000)).toEqual({
-      ok: false,
-      reason: "binary",
+    expect(checkImportFile("CV.DOCX", 2_000)).toEqual({
+      ok: true,
+      format: "docx",
     });
   });
 
@@ -42,13 +46,18 @@ describe("checkImportFile", () => {
       ok: false,
       reason: "unsupported",
     });
+    // The legacy binary Word format cannot be read.
+    expect(checkImportFile("cv.doc", 2_000)).toEqual({
+      ok: false,
+      reason: "unsupported",
+    });
     expect(checkImportFile(".txt", 2_000)).toEqual({
       ok: true,
       format: "text",
     });
   });
 
-  it("rejects a file over the size cap before it is read", () => {
+  it("caps a text file at 1 MB before it is read", () => {
     expect(checkImportFile("cv.txt", MAX_IMPORT_FILE_BYTES)).toEqual({
       ok: true,
       format: "text",
@@ -59,10 +68,15 @@ describe("checkImportFile", () => {
     });
   });
 
-  it("reports a binary type before size so the user sees the real reason", () => {
-    expect(checkImportFile("cv.pdf", MAX_IMPORT_FILE_BYTES * 5)).toEqual({
+  it("allows documents more room than text but still caps them", () => {
+    expect(MAX_DOCUMENT_BYTES).toBeGreaterThan(MAX_IMPORT_FILE_BYTES);
+    expect(checkImportFile("cv.pdf", MAX_DOCUMENT_BYTES)).toEqual({
+      ok: true,
+      format: "pdf",
+    });
+    expect(checkImportFile("cv.docx", MAX_DOCUMENT_BYTES + 1)).toEqual({
       ok: false,
-      reason: "binary",
+      reason: "tooLarge",
     });
   });
 });
