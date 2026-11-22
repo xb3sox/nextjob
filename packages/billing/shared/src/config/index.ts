@@ -11,6 +11,21 @@ import { billingConfigSchema } from "./schema";
 
 import type { BillingConfig } from "./schema";
 
+/**
+ * Stripe price ids differ between test and live mode. Outside production the
+ * test-mode id is the default; in production the id must come from the
+ * environment, and a missing one becomes a visibly invalid id (checkout fails
+ * with "No such price") instead of silently using a test-mode id.
+ */
+const stripePriceId = (
+  fromEnv: string | undefined,
+  testModeId: string,
+  missingId: string,
+) => {
+  if (fromEnv) return fromEnv;
+  return process.env.NODE_ENV === "production" ? missingId : testModeId;
+};
+
 export const config = billingConfigSchema.parse({
   plans: [
     {
@@ -120,7 +135,11 @@ export const config = billingConfigSchema.parse({
           model: BillingModel.RECURRING,
         },
         {
-          id: "price_1SnNneF6GIkBZmgVdX4GP7O8",
+          id: stripePriceId(
+            process.env.NEXT_PUBLIC_STRIPE_PRICE_STARTER_MONTHLY,
+            "price_1UeWB8AifR32eSW6IpTbmXor",
+            "unconfigured-starter-monthly",
+          ),
           cost: 1_900,
           type: BillingType.FLAT,
           interval: RecurringInterval.MONTH,
@@ -128,7 +147,11 @@ export const config = billingConfigSchema.parse({
           model: BillingModel.RECURRING,
         },
         {
-          id: "price_1SnNoVF6GIkBZmgViiuMqIv0",
+          id: stripePriceId(
+            process.env.NEXT_PUBLIC_STRIPE_PRICE_STARTER_YEARLY,
+            "price_1UeWB9AifR32eSW62YlcmcBs",
+            "unconfigured-starter-yearly",
+          ),
           cost: 8_900,
           type: BillingType.FLAT,
           interval: RecurringInterval.YEAR,
