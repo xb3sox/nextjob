@@ -34,6 +34,8 @@ import { Spinner } from "@workspace/ui-web/spinner";
 import { Switch } from "@workspace/ui-web/switch";
 import { ToggleGroup, ToggleGroupItem } from "@workspace/ui-web/toggle-group";
 
+import { TagInput } from "~/modules/common/tag-input";
+
 import type { CareerPreferences } from "./types";
 
 type WorkModeOptionValue = CareerPreferences["workModes"][number];
@@ -62,20 +64,18 @@ export function WorkPreferencesForm({
   const [isResetOpen, setIsResetOpen] = useState(false);
   const [isResetting, setIsResetting] = useState(false);
   const [resetError, setResetError] = useState<string | null>(null);
-  const [targetRolesInput, setTargetRolesInput] = useState(
-    preferences.targetRoles.join(", "),
+  const [targetRoles, setTargetRoles] = useState<string[]>(
+    preferences.targetRoles,
   );
-  const [locationsInput, setLocationsInput] = useState(
-    preferences.locations.join(", "),
-  );
+  const [locations, setLocations] = useState<string[]>(preferences.locations);
   const [minSalaryInput, setMinSalaryInput] = useState(
     preferences.minSalary !== null ? String(preferences.minSalary) : "",
   );
-  const [excludedInput, setExcludedInput] = useState(
-    preferences.excludedCompanies.join(", "),
+  const [excludedCompanies, setExcludedCompanies] = useState<string[]>(
+    preferences.excludedCompanies,
   );
-  const [authCountriesInput, setAuthCountriesInput] = useState(
-    preferences.workAuthorizationCountries.join(", "),
+  const [authCountries, setAuthCountries] = useState<string[]>(
+    preferences.workAuthorizationCountries,
   );
   const [workModes, setWorkModes] = useState<CareerPreferences["workModes"]>(
     preferences.workModes,
@@ -101,11 +101,11 @@ export function WorkPreferencesForm({
   }
 
   function applyPreferencesToLocalState(next: CareerPreferences) {
-    setTargetRolesInput(next.targetRoles.join(", "));
-    setLocationsInput(next.locations.join(", "));
+    setTargetRoles(next.targetRoles);
+    setLocations(next.locations);
     setMinSalaryInput(next.minSalary !== null ? String(next.minSalary) : "");
-    setExcludedInput(next.excludedCompanies.join(", "));
-    setAuthCountriesInput(next.workAuthorizationCountries.join(", "));
+    setExcludedCompanies(next.excludedCompanies);
+    setAuthCountries(next.workAuthorizationCountries);
     setWorkModes(next.workModes);
     setRequiresSponsorship(next.requiresSponsorship);
   }
@@ -159,23 +159,11 @@ export function WorkPreferencesForm({
     try {
       const ok = await onSavePreferences({
         ...preferences,
-        targetRoles: targetRolesInput
-          .split(",")
-          .map((item) => item.trim())
-          .filter(Boolean),
-        locations: locationsInput
-          .split(",")
-          .map((item) => item.trim())
-          .filter(Boolean),
+        targetRoles,
+        locations,
         minSalary: parsedMinSalary,
-        excludedCompanies: excludedInput
-          .split(",")
-          .map((item) => item.trim())
-          .filter(Boolean),
-        workAuthorizationCountries: authCountriesInput
-          .split(",")
-          .map((item) => item.trim())
-          .filter(Boolean),
+        excludedCompanies,
+        workAuthorizationCountries: authCountries,
         workModes,
         requiresSponsorship,
       });
@@ -331,10 +319,11 @@ export function WorkPreferencesForm({
                 <FieldLabel htmlFor="pref-target-roles">
                   {t(`${PREFS_PREFIX}.targetRolesInputLabel`)}
                 </FieldLabel>
-                <Input
+                <TagInput
                   id="pref-target-roles"
-                  value={targetRolesInput}
-                  onChange={(event) => setTargetRolesInput(event.target.value)}
+                  value={targetRoles}
+                  onChange={setTargetRoles}
+                  listLabel={t(`${PREFS_PREFIX}.targetRolesInputLabel`)}
                   placeholder={t(`${PREFS_PREFIX}.targetRolesPlaceholder`)}
                 />
               </Field>
@@ -344,10 +333,11 @@ export function WorkPreferencesForm({
                   <FieldLabel htmlFor="pref-locations">
                     {t(`${PREFS_PREFIX}.locationsInputLabel`)}
                   </FieldLabel>
-                  <Input
+                  <TagInput
                     id="pref-locations"
-                    value={locationsInput}
-                    onChange={(event) => setLocationsInput(event.target.value)}
+                    value={locations}
+                    onChange={setLocations}
+                    listLabel={t(`${PREFS_PREFIX}.locationsInputLabel`)}
                     placeholder={t(`${PREFS_PREFIX}.locationsPlaceholder`)}
                   />
                 </Field>
@@ -402,12 +392,11 @@ export function WorkPreferencesForm({
                   <FieldLabel htmlFor="pref-auth-countries">
                     {t(`${PREFS_PREFIX}.authCountriesLabel`)}
                   </FieldLabel>
-                  <Input
+                  <TagInput
                     id="pref-auth-countries"
-                    value={authCountriesInput}
-                    onChange={(event) =>
-                      setAuthCountriesInput(event.target.value)
-                    }
+                    value={authCountries}
+                    onChange={setAuthCountries}
+                    listLabel={t(`${PREFS_PREFIX}.authCountriesLabel`)}
                     placeholder={t(`${PREFS_PREFIX}.authCountriesPlaceholder`)}
                   />
                 </Field>
@@ -415,10 +404,11 @@ export function WorkPreferencesForm({
                   <FieldLabel htmlFor="pref-excluded">
                     {t(`${PREFS_PREFIX}.excludedCompaniesLabel`)}
                   </FieldLabel>
-                  <Input
+                  <TagInput
                     id="pref-excluded"
-                    value={excludedInput}
-                    onChange={(event) => setExcludedInput(event.target.value)}
+                    value={excludedCompanies}
+                    onChange={setExcludedCompanies}
+                    listLabel={t(`${PREFS_PREFIX}.excludedCompaniesLabel`)}
                     placeholder={t(
                       `${PREFS_PREFIX}.excludedCompaniesPlaceholder`,
                     )}
