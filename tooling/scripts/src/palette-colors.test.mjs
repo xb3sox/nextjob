@@ -195,4 +195,24 @@ void describe("findPaletteColorClasses", () => {
     );
     assert.equal(findPaletteColorClasses(root).length, 1);
   });
+
+  void it("does not let // in JSX text hide a real class later on the line", () => {
+    write(
+      "apps/web/src/jsx.tsx",
+      '<p>// help</p><div className="bg-red-500" />',
+    );
+    assert.deepEqual(findPaletteColorClasses(root), [
+      { file: "apps/web/src/jsx.tsx", line: 1, match: "bg-red-500" },
+    ]);
+  });
+
+  void it("errs toward reporting: a class named only in a trailing // comment is reported", () => {
+    // A missed violation defeats the guard; a reported comment is fixed by
+    // rewording it. Only comments that start the line are skipped.
+    write(
+      "apps/web/src/trail.tsx",
+      'const ok = "bg-success"; // was bg-red-500',
+    );
+    assert.equal(findPaletteColorClasses(root).length, 1);
+  });
 });

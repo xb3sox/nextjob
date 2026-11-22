@@ -28,13 +28,21 @@ const TEST_FILE = /\.(test|spec)\.tsx?$/;
 
 const blank = (text) => text.replace(/[^\n]/g, " ");
 
+/** Whether only whitespace precedes the current position on its line. */
+const startsLine = (out) => out.slice(out.lastIndexOf("\n") + 1).trim() === "";
+
 /**
  * Replaces comments with spaces, keeping every newline so line numbers stay
  * right. A small state machine rather than a regex: a comment marker inside
  * a string is not a comment, and a block-comment opener inside a line
- * comment does not start a block comment. Code on the same line as a
- * comment is kept. Limits: a regex literal containing a quote, or JSX text
- * containing `//`, can confuse it; neither occurs in this codebase's source.
+ * comment does not start a block comment.
+ *
+ * It errs toward reporting. A missed violation defeats the guard, while a
+ * reported comment is fixed by rewording it, so a `//` only starts a comment
+ * when it begins the line (a `//` in JSX text or after code is code), and a
+ * palette class named in a trailing comment is reported. Other limits: a
+ * regex literal containing a quote can confuse it, and a comment inside a
+ * template-literal interpolation is scanned as text (reported).
  */
 export function blankComments(text) {
   const length = text.length;
@@ -44,7 +52,7 @@ export function blankComments(text) {
     const char = text[i];
     const next = text[i + 1];
 
-    if (char === "/" && next === "/") {
+    if (char === "/" && next === "/" && startsLine(out)) {
       const end = text.indexOf("\n", i);
       const stop = end === -1 ? length : end;
       out += blank(text.slice(i, stop));
