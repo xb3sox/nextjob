@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import {
   careerPreferencesInputSchema,
+  careerPreferencesSchema,
   MAX_PREFERENCE_ITEMS,
   MAX_PREFERENCE_ITEM_LENGTH,
 } from "../../../schema/nextjob";
@@ -57,6 +58,17 @@ describe("career preferences input bounds", () => {
       careerPreferencesInputSchema.safeParse({ ...valid, [field]: items })
         .success,
     ).toBe(false);
+  });
+
+  it("keeps the old contract: autoApplyKeywords defaults to empty, the other lists stay required", () => {
+    const parsed = careerPreferencesInputSchema.parse(valid);
+    expect(parsed.autoApplyKeywords).toEqual([]);
+
+    const { targetRoles: _omitted, ...withoutRoles } = valid;
+    expect(careerPreferencesInputSchema.safeParse(withoutRoles).success).toBe(
+      false,
+    );
+    expect(careerPreferencesSchema.safeParse(withoutRoles).success).toBe(false);
   });
 
   it("refuses an item longer than the maximum length", () => {
