@@ -7,10 +7,9 @@ import { join } from "node:path";
 
 export const BASE_LOCALE = "en";
 
-// Languages have different plural forms (English one/other, Arabic six), so
-// plural keys are compared by their base name.
+// Languages have different plural forms (English one and other, Arabic six),
+// so a plural key is checked by form, not by its exact suffix.
 const PLURAL_SUFFIX = /_(zero|one|two|few|many|other)$/;
-const baseKey = (key) => key.replace(PLURAL_SUFFIX, "");
 
 /** Every leaf of a translation object as a dotted path. */
 export function flattenKeys(object, prefix = "") {
@@ -29,32 +28,64 @@ export function flattenKeys(object, prefix = "") {
 const readKeys = (path) =>
   existsSync(path) ? flattenKeys(JSON.parse(readFileSync(path, "utf8"))) : [];
 
+/** The plural categories a language has (`other` always), from the runtime. */
+const pluralCategories = (locale) => {
+  try {
+    return new Set(
+      new Intl.PluralRules(locale).resolvedOptions().pluralCategories,
+    );
+  } catch {
+    return new Set(["one", "other"]);
+  }
+};
+
+/**
+ * The keys a locale must have for one English key: the key itself, or for a
+ * plural key the same form, when the language has that form, and always
+ * `other` (every language has it, and it is what the others fall back to).
+ */
+function requiredKeys(englishKey, categories) {
+  const match = englishKey.match(PLURAL_SUFFIX);
+  if (!match) return [englishKey];
+  const base = englishKey.slice(0, -match[0].length);
+  const form = match[1];
+  return categories.has(form) ? [englishKey] : [`${base}_other`];
+}
+
 /**
  * Keys English has that another locale lacks, as `{ locale, file, key }`.
+ * `expectedLocales` names the locales that must exist, so a deleted locale
+ * folder reports every key; without it, the folders present are compared.
  * Keys a locale has beyond English are not a problem here.
  */
-export function findMissingTranslations(translationsDir) {
-  const locales = readdirSync(translationsDir).filter((name) =>
+export function findMissingTranslations(translationsDir, expectedLocales) {
+  const present = readdirSync(translationsDir).filter((name) =>
     statSync(join(translationsDir, name)).isDirectory(),
   );
-  const others = locales
+  if (!present.includes(BASE_LOCALE)) return [];
+
+  const locales = (expectedLocales ?? present)
     .filter((locale) => locale !== BASE_LOCALE)
     .sort((a, b) => a.localeCompare(b));
-  if (!locales.includes(BASE_LOCALE)) return [];
 
   const files = readdirSync(join(translationsDir, BASE_LOCALE))
     .filter((name) => name.endsWith(".json"))
     .sort((a, b) => a.localeCompare(b));
 
   const missing = [];
-  for (const locale of others) {
+  for (const locale of locales) {
+    const categories = pluralCategories(locale);
     for (const file of files) {
       const english = readKeys(join(translationsDir, BASE_LOCALE, file));
-      const have = new Set(
-        readKeys(join(translationsDir, locale, file)).map(baseKey),
-      );
+      const have = new Set(readKeys(join(translationsDir, locale, file)));
+      const reported = new Set();
       for (const key of english) {
-        if (!have.has(baseKey(key))) missing.push({ locale, file, key });
+        for (const required of requiredKeys(key, categories)) {
+          if (!have.has(required) && !reported.has(required)) {
+            reported.add(required);
+            missing.push({ locale, file, key: required });
+          }
+        }
       }
     }
   }

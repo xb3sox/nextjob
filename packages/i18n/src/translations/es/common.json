@@ -166,7 +166,7 @@
   "tagInputRejected": "No se añadió. Cada elemento puede tener hasta {{length}} caracteres y cada lista hasta {{max}} elementos. Acórtalo o quita uno para hacer sitio.",
   "commandPaletteTrigger": "Buscar páginas",
   "commandPaletteTitle": "Ir a una página",
-  "commandPaletteDescription": "Salta a cualquier página. Elegir una página solo la abre; nunca cambia tus datos ni envía nada.",
+  "commandPaletteDescription": "Salta a cualquier página. Al elegir una página, solo se abre: nunca cambia tus datos ni envía nada.",
   "commandPalettePlaceholder": "Ir a una página...",
   "commandPaletteEmpty": "No se encontraron páginas.",
   "commandPaletteGroup": "Páginas",

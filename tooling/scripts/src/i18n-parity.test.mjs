@@ -80,6 +80,33 @@ void describe("findMissingTranslations", () => {
     ]);
   });
 
+  void it("reports a missing plural form, not only a missing key", () => {
+    write("en", "common.json", {
+      item_one: "1 item",
+      item_other: "{{count}} items",
+    });
+    // Spanish has the singular but not the plural: it would fall back to English.
+    write("es", "common.json", { item_one: "1 elemento" });
+    assert.deepEqual(findMissingTranslations(root), [
+      { locale: "es", file: "common.json", key: "item_other" },
+    ]);
+  });
+
+  void it("asks only for the plural forms a language actually has", () => {
+    // English one and other; Arabic has more forms, but needs no more than these.
+    write("en", "common.json", { item_one: "1", item_other: "n" });
+    write("ar", "common.json", { item_one: "1", item_other: "n" });
+    assert.deepEqual(findMissingTranslations(root), []);
+  });
+
+  void it("reports every key when a locale that should exist has no folder", () => {
+    write("en", "common.json", { a: "1", b: "2" });
+    assert.deepEqual(findMissingTranslations(root, ["en", "es"]), [
+      { locale: "es", file: "common.json", key: "a" },
+      { locale: "es", file: "common.json", key: "b" },
+    ]);
+  });
+
   void it("reports every key of a file a locale does not have at all", () => {
     write("en", "billing.json", { a: "1", b: "2" });
     write("es", "common.json", { z: "z" });

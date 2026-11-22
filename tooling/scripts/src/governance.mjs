@@ -176,8 +176,20 @@ check(
 
 // Every locale has every English key: a missing one shows English text on a
 // Spanish or Arabic page instead of failing.
+const i18nConfig = readRepo("packages/i18n/src/config.ts") ?? "";
+const declaredLocales = [
+  ...(/locales:\s*\[([^\]]*)\]/.exec(i18nConfig)?.[1] ?? "").matchAll(
+    /"([a-z]{2}(?:-[A-Za-z]+)?)"/g,
+  ),
+].map((match) => match[1]);
+check(
+  "i18n: the supported locales can be read from the i18n config",
+  declaredLocales.length > 0,
+  "expected a locales: [...] list in packages/i18n/src/config.ts",
+);
 const missingTranslations = findMissingTranslations(
   join(repoRoot, "packages/i18n/src/translations"),
+  declaredLocales.length > 0 ? declaredLocales : undefined,
 );
 check(
   "i18n: every locale has every English translation key",
