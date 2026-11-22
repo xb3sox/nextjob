@@ -49,27 +49,27 @@ function getStatusClasses(status: ApplicationUiStatus): {
     case "Needs Approval":
     case "Submission Uncertain":
       return {
-        badge: "bg-amber-500/10 border-amber-500/25",
-        text: "text-amber-700 dark:text-amber-300",
+        badge: "bg-warning/10 border-warning/25",
+        text: "text-warning",
       };
     case "Confirmed":
     case "Ready":
     case "Offer":
       return {
-        badge: "bg-emerald-500/10 border-emerald-500/25",
-        text: "text-emerald-700 dark:text-emerald-300",
+        badge: "bg-success/10 border-success/25",
+        text: "text-success",
       };
     case "Interview":
     case "Submitting":
       return {
-        badge: "bg-blue-500/10 border-blue-500/25",
-        text: "text-blue-700 dark:text-blue-300",
+        badge: "bg-primary/10 border-primary/25",
+        text: "text-primary",
       };
     case "Failed":
     case "Rejected":
       return {
-        badge: "bg-red-500/10 border-red-500/25",
-        text: "text-red-700 dark:text-red-300",
+        badge: "bg-destructive/10 border-destructive/25",
+        text: "text-destructive",
       };
     default:
       return {

@@ -459,7 +459,7 @@ export const SidepanelWorkspace = () => {
                     <>
                       <Icons.Check
                         data-icon="inline-start"
-                        className="text-emerald-500"
+                        className="text-success"
                       />
                       <span>{t(`${PREFIX}.copied`)}</span>
                     </>
