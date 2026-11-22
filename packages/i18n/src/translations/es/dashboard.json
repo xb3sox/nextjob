@@ -326,7 +326,9 @@
         "submittedUnverifiedBanner": "Registrada como enviada, sin verificar. Añade la confirmación del empleador cuando la recibas.",
         "confirmEvidenceRequiredHint": "Esta candidatura se registró como enviada pero sin verificar. Pega el código o el mensaje de confirmación del empleador para marcarla como confirmada.",
         "filterGroupAria": "Filtrar postulaciones",
-        "layoutAria": "Diseño"
+        "layoutAria": "Diseño",
+        "copyReceiptHash": "Copiar hash",
+        "receiptHashCopied": "Hash copiado"
       },
       "charts": {
         "pipelineTitle": "Flujo",
@@ -380,7 +382,9 @@
       "import": {
         "formatLabels": {
           "text": "Texto plano",
-          "json_resume": "JSON Resume"
+          "json_resume": "JSON Resume",
+          "pdf": "PDF",
+          "docx": "Documento de Word"
         },
         "quickSuggestion1": "Desarrollé APIs escalables en TypeScript para 500 mil usuarios",
         "quickSuggestion2": "Lideré la migración del monolito legado a Kubernetes",
@@ -398,7 +402,6 @@
         "importedConflicts_one": "{{count}} conflicto detectado",
         "importedConflicts_many": "{{count}} conflictos detectados",
         "importedConflicts_other": "{{count}} conflictos detectados",
-        "binaryFileError": "Los archivos binarios .pdf y .docx no se pueden leer directamente aquí. Sube un .txt, .md, .json o .csv, o pega el texto abajo.",
         "fileReadError": "No se pudo leer el archivo seleccionado. Prueba con otro archivo de texto o pega tu CV abajo.",
         "quickAddAria": "Agrega rápidamente un puesto, habilidad o logro",
         "quickAddPlaceholder": "Agrega rápidamente un puesto, habilidad o logro...",
@@ -408,7 +411,7 @@
         "dialogDesc": "Pega o sube tu currículum para revisar los detalles extraídos antes de guardarlos.",
         "sourceFormatLabel": "Formato de origen",
         "sourceLabel": "Etiqueta de origen",
-        "loadFileLabel": "Cargar archivo Texto / JSON",
+        "loadFileLabel": "Cargar un archivo de currículum",
         "clearFileAria": "Quitar archivo seleccionado",
         "kbUnit": "KB",
         "charsUnit": "{{count}} caracteres",
@@ -423,7 +426,17 @@
         "aiUsedNotice": "La IA extrajo los datos; revisa cada uno antes de usarlo.",
         "aiNotUsedNotice": "No se usó IA (el análisis con IA está desactivado o no disponible), así que lo importó el analizador estándar.",
         "rateLimitedError": "Demasiadas importaciones en poco tiempo. Espera un minuto e inténtalo de nuevo.",
-        "aiTooLongNotice": "El CV es demasiado largo para la extracción con IA, así que el analizador estándar lo importó completo."
+        "aiTooLongNotice": "El CV es demasiado largo para la extracción con IA, así que el analizador estándar lo importó completo.",
+        "documentUnreadableError": "No se pudo leer este archivo. Puede estar dañado o protegido con contraseña. Prueba con otra copia o pega el texto de tu currículum abajo.",
+        "documentNoTextError": "No se encontró texto en este archivo. Un PDF escaneado es una imagen del texto y no se puede leer aquí. Exporta un PDF de texto o un archivo de Word, o pega el texto de tu currículum abajo.",
+        "documentTooLongError": "Este documento tiene más texto del que admite la importación de un currículum (100.000 caracteres). Importa una versión más corta o pega las secciones que necesites.",
+        "documentTooManyPagesError": "Este PDF tiene más de 40 páginas, demasiadas para un currículum. Elige el archivo de tu currículum o pega el texto abajo.",
+        "documentTooLargeError": "Este documento se expande a muchos más datos de los que contiene un currículum, por eso no se abrió. Elige el archivo de tu currículum o pega el texto abajo.",
+        "readingDocument": "Leyendo el documento en tu navegador. No se sube.",
+        "fileTooLargeError": "Este archivo es demasiado grande para un currículum (el límite es 1 MB para archivos de texto y 10 MB para PDF y Word). Elige un archivo más pequeño o pega el texto de tu currículum abajo.",
+        "unsupportedFileError": "Este tipo de archivo no es compatible. Usa un PDF, un archivo de Word (.docx), .txt, .md, .json o .csv, o pega el texto de tu currículum abajo.",
+        "dropHint": "O suelta un PDF, Word, .txt, .md, .json o .csv en cualquier parte de este formulario.",
+        "fileLoadedNotice": "Se cargó {{name}}. Revisa el texto de abajo antes de importar."
       },
       "claims": {
         "categories": {
@@ -527,16 +540,16 @@
         "notRequired": "No requerido",
         "dialogTitle": "Editar preferencias laborales",
         "dialogDesc": "Actualiza puestos objetivo, ubicaciones, salario mínimo y requisitos de visa.",
-        "targetRolesInputLabel": "Puestos objetivo (separados por comas)",
-        "targetRolesPlaceholder": "Staff Engineer, Founding Engineer",
+        "targetRolesInputLabel": "Puestos objetivo",
+        "targetRolesPlaceholder": "Ingeniero de plataforma sénior",
         "locationsInputLabel": "Ubicaciones",
-        "locationsPlaceholder": "España, Remoto",
+        "locationsPlaceholder": "Madrid, España",
         "minSalaryInputLabel": "Salario mínimo ({{currency}})",
         "preferredModesLabel": "Modalidades preferidas",
         "authCountriesLabel": "Países autorizados",
-        "authCountriesPlaceholder": "España, Estados Unidos",
+        "authCountriesPlaceholder": "España",
         "excludedCompaniesLabel": "Empresas excluidas",
-        "excludedCompaniesPlaceholder": "Empresa A, Empresa B",
+        "excludedCompaniesPlaceholder": "Empresa A",
         "requireSponsorshipLabel": "Requiere patrocinio de visa",
         "requireSponsorshipDesc": "Filtrar por puestos que ofrezcan patrocinio de visa.",
         "cancel": "Cancelar",

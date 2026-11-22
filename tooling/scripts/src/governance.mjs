@@ -7,6 +7,7 @@ import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
 import { findUndocumentedEnvVars } from "./env-docs.mjs";
+import { findMissingTranslations } from "./i18n-parity.mjs";
 import { findOverrideProblems } from "./lockfile-overrides.mjs";
 import { findPaletteColorClasses } from "./palette-colors.mjs";
 
@@ -171,6 +172,35 @@ check(
   "env: every declared variable is documented in an .env.example",
   undocumentedEnv.length === 0,
   undocumentedEnv.map(({ key, file }) => `${key} (${file})`).join(", "),
+);
+
+// Every locale has every English key: a missing one shows English text on a
+// Spanish or Arabic page instead of failing.
+const i18nConfig = readRepo("packages/i18n/src/config.ts") ?? "";
+const declaredLocales = [
+  ...(/locales:\s*\[([^\]]*)\]/.exec(i18nConfig)?.[1] ?? "").matchAll(
+    /"([a-z]{2}(?:-[A-Za-z]+)?)"/g,
+  ),
+].map((match) => match[1]);
+check(
+  "i18n: the supported locales can be read from the i18n config",
+  declaredLocales.length > 0,
+  "expected a locales: [...] list in packages/i18n/src/config.ts",
+);
+const missingTranslations = findMissingTranslations(
+  join(repoRoot, "packages/i18n/src/translations"),
+  declaredLocales.length > 0 ? declaredLocales : undefined,
+);
+check(
+  "i18n: every locale has every English translation key",
+  missingTranslations.length === 0,
+  missingTranslations
+    .slice(0, 5)
+    .map(({ locale, file, key }) => `${locale}/${file} ${key}`)
+    .join(", ") +
+    (missingTranslations.length > 5
+      ? `, +${missingTranslations.length - 5} more`
+      : ""),
 );
 
 // App source uses the design tokens, not Tailwind's raw palette colors.
