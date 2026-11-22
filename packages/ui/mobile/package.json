@@ -44,7 +44,7 @@
     "@workspace/ui": "workspace:*",
     "culori": "4.0.2",
     "input-otp-native": "0.6.0",
-    "lucide-react-native": "1.74.0",
+    "lucide-react-native": "1.76.0",
     "react-native": "catalog:",
     "react-native-keyboard-controller": "1.23.1",
     "react-native-reanimated": "4.7.2",
