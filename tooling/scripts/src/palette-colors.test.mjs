@@ -35,6 +35,23 @@ void describe("palette class pattern", () => {
     assert.deepEqual(matches("text-muted-foreground bg-primary"), []);
   });
 
+  void it("matches directional borders, ring offsets and other modifier utilities", () => {
+    for (const cls of [
+      "border-t-red-500",
+      "border-b-emerald-300",
+      "border-x-blue-200",
+      "border-s-amber-400",
+      "ring-offset-rose-500",
+      "placeholder-gray-400",
+      "divide-slate-200",
+      "outline-sky-500",
+      "inset-ring-red-500",
+      "drop-shadow-indigo-500",
+    ]) {
+      assert.deepEqual(matches(cls), [cls], cls);
+    }
+  });
+
   void it("does not match white and black, which scrims and overlays use", () => {
     assert.deepEqual(matches("bg-black/10 text-white"), []);
   });
@@ -91,5 +108,26 @@ void describe("findPaletteColorClasses", () => {
     write("apps/web/node_modules/pkg/src/y.tsx", 'const c = "bg-red-500";');
     write("apps/web/.next/src/z.tsx", 'const c = "bg-red-500";');
     assert.deepEqual(findPaletteColorClasses(root), []);
+  });
+
+  void it("ignores a palette class named in a comment", () => {
+    write(
+      "apps/web/src/doc.tsx",
+      [
+        "// was bg-red-500 before the tokens",
+        "/* border-t-amber-500 too */",
+        " * text-emerald-300 in a block comment",
+        'const ok = "bg-success";',
+      ].join("\n"),
+    );
+    assert.deepEqual(findPaletteColorClasses(root), []);
+  });
+
+  void it("still reports a class on a line that merely contains a comment", () => {
+    write(
+      "apps/web/src/mixed.tsx",
+      'const c = "bg-red-500"; // should be bg-destructive',
+    );
+    assert.equal(findPaletteColorClasses(root).length, 1);
   });
 });
