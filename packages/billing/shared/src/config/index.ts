@@ -2,7 +2,6 @@ import {
   BillingModel,
   BillingPlan,
   RecurringInterval,
-  BillingDiscountType,
   SubscriptionStatus,
   MobileStore,
   BillingType,
@@ -437,38 +436,10 @@ export const config = billingConfigSchema.parse({
       ],
     },
   ],
-  discounts: [
-    {
-      code: "50OFF",
-      type: BillingDiscountType.PERCENT,
-      off: 50,
-      appliesTo: [
-        "price_1SnNokF6GIkBZmgVxQiOXZwS",
-        "price_1TTPEkF6GIkBZmgVHZlDmRLg",
-        "price_1TTPF1F6GIkBZmgVEiWETNNg",
-        "price_1SnNneF6GIkBZmgVdX4GP7O8",
-        "price_1SnNoVF6GIkBZmgViiuMqIv0",
-        "price_1TUNa4F6GIkBZmgVwr2FWbeV",
-        "price_1TUNPLF6GIkBZmgVtDvCs2yM",
-        "price_1TTPRpF6GIkBZmgV6lG07SVD",
-        "price_1TUNOMF6GIkBZmgVmzTCvhRl",
-        "price_1TTPShF6GIkBZmgVivP4R7kH",
-        "price_1TUNL1F6GIkBZmgVNvs8b932",
-        "price_1TTPTSF6GIkBZmgVIv8rk8pO",
-        "price_1TUNNDF6GIkBZmgVdceUjj9h",
-        "price_1TTPUWF6GIkBZmgVS9Hcmt2M",
-
-        "core_premium_one_time_flat",
-        "core_premium_recurring_month_flat",
-        "core_premium_recurring_year_flat",
-
-        "price_1TUNREF6GIkBZmgVAdvTSQFW",
-        "price_1TUNUuF6GIkBZmgVkctT17gb",
-        "price_1TUNVbF6GIkBZmgVWfB13mOf",
-        "price_1TUNWKF6GIkBZmgVuWfsC5vV",
-      ],
-    },
-  ],
+  // No promotion is running. The pricing page shows an offer banner whenever
+  // a discount applies to a plan, so an entry here must be a real, live offer
+  // (see discounts.test.ts).
+  discounts: [],
 }) satisfies BillingConfig;
 
 export * from "./features";
