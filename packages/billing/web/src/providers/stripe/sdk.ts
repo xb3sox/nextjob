@@ -11,7 +11,7 @@ export const stripe = () => {
     // (checkout, subscriptions, webhooks). The config type only accepts the
     // SDK's latest version, so upgrading the package fails typecheck here
     // until someone has read the API changelog and moved this on purpose.
-    apiVersion: "2026-07-29.dahlia",
+    apiVersion: "2026-11-18.endive",
   });
 
   return stripeInstance;
