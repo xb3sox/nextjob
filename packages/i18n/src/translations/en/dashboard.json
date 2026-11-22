@@ -402,6 +402,7 @@
         "documentNoTextError": "No text was found in this file. A scanned PDF is a picture of text and cannot be read here. Export a text PDF or Word file, or paste your resume text below.",
         "documentTooLongError": "This document has more text than a resume import can take (100,000 characters). Import a shorter version or paste the sections you need.",
         "documentTooManyPagesError": "This PDF has more than 40 pages, which is too many for a resume. Choose your resume file or paste the text below.",
+        "documentTooLargeError": "This document expands to far more data than a resume contains, so it was not opened. Choose your resume file or paste the text below.",
         "readingDocument": "Reading the document in your browser. It is not uploaded.",
         "fileTooLargeError": "This file is too large for a resume (the limit is 1 MB for text files and 10 MB for PDF and Word). Choose a smaller file or paste your resume text below.",
         "unsupportedFileError": "This file type is not supported. Use a PDF, Word (.docx), .txt, .md, .json, or .csv file, or paste your resume text below.",

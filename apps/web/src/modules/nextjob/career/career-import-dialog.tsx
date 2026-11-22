@@ -54,6 +54,7 @@ const DOCUMENT_ERROR_KEYS = {
   noText: "documentNoTextError",
   tooLong: "documentTooLongError",
   tooManyPages: "documentTooManyPagesError",
+  tooLarge: "documentTooLargeError",
 } as const;
 
 // Only a drag that carries files is a drop target, not a dragged text selection.
@@ -244,6 +245,8 @@ export function CareerImportDialog({
 
     const isDocument = check.format === "pdf" || check.format === "docx";
     setIsReadingDocument(isDocument);
+    // The status region announces why Import is disabled while it parses.
+    if (isDocument) setLoadedNotice(t(`${IMPORT_PREFIX}.readingDocument`));
     try {
       let text: string;
       if (check.format === "pdf" || check.format === "docx") {
@@ -343,6 +346,7 @@ export function CareerImportDialog({
           onDragLeave={handleDragLeave}
           onDrop={handleDrop}
           data-dragging={isDragging || undefined}
+          aria-busy={isReadingDocument || isImporting}
           className="data-[dragging]:bg-muted data-[dragging]:ring-ring flex flex-col gap-4 rounded-md data-[dragging]:ring-2 data-[dragging]:ring-offset-8"
         >
           <FieldGroup>

@@ -1,3 +1,5 @@
+import { checkZipExpansion } from "./zip-preflight";
+
 /**
  * Reads the text out of a resume PDF or Word file, in the person's own
  * browser: the file is never uploaded. Only the extracted text goes on to the
@@ -18,16 +20,20 @@ export const MAX_PDF_PAGES = 40;
  */
 export const MAX_EXTRACTED_CHARS = 100_000;
 
+export type ExtractFailure =
+  | "unreadable"
+  | "noText"
+  | "tooLong"
+  | "tooManyPages"
+  | "tooLarge";
+
 export type ExtractResult =
   | { readonly ok: true; readonly text: string }
-  | {
-      readonly ok: false;
-      readonly reason: "unreadable" | "noText" | "tooLong" | "tooManyPages";
-    };
+  | { readonly ok: false; readonly reason: ExtractFailure };
 
 type RawExtract =
   | { readonly ok: true; readonly text: string }
-  | { readonly ok: false; readonly reason: "tooManyPages" };
+  | { readonly ok: false; readonly reason: ExtractFailure };
 
 const readPdf = async (data: ArrayBuffer): Promise<RawExtract> => {
   const { extractText, getDocumentProxy } = await import("unpdf");
@@ -65,6 +71,10 @@ const loadMammoth = async (): Promise<MammothApi> => {
 };
 
 const readDocx = async (data: ArrayBuffer): Promise<RawExtract> => {
+  // Before the parser inflates anything: a zip can declare it expands far
+  // beyond what a resume could hold.
+  const zip = checkZipExpansion(data);
+  if (!zip.ok) return zip;
   const mammoth = await loadMammoth();
   const { value } = await mammoth.extractRawText({ arrayBuffer: data });
   return { ok: true, text: value };
