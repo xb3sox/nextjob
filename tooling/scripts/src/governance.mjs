@@ -7,6 +7,7 @@ import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
 import { findUndocumentedEnvVars } from "./env-docs.mjs";
+import { findMissingTranslations } from "./i18n-parity.mjs";
 import { findOverrideProblems } from "./lockfile-overrides.mjs";
 import { findPaletteColorClasses } from "./palette-colors.mjs";
 
@@ -171,6 +172,23 @@ check(
   "env: every declared variable is documented in an .env.example",
   undocumentedEnv.length === 0,
   undocumentedEnv.map(({ key, file }) => `${key} (${file})`).join(", "),
+);
+
+// Every locale has every English key: a missing one shows English text on a
+// Spanish or Arabic page instead of failing.
+const missingTranslations = findMissingTranslations(
+  join(repoRoot, "packages/i18n/src/translations"),
+);
+check(
+  "i18n: every locale has every English translation key",
+  missingTranslations.length === 0,
+  missingTranslations
+    .slice(0, 5)
+    .map(({ locale, file, key }) => `${locale}/${file} ${key}`)
+    .join(", ") +
+    (missingTranslations.length > 5
+      ? `, +${missingTranslations.length - 5} more`
+      : ""),
 );
 
 // App source uses the design tokens, not Tailwind's raw palette colors.

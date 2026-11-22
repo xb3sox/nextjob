@@ -316,6 +316,7 @@
   "flow": {
     "title": "De tu CV a un recibo, en cuatro pasos",
     "description": "La IA redacta. Tú decides qué es cierto y qué se envía.",
+    "sampleNote": "Las pantallas de abajo son ilustraciones con datos de ejemplo. La persona, la empresa, los logros y el recibo que se muestran son ficticios, no personas ni resultados reales.",
     "languages": "Funciona en inglés, árabe y español, con exportaciones en árabe de derecha a izquierda.",
     "steps": {
       "record": {
