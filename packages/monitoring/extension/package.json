@@ -15,7 +15,7 @@
     "@workspace/monitoring": "workspace:*",
     "@workspace/shared": "workspace:*",
     "envin": "catalog:",
-    "posthog-js": "1.450.1",
+    "posthog-js": "1.451.2",
     "uuid": "14.0.3"
   },
   "devDependencies": {
