@@ -12,7 +12,7 @@
     "test": "vitest run"
   },
   "dependencies": {
-    "@ai-sdk/react": "4.0.179",
+    "@ai-sdk/react": "4.0.181",
     "@c15t/nextjs": "3.2.2",
     "@c15t/translations": "3.2.2",
     "@hookform/resolvers": "catalog:",
