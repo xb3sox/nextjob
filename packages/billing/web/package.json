@@ -21,7 +21,7 @@
     "@workspace/shared": "workspace:*",
     "dodopayments": "2.63.0",
     "envin": "catalog:",
-    "stripe": "22.4.0",
+    "stripe": "23.2.0",
     "zod": "catalog:"
   },
   "devDependencies": {

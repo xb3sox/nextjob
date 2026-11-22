@@ -150,18 +150,22 @@ This protects foreign-key references. A column that holds a listing id **without
 
 ---
 
-## 7. #410: Stripe SDK 22 to 23 (test-mode run)
+## 7. Stripe SDK 23 (done in test mode) and the price IDs (before launch)
 
-**What:** the SDK bump can move the Stripe API version. The code pins it (`packages/billing/web/src/providers/stripe/sdk.ts`, `apiVersion: "2026-07-29.dahlia"`), so the bump should not change behaviour, but a real checkout and webhook must be seen working first.
+**Status:** the SDK 22 to 23 bump was run end to end in Stripe **test mode** on 2026-11-22 with the pin moved to `2026-11-18.endive` (SDK 23 only accepts its own latest version, so the old `2026-07-29.dahlia` pin fails typecheck). Checked: the checkout session was created with the 7-day trial, a test card (`4242 4242 4242 4242`) paid, the app redirected back, the app's billing page showed the plan as _Trialing_, the Stripe customer portal opened and cancelled the subscription, and **all 19 webhook deliveries returned 200** (customer, subscription created and updated, invoice created and paid). **Changelog read** (Stripe's Endive page, 2026-11-22). The **2026-11-18.endive** release has 22 changes, **all non-breaking**, none touching Checkout Sessions, Customers, billing portal sessions, Subscriptions, promotion codes or webhook events and signatures. **2026-10-28** is non-breaking only. **2026-09-30** has 67 changes, **28 of them breaking**, and the whole table was read. Every breaking area was checked against the code, and **none is used by this app**: automatic tax calculation, Stripe.js and Elements, PaymentIntents and SetupIntents, Connect and Account Links, Financial Connections, Treasury and reserves, Issuing and dispute evidence, mandates and the BLIK, PayTo and MB WAY payment methods, Radar payment evaluations, 3D Secure results on charges, `billing_cycle_anchor` and `payment_method_types` (the two that touch Checkout and Subscriptions: the billing code never sets or reads a billing cycle anchor, and its only `subscriptions.update` call changes an item's quantity). For five of the 28 breaking changes the individual change page was read; for the other 23 the title and affected product were matched against the code, which is what the check relies on. **What the app calls:** `checkout.sessions.create` and `retrieve`, `customers.create` and `retrieve`, `billingPortal.sessions.create`, `subscriptions.retrieve` and `update`, `promotionCodes.list`, `webhooks.constructEvent`; it handles the webhook events `customer.subscription.created`, `updated` and `deleted` and `checkout.session.completed`. The test exercised all of these except `subscriptions.update`, `promotionCodes.list` (no discount is configured now) and `customer.subscription.deleted` (the test subscription only had a cancel scheduled). Repeat the flow once on any other account you use, and watch the first live webhooks.
 
-**Steps (test mode only)**
+**To repeat the test:** use **test** keys (`sk_test_…`) in your local `.env`; run `stripe login`; `stripe listen --forward-to localhost:3000/api/billing/webhook/stripe` (the path is the API base `/api`, the billing mount `/billing` and the route `/webhook/<provider>`); copy the signing secret it prints into `STRIPE_WEBHOOK_SECRET`; start a paid plan checkout from `/pricing`; pay with the test card; confirm the webhook shows 200; open _Manage_ on the billing page and cancel.
 
-1. Use **test** keys: `STRIPE_SECRET_KEY` (`sk_test_…`) and the test webhook secret.
-2. On a branch with the bump, run the web app locally and forward events: `stripe listen --forward-to localhost:3000/api/billing/webhook/stripe`. (The full path is the API base `/api`, the billing mount `/billing`, and the route `/webhook/<provider>` in `packages/api/src/modules/billing/router.ts`.) Copy the signing secret it prints into `STRIPE_WEBHOOK_SECRET`.
-3. Start a checkout for a paid plan from `/pricing` and pay with the test card `4242 4242 4242 4242`.
-4. Confirm: the checkout completes, the Stripe CLI shows the webhook delivered with a 200, and the subscription appears in the app's billing settings. Then cancel it and confirm that too.
+### Before launch: the app's Stripe price IDs
 
-**Undo:** do not merge the bump; the pin keeps the current behaviour.
+**The billing config's price IDs belong to a different Stripe account.** `packages/billing/shared/src/config/index.ts` lists variant ids such as `price_1SnNne…`. In the owner's own (test) Stripe account Stripe answers _No such price_, so **checkout returns an error for every paid plan** until the ids are replaced. This applies to any deployment whose Stripe account is not the one that owns those ids; confirm which account production uses.
+
+1. In Stripe, create the products and prices the app sells (Starter, Pro, Power: the amounts, currency, intervals and the 7-day trial in the config), **first in test mode, then in live mode**. Keep a note of which id is which.
+2. Replace the `id` of each paid variant in the config with the id from the account and mode the deployment uses. **Stripe ids differ between test and live mode, and the config holds a single set**, so today one build can serve only one mode. If you want a test-mode staging and a live production, the ids must come from environment variables per deployment; that is a small code change that is **not done yet** (ask for it, or run staging in live mode with small amounts).
+3. Remove the daily and weekly variants you do not sell, or give them real ids too; a variant with no real price must not be offered.
+4. Re-run the checkout test above against that account. For mobile, RevenueCat products are configured separately in RevenueCat and the app stores.
+
+**Undo:** the config change is a normal code change; revert it. Archive any test products you created.
 
 ---
 
