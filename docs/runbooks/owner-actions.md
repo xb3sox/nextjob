@@ -8,27 +8,32 @@ Order that works well: **1 database, 2 secrets, 3 Sentry**, then deploy; the res
 
 ## 1. Run the production database migration
 
-**What:** applies the pending Drizzle migrations (`packages/db/migrations`, currently up to `0026_…`) to the production Postgres. The migrations are additive by policy (new tables and columns, no drops).
+**What:** applies the pending Drizzle migrations (`packages/db/migrations`, newest `0026_dizzy_jasper_sitwell.sql`) to the production Postgres.
+
+**Know what you are running**
+
+- `pnpm --filter @workspace/db db:status` (with the production `DATABASE_URL`) shows which migrations are applied; the rest are pending. Read each pending `.sql` file before you run it.
+- Migrations `0022` to `0026` contain no `DROP`, `TRUNCATE` or `DELETE`. Older ones did (for example `0014` drops a column); those are already applied. If a pending file drops, deletes or changes a column type, treat it as destructive and plan accordingly.
 
 **Before you start**
 
-- Take a backup or snapshot of the production database with your provider. This is the undo.
-- `DATABASE_URL` must be set as a secret in the GitHub **Production** environment (the workflow reads `secrets.DATABASE_URL`).
+- Take a backup or snapshot of the production database with your provider.
+- Rehearse: restore that backup into a **scratch** database and run `pnpm --filter @workspace/db db:migrate` against it. (`db:check` only checks that the migration files are consistent; it does not try them on data.)
+- `DATABASE_URL` must be set as a secret in the GitHub **Production** environment (the workflow reads `secrets.DATABASE_URL`). This is separate from the `DATABASE_URL` the deployed app uses at runtime.
 - GitHub Actions must be able to run (billing in good standing).
+- Pick a low-traffic moment.
 
 **Steps**
 
-1. Optional dry run against a copy: `pnpm --filter @workspace/db db:check` (checks migration files are consistent).
-2. In GitHub: Actions → **CI / Publish db** → _Run workflow_ (it has no inputs). Or `gh workflow run "CI / Publish db"`.
-3. The job checks the migrations (`db:check`) and then migrates (`db:migrate`) with the Production environment's `DATABASE_URL`. Production-environment protection rules, if you set any, will ask you to approve.
+1. In GitHub: Actions, then **CI / Publish db**, then _Run workflow_ (it has no inputs). Or `gh workflow run "CI / Publish db"`.
+2. The job runs `db:check`, then `db:migrate`, with the Production environment's `DATABASE_URL`. If you configured approval rules for that environment, approve it.
 
 **Confirm**
 
-- The job is green.
-- With the production `DATABASE_URL` in your shell: `pnpm --filter @workspace/db db:status` lists applied migrations and ends at the newest one.
+- The job is green, and `db:status` now ends at the newest migration.
 - Open the app and the Career page; nothing should error.
 
-**Undo:** restore the backup. Do not hand-edit the `__drizzle_migrations` table.
+**Undo:** for additive changes (new tables or columns) the usual undo is to leave them in place and redeploy the previous app version; they are harmless to older code. Restoring the snapshot also discards every write made since the snapshot, so use it only if data was damaged, and only after stopping writes. Do not hand-edit the `__drizzle_migrations` table.
 
 ---
 
@@ -48,7 +53,7 @@ Set these where the web app is hosted (the **Production** environment of the dep
 | `REVENUECAT_API_KEY`, `REVENUECAT_WEBHOOK_SECRET`                         | mobile billing (if RevenueCat is the provider) |                                                                                                                 |
 | `GOOGLE_CLIENT_SECRET`, `GITHUB_CLIENT_SECRET`, `APPLE_CLIENT_SECRET`     | social sign-in                                 | optional                                                                                                        |
 
-Only the providers you actually enable need their variables. Every variable the code declares is documented in an `.env.example` (`pnpm verify:governance` checks this).
+`DATABASE_URL` and `BETTER_AUTH_SECRET` are always required; the other variables are needed only for the providers and features you turn on. Every variable the code declares is documented in an `.env.example` (`pnpm verify:governance` checks this).
 
 **Confirm:** deploy, sign up with a new account, import a resume, and approve a test application on a staging or preview deploy first. Check the host's logs for configuration errors on boot.
 
@@ -60,6 +65,8 @@ Only the providers you actually enable need their variables. Every variable the 
 
 **What:** turns on error reporting for the web app and the browser extension. Reporting is off until a DSN is set.
 
+**How it is configured:** `sendDefaultPii` is `false` for the web client, the web server and the extension, and traces are sampled at 10% in production. There is **no custom scrubbing** of error messages or breadcrumbs, so an error message that contains text a user typed would be sent.
+
 **Steps**
 
 1. In Sentry, create a project for the web app (platform: Next.js) and one for the extension (browser JavaScript). Copy each project's DSN.
@@ -68,7 +75,7 @@ Only the providers you actually enable need their variables. Every variable the 
    - Extension: `VITE_SENTRY_DSN` and `VITE_SENTRY_ENVIRONMENT`.
 3. Redeploy the web app; rebuild the extension.
 
-**Confirm:** trigger a deliberate error on a preview deploy (for example by visiting a route that throws) and check the event appears in the matching Sentry project. Check that events do not contain resume text or other personal data; the configuration is meant to send none (`sendDefaultPii` off).
+**Confirm:** trigger a deliberate error on a preview deploy and check the event appears in the matching Sentry project. Open it and look for personal text (resume content, names, emails) in the message, breadcrumbs and request data. If you find any, add scrubbing before going live.
 
 **Undo:** remove the DSN variable and redeploy; reporting stops.
 
@@ -82,10 +89,10 @@ Only the providers you actually enable need their variables. Every variable the 
 
 1. Give counsel these facts: resume text is sent to OpenAI only when the candidate consents to AI analysis; submission receipts are kept (a SHA-256 ledger); users can export and erase their data; hosting and sub-processors are those you actually use.
 2. Counsel supplies the privacy policy, the terms and conditions and the cookie policy (the three folders under that path), including AI processing disclosure, retention periods, the receipt ledger and export and erasure rights.
-3. Commit the reviewed English and Spanish texts over the templates, and **add the Arabic versions** (none exist today), reviewed by a native legal reader.
-4. Confirm the consent step links to the reviewed policy.
+3. Commit the reviewed English and Spanish texts over the templates, and **add the Arabic versions** (none exist today) as `ar.mdx` next to `en.mdx` and `es.mdx` in each folder, reviewed by a native legal reader. The content collection reads every `.mdx` file and takes the language from the file name, so no code change is needed for the files themselves.
+4. Check the consent step still links to the policy.
 
-**Confirm:** the privacy policy, terms and conditions and cookie policy pages show the reviewed text in all three languages, and the template sentence "replace it with counsel-reviewed language" is gone.
+**Confirm:** open each of the three pages under `/en/legal/<name>`, `/es/legal/<name>` and `/ar/legal/<name>` (`privacy-policy`, `terms-and-conditions`, `cookie-policy`) and check the reviewed text and the language. Check the consent step's link works in each language.
 
 **Undo:** revert the commit; the templates return.
 
@@ -103,20 +110,28 @@ WHERE id IN ('job-remotive-101','job-greenhouse-102','job-lever-203',
              'job-remotive-304','job-greenhouse-405','job-remotive-506');
 ```
 
-List every table that references listings, then count references to these ids in each:
+Find every table that references listings **and what a delete does to it**:
 
 ```sql
-SELECT conrelid::regclass AS referencing_table, conname
+SELECT conrelid::regclass AS referencing_table, conname, confdeltype
 FROM pg_constraint WHERE confrelid = 'job_listing'::regclass;
 ```
 
-For each table found (for example `saved_job`, `match_evaluation`), `SELECT count(*) … WHERE job_id IN (…)`.
+`confdeltype`: `c` = deleting a listing also deletes the referencing rows (cascade); `a` or `r` = the delete is blocked; `n` = the reference is set to null. Then count references to these ids in each table found (for example `SELECT count(*) FROM saved_job WHERE job_id IN (…)`). Also search columns that hold a listing id **without** a foreign key (for example `canonical_job_id` in `packages/db/src/schema/career.ts`) and any JSON columns that could mention them.
 
-**Decide:** if nobody references them, deleting is safe. If a user saved or applied to one, deleting cascades or is blocked, and you would erase that user's data: then keep them (they are invisible anyway).
+**Decide:** if nothing references them, deleting is safe. If a user saved or applied to one, a cascade would erase that user's rows: then keep them (they are invisible anyway).
 
-**Delete (only after a backup and a zero-reference check):** `DELETE FROM job_listing WHERE id IN (…)` inside a transaction; check the row count before `COMMIT`.
+**Delete (only after a backup).** Do the recheck and the delete in one transaction, so nothing can reference a listing between the check and the delete:
 
-**Undo:** roll back before commit; afterwards, restore the backup.
+```sql
+BEGIN;
+LOCK TABLE job_listing IN SHARE ROW EXCLUSIVE MODE;
+-- recheck here: every reference count from above must still be 0
+DELETE FROM job_listing WHERE id IN (… the six ids …);   -- expect 6 rows
+-- COMMIT only if the counts were 0 and the row count is 6; otherwise ROLLBACK
+```
+
+**Undo:** `ROLLBACK` before committing; afterwards, restore the backup.
 
 ---
 
@@ -134,12 +149,12 @@ For each table found (for example `saved_job`, `match_evaluation`), `SELECT coun
 
 ## 7. #410: Stripe SDK 22 to 23 (test-mode run)
 
-**What:** the SDK bump can move the Stripe API version. The code pins it (`packages/billing/web/src/providers/stripe/sdk.ts`, `apiVersion`), so the bump should not change behaviour, but a real checkout and webhook must be seen working first.
+**What:** the SDK bump can move the Stripe API version. The code pins it (`packages/billing/web/src/providers/stripe/sdk.ts`, `apiVersion: "2026-07-29.dahlia"`), so the bump should not change behaviour, but a real checkout and webhook must be seen working first.
 
 **Steps (test mode only)**
 
 1. Use **test** keys: `STRIPE_SECRET_KEY` (`sk_test_…`) and the test webhook secret.
-2. On a branch with the bump, run the web app locally and forward events: `stripe listen --forward-to localhost:3000/api/billing/webhook/stripe` (the route is `/webhook/<provider>` in `packages/api/src/modules/billing/router.ts`); copy the printed signing secret into `STRIPE_WEBHOOK_SECRET`.
+2. On a branch with the bump, run the web app locally and forward events: `stripe listen --forward-to localhost:3000/api/billing/webhook/stripe`. (The full path is the API base `/api`, the billing mount `/billing`, and the route `/webhook/<provider>` in `packages/api/src/modules/billing/router.ts`.) Copy the signing secret it prints into `STRIPE_WEBHOOK_SECRET`.
 3. Start a checkout for a paid plan from `/pricing` and pay with the test card `4242 4242 4242 4242`.
 4. Confirm: the checkout completes, the Stripe CLI shows the webhook delivered with a 200, and the subscription appears in the app's billing settings. Then cancel it and confirm that too.
 
@@ -151,11 +166,12 @@ For each table found (for example `saved_job`, `match_evaluation`), `SELECT coun
 
 **What:** a major bump of `react-native-purchases` (and `-ui`) in `packages/billing/mobile`. Purchases cannot be verified in a simulator or CI.
 
+**Prepare:** a physical device registered for development (iOS needs Apple signing and the device's UDID registered; Android needs USB debugging); a **sandbox tester** (an App Store Connect sandbox account, or a Google Play license tester); the sandbox products and offering configured in RevenueCat; the RevenueCat webhook pointed at `<your API URL>/api/billing/webhook/revenuecat` with `REVENUECAT_WEBHOOK_SECRET` set to match.
+
 **Steps**
 
-1. Build a development client on a **physical device** (`pnpm --filter mobile ios` or `android`, or an EAS development build from `apps/mobile/eas.json`).
-2. Use a **sandbox tester** (App Store Connect sandbox account, or a Google Play license tester).
-3. Check: the paywall opens; a sandbox purchase completes and the entitlement shows in the app; **Restore purchases** brings it back after reinstalling; the RevenueCat dashboard shows the sandbox event and the webhook reaches the API.
-4. Note the device, OS version and result on #413.
+1. Build a development client for the device with an EAS profile from `apps/mobile/eas.json` (use `development`, not `development-simulator`): `eas build --profile development --platform ios` (or `android`), then install it. For a quick local build, `pnpm --filter mobile ios -- --device` or `android -- --device` also works if signing is set up.
+2. Check: the paywall opens; a sandbox purchase completes and the entitlement shows in the app; **Restore purchases** brings it back after reinstalling; the RevenueCat dashboard shows the sandbox event; and the webhook reaches the API (look for the request in the API logs).
+3. Note the device, OS version and result on #413.
 
 **Undo:** do not merge the bump; production stays on SDK 10.
