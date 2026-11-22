@@ -6,6 +6,7 @@ import { existsSync, readFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
+import { findUndocumentedEnvVars } from "./env-docs.mjs";
 import { findOverrideProblems } from "./lockfile-overrides.mjs";
 
 const scriptDir = dirname(fileURLToPath(import.meta.url));
@@ -161,6 +162,14 @@ check(
   "lockfile: security overrides took effect",
   overrideProblems.length === 0,
   overrideProblems.join("; "),
+);
+
+// Every variable an env schema declares is documented in an .env.example.
+const undocumentedEnv = findUndocumentedEnvVars(repoRoot);
+check(
+  "env: every declared variable is documented in an .env.example",
+  undocumentedEnv.length === 0,
+  undocumentedEnv.map(({ key, file }) => `${key} (${file})`).join(", "),
 );
 
 // Report.
