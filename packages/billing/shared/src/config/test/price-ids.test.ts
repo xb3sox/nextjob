@@ -24,12 +24,16 @@ describe("Stripe price ids of the Starter plan", () => {
   });
 
   it("falls back to the test-mode ids outside production", async () => {
+    vi.stubEnv("NEXT_PUBLIC_STRIPE_PRICE_STARTER_MONTHLY", "");
+    vi.stubEnv("NEXT_PUBLIC_STRIPE_PRICE_STARTER_YEARLY", "");
     vi.stubEnv("NODE_ENV", "development");
     const ids = await loadIds();
     expect(ids?.some((id) => id.startsWith("price_1UeWB"))).toBe(true);
   });
 
   it("never uses a test-mode id in production when the environment is unset", async () => {
+    vi.stubEnv("NEXT_PUBLIC_STRIPE_PRICE_STARTER_MONTHLY", "");
+    vi.stubEnv("NEXT_PUBLIC_STRIPE_PRICE_STARTER_YEARLY", "");
     vi.stubEnv("NODE_ENV", "production");
     const ids = await loadIds();
     expect(ids?.some((id) => id.startsWith("price_1UeWB"))).toBe(false);
