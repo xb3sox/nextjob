@@ -41,7 +41,8 @@ export function FilmDialog({
   /** The page language: its captions are shown by default (English otherwise). */
   readonly locale: string;
 }) {
-  const defaultLang = locale === "ar" ? "ar" : "en";
+  // Captions exist in these languages; any other page language gets English.
+  const defaultLang = locale === "ar" || locale === "es" ? locale : "en";
   const transcriptId = useId();
 
   return (
@@ -72,6 +73,13 @@ export function FilmDialog({
             label="English"
             src="/film/captions-en.vtt"
             default={defaultLang === "en"}
+          />
+          <track
+            kind="captions"
+            srcLang="es"
+            label="Español"
+            src="/film/captions-es.vtt"
+            default={defaultLang === "es"}
           />
           <track
             kind="captions"

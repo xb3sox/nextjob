@@ -70,22 +70,36 @@ describe("FilmDialog", () => {
     );
   });
 
-  it("offers English and Arabic captions and shows the page language's by default", () => {
+  it("offers English, Spanish and Arabic captions", () => {
     open();
     const tracks = [...document.querySelectorAll("video track")];
     expect(tracks.map((track) => track.getAttribute("srclang"))).toEqual([
       "en",
+      "es",
       "ar",
     ]);
     expect(
       tracks.every((track) => track.getAttribute("kind") === "captions"),
     ).toBe(true);
-    expect(
-      tracks
-        .filter((track) => track.hasAttribute("default"))
-        .map((track) => track.getAttribute("srclang")),
-    ).toEqual(["en"]);
   });
+
+  it.each([
+    ["en", "en"],
+    ["es", "es"],
+    ["ar", "ar"],
+    // A language without captions of its own gets English.
+    ["fr", "en"],
+  ])(
+    "shows the captions for the page language by default (%s -> %s)",
+    (locale, expected) => {
+      act(() => root.render(createElement(FilmDialog, { text, locale })));
+      open();
+      const defaults = [...document.querySelectorAll("video track")]
+        .filter((track) => track.hasAttribute("default"))
+        .map((track) => track.getAttribute("srclang"));
+      expect(defaults).toEqual([expected]);
+    },
+  );
 
   it("is named and described, and the film is tied to its transcript", () => {
     open();
