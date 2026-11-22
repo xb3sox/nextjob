@@ -1,0 +1,175 @@
+<template>
+  <style>
+    #root {
+      position: absolute;
+      inset: 0;
+      font-family: "Inter", sans-serif;
+      color: #141b26;
+    }
+    #root * {
+      box-sizing: border-box;
+      margin: 0;
+    }
+    #s2-tailor-stage {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      padding: 0 192px;
+    }
+    .mono {
+      font-family: "JetBrains Mono", monospace;
+      letter-spacing: 0.02em;
+    }
+    .muted {
+      color: #5d646f;
+    }
+    .step {
+      font-size: 32px;
+      color: #5d646f;
+      margin-bottom: 44px;
+    }
+    .card {
+      background: #fbfaf8;
+      border: 2px solid #e1e3e7;
+      border-radius: 20px;
+      padding: 48px 56px;
+    }
+    .pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 12px;
+      border-radius: 999px;
+      padding: 14px 32px;
+      font-size: 34px;
+      font-weight: 700;
+    }
+    .pill.ok {
+      background: #1e6e461a;
+      color: #1e6e46;
+    }
+    .pill.wait {
+      background: #a63d001a;
+      color: #a63d00;
+    }
+    .term {
+      background-image: linear-gradient(#b48a46, #b48a46);
+      background-repeat: no-repeat;
+      background-position: 0 100%;
+      background-size: 0% 6px;
+      padding-bottom: 4px;
+    }
+  </style>
+  <div
+    id="root"
+    data-composition-id="s2-tailor"
+    data-width="1920"
+    data-height="1080"
+  >
+    <div id="s2-tailor-stage">
+      <p id="s2-step" class="mono step">02 &nbsp; Tailor</p>
+      <p
+        id="s2-role"
+        class="muted"
+        style="font-size: 38px; margin-bottom: 36px"
+      >
+        Senior Platform Engineer &middot; Northwind
+      </p>
+      <div
+        class="card"
+        style="width: 100%; max-width: 1536px; padding: 56px 64px"
+      >
+        <p
+          id="s2-old"
+          class="muted"
+          style="
+            font-size: 44px;
+            line-height: 1.3;
+            text-decoration: line-through;
+            text-decoration-color: #a63d00;
+            text-decoration-thickness: 3px;
+          "
+        >
+          Responsible for managing migrations to AWS and improving uptime.
+        </p>
+        <p
+          id="s2-new"
+          style="
+            font-size: 64px;
+            line-height: 1.16;
+            font-weight: 700;
+            letter-spacing: -0.025em;
+            margin-top: 40px;
+          "
+        >
+          Cut deployment rollbacks <span class="term">38%</span> by moving
+          staging migrations to <span class="term">AWS</span>.
+        </p>
+      </div>
+      <p
+        id="s2-stamp"
+        class="pill ok"
+        style="margin-top: 40px; align-self: flex-start"
+      >
+        &#10003; Every line traces to a verified claim
+      </p>
+    </div>
+  </div>
+  <script>
+    const tl = gsap.timeline({ paused: true });
+    tl.fromTo(
+      "#s2-tailor-stage",
+      { opacity: 0 },
+      { opacity: 1, duration: 0.3, ease: "power2.out" },
+      0,
+    );
+    tl.to(
+      "#s2-tailor-stage",
+      { opacity: 0, duration: 0.3, ease: "power2.in" },
+      5.7,
+    );
+    tl.fromTo(
+      "#s2-step",
+      { opacity: 0 },
+      { opacity: 1, duration: 0.4, ease: "power2.out" },
+      0.3,
+    );
+    tl.fromTo(
+      "#s2-role",
+      { opacity: 0 },
+      { opacity: 1, duration: 0.4, ease: "power2.out" },
+      0.5,
+    );
+    tl.fromTo(
+      "#s2-old",
+      { opacity: 0, y: 16 },
+      { opacity: 1, y: 0, duration: 0.5, ease: "power3.out" },
+      0.8,
+    );
+    tl.fromTo(
+      "#s2-new",
+      { opacity: 0, y: 24 },
+      { opacity: 1, y: 0, duration: 0.6, ease: "power3.out" },
+      2.0,
+    );
+    tl.fromTo(
+      ".term",
+      { backgroundSize: "0% 6px" },
+      {
+        backgroundSize: "100% 6px",
+        duration: 0.5,
+        ease: "power2.out",
+        stagger: 0.25,
+      },
+      2.8,
+    );
+    tl.fromTo(
+      "#s2-stamp",
+      { opacity: 0, y: 12 },
+      { opacity: 1, y: 0, duration: 0.4, ease: "power3.out" },
+      3.0,
+    );
+    window.__timelines["s2-tailor"] = tl;
+  </script>
+</template>

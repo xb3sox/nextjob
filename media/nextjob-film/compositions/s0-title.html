@@ -1,0 +1,111 @@
+<template>
+  <style>
+    #root {
+      position: absolute;
+      inset: 0;
+      font-family: "Inter", sans-serif;
+      color: #141b26;
+    }
+    #root * {
+      box-sizing: border-box;
+      margin: 0;
+    }
+    #s0-title-stage {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      padding: 0 192px;
+    }
+    .mono {
+      font-family: "JetBrains Mono", monospace;
+      letter-spacing: 0.02em;
+    }
+    .muted {
+      color: #5d646f;
+    }
+    .step {
+      font-size: 32px;
+      color: #5d646f;
+      margin-bottom: 44px;
+    }
+    .card {
+      background: #fbfaf8;
+      border: 2px solid #e1e3e7;
+      border-radius: 20px;
+      padding: 48px 56px;
+    }
+    .pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 12px;
+      border-radius: 999px;
+      padding: 14px 32px;
+      font-size: 34px;
+      font-weight: 700;
+    }
+    .pill.ok {
+      background: #1e6e461a;
+      color: #1e6e46;
+    }
+    .pill.wait {
+      background: #a63d001a;
+      color: #a63d00;
+    }
+  </style>
+  <div
+    id="root"
+    data-composition-id="s0-title"
+    data-width="1920"
+    data-height="1080"
+  >
+    <div id="s0-title-stage">
+      <p
+        id="s0-tag"
+        class="mono muted"
+        style="font-size: 34px; margin-bottom: 36px"
+      >
+        NextJob &middot; one example
+      </p>
+      <h1
+        id="s0-head"
+        style="
+          font-size: 148px;
+          line-height: 1.02;
+          font-weight: 700;
+          letter-spacing: -0.04em;
+          max-width: 1536px;
+        "
+      >
+        From your resume<br />to a receipt.
+      </h1>
+      <div
+        id="s0-rule"
+        style="
+          width: 240px;
+          height: 6px;
+          background: #b48a46;
+          margin-top: 48px;
+          transform-origin: left center;
+        "
+      ></div>
+    </div>
+  </div>
+  <script>
+    const tl = gsap.timeline({ paused: true });
+    // Both lines are on screen at frame 0 (the first frame is the thumbnail); only the exit moves.
+    tl.fromTo(
+      "#s0-rule",
+      { scaleX: 0 },
+      { scaleX: 1, duration: 0.8, ease: "power3.out" },
+      0.8,
+    );
+    tl.to(
+      "#s0-title-stage",
+      { opacity: 0, duration: 0.3, ease: "power2.in" },
+      3.2,
+    );
+    window.__timelines["s0-title"] = tl;
+  </script>
+</template>

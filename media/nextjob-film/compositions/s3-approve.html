@@ -1,0 +1,166 @@
+<template>
+  <style>
+    #root {
+      position: absolute;
+      inset: 0;
+      font-family: "Inter", sans-serif;
+      color: #141b26;
+    }
+    #root * {
+      box-sizing: border-box;
+      margin: 0;
+    }
+    #s3-approve-stage {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      padding: 0 192px;
+    }
+    .mono {
+      font-family: "JetBrains Mono", monospace;
+      letter-spacing: 0.02em;
+    }
+    .muted {
+      color: #5d646f;
+    }
+    .step {
+      font-size: 32px;
+      color: #5d646f;
+      margin-bottom: 44px;
+    }
+    .card {
+      background: #fbfaf8;
+      border: 2px solid #e1e3e7;
+      border-radius: 20px;
+      padding: 48px 56px;
+    }
+    .pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 12px;
+      border-radius: 999px;
+      padding: 14px 32px;
+      font-size: 34px;
+      font-weight: 700;
+    }
+    .pill.ok {
+      background: #1e6e461a;
+      color: #1e6e46;
+    }
+    .pill.wait {
+      background: #a63d001a;
+      color: #a63d00;
+    }
+  </style>
+  <div
+    id="root"
+    data-composition-id="s3-approve"
+    data-width="1920"
+    data-height="1080"
+  >
+    <div id="s3-approve-stage">
+      <p id="s3-step" class="mono step">03 &nbsp; Approve</p>
+      <div
+        class="card"
+        style="width: 100%; max-width: 1536px; padding: 40px 64px"
+      >
+        <p
+          id="s3-r1"
+          style="
+            font-size: 52px;
+            padding: 26px 0;
+            border-bottom: 2px solid #e1e3e7;
+          "
+        >
+          Tailored resume
+        </p>
+        <p
+          id="s3-r2"
+          style="
+            font-size: 52px;
+            padding: 26px 0;
+            border-bottom: 2px solid #e1e3e7;
+          "
+        >
+          Answers to 4 screening questions
+        </p>
+        <p id="s3-r3" style="font-size: 52px; padding: 26px 0">Cover letter</p>
+      </div>
+      <div
+        style="margin-top: 44px; display: flex; align-items: center; gap: 40px"
+      >
+        <span id="s3-wait" class="pill wait">Waiting for your approval</span>
+        <span
+          id="s3-done"
+          class="pill ok"
+          style="position: absolute; opacity: 0"
+          >&#10003; Approved by you</span
+        >
+        <span
+          id="s3-btn"
+          style="
+            background: #141b26;
+            color: #f7f7f4;
+            font-size: 38px;
+            font-weight: 700;
+            padding: 22px 52px;
+            border-radius: 16px;
+          "
+          >Approve and submit</span
+        >
+      </div>
+    </div>
+  </div>
+  <script>
+    const tl = gsap.timeline({ paused: true });
+    tl.fromTo(
+      "#s3-approve-stage",
+      { opacity: 0 },
+      { opacity: 1, duration: 0.3, ease: "power2.out" },
+      0,
+    );
+    tl.to(
+      "#s3-approve-stage",
+      { opacity: 0, duration: 0.3, ease: "power2.in" },
+      6.2,
+    );
+    tl.fromTo(
+      "#s3-step",
+      { opacity: 0 },
+      { opacity: 1, duration: 0.4, ease: "power2.out" },
+      0.3,
+    );
+    ["s3-r1", "s3-r2", "s3-r3"].forEach((id, i) =>
+      tl.fromTo(
+        "#" + id,
+        { opacity: 0, y: 16 },
+        { opacity: 1, y: 0, duration: 0.45, ease: "power3.out" },
+        0.6 + i * 0.35,
+      ),
+    );
+    tl.fromTo(
+      "#s3-wait",
+      { opacity: 0 },
+      { opacity: 1, duration: 0.4, ease: "power2.out" },
+      2.1,
+    );
+    tl.fromTo(
+      "#s3-btn",
+      { opacity: 0 },
+      { opacity: 1, duration: 0.4, ease: "power2.out" },
+      2.1,
+    );
+    tl.to("#s3-btn", { scale: 0.96, duration: 0.12, ease: "power2.in" }, 4.0);
+    tl.to("#s3-btn", { scale: 1, duration: 0.2, ease: "power2.out" }, 4.12);
+    tl.to("#s3-wait", { opacity: 0, duration: 0.25, ease: "power2.in" }, 4.2);
+    tl.fromTo(
+      "#s3-done",
+      { opacity: 0 },
+      { opacity: 1, duration: 0.35, ease: "power2.out" },
+      4.45,
+    );
+    window.__timelines["s3-approve"] = tl;
+  </script>
+</template>
