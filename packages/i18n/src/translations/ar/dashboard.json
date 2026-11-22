@@ -282,6 +282,8 @@
         "missingKeywordsLabel": "مهارات ناقصة (لم تُضف)",
         "verifiedClaimsBadge": "{{count}} خبرات موثقة",
         "receiptTooltipLabel": "بصمة التحقق الكاملة SHA-256",
+        "copyReceiptHash": "نسخ البصمة",
+        "receiptHashCopied": "تم نسخ البصمة",
         "verifyReceipt": "التحقق من الإيصال",
         "verifyingReceipt": "جارٍ التحقق...",
         "receiptValid": "صالح",

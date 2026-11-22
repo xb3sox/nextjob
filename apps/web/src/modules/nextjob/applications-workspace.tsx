@@ -75,6 +75,7 @@ import { TurboLink } from "~/modules/common/turbo-link";
 
 import { InlineNotice } from "./inline-notice";
 import { ReceiptEmpty } from "./receipt-empty";
+import { ReceiptHashCopy } from "./receipt-hash-copy";
 import { RemindersStrip } from "./reminders-strip";
 import { getSafeExternalUrl } from "./safe-url";
 
@@ -1059,6 +1060,7 @@ export const ApplicationsWorkspace = ({
                   render={
                     <Badge
                       variant="outline"
+                      dir="ltr"
                       className="cursor-help font-mono text-xs"
                     />
                   }
@@ -1070,6 +1072,8 @@ export const ApplicationsWorkspace = ({
                   {selectedApp.receipt.receiptHash}
                 </TooltipContent>
               </Tooltip>
+
+              <ReceiptHashCopy hash={selectedApp.receipt.receiptHash} />
 
               <Button
                 type="button"
@@ -1106,7 +1110,10 @@ export const ApplicationsWorkspace = ({
                       {activeReceiptVerification.receiptHash && (
                         <span className="text-muted-foreground text-2xs font-mono break-all">
                           {t("nextjob.applications.workspace.receiptHashLabel")}
-                          : {activeReceiptVerification.receiptHash}
+                          :{" "}
+                          <bdi dir="ltr">
+                            {activeReceiptVerification.receiptHash}
+                          </bdi>
                         </span>
                       )}
                       {activeReceiptVerification.integrity ===
