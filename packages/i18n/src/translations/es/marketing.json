@@ -317,6 +317,19 @@
     "title": "De tu CV a un recibo, en cuatro pasos",
     "description": "La IA redacta. Tú decides qué es cierto y qué se envía.",
     "sampleNote": "Las pantallas de abajo son ilustraciones con datos de ejemplo. La persona, la empresa, los logros y el recibo que se muestran son ficticios, no personas ni resultados reales.",
+    "film": {
+      "trigger": "Ver el ejemplo de 30 segundos",
+      "title": "Una solicitud, de un logro verificado a un recibo",
+      "description": "Un ejemplo mudo de 30 segundos con datos de ejemplo. La lista de abajo describe todo lo que muestra.",
+      "transcriptTitle": "Qué muestra el vídeo",
+      "unsupported": "Tu navegador no puede reproducir este vídeo. La lista de abajo lo describe.",
+      "beat1": "Título: De tu CV a un recibo.",
+      "beat2": "Verificar: el logro «Reduje las reversiones de despliegue un 38% al mover las migraciones de staging a AWS» aparece con su fuente, una evaluación de desempeño de 2024 confirmada por ti, y se marca como Verificado.",
+      "beat3": "Adaptar: una línea genérica («Responsable de gestionar migraciones a AWS y mejorar la disponibilidad.») aparece tachada y la sustituye la línea verificada, con 38% y AWS subrayados, y la nota «Cada línea remite a un logro verificado».",
+      "beat4": "Aprobar: el CV adaptado, las respuestas a 4 preguntas de selección y una carta de presentación esperan tu aprobación. Al pulsar «Aprobar y enviar», el estado cambia a «Aprobado por ti».",
+      "beat5": "Recibo: la solicitud (Northwind, Senior Platform), la hora de envío y el SHA-256 de lo enviado se guardan como un recibo que se puede verificar de nuevo.",
+      "beat6": "Cierre: «Apruebas cada solicitud.» Todos los datos del vídeo son de ejemplo y no se envía nada sin ti."
+    },
     "languages": "Funciona en inglés, árabe y español, con exportaciones en árabe de derecha a izquierda.",
     "steps": {
       "record": {

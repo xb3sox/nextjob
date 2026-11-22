@@ -3,6 +3,7 @@ import { BlurFade } from "@workspace/ui-web/blur-fade";
 import { Icons } from "@workspace/ui-web/icons";
 
 import { getTranslation } from "~/lib/i18n";
+import { FilmDialog } from "~/modules/marketing/home/film-dialog";
 import {
   LedgerMini,
   ReceiptMini,
@@ -18,7 +19,7 @@ import type { ReactNode } from "react";
  * screen where it happens. Rows alternate sides on wide screens.
  */
 export const Flow = async () => {
-  const { t } = await getTranslation({ ns: "marketing" });
+  const { t, i18n } = await getTranslation({ ns: "marketing" });
 
   const steps: Array<{
     key: "record" | "tailor" | "approve" | "receipt";
@@ -143,6 +144,26 @@ export const Flow = async () => {
           <Icons.Info className="mt-0.5 size-4 shrink-0" aria-hidden />
           {t("flow.sampleNote")}
         </p>
+        <div className="mt-2">
+          <FilmDialog
+            locale={i18n.language}
+            text={{
+              trigger: t("flow.film.trigger"),
+              title: t("flow.film.title"),
+              description: t("flow.film.description"),
+              transcriptTitle: t("flow.film.transcriptTitle"),
+              unsupported: t("flow.film.unsupported"),
+              transcript: [
+                t("flow.film.beat1"),
+                t("flow.film.beat2"),
+                t("flow.film.beat3"),
+                t("flow.film.beat4"),
+                t("flow.film.beat5"),
+                t("flow.film.beat6"),
+              ],
+            }}
+          />
+        </div>
       </div>
 
       <ol className="flex w-full flex-col gap-16 md:gap-24">
