@@ -36,13 +36,26 @@ import { Spinner } from "@workspace/ui-web/spinner";
 import { Textarea } from "@workspace/ui-web/textarea";
 import { ToggleGroup, ToggleGroupItem } from "@workspace/ui-web/toggle-group";
 
+import { extractDocumentText } from "./extract-document";
 import { checkImportFile } from "./import-file";
 
-type ImportFormat = "text" | "json_resume";
+import type { ImportFileFormat } from "./import-file";
+
+// pdf and docx are set by loading such a file (the text is read in the
+// browser); they are not choices in the format toggle.
+type ImportFormat = ImportFileFormat;
 
 const IMPORT_FORMAT_OPTIONS: readonly ImportFormat[] = ["text", "json_resume"];
 
 const IMPORT_PREFIX = "nextjob.career.import";
+
+const DOCUMENT_ERROR_KEYS = {
+  unreadable: "documentUnreadableError",
+  noText: "documentNoTextError",
+  tooLong: "documentTooLongError",
+  tooManyPages: "documentTooManyPagesError",
+  tooLarge: "documentTooLargeError",
+} as const;
 
 // Only a drag that carries files is a drop target, not a dragged text selection.
 const hasFiles = (event: React.DragEvent): boolean =>
@@ -81,7 +94,9 @@ export function CareerImportDialog({
   const [isImporting, setIsImporting] = useState(false);
   // AI extraction applies to free text; a JSON Resume is already structured.
   const [useAi, setUseAi] = useState(false);
-  const isAiImport = useAi && format === "text";
+  // A JSON Resume is already structured; every other source is free text.
+  const isAiImport = useAi && format !== "json_resume";
+  const [isReadingDocument, setIsReadingDocument] = useState(false);
   const [dialogError, setDialogError] = useState<string | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
   // dragenter and dragleave also fire for the form's children, so the count
@@ -219,20 +234,39 @@ export function CareerImportDialog({
     if (!check.ok) {
       setDialogError(
         t(
-          check.reason === "binary"
-            ? `${IMPORT_PREFIX}.binaryFileError`
-            : check.reason === "tooLarge"
-              ? `${IMPORT_PREFIX}.fileTooLargeError`
-              : `${IMPORT_PREFIX}.unsupportedFileError`,
+          check.reason === "tooLarge"
+            ? `${IMPORT_PREFIX}.fileTooLargeError`
+            : `${IMPORT_PREFIX}.unsupportedFileError`,
         ),
       );
       resetFileInput();
       return;
     }
 
+    const isDocument = check.format === "pdf" || check.format === "docx";
+    setIsReadingDocument(isDocument);
+    // The status region announces why Import is disabled while it parses.
+    if (isDocument) setLoadedNotice(t(`${IMPORT_PREFIX}.readingDocument`));
     try {
-      const text = await file.text();
-      if (token !== loadTokenRef.current) return;
+      let text: string;
+      if (check.format === "pdf" || check.format === "docx") {
+        const result = await extractDocumentText(
+          await file.arrayBuffer(),
+          check.format,
+        );
+        if (token !== loadTokenRef.current) return;
+        if (!result.ok) {
+          setDialogError(
+            t(`${IMPORT_PREFIX}.${DOCUMENT_ERROR_KEYS[result.reason]}`),
+          );
+          resetFileInput();
+          return;
+        }
+        text = result.text;
+      } else {
+        text = await file.text();
+        if (token !== loadTokenRef.current) return;
+      }
       setFileName(file.name);
       setSelectedFileSizeKb(Math.max(1, Math.round(file.size / 1024)));
       setFormat(check.format);
@@ -244,6 +278,9 @@ export function CareerImportDialog({
       if (token !== loadTokenRef.current) return;
       setDialogError(t(`${IMPORT_PREFIX}.fileReadError`));
       resetFileInput();
+    } finally {
+      // A newer file choice owns the flag from here on.
+      if (token === loadTokenRef.current) setIsReadingDocument(false);
     }
   }
 
@@ -276,6 +313,7 @@ export function CareerImportDialog({
 
   function handleClearAttachment() {
     loadTokenRef.current += 1;
+    setIsReadingDocument(false);
     setFileName("resume-import.txt");
     setSelectedFileSizeKb(null);
     setContent("");
@@ -308,6 +346,7 @@ export function CareerImportDialog({
           onDragLeave={handleDragLeave}
           onDrop={handleDrop}
           data-dragging={isDragging || undefined}
+          aria-busy={isReadingDocument || isImporting}
           className="data-[dragging]:bg-muted data-[dragging]:ring-ring flex flex-col gap-4 rounded-md data-[dragging]:ring-2 data-[dragging]:ring-offset-8"
         >
           <FieldGroup>
@@ -356,7 +395,7 @@ export function CareerImportDialog({
                   ref={fileInputRef}
                   id="import-file-picker"
                   type="file"
-                  accept=".txt,.md,.json,.csv"
+                  accept=".txt,.md,.json,.csv,.pdf,.docx"
                   onChange={handleFileUpload}
                   aria-describedby="import-file-hint"
                 />
@@ -364,7 +403,14 @@ export function CareerImportDialog({
                   id="import-file-hint"
                   className="text-muted-foreground text-xs"
                 >
-                  {t(`${IMPORT_PREFIX}.dropHint`)}
+                  {isReadingDocument ? (
+                    <span className="inline-flex items-center gap-2">
+                      <Spinner className="size-3" />
+                      {t(`${IMPORT_PREFIX}.readingDocument`)}
+                    </span>
+                  ) : (
+                    t(`${IMPORT_PREFIX}.dropHint`)
+                  )}
                 </p>
                 <p role="status" className="sr-only">
                   {loadedNotice}
@@ -413,7 +459,7 @@ export function CareerImportDialog({
               />
             </Field>
 
-            {format === "text" ? (
+            {format !== "json_resume" ? (
               <Field orientation="horizontal">
                 <Checkbox
                   id="import-use-ai"
@@ -441,7 +487,7 @@ export function CareerImportDialog({
             >
               {t(`${IMPORT_PREFIX}.cancel`)}
             </Button>
-            <Button type="submit" disabled={isImporting}>
+            <Button type="submit" disabled={isImporting || isReadingDocument}>
               {isImporting && <Spinner data-icon="inline-start" />}
               <span>
                 {isImporting
