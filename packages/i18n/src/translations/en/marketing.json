@@ -317,6 +317,19 @@
     "title": "From your resume to a receipt, in four steps",
     "description": "The AI drafts. You decide what is true and what gets sent.",
     "sampleNote": "The screens below are illustrations filled with sample data. The person, company, achievements and receipt shown are fictional, not real people or results.",
+    "film": {
+      "trigger": "Watch the 30-second example",
+      "title": "One application, from a verified claim to a receipt",
+      "description": "A silent 30-second example with sample data. The list below describes everything it shows.",
+      "transcriptTitle": "What the film shows",
+      "unsupported": "Your browser cannot play this video. The list below describes it.",
+      "beat1": "Title: From your resume to a receipt.",
+      "beat2": "Verify: the claim “Cut deployment rollbacks 38% by moving staging migrations to AWS” appears with its source, a 2024 performance review confirmed by you, and is marked Verified.",
+      "beat3": "Tailor: a generic line (“Responsible for managing migrations to AWS and improving uptime.”) is crossed out and replaced by the verified line, with 38% and AWS underlined, and the note “Every line traces to a verified claim”.",
+      "beat4": "Approve: the tailored resume, answers to 4 screening questions and a cover letter wait for your approval. When “Approve and submit” is pressed, the status changes to “Approved by you”.",
+      "beat5": "Receipt: the application (Northwind, Senior Platform), the time it was sent and the SHA-256 digest of what was sent are saved as a receipt that can be verified again.",
+      "beat6": "Closing: “You approve every application.” All data in the film is sample data, and nothing is sent without you."
+    },
     "languages": "Works in English, Arabic and Spanish, with right-to-left Arabic exports.",
     "steps": {
       "record": {
