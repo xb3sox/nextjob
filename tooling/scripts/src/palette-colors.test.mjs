@@ -156,4 +156,43 @@ void describe("findPaletteColorClasses", () => {
       { file: "apps/web/src/lines.tsx", line: 5, match: "text-red-500" },
     ]);
   });
+
+  void it("is not fooled by a block-comment opener inside a line comment", () => {
+    write(
+      "apps/web/src/lookalike.tsx",
+      [
+        "// legacy syntax: /*",
+        'const c = "bg-red-500";',
+        "/* later note */",
+      ].join("\n"),
+    );
+    assert.deepEqual(findPaletteColorClasses(root), [
+      { file: "apps/web/src/lookalike.tsx", line: 2, match: "bg-red-500" },
+    ]);
+  });
+
+  void it("is not fooled by comment markers inside strings", () => {
+    write(
+      "apps/web/src/strings.tsx",
+      [
+        'const url = "https://example.test/a/*b"; const c = "text-blue-300";',
+        "const t = `// not a comment ${x} bg-amber-500`;",
+      ].join("\n"),
+    );
+    assert.deepEqual(
+      findPaletteColorClasses(root).map(({ line, match }) => [line, match]),
+      [
+        [1, "text-blue-300"],
+        [2, "bg-amber-500"],
+      ],
+    );
+  });
+
+  void it("handles an escaped quote inside a string", () => {
+    write(
+      "apps/web/src/escape.tsx",
+      'const s = "say \\"hi\\" // x"; const c = "bg-red-500";',
+    );
+    assert.equal(findPaletteColorClasses(root).length, 1);
+  });
 });

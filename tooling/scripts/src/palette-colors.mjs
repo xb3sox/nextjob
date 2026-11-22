@@ -26,26 +26,59 @@ const SCOPE =
   /^(apps\/(web|mobile|extension)\/src|packages\/(ui|email|cms)\/(?:[^/]+\/)*src)\/.*\.tsx?$/;
 const TEST_FILE = /\.(test|spec)\.tsx?$/;
 
-/** A line that is only a `//` comment. */
-const LINE_COMMENT = /^\s*\/\//;
+const blank = (text) => text.replace(/[^\n]/g, " ");
 
 /**
- * Blanks out block comments (`/* ... *\/`) but keeps every newline, so the
- * line numbers of the code around them stay right. Code on the same line as
- * a comment is kept.
+ * Replaces comments with spaces, keeping every newline so line numbers stay
+ * right. A small state machine rather than a regex: a comment marker inside
+ * a string is not a comment, and a block-comment opener inside a line
+ * comment does not start a block comment. Code on the same line as a
+ * comment is kept. Limits: a regex literal containing a quote, or JSX text
+ * containing `//`, can confuse it; neither occurs in this codebase's source.
  */
-const blankBlockComments = (text) =>
-  text.replace(/\/\*[\s\S]*?\*\//g, (comment) =>
-    comment.replace(/[^\n]/g, " "),
-  );
+export function blankComments(text) {
+  const length = text.length;
+  let out = "";
+  let i = 0;
+  while (i < length) {
+    const char = text[i];
+    const next = text[i + 1];
+
+    if (char === "/" && next === "/") {
+      const end = text.indexOf("\n", i);
+      const stop = end === -1 ? length : end;
+      out += blank(text.slice(i, stop));
+      i = stop;
+    } else if (char === "/" && next === "*") {
+      const end = text.indexOf("*/", i + 2);
+      const stop = end === -1 ? length : end + 2;
+      out += blank(text.slice(i, stop));
+      i = stop;
+    } else if (char === '"' || char === "'" || char === "`") {
+      // A string, kept as is. Quotes and apostrophes end at a newline: only
+      // template literals span lines.
+      let j = i + 1;
+      while (j < length && text[j] !== char) {
+        if (text[j] === "\\") j++;
+        if (char !== "`" && text[j] === "\n") break;
+        j++;
+      }
+      out += text.slice(i, j + 1);
+      i = j + 1;
+    } else {
+      out += char;
+      i++;
+    }
+  }
+  return out;
+}
 
 /**
  * Every palette color utility in scope, with its file and line.
  *
  * This is a text scan: it guards against drift, it does not prove the
  * absence of raw colors. A class assembled at runtime (`bg-${hue}-500`) is
- * not seen, and text inside comments is ignored (a trailing `//` comment
- * after code on the same line is not).
+ * not seen, and text inside comments is ignored.
  */
 export function findPaletteColorClasses(root) {
   const found = [];
@@ -53,9 +86,8 @@ export function findPaletteColorClasses(root) {
     const rel = posix(relative(root, file));
     if (!SCOPE.test(rel) || TEST_FILE.test(rel)) continue;
 
-    const lines = blankBlockComments(readFileSync(file, "utf8")).split("\n");
+    const lines = blankComments(readFileSync(file, "utf8")).split("\n");
     lines.forEach((text, index) => {
-      if (LINE_COMMENT.test(text)) return;
       for (const match of text.matchAll(PALETTE_CLASS)) {
         found.push({ file: rel, line: index + 1, match: match[0] });
       }
