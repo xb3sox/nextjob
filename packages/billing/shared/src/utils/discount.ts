@@ -140,8 +140,21 @@ export const calculateDiscount = (
   } as const;
 };
 
+// The intervals a customer actually chooses between. A daily or weekly price is
+// never a reference: "what a month would cost at the daily price" is a number
+// nobody pays, and showing it crossed out beside the real monthly price
+// overstates the saving.
+const COMPARABLE_INTERVALS: ReadonlySet<RecurringInterval> = new Set([
+  RecurringInterval.MONTH,
+  RecurringInterval.YEAR,
+]);
+
 export const calculateRecurringDiscount = (variant: BillingConfigVariant) => {
-  if (!isRecurringVariant(variant) || variant.type === BillingType.METERED) {
+  if (
+    !isRecurringVariant(variant) ||
+    variant.type === BillingType.METERED ||
+    !COMPARABLE_INTERVALS.has(variant.interval)
+  ) {
     return null;
   }
 
@@ -153,7 +166,9 @@ export const calculateRecurringDiscount = (variant: BillingConfigVariant) => {
 
   const recurringVariants = plan.variants
     .filter(isRecurringVariant)
-    .filter((v) => v.type === variant.type);
+    .filter(
+      (v) => v.type === variant.type && COMPARABLE_INTERVALS.has(v.interval),
+    );
 
   if (!recurringVariants.length) {
     return null;
