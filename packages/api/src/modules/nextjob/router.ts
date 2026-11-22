@@ -17,7 +17,7 @@ import {
 import {
   approveApplicationPayloadSchema,
   captureJobPayloadSchema,
-  careerPreferencesSchema,
+  careerPreferencesInputSchema,
   conversationalUpdatePayloadSchema,
   createApplicationPayloadSchema,
   createManualClaimPayloadSchema,
@@ -351,7 +351,7 @@ export const nextjobRouter = new Hono()
   )
   .put(
     "/career/preferences",
-    validate("json", careerPreferencesSchema),
+    validate("json", careerPreferencesInputSchema),
     async (c) => {
       const result = await commitWorkspaceChange(c.var.user.id, () =>
         updateCareerPreferences(c.var.user.id, c.req.valid("json")),
