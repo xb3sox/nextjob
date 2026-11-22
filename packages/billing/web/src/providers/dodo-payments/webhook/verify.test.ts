@@ -31,6 +31,7 @@ vi.mock("../sdk", async () => {
 });
 
 const { webhookHandler } = await import("./index");
+const { checkoutStatusChangeHandler } = await import("../checkout");
 
 const NOW = Date.UTC(2026, 10, 22, 12, 0, 0);
 const BODY = JSON.stringify({
@@ -80,6 +81,7 @@ const INVALID = { status: 400, code: "billing:error.webhook.invalidSignature" };
 
 describe("Dodo Payments webhook signature", () => {
   beforeEach(() => {
+    vi.mocked(checkoutStatusChangeHandler).mockClear();
     vi.useFakeTimers();
     vi.setSystemTime(NOW);
   });
@@ -88,20 +90,18 @@ describe("Dodo Payments webhook signature", () => {
     vi.useRealTimers();
   });
 
-  it("gets a correctly signed request past the signature check (positive control)", async () => {
-    // Whatever happens after verification, it must not be reported as a
-    // signature failure. This shows the signing helper in this file produces
-    // valid signatures, so the rejection tests below cannot pass vacuously.
-    const outcome = await webhookHandler(requestFor(BODY)).then(
-      (response) => ({ rejected: false as const, response }),
-      (error: unknown) => ({ rejected: true as const, error }),
-    );
+  it("accepts a correctly signed request and reaches event handling (positive control)", async () => {
+    // Proves the signing helper in this file produces signatures the real SDK
+    // accepts, so the rejection tests below cannot pass vacuously: the
+    // request is answered 200 and the payment handler runs with the id from
+    // the verified body.
+    const response = await webhookHandler(requestFor(BODY));
 
-    if (outcome.rejected) {
-      expect(outcome.error).not.toMatchObject(INVALID);
-    } else {
-      expect(outcome.response.status).toBe(200);
-    }
+    expect(response.status).toBe(200);
+    await expect(response.json()).resolves.toEqual({ received: true });
+    expect(checkoutStatusChangeHandler).toHaveBeenCalledWith({
+      id: "pay_1",
+    });
   });
 
   it("rejects a body that was changed after signing", async () => {
@@ -109,6 +109,7 @@ describe("Dodo Payments webhook signature", () => {
     await expect(webhookHandler(requestFor(tampered))).rejects.toMatchObject(
       INVALID,
     );
+    expect(checkoutStatusChangeHandler).not.toHaveBeenCalled();
   });
 
   it("rejects a signature made with a different key", async () => {
@@ -117,6 +118,7 @@ describe("Dodo Payments webhook signature", () => {
     await expect(
       webhookHandler(requestFor(BODY, { signature: forged })),
     ).rejects.toMatchObject(INVALID);
+    expect(checkoutStatusChangeHandler).not.toHaveBeenCalled();
   });
 
   it.each(["id", "timestamp", "signature"] as const)(
@@ -125,6 +127,7 @@ describe("Dodo Payments webhook signature", () => {
       await expect(
         webhookHandler(requestFor(BODY, { [missing]: null })),
       ).rejects.toMatchObject(INVALID);
+      expect(checkoutStatusChangeHandler).not.toHaveBeenCalled();
     },
   );
 
@@ -138,5 +141,6 @@ describe("Dodo Payments webhook signature", () => {
         }),
       ),
     ).rejects.toMatchObject(INVALID);
+    expect(checkoutStatusChangeHandler).not.toHaveBeenCalled();
   });
 });

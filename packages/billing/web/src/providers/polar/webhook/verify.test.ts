@@ -23,6 +23,8 @@ vi.mock("../subscription", () => ({
 }));
 
 const { webhookHandler } = await import("./index");
+const { validateEvent, WebhookVerificationError } =
+  await import("@polar-sh/sdk/webhooks");
 
 const NOW = Date.UTC(2026, 10, 22, 12, 0, 0);
 const BODY = JSON.stringify({
@@ -79,14 +81,30 @@ describe("Polar webhook signature", () => {
     vi.useRealTimers();
   });
 
-  it("gets a correctly signed request past the signature check (positive control)", async () => {
-    // The body is not a full Polar event, so the SDK fails to parse it after
-    // verifying: that is a server error, not a signature rejection. It shows
-    // the signing helper in this file really produces valid signatures, so
-    // the rejection tests below cannot pass vacuously.
-    await expect(webhookHandler(requestFor(BODY))).rejects.toMatchObject({
-      status: 500,
-    });
+  it("produces signatures the real Polar SDK accepts (positive control)", () => {
+    // The SDK verifies the signature first and parses the event after. The
+    // body here is not a full Polar event, so parsing fails, but a failure
+    // that is not a WebhookVerificationError means verification succeeded.
+    // That shows the signing helper in this file is right, so the rejection
+    // tests below cannot pass vacuously.
+    const request = requestFor(BODY);
+    let thrown: unknown;
+    try {
+      validateEvent(
+        BODY,
+        Object.fromEntries(request.headers.entries()),
+        SECRET,
+      );
+    } catch (error) {
+      thrown = error;
+    }
+    expect(thrown instanceof WebhookVerificationError).toBe(false);
+  });
+
+  it("does not report a correctly signed request as a signature failure", async () => {
+    await expect(webhookHandler(requestFor(BODY))).rejects.not.toMatchObject(
+      INVALID,
+    );
   });
 
   it("rejects a body that was changed after signing", async () => {
