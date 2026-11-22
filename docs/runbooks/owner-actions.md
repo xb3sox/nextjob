@@ -158,6 +158,8 @@ This protects foreign-key references. A column that holds a listing id **without
 
 ### Before launch: the app's Stripe price IDs
 
+**Status (2026-11-22):** the two Starter variants (flat, monthly with the 7-day trial and yearly with the 14-day trial) now point at prices created in the owner's **test-mode** Stripe account (product "NextJob Starter": $19 a month and $89 a year). Both were tested end to end (checkout with the trial, test card, redirect back, 22 webhook deliveries all 200). Every other Stripe-backed variant (the one-time, daily, weekly, per-seat and metered ones, and the Power plan's credits) still carries the old template id and **fails with _No such price_ if someone picks it**. Those variants are a template matrix, not a decision anyone made for this product, so they were left alone. **For production** these two ids must be replaced with the **live-mode** prices (steps below), because live and test ids are different.
+
 **The billing config's price IDs belong to a different Stripe account.** `packages/billing/shared/src/config/index.ts` lists variant ids such as `price_1SnNne…`. In the owner's own (test) Stripe account Stripe answers _No such price_, so **checkout returns an error for every paid plan** until the ids are replaced. This applies to any deployment whose Stripe account is not the one that owns those ids; confirm which account production uses.
 
 1. In Stripe, create the products and prices the app sells (Starter, Pro, Power: the amounts, currency, intervals and the 7-day trial in the config), **first in test mode, then in live mode**. Keep a note of which id is which.

@@ -120,7 +120,7 @@ export const config = billingConfigSchema.parse({
           model: BillingModel.RECURRING,
         },
         {
-          id: "price_1SnNneF6GIkBZmgVdX4GP7O8",
+          id: "price_1UeWB8AifR32eSW6IpTbmXor",
           cost: 1_900,
           type: BillingType.FLAT,
           interval: RecurringInterval.MONTH,
@@ -128,7 +128,7 @@ export const config = billingConfigSchema.parse({
           model: BillingModel.RECURRING,
         },
         {
-          id: "price_1SnNoVF6GIkBZmgViiuMqIv0",
+          id: "price_1UeWB9AifR32eSW62YlcmcBs",
           cost: 8_900,
           type: BillingType.FLAT,
           interval: RecurringInterval.YEAR,
