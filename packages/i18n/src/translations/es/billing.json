@@ -124,6 +124,7 @@
     "subscriptionUpdate": "No se pudo actualizar la suscripción en el proveedor de facturación."
   },
   "subscription": {
+    "cancelsOn": "Se cancela el {{date}}",
     "status": {
       "active": "Activo",
       "canceled": "Cancelado",

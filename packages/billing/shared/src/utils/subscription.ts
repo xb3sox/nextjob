@@ -45,6 +45,28 @@ export const getBillingPeriod = <
   };
 };
 
+/**
+ * The date an active or trialing subscription is set to end, or null when
+ * nothing is scheduled (or the date has passed). Lets the UI say "Cancels on
+ * ..." instead of showing a plain "Trialing" after the customer cancelled.
+ */
+export const getScheduledCancellation = <
+  Subscription extends {
+    status: SubscriptionStatus;
+    // A string when the record crossed the network as JSON.
+    cancelAt?: Date | string | null;
+  },
+>(
+  subscription: Subscription,
+  now: Date = new Date(),
+) => {
+  if (!subscription.cancelAt) return null;
+  if (!ACTIVE_SUBSCRIPTION_STATUSES.includes(subscription.status)) return null;
+  const cancelAt = new Date(subscription.cancelAt);
+  if (Number.isNaN(cancelAt.getTime())) return null;
+  return cancelAt.getTime() > now.getTime() ? cancelAt : null;
+};
+
 export const isSubscriptionActive = <
   Subscription extends {
     status: SubscriptionStatus;

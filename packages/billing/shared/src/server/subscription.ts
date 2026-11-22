@@ -11,6 +11,7 @@ const subscriptionConflictUpdateColumns = [
   "periodEndsAt",
   "trialStartsAt",
   "trialEndsAt",
+  "cancelAt",
   "updatedAt",
 ] satisfies (keyof typeof subscription._.columns)[];
 
