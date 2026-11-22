@@ -2,11 +2,14 @@ import { BillingPlan } from "../types";
 
 const FREE_FEATURES = {
   LIFETIME_LIMIT: "LIFETIME_LIMIT",
+  // Nothing is submitted without the candidate's explicit approval, on every
+  // plan. It is the product's central promise, not a paid tier, so it is part
+  // of the base set that every plan inherits.
+  STANDARD_REVIEW_MODE: "STANDARD_REVIEW_MODE",
 } as const;
 
 const STARTER_FEATURES = {
   ...FREE_FEATURES,
-  STANDARD_REVIEW_MODE: "STANDARD_REVIEW_MODE",
 } as const;
 
 const PRO_FEATURES = {
@@ -29,6 +32,5 @@ export const FEATURES = {
 
 export type Feature =
   | (typeof FREE_FEATURES)[keyof typeof FREE_FEATURES]
-  | (typeof STARTER_FEATURES)[keyof typeof STARTER_FEATURES]
   | (typeof PRO_FEATURES)[keyof typeof PRO_FEATURES]
   | (typeof POWER_FEATURES)[keyof typeof POWER_FEATURES];
