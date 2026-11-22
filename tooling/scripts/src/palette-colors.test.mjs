@@ -110,24 +110,50 @@ void describe("findPaletteColorClasses", () => {
     assert.deepEqual(findPaletteColorClasses(root), []);
   });
 
-  void it("ignores a palette class named in a comment", () => {
+  void it("ignores a palette class named in line and block comments", () => {
     write(
       "apps/web/src/doc.tsx",
       [
         "// was bg-red-500 before the tokens",
         "/* border-t-amber-500 too */",
-        " * text-emerald-300 in a block comment",
+        "/**",
+        " * text-emerald-300 in a doc comment",
+        " */",
+        "/* migration notes",
+        "bg-red-500 was removed",
+        "   and so was text-blue-300",
+        "*/",
         'const ok = "bg-success";',
       ].join("\n"),
     );
     assert.deepEqual(findPaletteColorClasses(root), []);
   });
 
-  void it("still reports a class on a line that merely contains a comment", () => {
+  void it("reports code that follows a block comment on the same line", () => {
+    write(
+      "apps/web/src/after.tsx",
+      '/* temporary note */ const c = "bg-red-500";',
+    );
+    assert.deepEqual(findPaletteColorClasses(root), [
+      { file: "apps/web/src/after.tsx", line: 1, match: "bg-red-500" },
+    ]);
+  });
+
+  void it("reports a class on a code line that also has a trailing comment", () => {
     write(
       "apps/web/src/mixed.tsx",
       'const c = "bg-red-500"; // should be bg-destructive',
     );
     assert.equal(findPaletteColorClasses(root).length, 1);
+  });
+
+  void it("keeps line numbers right after a multi-line block comment", () => {
+    write(
+      "apps/web/src/lines.tsx",
+      ["/*", " note", " note", "*/", 'const c = "text-red-500";'].join("\n"),
+    );
+    assert.deepEqual(findPaletteColorClasses(root), [
+      { file: "apps/web/src/lines.tsx", line: 5, match: "text-red-500" },
+    ]);
   });
 });

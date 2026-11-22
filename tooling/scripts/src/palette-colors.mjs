@@ -26,15 +26,26 @@ const SCOPE =
   /^(apps\/(web|mobile|extension)\/src|packages\/(ui|email|cms)\/(?:[^/]+\/)*src)\/.*\.tsx?$/;
 const TEST_FILE = /\.(test|spec)\.tsx?$/;
 
-/** A line that is only a comment (or the middle of a block comment). */
-const COMMENT_LINE = /^\s*(?:\/\/|\/\*|\*)/;
+/** A line that is only a `//` comment. */
+const LINE_COMMENT = /^\s*\/\//;
+
+/**
+ * Blanks out block comments (`/* ... *\/`) but keeps every newline, so the
+ * line numbers of the code around them stay right. Code on the same line as
+ * a comment is kept.
+ */
+const blankBlockComments = (text) =>
+  text.replace(/\/\*[\s\S]*?\*\//g, (comment) =>
+    comment.replace(/[^\n]/g, " "),
+  );
 
 /**
  * Every palette color utility in scope, with its file and line.
  *
  * This is a text scan: it guards against drift, it does not prove the
  * absence of raw colors. A class assembled at runtime (`bg-${hue}-500`) is
- * not seen, and a line that is only a comment is skipped.
+ * not seen, and text inside comments is ignored (a trailing `//` comment
+ * after code on the same line is not).
  */
 export function findPaletteColorClasses(root) {
   const found = [];
@@ -42,9 +53,9 @@ export function findPaletteColorClasses(root) {
     const rel = posix(relative(root, file));
     if (!SCOPE.test(rel) || TEST_FILE.test(rel)) continue;
 
-    const lines = readFileSync(file, "utf8").split("\n");
+    const lines = blankBlockComments(readFileSync(file, "utf8")).split("\n");
     lines.forEach((text, index) => {
-      if (COMMENT_LINE.test(text)) return;
+      if (LINE_COMMENT.test(text)) return;
       for (const match of text.matchAll(PALETTE_CLASS)) {
         found.push({ file: rel, line: index + 1, match: match[0] });
       }
