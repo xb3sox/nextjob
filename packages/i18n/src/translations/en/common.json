@@ -155,6 +155,7 @@
   "tagInputRemove": "Remove {{tag}}",
   "tagInputAdded": "Added {{tag}}",
   "tagInputRemoved": "Removed {{tag}}",
+  "tagInputRejected": "Not added. Each entry can have up to {{length}} characters and each list up to {{max}} entries. Shorten it or remove one to make room.",
   "commandPaletteTrigger": "Search pages",
   "commandPaletteTitle": "Go to a page",
   "commandPaletteDescription": "Jump to any page. Choosing a page only opens it; it never changes your data or sends anything.",

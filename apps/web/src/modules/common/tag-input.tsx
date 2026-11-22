@@ -15,27 +15,38 @@ export const MAX_TAG_LENGTH = 80;
 // splitting on one silently turns a single entry into two.
 const SEPARATORS = /[\n;]+/;
 
+export interface TagPlan {
+  /** The list after adding what fits. Values already in it are never changed. */
+  readonly next: string[];
+  /** Entries that were not added because of a limit (never silently cut). */
+  readonly rejected: string[];
+}
+
 /**
- * The list after adding whatever `raw` holds: trimmed, single-spaced, unique
- * without regard to case, and within the count and length limits.
+ * Adds whatever `raw` holds: trimmed, single-spaced, unique without regard to
+ * case. An entry that is too long, or that no longer fits in the list, is
+ * reported in `rejected` rather than shortened or dropped without a word.
  */
-export const addTags = (current: readonly string[], raw: string): string[] => {
+export const planTags = (current: readonly string[], raw: string): TagPlan => {
   const next = [...current];
+  const rejected: string[] = [];
   const seen = new Set(next.map((tag) => tag.toLowerCase()));
 
   for (const part of raw.split(SEPARATORS)) {
-    if (next.length >= MAX_TAGS) break;
-    const tag = part
-      .replace(/\s+/g, " ")
-      .trim()
-      .slice(0, MAX_TAG_LENGTH)
-      .trim();
+    const tag = part.replace(/\s+/g, " ").trim();
     if (!tag || seen.has(tag.toLowerCase())) continue;
+    if (tag.length > MAX_TAG_LENGTH || next.length >= MAX_TAGS) {
+      rejected.push(tag);
+      continue;
+    }
     seen.add(tag.toLowerCase());
     next.push(tag);
   }
-  return next;
+  return { next, rejected };
 };
+
+export const addTags = (current: readonly string[], raw: string): string[] =>
+  planTags(current, raw).next;
 
 interface TagInputProps {
   readonly id: string;
@@ -63,23 +74,31 @@ export function TagInput({
   const { t } = useTranslation("common");
   const [draft, setDraft] = useState("");
   const [announcement, setAnnouncement] = useState("");
+  const [isRejected, setIsRejected] = useState(false);
   // The reminder is only useful while there is text waiting to be added, so
   // four of these fields in one form do not repeat it four times at rest.
   const hasDraft = draft.trim() !== "";
 
   function commit(raw: string) {
-    const next = addTags(value, raw);
+    const { next, rejected } = planTags(value, raw);
     if (next.length > value.length) {
       onChange(next);
       setAnnouncement(
         t("tagInputAdded", { tag: next.slice(value.length).join(", ") }),
       );
     }
-    setDraft("");
+    // What could not be added stays in the field, with the reason, so
+    // nothing the person typed is lost.
+    setIsRejected(rejected.length > 0);
+    setDraft(rejected.join("; "));
   }
 
-  function remove(tag: string) {
-    onChange(value.filter((item) => item !== tag));
+  // By position: identical values can already exist in saved data, and
+  // removing one chip must not remove the others.
+  function remove(index: number) {
+    const tag = value[index];
+    if (tag === undefined) return;
+    onChange(value.filter((_, position) => position !== index));
     setAnnouncement(t("tagInputRemoved", { tag }));
   }
 
@@ -93,7 +112,7 @@ export function TagInput({
       return;
     }
     if (event.key === "Backspace" && draft === "" && value.length > 0) {
-      remove(value.at(-1) ?? "");
+      remove(value.length - 1);
     }
   }
 
@@ -109,8 +128,8 @@ export function TagInput({
     <div className="flex flex-col gap-2">
       {value.length > 0 ? (
         <ul aria-label={listLabel} className="flex flex-wrap gap-1.5">
-          {value.map((tag) => (
-            <li key={tag}>
+          {value.map((tag, index) => (
+            <li key={`${index}:${tag}`}>
               <Badge variant="secondary" className="gap-1 ps-2 pe-1">
                 {tag}
                 <button
@@ -118,7 +137,7 @@ export function TagInput({
                   disabled={disabled}
                   aria-label={t("tagInputRemove", { tag })}
                   className="hover:bg-foreground/10 focus-visible:ring-ring rounded-sm p-0.5 focus-visible:ring-2 focus-visible:outline-none"
-                  onClick={() => remove(tag)}
+                  onClick={() => remove(index)}
                 >
                   <Icons.X className="size-3" />
                 </button>
@@ -132,8 +151,12 @@ export function TagInput({
         value={draft}
         disabled={disabled}
         placeholder={placeholder}
+        maxLength={MAX_TAG_LENGTH}
         aria-describedby={hasDraft ? `${id}-hint` : undefined}
-        onChange={(event) => setDraft(event.target.value)}
+        onChange={(event) => {
+          setDraft(event.target.value);
+          setIsRejected(false);
+        }}
         onKeyDown={handleKeyDown}
         onPaste={handlePaste}
         onBlur={() => commit(draft)}
@@ -146,6 +169,11 @@ export function TagInput({
       <span role="status" className="sr-only">
         {announcement}
       </span>
+      {isRejected ? (
+        <p role="status" className="text-destructive text-xs">
+          {t("tagInputRejected", { length: MAX_TAG_LENGTH, max: MAX_TAGS })}
+        </p>
+      ) : null}
     </div>
   );
 }

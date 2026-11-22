@@ -155,6 +155,7 @@
   "tagInputRemove": "إزالة {{tag}}",
   "tagInputAdded": "تمت إضافة {{tag}}",
   "tagInputRemoved": "تمت إزالة {{tag}}",
+  "tagInputRejected": "لم تتم الإضافة. يمكن أن يصل كل عنصر إلى {{length}} حرفًا وكل قائمة إلى {{max}} عنصرًا. اختصره أو أزل عنصرًا لإفساح المجال.",
   "commandPaletteTrigger": "البحث في الصفحات",
   "commandPaletteTitle": "الانتقال إلى صفحة",
   "commandPaletteDescription": "انتقل إلى أي صفحة. اختيار صفحة يفتحها فقط؛ ولا يغيّر بياناتك ولا يرسل أي شيء.",

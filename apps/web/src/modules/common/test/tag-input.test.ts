@@ -3,7 +3,13 @@ import { act, createElement, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { addTags, MAX_TAG_LENGTH, MAX_TAGS, TagInput } from "../tag-input";
+import {
+  addTags,
+  MAX_TAG_LENGTH,
+  MAX_TAGS,
+  planTags,
+  TagInput,
+} from "../tag-input";
 
 import type { Root } from "react-dom/client";
 
@@ -41,11 +47,31 @@ describe("addTags", () => {
     ]);
   });
 
-  it("stops at the tag count limit and truncates an overlong entry", () => {
+  it("rejects an entry over the limits instead of cutting it or dropping it quietly", () => {
     const full = Array.from({ length: MAX_TAGS }, (_, index) => `t${index}`);
-    expect(addTags(full, "one more")).toEqual(full);
-    const [only] = addTags([], "x".repeat(MAX_TAG_LENGTH + 20));
-    expect(only).toHaveLength(MAX_TAG_LENGTH);
+    expect(planTags(full, "one more")).toEqual({
+      next: full,
+      rejected: ["one more"],
+    });
+
+    const tooLong = "x".repeat(MAX_TAG_LENGTH + 1);
+    expect(planTags([], tooLong)).toEqual({ next: [], rejected: [tooLong] });
+    expect(addTags([], "x".repeat(MAX_TAG_LENGTH))).toHaveLength(1);
+  });
+
+  it("adds what fits from a pasted list and reports the rest", () => {
+    const nearlyFull = Array.from(
+      { length: MAX_TAGS - 1 },
+      (_, index) => `t${index}`,
+    );
+    const result = planTags(nearlyFull, "fits\nno room\nnor here");
+    expect(result.next).toEqual([...nearlyFull, "fits"]);
+    expect(result.rejected).toEqual(["no room", "nor here"]);
+  });
+
+  it("never changes values it was given, even ones over the limits", () => {
+    const existing = ["y".repeat(MAX_TAG_LENGTH + 40)];
+    expect(addTags(existing, "Cairo")).toEqual([...existing, "Cairo"]);
   });
 });
 
@@ -176,6 +202,31 @@ describe("TagInput", () => {
     expect(remove).not.toBeNull();
     act(() => remove?.click());
     expect(onChange).toHaveBeenLastCalledWith(["B"]);
+  });
+
+  it("removes only the chip that was chosen when two are identical", () => {
+    mount(["A", "A", "B"]);
+    const removes = container.querySelectorAll<HTMLButtonElement>(
+      'button[aria-label="tagInputRemove:A"]',
+    );
+    expect(removes).toHaveLength(2);
+    act(() => removes[0]?.click());
+    expect(onChange).toHaveBeenLastCalledWith(["A", "B"]);
+  });
+
+  it("keeps text it cannot add in the field and says why", () => {
+    const full = Array.from({ length: MAX_TAGS }, (_, index) => `t${index}`);
+    mount(full);
+    type("one more");
+    press("Enter");
+    expect(onChange).not.toHaveBeenCalled();
+    expect(field().value).toBe("one more");
+    expect(container.textContent).toContain("tagInputRejected");
+  });
+
+  it("limits what can be typed to the entry length", () => {
+    mount();
+    expect(field().maxLength).toBe(MAX_TAG_LENGTH);
   });
 
   it("shows the add reminder only while there is text to add", () => {
