@@ -132,7 +132,7 @@ DELETE FROM job_listing WHERE id IN (… the six ids …);   -- expect 6 rows
 -- COMMIT only if the counts were 0 and the row count is 6; otherwise ROLLBACK
 ```
 
-This protects foreign-key references. A column that holds a listing id **without** a foreign key (such as `canonical_job_id`) is not cascaded and not locked: deleting leaves its value pointing at nothing, so check those columns first and decide whether that is acceptable.
+This protects foreign-key references. A column that holds a listing id **without** a foreign key (such as `canonical_job_id`) is not cascaded and not locked: deleting leaves its value pointing at nothing, so check those columns first and decide whether that is acceptable. Nothing in the database can stop a concurrent write to such a column. If a dangling id would matter, pause the app's writers for the window (a maintenance page, or scale the app to zero) and repeat the check on those columns inside the transaction, before the delete.
 
 **Undo:** `ROLLBACK` before committing; afterwards, restore the backup.
 
