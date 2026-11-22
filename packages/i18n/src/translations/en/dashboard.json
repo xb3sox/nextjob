@@ -282,6 +282,8 @@
         "missingKeywordsLabel": "Gaps (not added)",
         "verifiedClaimsBadge": "{{count}} verified claims",
         "receiptTooltipLabel": "Full SHA-256 receipt digest",
+        "copyReceiptHash": "Copy hash",
+        "receiptHashCopied": "Hash copied",
         "verifyReceipt": "Verify receipt",
         "verifyingReceipt": "Verifying...",
         "receiptValid": "Valid",
