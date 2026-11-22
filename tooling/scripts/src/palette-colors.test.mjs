@@ -1,0 +1,95 @@
+import assert from "node:assert/strict";
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { afterEach, beforeEach, describe, it } from "node:test";
+
+import { findPaletteColorClasses, PALETTE_CLASS } from "./palette-colors.mjs";
+
+let root;
+
+const write = (rel, text) => {
+  const path = join(root, rel);
+  mkdirSync(join(path, ".."), { recursive: true });
+  writeFileSync(path, text);
+};
+
+const matches = (text) => text.match(PALETTE_CLASS) ?? [];
+
+void describe("palette class pattern", () => {
+  void it("matches raw palette utilities, with variants and opacity", () => {
+    assert.deepEqual(matches("bg-red-500"), ["bg-red-500"]);
+    assert.deepEqual(matches("dark:text-emerald-300"), ["text-emerald-300"]);
+    assert.deepEqual(matches("border-amber-500/25"), ["border-amber-500"]);
+    assert.deepEqual(matches("from-blue-50 to-indigo-900"), [
+      "from-blue-50",
+      "to-indigo-900",
+    ]);
+  });
+
+  void it("does not match design tokens", () => {
+    assert.deepEqual(
+      matches("bg-success/10 text-destructive border-warning"),
+      [],
+    );
+    assert.deepEqual(matches("text-muted-foreground bg-primary"), []);
+  });
+
+  void it("does not match white and black, which scrims and overlays use", () => {
+    assert.deepEqual(matches("bg-black/10 text-white"), []);
+  });
+
+  void it("does not match inside a longer word", () => {
+    assert.deepEqual(matches("context-red-500 subtext-blue-100"), []);
+  });
+});
+
+void describe("findPaletteColorClasses", () => {
+  beforeEach(() => {
+    root = mkdtempSync(join(tmpdir(), "palette-colors-"));
+  });
+
+  afterEach(() => {
+    rmSync(root, { recursive: true, force: true });
+  });
+
+  void it("reports a palette class with its file and line", () => {
+    write(
+      "apps/web/src/modules/badge.tsx",
+      'export const A = () => <b className="p-2">x</b>;\nexport const B = () => <b className="bg-amber-500/10">x</b>;\n',
+    );
+    assert.deepEqual(findPaletteColorClasses(root), [
+      {
+        file: "apps/web/src/modules/badge.tsx",
+        line: 2,
+        match: "bg-amber-500",
+      },
+    ]);
+  });
+
+  void it("covers mobile, extension and the shared UI packages", () => {
+    write("apps/mobile/src/a.tsx", 'const c = "text-red-500";');
+    write("apps/extension/src/b.tsx", 'const c = "text-emerald-500";');
+    write(
+      "packages/ui/web/src/components/c.tsx",
+      'const c = "text-neutral-400";',
+    );
+    assert.equal(findPaletteColorClasses(root).length, 3);
+  });
+
+  void it("reports nothing for token classes", () => {
+    write(
+      "apps/web/src/ok.tsx",
+      'const c = "bg-success/10 text-warning border-destructive";',
+    );
+    assert.deepEqual(findPaletteColorClasses(root), []);
+  });
+
+  void it("ignores test files, other directories, node_modules and build output", () => {
+    write("apps/web/src/x.test.tsx", 'const c = "bg-red-500";');
+    write("docs/guide.tsx", 'const c = "bg-red-500";');
+    write("apps/web/node_modules/pkg/src/y.tsx", 'const c = "bg-red-500";');
+    write("apps/web/.next/src/z.tsx", 'const c = "bg-red-500";');
+    assert.deepEqual(findPaletteColorClasses(root), []);
+  });
+});

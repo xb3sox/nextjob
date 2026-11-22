@@ -83,7 +83,7 @@ function DotPattern({
       ref={containerRef}
       aria-hidden="true"
       className={cn(
-        "pointer-events-none absolute inset-0 h-full w-full text-neutral-400/80",
+        "text-muted-foreground/50 pointer-events-none absolute inset-0 h-full w-full",
         className,
       )}
       {...props}

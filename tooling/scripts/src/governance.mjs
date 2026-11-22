@@ -8,6 +8,7 @@ import { fileURLToPath } from "node:url";
 
 import { findUndocumentedEnvVars } from "./env-docs.mjs";
 import { findOverrideProblems } from "./lockfile-overrides.mjs";
+import { findPaletteColorClasses } from "./palette-colors.mjs";
 
 const scriptDir = dirname(fileURLToPath(import.meta.url));
 const repoRoot = resolve(scriptDir, "../../..");
@@ -170,6 +171,18 @@ check(
   "env: every declared variable is documented in an .env.example",
   undocumentedEnv.length === 0,
   undocumentedEnv.map(({ key, file }) => `${key} (${file})`).join(", "),
+);
+
+// App source uses the design tokens, not Tailwind's raw palette colors.
+const paletteColors = findPaletteColorClasses(repoRoot);
+check(
+  "colors: no Tailwind palette classes in app source",
+  paletteColors.length === 0,
+  paletteColors
+    .slice(0, 5)
+    .map(({ file, line, match }) => `${file}:${line} ${match}`)
+    .join(", ") +
+    (paletteColors.length > 5 ? `, +${paletteColors.length - 5} more` : ""),
 );
 
 // Report.

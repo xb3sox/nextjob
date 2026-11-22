@@ -350,8 +350,8 @@ export function SwipeDeck() {
             onPress={() => flyOut("pass")}
             className="items-center"
           >
-            <View className="h-16 w-16 items-center justify-center rounded-full border-2 border-red-500 bg-red-500/10">
-              <Text className="text-xl font-bold text-red-500">✕</Text>
+            <View className="border-destructive bg-destructive/10 h-16 w-16 items-center justify-center rounded-full border-2">
+              <Text className="text-destructive text-xl font-bold">✕</Text>
             </View>
             <Text className="text-muted-foreground mt-2 font-medium">
               {t("nextjob.dashboard.pass")}
@@ -365,8 +365,8 @@ export function SwipeDeck() {
             onPress={() => flyOut("stage")}
             className="items-center"
           >
-            <View className="h-16 w-16 items-center justify-center rounded-full border-2 border-emerald-500 bg-emerald-500/10">
-              <Text className="text-xl font-bold text-emerald-600">✓</Text>
+            <View className="border-success bg-success/10 h-16 w-16 items-center justify-center rounded-full border-2">
+              <Text className="text-success text-xl font-bold">✓</Text>
             </View>
             <Text className="text-muted-foreground mt-2 font-medium">
               {t("nextjob.dashboard.stageDraft")}

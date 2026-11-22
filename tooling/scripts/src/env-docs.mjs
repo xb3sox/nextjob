@@ -1,33 +1,12 @@
 // Env documentation check: every variable an env schema declares must be
 // documented in some `.env.example`. Zero dependencies.
-import { readdirSync, readFileSync } from "node:fs";
-import { join, relative } from "node:path";
+import { readFileSync } from "node:fs";
+import { relative } from "node:path";
 
-const SKIP_DIRS = new Set([
-  "node_modules",
-  ".git",
-  ".next",
-  ".turbo",
-  ".wxt",
-  ".output",
-  "dist",
-  "build",
-]);
+import { posix, walk } from "./fs-walk.mjs";
 
 /** Set by the platform or the runtime, never by a person editing a file. */
 export const PLATFORM_VARS = new Set(["NODE_ENV"]);
-
-function walk(dir, out = []) {
-  for (const entry of readdirSync(dir, { withFileTypes: true })) {
-    if (SKIP_DIRS.has(entry.name)) continue;
-    const path = join(dir, entry.name);
-    if (entry.isDirectory()) walk(path, out);
-    else out.push(path);
-  }
-  return out;
-}
-
-const posix = (path) => path.replace(/\\/g, "/");
 
 /** Variable names an `.env.example` mentions, as `KEY=` or `# KEY=`. */
 export function documentedVars(text) {
