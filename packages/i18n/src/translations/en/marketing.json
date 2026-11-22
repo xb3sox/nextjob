@@ -316,6 +316,7 @@
   "flow": {
     "title": "From your resume to a receipt, in four steps",
     "description": "The AI drafts. You decide what is true and what gets sent.",
+    "sampleNote": "The screens below are replicas filled with sample data. The role, company and receipt are examples, not real people or results.",
     "languages": "Works in English, Arabic and Spanish, with right-to-left Arabic exports.",
     "steps": {
       "record": {

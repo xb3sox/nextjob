@@ -135,6 +135,13 @@ export const Flow = async () => {
         description={t("flow.description")}
       />
 
+      {/* The screens below show a named role, company and digest. None of it
+          is a real person or result, and the page says so. */}
+      <p className="text-muted-foreground -mt-6 flex items-center gap-2 text-sm md:-mt-10">
+        <Icons.Info className="size-4 shrink-0" aria-hidden />
+        {t("flow.sampleNote")}
+      </p>
+
       <ol className="flex w-full flex-col gap-16 md:gap-24">
         {steps.map((step, index) => (
           <li
