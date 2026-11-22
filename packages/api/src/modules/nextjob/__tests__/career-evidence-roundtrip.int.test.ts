@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 import { importCareerDocument } from "../career-service";
+import { requireDurableSync } from "../db-persistence";
 import { getUserStore, resetStoreForTesting } from "../store";
 import { commitWorkspaceChange, runWithWorkspace } from "../workspace-context";
 
@@ -85,6 +86,72 @@ describe.skipIf(!TEST_DATABASE_URL)("career evidence round trip (#437)", () => {
       });
     } finally {
       await db.delete(user).where(eq(user.id, userId));
+    }
+  });
+
+  it("never links a claim to another user's evidence, even on an id collision", async () => {
+    const { db } = await import("@workspace/db/server");
+    const { user, careerEvidence } = await import("@workspace/db/schema");
+    const { eq } = await import("@workspace/db");
+    const owner = `it-${randomUUID()}`;
+    const other = `it-${randomUUID()}`;
+    const sharedId = `ev-collision-${randomUUID()}`;
+    for (const id of [owner, other]) {
+      await db.insert(user).values({
+        id,
+        name: "Evidence Collision",
+        email: `${id}@example.test`,
+        emailVerified: true,
+      });
+    }
+
+    try {
+      // The owner already holds an evidence row with this id.
+      await db.insert(careerEvidence).values({
+        id: sharedId,
+        userId: owner,
+        sourceType: "manual",
+        contentHash: "owner-hash",
+      });
+
+      // The other user's workspace names the same id, with a claim on it.
+      resetStoreForTesting();
+      await runWithWorkspace(other, async () => {
+        const store = getUserStore(other);
+        const imported = importCareerDocument(other, {
+          format: "json_resume",
+          content: resume,
+        });
+        // Re-point the evidence and the claims at the colliding id.
+        store.evidence = store.evidence.map((item) =>
+          item.id === imported.evidence.id ? { ...item, id: sharedId } : item,
+        );
+        for (const claim of store.claims) {
+          claim.evidenceId = sharedId;
+        }
+        await requireDurableSync(other);
+      });
+
+      // The owner's row is untouched, and no claim of the other user links to it.
+      const [row] = await db
+        .select()
+        .from(careerEvidence)
+        .where(eq(careerEvidence.id, sharedId));
+      expect(row?.userId).toBe(owner);
+      expect(row?.contentHash).toBe("owner-hash");
+
+      resetStoreForTesting();
+      await runWithWorkspace(other, async () => {
+        const store = getUserStore(other);
+        expect(store.claims.length).toBeGreaterThan(0);
+        for (const claim of store.claims) {
+          expect(claim.evidenceId).toBeNull();
+        }
+        expect(store.evidence.some((item) => item.id === sharedId)).toBe(false);
+      });
+    } finally {
+      await db.delete(user).where(eq(user.id, owner));
+      await db.delete(user).where(eq(user.id, other));
     }
   });
 });

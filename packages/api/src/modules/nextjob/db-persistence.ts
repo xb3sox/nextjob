@@ -332,10 +332,30 @@ export const syncUserWorkspaceWithPostgres = async (
           .values(ownEvidence.map(evidenceToRow))
           .onConflictDoNothing();
       }
-      const persistedEvidenceIds = new Set(ownEvidence.map((item) => item.id));
-      // A claim links to evidence only when that evidence was just saved: a
-      // link to a record that does not exist would fail the foreign key and
-      // abort the whole save.
+      // Which of those rows really are this user's: the insert above ignores
+      // an id that already exists, so a colliding id owned by another account
+      // must not be treated as ours.
+      const ownedEvidenceRows =
+        ownEvidence.length > 0
+          ? await tx
+              .select({ id: careerEvidence.id })
+              .from(careerEvidence)
+              .where(
+                and(
+                  eq(careerEvidence.userId, userId),
+                  inArray(
+                    careerEvidence.id,
+                    ownEvidence.map((item) => item.id),
+                  ),
+                ),
+              )
+          : [];
+      const persistedEvidenceIds = new Set(
+        ownedEvidenceRows.map((row) => row.id),
+      );
+      // A claim links only to evidence this user owns: a link to a record that
+      // does not exist would fail the foreign key and abort the whole save,
+      // and a link to another account's record would cross users.
       const evidenceLinkFor = (evidenceId: string | null | undefined) =>
         evidenceId && persistedEvidenceIds.has(evidenceId) ? evidenceId : null;
 
