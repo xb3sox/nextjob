@@ -39,7 +39,7 @@ Order that works well: **1 database, 2 secrets, 3 Sentry**, then deploy; the res
 
 ## 2. Production secrets
 
-Set these where the web app is hosted (the **Production** environment of the deploy: see `.github/workflows/publish-web.yml` and `vercel.json`). Generate random secrets with `openssl rand -base64 32`; never reuse the sample values from `.env.example`.
+Set these where the web app is hosted (the **Production** environment of the deploy: see `.github/workflows/publish-web.yml` and `vercel.json`). Secrets the app owns (`BETTER_AUTH_SECRET`, `RECEIPT_HMAC_SECRET`, `CRON_SECRET`) you generate yourself with `openssl rand -base64 32`; never reuse the sample values from `.env.example`. Everything else comes from its provider: the database URL from your database host, API keys and webhook signing secrets from Stripe, RevenueCat, OpenAI and the ATS dashboards, OAuth client secrets from Google, GitHub and Apple.
 
 | Secret                                                                    | Needed for                                     | Notes                                                                                                           |
 | ------------------------------------------------------------------------- | ---------------------------------------------- | --------------------------------------------------------------------------------------------------------------- |
@@ -121,15 +121,18 @@ FROM pg_constraint WHERE confrelid = 'job_listing'::regclass;
 
 **Decide:** if nothing references them, deleting is safe. If a user saved or applied to one, a cascade would erase that user's rows: then keep them (they are invisible anyway).
 
-**Delete (only after a backup).** Do the recheck and the delete in one transaction, so nothing can reference a listing between the check and the delete:
+**Delete (only after a backup, at a quiet moment).** Do the lock, the recheck and the delete in one transaction. `FOR UPDATE` on the listing rows blocks any concurrent insert of a row that references them (such an insert needs a share lock on the listing), so nothing can appear between the recheck and the delete:
 
 ```sql
 BEGIN;
-LOCK TABLE job_listing IN SHARE ROW EXCLUSIVE MODE;
+SELECT id FROM job_listing
+WHERE id IN (… the six ids …) FOR UPDATE;       -- expect 6 rows; this is the lock
 -- recheck here: every reference count from above must still be 0
 DELETE FROM job_listing WHERE id IN (… the six ids …);   -- expect 6 rows
 -- COMMIT only if the counts were 0 and the row count is 6; otherwise ROLLBACK
 ```
+
+This protects foreign-key references. A column that holds a listing id **without** a foreign key (such as `canonical_job_id`) is not cascaded and not locked: deleting leaves its value pointing at nothing, so check those columns first and decide whether that is acceptable.
 
 **Undo:** `ROLLBACK` before committing; afterwards, restore the backup.
 
