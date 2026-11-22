@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import { useTranslation } from "@workspace/i18n";
 import { Alert, AlertDescription } from "@workspace/ui-web/alert";
@@ -89,6 +89,26 @@ export function CareerImportDialog({
   const dragDepthRef = useRef(0);
   const [isDragging, setIsDragging] = useState(false);
   const [loadedNotice, setLoadedNotice] = useState("");
+  // Only the most recent file choice may fill the form: a slow read of an
+  // earlier file must not overwrite a later one (or a cleared form).
+  const loadTokenRef = useRef(0);
+
+  // A file dropped outside the form (the overlay, the dialog header) would
+  // make the browser open it and discard the unsaved text. While the dialog is
+  // open, such a drop is cancelled at the window; the form's own drop handler
+  // still receives the drops meant for it.
+  useEffect(() => {
+    if (!isImportOpen) return;
+    const blockFileNavigation = (event: DragEvent) => {
+      if (event.dataTransfer?.types.includes("Files")) event.preventDefault();
+    };
+    window.addEventListener("dragover", blockFileNavigation);
+    window.addEventListener("drop", blockFileNavigation);
+    return () => {
+      window.removeEventListener("dragover", blockFileNavigation);
+      window.removeEventListener("drop", blockFileNavigation);
+    };
+  }, [isImportOpen]);
 
   // Each count is a plural key, so every language (Arabic's dual and
   // few/many forms included) words it; the summary composes the two.
@@ -192,6 +212,7 @@ export function CareerImportDialog({
   // The picker and a dropped file take the same path, so both are checked and
   // read the same way.
   async function loadFile(file: File) {
+    const token = ++loadTokenRef.current;
     setDialogError(null);
     setLoadedNotice("");
     const check = checkImportFile(file.name, file.size);
@@ -211,6 +232,7 @@ export function CareerImportDialog({
 
     try {
       const text = await file.text();
+      if (token !== loadTokenRef.current) return;
       setFileName(file.name);
       setSelectedFileSizeKb(Math.max(1, Math.round(file.size / 1024)));
       setFormat(check.format);
@@ -219,6 +241,7 @@ export function CareerImportDialog({
         t(`${IMPORT_PREFIX}.fileLoadedNotice`, { name: file.name }),
       );
     } catch {
+      if (token !== loadTokenRef.current) return;
       setDialogError(t(`${IMPORT_PREFIX}.fileReadError`));
       resetFileInput();
     }
@@ -252,6 +275,7 @@ export function CareerImportDialog({
   }
 
   function handleClearAttachment() {
+    loadTokenRef.current += 1;
     setFileName("resume-import.txt");
     setSelectedFileSizeKb(null);
     setContent("");
