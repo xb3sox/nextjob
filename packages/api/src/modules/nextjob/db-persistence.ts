@@ -11,6 +11,7 @@ import {
 import {
   applicationEvent,
   careerClaim,
+  careerEvidence,
   careerPreference,
   careerProfile,
   interviewSession,
@@ -39,6 +40,7 @@ import {
   tailoredStatementSchema,
   workModeSchema,
 } from "../../schema/nextjob";
+import { evidenceFromRow, evidenceToRow } from "./evidence-persistence";
 import {
   computeJobFingerprint,
   getGlobalJobCatalog,
@@ -318,6 +320,25 @@ export const syncUserWorkspaceWithPostgres = async (
           set: { ...preferenceRow, updatedAt: new Date() },
         });
 
+      // 2b. Evidence records, before the claims that reference them by
+      // foreign key. They are written once and never edited, so an existing
+      // row is left alone.
+      const ownEvidence = store.evidence.filter(
+        (item) => item.userId === userId,
+      );
+      if (ownEvidence.length > 0) {
+        await tx
+          .insert(careerEvidence)
+          .values(ownEvidence.map(evidenceToRow))
+          .onConflictDoNothing();
+      }
+      const persistedEvidenceIds = new Set(ownEvidence.map((item) => item.id));
+      // A claim links to evidence only when that evidence was just saved: a
+      // link to a record that does not exist would fail the foreign key and
+      // abort the whole save.
+      const evidenceLinkFor = (evidenceId: string | null | undefined) =>
+        evidenceId && persistedEvidenceIds.has(evidenceId) ? evidenceId : null;
+
       // 3. Upsert career claims
       for (const claim of store.claims) {
         const dbStatus =
@@ -347,6 +368,7 @@ export const syncUserWorkspaceWithPostgres = async (
               skills: claim.skills,
               metrics: claim.metrics,
             },
+            evidenceId: evidenceLinkFor(claim.evidenceId),
             evidenceSource: claim.evidenceId ?? "PostgreSQL Career Graph",
             confidence: claim.confidence,
             verificationStatus: dbStatus,
@@ -358,6 +380,7 @@ export const syncUserWorkspaceWithPostgres = async (
             set: {
               title: claim.title,
               description: claim.description,
+              evidenceId: evidenceLinkFor(claim.evidenceId),
               content: {
                 organization: claim.organization,
                 location: claim.location,
@@ -1073,6 +1096,7 @@ export const hydrateWorkspaceFromPostgres = async (
     const [
       dbPrefs,
       dbClaims,
+      dbEvidence,
       dbDocs,
       dbReceipts,
       dbApps,
@@ -1093,6 +1117,7 @@ export const hydrateWorkspaceFromPostgres = async (
         .from(careerPreference)
         .where(eq(careerPreference.userId, userId)),
       db.select().from(careerClaim).where(eq(careerClaim.userId, userId)),
+      db.select().from(careerEvidence).where(eq(careerEvidence.userId, userId)),
       db
         .select()
         .from(tailoredDocument)
@@ -1223,6 +1248,24 @@ export const hydrateWorkspaceFromPostgres = async (
 
     if (dbClaims.length > 0) {
       store.claims = store.claims.filter((c) => !c.id.endsWith(`-${userId}`));
+    }
+
+    // Stored evidence replaces the seeded sample (same rule as the claims
+    // above); anything else held in memory is kept. Newest first, as the
+    // service keeps it.
+    if (dbEvidence.length > 0) {
+      const storedEvidence = dbEvidence
+        .filter((row) => !seedRecordIds.has(row.id))
+        .map(evidenceFromRow)
+        .sort((a, b) => b.importedAt.localeCompare(a.importedAt));
+      const storedEvidenceIds = new Set(storedEvidence.map((item) => item.id));
+      store.evidence = [
+        ...storedEvidence,
+        ...store.evidence.filter(
+          (item) =>
+            !storedEvidenceIds.has(item.id) && !item.id.endsWith(`-${userId}`),
+        ),
+      ];
     }
 
     // A seeded row the user later edited keeps their edits: only fields
