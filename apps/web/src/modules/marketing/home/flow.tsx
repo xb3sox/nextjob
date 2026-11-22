@@ -130,17 +130,20 @@ export const Flow = async () => {
       id="how-it-works"
       className="items-start! gap-14! border-t py-20! md:gap-20! md:py-28!"
     >
-      <SectionHeader
-        title={t("flow.title")}
-        description={t("flow.description")}
-      />
-
-      {/* The screens below show a named role, company and digest. None of it
-          is a real person or result, and the page says so. */}
-      <p className="text-muted-foreground -mt-6 flex items-center gap-2 text-sm md:-mt-10">
-        <Icons.Info className="size-4 shrink-0" aria-hidden />
-        {t("flow.sampleNote")}
-      </p>
+      {/* The header and the note share one wrapper, so the note's distance
+          from the header is its own and does not depend on the section's gap. */}
+      <div className="flex flex-col gap-4">
+        <SectionHeader
+          title={t("flow.title")}
+          description={t("flow.description")}
+        />
+        {/* The screens below show a named role, company and digest. None of it
+            is a real person or result, and the page says so. */}
+        <p className="text-muted-foreground flex items-start gap-2 text-sm">
+          <Icons.Info className="mt-0.5 size-4 shrink-0" aria-hidden />
+          {t("flow.sampleNote")}
+        </p>
+      </div>
 
       <ol className="flex w-full flex-col gap-16 md:gap-24">
         {steps.map((step, index) => (
