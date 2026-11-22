@@ -8,6 +8,7 @@ import { SidebarInset, SidebarProvider } from "@workspace/ui-web/sidebar";
 
 import { pathsConfig } from "~/config/paths";
 import { getSession } from "~/lib/auth/server";
+import { getTranslation } from "~/lib/i18n";
 import { withRequestWorkspace } from "~/lib/nextjob/workspace";
 import { DashboardActionBar } from "~/modules/common/layout/dashboard/action-bar";
 import { DashboardInset } from "~/modules/common/layout/dashboard/inset";
@@ -93,17 +94,25 @@ const menu: Menu = [
   },
 ];
 
-export default function DashboardLayout({
+export default async function DashboardLayout({
   children,
 }: {
   children: React.ReactNode;
 }) {
+  const { t } = await getTranslation({ ns: "common" });
+
   return (
     <SidebarProvider>
+      <a
+        href="#main"
+        className="bg-background focus-visible:ring-ring sr-only z-50 rounded-md px-4 py-2 text-sm font-medium focus:not-sr-only focus:fixed focus:start-4 focus:top-4 focus-visible:ring-2"
+      >
+        {t("skipToContent")}
+      </a>
       <Suspense fallback={<DashboardSidebarSkeleton />}>
         <AuthenticatedSidebar />
       </Suspense>
-      <SidebarInset>
+      <SidebarInset id="main" tabIndex={-1} className="outline-none">
         <DashboardActionBar menu={menu} />
         <DashboardInset>
           {/* First, so a "processing is off" notice sits above the page. */}
