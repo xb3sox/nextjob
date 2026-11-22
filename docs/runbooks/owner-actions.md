@@ -121,15 +121,15 @@ FROM pg_constraint WHERE confrelid = 'job_listing'::regclass;
 
 **Decide:** if nothing references them, deleting is safe. If a user saved or applied to one, a cascade would erase that user's rows: then keep them (they are invisible anyway).
 
-**Delete (only after a backup, at a quiet moment).** Do the lock, the recheck and the delete in one transaction. `FOR UPDATE` on the listing rows blocks any concurrent insert of a row that references them (such an insert needs a share lock on the listing), so nothing can appear between the recheck and the delete:
+**Delete (only after a backup, at a quiet moment).** N is the number of listings the read-only check above returned (up to six; some may already be gone). Use only the ids it found. Do the lock, the recheck and the delete in one transaction. `FOR UPDATE` on the listing rows blocks any concurrent insert of a row that references them (such an insert needs a share lock on the listing), so nothing can appear between the recheck and the delete:
 
 ```sql
 BEGIN;
 SELECT id FROM job_listing
-WHERE id IN (… the six ids …) FOR UPDATE;       -- expect 6 rows; this is the lock
+WHERE id IN (… the ids the read-only check found …) FOR UPDATE;   -- expect N rows; this is the lock
 -- recheck here: every reference count from above must still be 0
-DELETE FROM job_listing WHERE id IN (… the six ids …);   -- expect 6 rows
--- COMMIT only if the counts were 0 and the row count is 6; otherwise ROLLBACK
+DELETE FROM job_listing WHERE id IN (… the same ids …);   -- expect N rows
+-- COMMIT only if the counts were 0 and the row count is N; otherwise ROLLBACK
 ```
 
 This protects foreign-key references. A column that holds a listing id **without** a foreign key (such as `canonical_job_id`) is not cascaded and not locked: deleting leaves its value pointing at nothing, so check those columns first and decide whether that is acceptable. Nothing in the database can stop a concurrent write to such a column. If a dangling id would matter, pause the app's writers for the window (a maintenance page, or scale the app to zero) and repeat the check on those columns inside the transaction, before the delete.
