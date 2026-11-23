@@ -103,7 +103,7 @@
 - ~~Consent persistence is in-memory~~ → RESOLVED (Session 3, QT-02: `privacy_consent` table + migration 0017, DB-first read, write-through, erasure delete)
 - ~~Webhook replay window not enforced~~ → RESOLVED (Session 3, QT-01: Lever `triggeredAt` freshness ±15 min; Greenhouse has no timestamp in its scheme)
 - ~~DB sync failures still return 200 (`in_memory_fallback`)~~ → MITIGATED (Session 3, QT-04: `requireDurableSync` durability gate — all mutating endpoints now fail closed with 503 when the Postgres write fails; saved jobs now persisted + hydrated, closing the never-written gap; full Postgres-first read/write inversion remains optional future work, memory-primary + write-through + fail-closed is the shipped model)
-- CSP not configured (headers added; CSP needs script inventory); rate limiter per-process (Redis before multi-instance)
+- ~~CSP not configured; rate limiter per-process~~ → RESOLVED (Production-Readiness Programme M2, PROGRESS.md §13: enforced CSP, shared Postgres rate limits)
 - Extension: LinkedIn Easy Apply iframe fill is generic (documented shortcut); resume upload = manual attach message; Firefox build name drift (env per build)
 - Mobile: RTL enablement deferred (needs native layout audit); google-services.json needs Firebase config for `com.nextjob.app` before Android EAS build; server `uiStatus` strings not localized; universal links pending; lemonsqueezy checkout URL still template
 - Web: hidden platform nav links remain in DOM beneath settings submenu in RTL (no user impact); landing badge 5px layout-overflow metric (clipped, invisible); dev-overlay "1 Issue" on auth pages (uninspected)
@@ -116,6 +116,22 @@
 - ~~Sync lacks one wrapping transaction~~ → RESOLVED (QT-06: steps 1-7 wrapped in `db.transaction`; real-DB roundtrip verified)
 - ~~No webhook event-id dedup~~ → RESOLVED (QT-06: 15-min idempotency window, sha256 event key, 1000-entry cap; in-process — share via Redis when scaling)
 - ~~`dataProcessingConsent=false` is settable but not enforced server-side~~ → RESOLVED (Nov 2026 NW-06: `ensureDataProcessingConsent` 403 gate on all processing endpoints incl. new AI paths; consent-enforcement.test.ts)
-- Consent memory cache is per-process: multi-instance deployments need Redis or per-request DB reads (single-instance correct today)
+- ~~Consent memory cache is per-process~~ → RESOLVED for the workspace (M1: read from Postgres per request, PROGRESS.md §13); the consent read path was not re-checked in the QA round
 
 **Final verification after fixes:** `pnpm test` 338/338 (shared 63, auth 30, billing 104, api 141) · `tsc --noEmit` clean on web/mobile/extension/api · `pnpm lint` 0/0 · `pnpm build` 5/5 · extension chrome-mv3 build OK · GUI re-verify: 4/4 PASS (screenshots in `gui-test-screenshots/`)
+
+---
+
+## 5. QA and Polish Round (2026-11-21 to 2026-11-23)
+
+Audits ran with Codex and Claude reviewers over code bundles. Claims from the cheaper first-pass models were mostly false positives, so every finding was checked in code before a fix. Both Codex and DeepSeek wrongly reported CSRF as skipped for web in `packages/api/src/index.ts` (Hono `some()` falls through to the CSRF check when its condition is false).
+
+**Fixed (see PROGRESS.md §14 for PRs):** false "Systems degraded" footer; landing page rebuilt; comma-containing locations split in job preferences; consent refusal shown as an error; extension relay accepted any endpoint; Lever webhook signature scope; workspace version read order; evidence links lost on reload; unbounded preference lists and import size; Stripe API version unpinned; stale `50OFF` discount and crossed-out daily-rate price on the pricing page; missing Spanish strings; env variables declared but undocumented.
+
+**Known remaining (non-blocking, owner or product decisions):**
+
+- Paid plan variants other than Starter carry price ids from another Stripe account; checkout for them fails until the owner supplies ids (live and test) or removes them.
+- 14 transitive Dependabot alerts accepted as dated risk in #424; `decode-uri-component` (#52, #119) is left open on purpose because it ships in the mobile app.
+- Greenhouse webhook scheme has no timestamp, so replay freshness cannot be enforced there.
+- Sample listings in production (#341), legal text (#335, Arabic missing), real Workday and LinkedIn page checks (#366), RevenueCat device test (#413), acceptance evidence for the M3–M8 epic (#418).
+- GitHub secret scanning and push protection are unavailable on a free private repo (#150); `gitleaks` runs in CI instead.

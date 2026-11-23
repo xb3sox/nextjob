@@ -65,6 +65,24 @@
 
 ---
 
+## QA and Polish Matrix (2026-11-21 to 2026-11-23)
+
+Full detail and PR numbers: [`PROGRESS.md`](./PROGRESS.md) §14. Open work is tracked as GitHub issues, not here.
+
+| ID    | Priority | Area                  | Acceptance Criteria                                                                                      | Verification                                               | Status                                        |
+| ----- | -------- | --------------------- | -------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------- | --------------------------------------------- |
+| QA-01 | P0       | Landing page          | Homepage built around the product flow; no false status; sample data labelled; example film in en/es/ar  | #420, #421, #454, #458                                     | VERIFIED                                      |
+| QA-02 | P1       | Shared UI             | shadcn 4.23 components, status tokens enforced by a check, skip link, command palette, chips, hash copy  | #425, #442, #446, #449, #450, #451                         | VERIFIED                                      |
+| QA-03 | P1       | Career import         | Drag and drop; PDF/DOCX text extracted in the browser with a zip-bomb preflight; import size cap         | #447, #448, #436                                           | VERIFIED                                      |
+| QA-04 | P0       | Security and data     | Consent refusal handled; Lever verified per its docs; version read before data; preference lists bounded | #426, #434, #435, #438, #439, #463                         | VERIFIED                                      |
+| QA-05 | P0       | Billing (Stripe)      | SDK 23.2 with pinned API version; Starter ids from env; `50OFF` removed; "Cancels on" (migration `0027`) | Stripe test mode run in #461; #433, #452, #455, #462, #464 | VERIFIED (test mode; live ids are owner-only) |
+| QA-06 | P1       | Mobile and extension  | Audit fixes; extension relays only NextJob endpoints                                                     | #422, #428                                                 | VERIFIED (device test #413 is owner-only)     |
+| QA-07 | P1       | Performance           | Dashboard pages stream their skeleton                                                                    | #429                                                       | VERIFIED                                      |
+| QA-08 | P1       | i18n and governance   | `i18n-parity` and env-documented checks in `pnpm verify:governance`; Spanish for every new string        | #441, #457                                                 | VERIFIED                                      |
+| QA-09 | P0       | Owner-only production | Production `db:migrate` (incl. `0027`), secrets, Sentry DSN, live Stripe ids, legal text, device test    | `docs/runbooks/owner-actions.md`                           | BLOCKED (owner)                               |
+
+---
+
 ## Engineering Constitution Matrix (Nov 2026 — Session 4)
 
 Central constitution: `CONSTITUTION.md`. Drift detector: `pnpm verify:governance` (validated in CI). Baseline before implementation: lint 0/0 · tests 349/349 (4 suites) · tsc ×4 clean · db:check pass · format ❌ 17 pre-existing files (recorded as debt D-01, not introduced by this session).
