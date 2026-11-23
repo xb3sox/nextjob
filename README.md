@@ -49,6 +49,8 @@ Instead of generic LLM text generation, NextJob implements:
 - **Cryptographic Submission Receipts**: SHA-256 payload hashes bind every application document and submission state, preventing silent overwrites and unauthorized updates.
 - **Privacy-First Data Architecture**: Full PII redaction on ingest, explicit approval gates for sensitive attributes, and GDPR Article 17/20 data portability and erasure compliance.
 
+**Status (2026-11-23):** feature-complete and QA-polished. The remaining steps are owner-only (production migration, secrets, live Stripe price ids, device test, legal text). See [`PROGRESS.md`](./PROGRESS.md) §14 and [`docs/runbooks/owner-actions.md`](./docs/runbooks/owner-actions.md).
+
 ---
 
 ## Core Capabilities
@@ -252,6 +254,10 @@ Comprehensive guides and architectural specifications are located in the reposit
   - [`TURBOSTARTER_INTEGRATION.md`](./TURBOSTARTER_INTEGRATION.md) — Monorepo mapping, database schema design, and migration guidelines.
   - [`TASKS.md`](./TASKS.md) — Implementation traceability matrix and acceptance criteria.
   - [`PROGRESS.md`](./PROGRESS.md) — Milestone execution and verification log.
+  - [`AUDIT.md`](./AUDIT.md) — Audit findings and what remains.
+  - [`CONSTITUTION.md`](./CONSTITUTION.md) — Engineering rules, enforcement and known debt.
+- **Operations**:
+  - [`docs/runbooks/owner-actions.md`](./docs/runbooks/owner-actions.md) — Step-by-step runbooks for the owner-only production and device steps.
 - **REST API Specifications**:
   - [`docs/api/README.md`](./docs/api/README.md) — API architecture overview, headers, rate limits, and error handling.
   - [`docs/api/openapi.json`](./docs/api/openapi.json) — Full OpenAPI 3.0 specification.
