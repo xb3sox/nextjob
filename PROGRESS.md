@@ -1,7 +1,7 @@
 # NextJob — Progress & Verification Log (PROGRESS.md)
 
 **Mission:** One Profile. Every Opportunity. Less Work.
-**Status (2026-11-23):** Feature-complete for launch and QA-polished. Everything left is owner-only (production migration, secrets, live Stripe price ids, device test, legal text; see [`docs/runbooks/owner-actions.md`](./docs/runbooks/owner-actions.md) and §14). The latest QA, polish and billing work is in §14. Test counts in the older sections are historical snapshots; CI (`verify`, `secrets-history`) is the source of truth for the current number. Eligibility benchmark: `114/114` cases, `0.0%` false-positive rate.
+**Status (2026-11-23):** Planned features built and QA-polished, not yet launch-ready: paid checkout works only for the Starter plan until the owner supplies live price ids. Everything left is owner-only (production migration, secrets, live Stripe price ids, device test, legal text; see [`docs/runbooks/owner-actions.md`](./docs/runbooks/owner-actions.md) and §14). The latest QA, polish and billing work is in §14. Test counts in the older sections are historical snapshots; CI (`verify`, `secrets-history`) is the source of truth for the current number. Eligibility benchmark: `114/114` cases, `0.0%` false-positive rate.
 
 ---
 
