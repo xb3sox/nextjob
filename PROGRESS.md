@@ -1,7 +1,7 @@
 # NextJob — Progress & Verification Log (PROGRESS.md)
 
 **Mission:** One Profile. Every Opportunity. Less Work.
-**Status (2026-11-23):** Planned features built and QA-polished, not yet launch-ready: paid checkout works only for the Starter plan until the owner supplies live price ids. Everything left is owner-only (production migration, secrets, live Stripe price ids, device test, legal text; see [`docs/runbooks/owner-actions.md`](./docs/runbooks/owner-actions.md) and §14). The latest QA, polish and billing work is in §14. Test counts in the older sections are historical snapshots; CI (`verify`, `secrets-history`) is the source of truth for the current number. Eligibility benchmark: `114/114` cases, `0.0%` false-positive rate.
+**Status (2026-11-23):** Planned features built and QA-polished, not yet launch-ready: paid checkout works only for the Starter plan until the owner supplies live price ids. The remaining launch steps are owner-only (production migration, secrets, live Stripe price ids, device test, legal text; see [`docs/runbooks/owner-actions.md`](./docs/runbooks/owner-actions.md) and §14). The latest QA, polish and billing work is in §14. Test counts in the older sections are historical snapshots; CI (`verify`, `secrets-history`) is the source of truth for the current number. Eligibility benchmark: `114/114` cases, `0.0%` false-positive rate.
 
 ---
 
@@ -296,6 +296,8 @@ Owner request: a full QA review with Codex across every aspect (landing page, mo
 - Pricing: the other paid plan variants still carry price ids from another Stripe account; only Starter is wired to the environment. The owner creates the live products and ids, or removes the variants.
 - The local database was not running during the live walkthrough, so save paths were checked by tests, not in the browser.
 - Greenhouse webhooks still carry no timestamp in their scheme, so freshness cannot be enforced for them (Lever was fixed in #435).
+
+Also known and not done outside the owner list: no browser check of the save paths against a running database, and no replay-freshness check for Greenhouse webhooks (see above).
 
 ### Owner-only items still open
 
