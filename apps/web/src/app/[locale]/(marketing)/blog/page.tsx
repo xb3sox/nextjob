@@ -3,6 +3,7 @@ import duration from "dayjs/plugin/duration";
 import Image from "next/image";
 
 import { CollectionType, ContentStatus, getContentItems } from "@workspace/cms";
+import { ContentTag } from "@workspace/cms";
 import { SortOrder } from "@workspace/shared/constants";
 import { Badge } from "@workspace/ui-web/badge";
 import {
@@ -25,8 +26,6 @@ import {
   SectionTitle,
 } from "~/modules/marketing/layout/section";
 
-import type { ContentTag } from "@workspace/cms";
-
 dayjs.extend(duration);
 
 export const generateMetadata = getMetadata({
@@ -39,10 +38,11 @@ export default async function BlogPage({
   searchParams,
   params,
 }: {
-  searchParams: Promise<{ tag?: ContentTag }>;
+  searchParams: Promise<{ tag?: string | string[] }>;
   params: Promise<{ locale: string }>;
 }) {
-  const tag = (await searchParams).tag;
+  const rawTag = (await searchParams).tag;
+  const tag = Object.values(ContentTag).find((value) => value === rawTag);
   const locale = (await params).locale;
 
   const { t } = await getTranslation({ ns: "marketing", locale });

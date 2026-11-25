@@ -42,6 +42,9 @@ export const isOwnedAvatarPath = ({
   if (!ownerId || !path) {
     return false;
   }
+  if (path.includes("..") || path.includes("\\")) {
+    return false;
+  }
   return path.startsWith(`${AVATAR_PATH_PREFIX}/${ownerId}/`);
 };
 

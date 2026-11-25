@@ -66,6 +66,10 @@ export const webhookHandler = async (
       await callbacks?.onCheckoutSessionCompleted?.(event.data.object.id);
       await checkoutStatusChangeHandler(event.data.object);
       break;
+    case "checkout.session.async_payment_succeeded":
+    case "checkout.session.async_payment_failed":
+      await checkoutStatusChangeHandler(event.data.object);
+      break;
   }
 
   return new Response(JSON.stringify({ received: true }), {

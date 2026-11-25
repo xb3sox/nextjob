@@ -7,6 +7,8 @@ import { config } from "@workspace/i18n";
 import type { Locale } from "@workspace/i18n";
 
 export const setLocaleCookie = async (locale: Locale) => {
+  // Server actions are public endpoints; the Locale type is erased at runtime.
+  if (!config.locales.includes(locale)) return;
   const cookieStore = await cookies();
   cookieStore.set(config.cookie, locale);
 };

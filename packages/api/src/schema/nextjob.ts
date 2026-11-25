@@ -648,7 +648,7 @@ export const atsWebhookPayloadSchema = z.object({
 });
 
 export const captureJobPayloadSchema = z.object({
-  url: z.string().url(),
+  url: z.url({ protocol: /^https?$/ }).max(2048),
   title: z.string().min(3).max(300),
   text: z.string().min(50).max(20000),
 });
