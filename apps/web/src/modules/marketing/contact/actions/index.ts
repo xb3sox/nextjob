@@ -1,6 +1,7 @@
 "use server";
 
 import { headers } from "next/headers";
+import { isIP } from "node:net";
 
 import { incrementSharedCounter } from "@workspace/api/lib/shared-counter";
 import { EmailTemplate } from "@workspace/email";
@@ -23,7 +24,12 @@ export const sendContactForm = async (data: unknown) => {
     return { error: t("error.invalid") };
   }
 
-  const ip = (await headers()).get("x-forwarded-for")?.split(",")[0]?.trim();
+  // Only the edge-set header is trusted; x-forwarded-for is client-spoofable.
+  const trustedHeader = (process.env.TRUSTED_CLIENT_IP_HEADER ?? "x-real-ip")
+    .trim()
+    .toLowerCase();
+  const rawIp = (await headers()).get(trustedHeader)?.trim();
+  const ip = rawIp && isIP(rawIp) ? rawIp : undefined;
   try {
     const count = await incrementSharedCounter({
       key: `contact-form:${ip ?? "unknown"}`,
