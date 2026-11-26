@@ -3,14 +3,10 @@ name: CI / Tests
 on:
   pull_request:
     branches: ["**"]
-    types: [opened, synchronize, reopened, ready_for_review]
+    types: [opened, synchronize, reopened, ready_for_review, edited]
   merge_group:
   workflow_dispatch:
   workflow_call:
-
-concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
 
 permissions:
   contents: read
@@ -23,7 +19,13 @@ env:
 jobs:
   verify:
     name: verify
-    if: ${{ github.event_name != 'pull_request' || !github.event.pull_request.draft }}
+    if: >-
+      ${{ github.event_name != 'pull_request' ||
+          (!github.event.pull_request.draft &&
+           (github.event.action != 'edited' || github.event.changes.base.ref.from != '')) }}
+    concurrency:
+      group: ${{ github.workflow }}-verify-${{ github.ref }}
+      cancel-in-progress: true
     runs-on: ubuntu-latest
 
     # Disposable database for the PostgreSQL integration suite
@@ -83,7 +85,13 @@ jobs:
   # gitleaks over git history replaces them. Baseline: .gitleaksignore.
   secrets-history:
     name: secrets-history
-    if: ${{ github.event_name != 'pull_request' || !github.event.pull_request.draft }}
+    if: >-
+      ${{ github.event_name != 'pull_request' ||
+          (!github.event.pull_request.draft &&
+           (github.event.action != 'edited' || github.event.changes.base.ref.from != '')) }}
+    concurrency:
+      group: ${{ github.workflow }}-secrets-history-${{ github.ref }}
+      cancel-in-progress: true
     runs-on: ubuntu-latest
     steps:
       - name: ✅ Checkout code
