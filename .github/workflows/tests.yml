@@ -3,8 +3,7 @@ name: CI / Tests
 on:
   pull_request:
     branches: ["**"]
-  push:
-    branches: ["main"]
+    types: [opened, synchronize, reopened, ready_for_review]
   merge_group:
   workflow_dispatch:
   workflow_call:
@@ -24,6 +23,7 @@ env:
 jobs:
   verify:
     name: verify
+    if: ${{ github.event_name != 'pull_request' || !github.event.pull_request.draft }}
     runs-on: ubuntu-latest
 
     # Disposable database for the PostgreSQL integration suite
@@ -83,6 +83,7 @@ jobs:
   # gitleaks over git history replaces them. Baseline: .gitleaksignore.
   secrets-history:
     name: secrets-history
+    if: ${{ github.event_name != 'pull_request' || !github.event.pull_request.draft }}
     runs-on: ubuntu-latest
     steps:
       - name: ✅ Checkout code
