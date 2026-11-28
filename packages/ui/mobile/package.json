@@ -44,11 +44,11 @@
     "@workspace/ui": "workspace:*",
     "culori": "4.0.2",
     "input-otp-native": "0.6.0",
-    "lucide-react-native": "1.76.0",
+    "lucide-react-native": "1.80.0",
     "react-native": "catalog:",
-    "react-native-keyboard-controller": "1.23.1",
-    "react-native-reanimated": "4.7.2",
-    "react-native-worklets": "0.13.1",
+    "react-native-keyboard-controller": "1.24.0",
+    "react-native-reanimated": "4.8.0",
+    "react-native-worklets": "0.14.0",
     "uniwind": "1.14.0"
   },
   "devDependencies": {

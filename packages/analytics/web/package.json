@@ -18,9 +18,9 @@
     "@vercel/analytics": "2.0.1",
     "@workspace/analytics": "workspace:*",
     "@workspace/shared": "workspace:*",
-    "mixpanel": "0.24.0",
+    "mixpanel": "0.25.0",
     "mixpanel-browser": "2.86.0",
-    "posthog-js": "1.451.2",
+    "posthog-js": "1.454.7",
     "posthog-node": "5.48.1",
     "zod": "catalog:"
   },
