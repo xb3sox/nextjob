@@ -1,10 +1,5 @@
 import { DirectionProvider } from "@base-ui/react/direction-provider";
-import {
-  Geist_Mono,
-  Geist,
-  IBM_Plex_Sans_Arabic,
-  Source_Serif_4,
-} from "next/font/google";
+import { Geist_Mono, Geist, IBM_Plex_Sans_Arabic } from "next/font/google";
 
 import { getLanguageDirection } from "@workspace/i18n";
 import { cn } from "@workspace/ui";
@@ -15,13 +10,6 @@ const sans = Geist({
   subsets: ["latin"],
   display: "swap",
   variable: "--font-sans",
-});
-
-const serif = Source_Serif_4({
-  subsets: ["latin"],
-  display: "swap",
-  variable: "--font-serif",
-  weight: ["400", "500", "600", "700"],
 });
 
 const mono = Geist_Mono({
@@ -49,12 +37,7 @@ export const BaseLayout = ({ children, locale }: BaseLayoutProps) => {
     <html
       lang={locale}
       dir={direction}
-      className={cn(
-        sans.variable,
-        serif.variable,
-        mono.variable,
-        arabic.variable,
-      )}
+      className={cn(sans.variable, mono.variable, arabic.variable)}
       data-scroll-behavior="smooth"
       data-theme={appConfig.theme.color}
       suppressHydrationWarning

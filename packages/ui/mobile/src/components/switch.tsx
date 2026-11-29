@@ -15,7 +15,7 @@ function Switch({
         // and push the thumb out of the track in Arabic.
         props.checked
           ? "bg-primary justify-end"
-          : "bg-input dark:bg-input/80 justify-start",
+          : "bg-input dark:bg-input justify-start",
         props.disabled && "opacity-50",
         className,
       )}

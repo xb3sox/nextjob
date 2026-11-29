@@ -237,7 +237,8 @@
       "green": "Green",
       "blue": "Blue",
       "violet": "Violet",
-      "ink": "Ink"
+      "ink": "Ink",
+      "pipeline": "Pipeline"
     },
     "mode": {
       "label": "Mode",

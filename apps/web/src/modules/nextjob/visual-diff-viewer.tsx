@@ -277,7 +277,7 @@ export const VisualDiffViewer = ({
           <div className="flex flex-wrap items-start justify-between gap-3">
             <div className="flex flex-col gap-0.5">
               {targetRole && (
-                <h3 className="font-serif text-lg font-semibold">
+                <h3 className="font-sans text-lg font-semibold">
                   {targetRole}
                 </h3>
               )}

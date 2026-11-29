@@ -4,6 +4,7 @@ import { gray } from "./colors/gray";
 import { green } from "./colors/green";
 import { ink } from "./colors/ink";
 import { orange } from "./colors/orange";
+import { pipeline } from "./colors/pipeline";
 import { red } from "./colors/red";
 import { rose } from "./colors/rose";
 import { stone } from "./colors/stone";
@@ -24,4 +25,5 @@ export const themes: Record<ThemeColor, ThemeColors> = {
   violet,
   yellow,
   ink,
+  pipeline,
 };
