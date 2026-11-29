@@ -19,8 +19,9 @@ slot() {
       -f 'labels[]=self-hosted' -f 'labels[]=linux' -f 'labels[]=nextjob' \
       --jq .encoded_jit_config 2>/dev/null)" || { sleep 30; continue; }
     echo "$(date -Is) slot $n: $name waiting for a job"
-    JIT="$jit" WSLENV="JIT" wsl.exe -d "$DISTRO" -u root -- /opt/nextjob-ci/run-one.sh \
-      >/dev/null 2>&1
+    # MSYS_NO_PATHCONV stops Git Bash rewriting /opt/... into a Windows path.
+    JIT="$jit" WSLENV="JIT" MSYS_NO_PATHCONV=1 wsl.exe -d "$DISTRO" -u root -- /opt/nextjob-ci/run-one.sh \
+      >>"${LOG:-/dev/null}" 2>&1
     echo "$(date -Is) slot $n: $name finished"
     sleep 2
   done
