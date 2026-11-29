@@ -17,10 +17,11 @@ test("the primary navigation has five destinations at most", async ({
     .locator('[data-sidebar="group"]')
     .filter({ has: page.getByText("Platform", { exact: true }) });
 
-  expect(await primary.getByRole("link").count()).toBeLessThanOrEqual(5);
   for (const name of PRIMARY) {
     await expect(primary.getByRole("link", { name })).toBeVisible();
   }
+  // Counted once the streamed sidebar has rendered.
+  expect(await primary.getByRole("link").count()).toBeLessThanOrEqual(5);
 });
 
 for (const [locale, prefix, dir, today, toggle] of [
@@ -42,7 +43,7 @@ for (const [locale, prefix, dir, today, toggle] of [
     expect(overflow).toBeLessThanOrEqual(0);
 
     await page.getByRole("button", { name: toggle }).first().click();
-    const sheet = page.locator('[data-slot="sheet-content"]');
+    const sheet = page.locator('[data-slot="sidebar"][data-mobile="true"]');
     await expect(sheet.getByRole("link", { name: today })).toBeVisible();
 
     // The drawer opens from the reading start: left in English, right in
@@ -81,7 +82,7 @@ test("the phone navigation works by keyboard", async ({ page }) => {
   const toggle = page.getByRole("button", { name: "تبديل" }).first();
   await toggle.focus();
   await page.keyboard.press("Enter");
-  const sheet = page.locator('[data-slot="sheet-content"]');
+  const sheet = page.locator('[data-slot="sidebar"][data-mobile="true"]');
   await expect(sheet).toBeVisible();
 
   // Escape closes the drawer and gives focus back to the toggle.
@@ -92,7 +93,14 @@ test("the phone navigation works by keyboard", async ({ page }) => {
   // Open it again and go to another destination with the keyboard alone.
   await page.keyboard.press("Enter");
   const findJobs = sheet.getByRole("link", { name: "البحث عن وظائف" });
-  await findJobs.focus();
+  // Reach it with Tab, as a keyboard user would.
+  for (let step = 0; step < 15; step += 1) {
+    if (await findJobs.evaluate((link) => link === document.activeElement)) {
+      break;
+    }
+    await page.keyboard.press("Tab");
+  }
+  await expect(findJobs).toBeFocused();
   await page.keyboard.press("Enter");
   await expect(page).toHaveURL(
     new RegExp(`/ar${pathsConfig.dashboard.user.jobs}$`),

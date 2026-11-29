@@ -525,8 +525,8 @@ export const FindJobsWorkspace = ({
           </DashboardHeaderDescription>
         </div>
 
+        {/* The page's one primary action: fetch new matches. */}
         <Button
-          variant="outline"
           size="sm"
           disabled={isSyncing || preparingJobId !== null}
           onClick={() => syncMutation.mutate()}
