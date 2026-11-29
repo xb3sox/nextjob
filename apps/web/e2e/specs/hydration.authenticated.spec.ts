@@ -9,7 +9,7 @@ import { pathsConfig } from "~/config/paths";
  * dropping anything the user had focused or typed.
  */
 const HYDRATION_ERROR = /Minified React error #418|Hydration failed/u;
-const POSTHOG_SCRIPT = 'script[src*="posthog.com/static/"]';
+const AUTOCAPTURE_SCRIPT = "**/static/**/exception-autocapture.js*";
 
 for (const path of [
   pathsConfig.dashboard.user.index,
@@ -24,21 +24,35 @@ for (const path of [
         errors.push(message.text());
       }
     });
+    // Served locally, so the check does not depend on PostHog's CDN.
+    await page.route(AUTOCAPTURE_SCRIPT, (route) =>
+      route.fulfill({ contentType: "text/javascript", body: "" }),
+    );
 
     await page.goto(path);
 
     // The script PostHog adds at start-up lands in <head>, not <body>.
-    const script = page.locator(POSTHOG_SCRIPT).first();
-    await expect(script).toBeAttached();
-    expect(
-      await script.evaluate((element) => element.parentElement?.tagName),
-    ).toBe("HEAD");
+    await expect
+      .poll(() =>
+        page.evaluate(() => {
+          const script = document.querySelector(
+            'script[src*="exception-autocapture.js"]',
+          );
+          return script?.parentElement?.tagName ?? null;
+        }),
+      )
+      .toBe("HEAD");
 
-    // Hydrated: the sidebar toggle responds.
+    // Hydrated: the sidebar toggle responds (retried until React has
+    // attached its handler).
     const sidebar = page.locator('[data-slot="sidebar"][data-state]').first();
     const state = await sidebar.getAttribute("data-state");
-    await page.locator('[data-sidebar="trigger"]').first().click();
-    await expect(sidebar).not.toHaveAttribute("data-state", state ?? "");
+    await expect(async () => {
+      if ((await sidebar.getAttribute("data-state")) === state) {
+        await page.locator('[data-sidebar="trigger"]').first().click();
+      }
+      expect(await sidebar.getAttribute("data-state")).not.toBe(state);
+    }).toPass();
 
     expect(errors).toEqual([]);
   });
