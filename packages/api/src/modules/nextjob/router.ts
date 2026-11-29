@@ -135,7 +135,6 @@ import { getTodayActionQueue } from "./today-service";
 import { atsWebhookRouter } from "./webhook-router";
 import { commitWorkspaceChange, runWithWorkspace } from "./workspace-context";
 
-import type { WorkspaceSlice } from "./store";
 import type { User } from "@workspace/auth";
 
 /**
@@ -243,53 +242,6 @@ const requireProcessingConsent = createMiddleware<{
  */
 const WORKSPACE_FREE_ROUTES = ["/privacy/consent", "/privacy/delete"] as const;
 
-/**
- * Read routes and the workspace slices they read. A route listed here
- * hydrates only those slices; any other route, and every non-GET request,
- * loads the whole workspace. A partial workspace cannot be persisted, so a
- * route that writes must never be listed (the durable sync throws if it is).
- * Keys are the route path after the router's mount point.
- */
-export const READ_ROUTE_SLICES: Readonly<
-  Record<string, readonly WorkspaceSlice[]>
-> = {
-  "/today": [
-    "claims",
-    "applications",
-    "receipts",
-    "documents",
-    "savedJobs",
-    "catalog",
-  ],
-  "/today/actions": ["claims", "applications", "savedJobs", "catalog"],
-  "/career": ["claims", "answers"],
-  "/jobs": ["claims", "savedJobs", "catalog"],
-  "/applications": ["applications", "receipts", "documents"],
-  "/interview/stories": ["interview"],
-  "/interview/sessions": ["interview"],
-  "/network/contacts": ["network"],
-  "/network/referrals": ["network"],
-  "/notifications/preferences": ["notifications", "devices"],
-  "/reminders": ["applications"],
-};
-
-/**
- * The declared slices for a GET to `path`, or undefined for all of them.
- * `NEXTJOB_FULL_HYDRATION=1` turns slicing off without a deploy.
- */
-const readSlicesFor = (
-  method: string,
-  path: string,
-): readonly WorkspaceSlice[] | undefined => {
-  if (method !== "GET" || process.env.NEXTJOB_FULL_HYDRATION === "1") {
-    return undefined;
-  }
-  const route = Object.keys(READ_ROUTE_SLICES).find((key) =>
-    path.endsWith(`/nextjob${key}`),
-  );
-  return route ? READ_ROUTE_SLICES[route] : undefined;
-};
-
 const withWorkspace = createMiddleware<{ Variables: { user: User } }>(
   async (c, next) => {
     const path = c.req.path;
@@ -297,10 +249,8 @@ const withWorkspace = createMiddleware<{ Variables: { user: User } }>(
       await next();
       return;
     }
-    const slices = readSlicesFor(c.req.method, path);
     await runWithWorkspace(c.var.user.id, () => next(), {
       isAnonymous: c.var.user.isAnonymous === true,
-      slices,
     });
   },
 );

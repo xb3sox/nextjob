@@ -144,40 +144,7 @@ export interface UserCareerStore {
    * version and stops with a conflict if another writer persisted first.
    */
   workspaceVersion?: number;
-  /**
-   * The slices a hydration loaded (see `WORKSPACE_SLICES`). Unset means the
-   * whole workspace: in-memory mode, or a full hydration. A store with only
-   * some slices is read-only: the durable sync refuses it, because its
-   * delete-by-absence would remove every row of the slices it never read.
-   */
-  hydratedSlices?: ReadonlySet<WorkspaceSlice>;
 }
-
-/**
- * The parts of a workspace a hydration can load on their own. Profile and
- * preferences (and the workspace version) are always loaded. A read route
- * declares the slices it reads; everything else loads all of them.
- */
-export const WORKSPACE_SLICES = [
-  "claims",
-  "documents",
-  "receipts",
-  "applications",
-  "savedJobs",
-  "interview",
-  "network",
-  "devices",
-  "notifications",
-  "answers",
-  "catalog",
-] as const;
-
-export type WorkspaceSlice = (typeof WORKSPACE_SLICES)[number];
-
-/** Whether `store` holds only some slices, and so must never be persisted. */
-export const isPartialWorkspace = (store: UserCareerStore): boolean =>
-  store.hydratedSlices !== undefined &&
-  store.hydratedSlices.size < WORKSPACE_SLICES.length;
 
 /**
  * Candidate consent record (GDPR). Consent gates:
