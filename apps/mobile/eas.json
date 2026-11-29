@@ -17,8 +17,7 @@
         "EXPO_PUBLIC_AUTH_MAGIC_LINK": "true",
         "EXPO_PUBLIC_AUTH_EMAIL_OTP": "true",
         "EXPO_PUBLIC_AUTH_ANONYMOUS": "true",
-        "EXPO_PUBLIC_THEME_MODE": "system",
-        "EXPO_PUBLIC_THEME_COLOR": "orange"
+        "EXPO_PUBLIC_THEME_MODE": "system"
       }
     },
     // Development profile used for local development
