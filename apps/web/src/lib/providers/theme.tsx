@@ -34,12 +34,6 @@ export const ThemeProvider: FC<ThemeProviderProps> = ({ children }) => {
       defaultTheme={appConfig.theme.mode}
       enableSystem
       disableTransitionOnChange
-      // React 19 + next-themes: https://github.com/pacocoursey/next-themes/issues/387
-      scriptProps={
-        typeof window === "undefined"
-          ? undefined
-          : ({ type: "application/json" } as const)
-      }
     >
       {children}
     </NextThemeProvider>
