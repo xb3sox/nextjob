@@ -29,7 +29,7 @@ check "config $CONF" test -s "$CONF"
 
 echo
 echo "state: $(cat "$HOME_DIR/state" 2>/dev/null || echo unknown)"
-echo "memory (MB): $(wsl_root sh -c "free -m | awk '/Mem:/ {print \$3\" used / \"\$2}'" 2>/dev/null || echo '?')"
+echo "memory (MB): $(wsl_root free -m 2>/dev/null | awk '/Mem:/ {print $3 " used / " $2}')"
 echo
 echo "runners per repo:"
 grep -oE '^repo=[^ ]+' "$CONF" 2>/dev/null | cut -d= -f2 | while read -r repo; do
