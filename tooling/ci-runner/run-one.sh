@@ -23,13 +23,13 @@ idle_timeout=300 # give up if no job is assigned within 5 minutes
 fail() { echo "refusing: $*" >&2; exit 1; }
 # Only the image install.sh builds; it also runs as the runner user below.
 [[ "$image" =~ ^agent-ci-runner:[0-9]+\.[0-9]+\.[0-9]+-[0-9]+$ ]] || fail "bad image '$image'"
-[[ "$mem" =~ ^[2-6]g$ ]] || fail "bad memory cap '$mem'"
+[[ "$mem" =~ ^([2-9]|1[0-2])g$ ]] || fail "bad memory cap '$mem'"
 [[ "$job_timeout" =~ ^[0-9]{2,5}$ ]] || fail "bad job timeout"
 case "$sidecar" in
   none) ;;
   postgres)
-    [[ "${ACI_PG_IMAGE:-}" =~ ^[a-z0-9./_-]+(:[A-Za-z0-9._-]+)?@sha256:[0-9a-f]{64}$ ]] ||
-      fail "postgres image must be pinned by digest"
+    [[ "${ACI_PG_IMAGE:-}" =~ ^(docker\.io/(library/)?)?postgres:[A-Za-z0-9._-]+@sha256:[0-9a-f]{64}$ ]] ||
+      fail "postgres image must be the official postgres image, pinned by digest"
     [[ "${ACI_PG_USER:-}" =~ ^[a-z_][a-z0-9_]{0,62}$ ]] || fail "bad postgres user"
     [[ "${ACI_PG_DB:-}" =~ ^[a-z_][a-z0-9_]{0,62}$ ]] || fail "bad postgres db"
     ;;
@@ -92,6 +92,8 @@ if [ "$sidecar" = postgres ]; then
   # Disposable test database on tmpfs, listening on loopback only: just the
   # runner sharing its namespace can reach it.
   docker run -d --name "$side" --label agent-ci.job="$id" --network "$net" \
+    --cap-drop ALL --cap-add CHOWN --cap-add DAC_OVERRIDE --cap-add FOWNER \
+    --cap-add SETUID --cap-add SETGID --security-opt no-new-privileges \
     --memory 768m --memory-swap 768m --pids-limit 512 \
     --tmpfs /var/lib/postgresql:rw \
     -e POSTGRES_USER="$ACI_PG_USER" -e POSTGRES_DB="$ACI_PG_DB" -e POSTGRES_HOST_AUTH_METHOD=trust \

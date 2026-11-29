@@ -25,7 +25,7 @@ wsl_root() { MSYS_NO_PATHCONV=1 wsl.exe -d "$DISTRO" -u root -- "$@"; }
 
 echo "== Windows scripts -> $HOME_DIR"
 mkdir -p "$HOME_DIR/bin"
-cp "$here/supervisor.sh" "$here/start.sh" "$here/status.sh" "$HOME_DIR/bin/"
+cp "$here/supervisor.sh" "$here/start.sh" "$here/status.sh" "$here/pidlock.sh" "$HOME_DIR/bin/"
 [ -f "$HOME_DIR/repos.conf" ] || cp "$here/repos.conf" "$HOME_DIR/repos.conf"
 
 echo "== run-one.sh -> $DISTRO:/opt/agent-ci"

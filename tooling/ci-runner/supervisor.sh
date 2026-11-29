@@ -17,7 +17,7 @@ readonly CONF="$HOME_DIR/repos.conf"
 readonly LOG="$HOME_DIR/supervisor.log"
 readonly STATE="$HOME_DIR/state"
 readonly LOCK="$HOME_DIR/supervisor.pid"
-readonly MINTED="$HOME_DIR/minted" # "<repo> <runner name>" we created
+readonly MINTED="$HOME_DIR/minted" # "<repo> <runner id>" we created
 readonly BASE_LABELS="self-hosted,linux,agent-ci"
 readonly POLL=20          # seconds between scans when idle
 readonly JOB_TIMEOUT=7200 # hard cap per job (run-one.sh enforces it too)
@@ -37,26 +37,13 @@ rotate_log() {
   mv -f "$LOG" "$LOG.1"
 }
 
-# One supervisor only. The PID file is created atomically (noclobber); a
-# dead PID means a stale lock. Only the owner removes it.
+# One supervisor only.
+# shellcheck source=pidlock.sh
+. "$(dirname "$0")/pidlock.sh"
 take_lock() {
-  local other
-  for _ in 1 2; do
-    if (set -o noclobber; echo $$ >"$LOCK") 2>/dev/null; then
-      trap '[ "$(cat "$LOCK" 2>/dev/null)" = $$ ] && rm -f "$LOCK"; state "stopped"' EXIT
-      trap 'exit 0' INT TERM
-      return 0
-    fi
-    other="$(cat "$LOCK" 2>/dev/null || true)"
-    if [ -n "$other" ] && kill -0 "$other" 2>/dev/null; then
-      echo "another supervisor is running (pid $other)" >&2
-      exit 1
-    fi
-    sleep 1
-    [ "$(cat "$LOCK" 2>/dev/null || true)" = "$other" ] && rm -f "$LOCK"
-  done
-  echo "could not take $LOCK" >&2
-  exit 1
+  take_pidlock "$LOCK" || { echo "another supervisor is running (pid $(cat "$LOCK" 2>/dev/null))" >&2; exit 1; }
+  trap 'release_pidlock "$LOCK"; state "stopped"' EXIT
+  trap 'exit 0' INT TERM
 }
 
 # The image install.sh built and recorded; run-one.sh checks it again.
@@ -112,11 +99,12 @@ load_conf() {
     [[ "$repo" =~ ^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$ ]] || bad="bad repo '$repo'"
     [[ "$seen" == *" ${repo,,} "* ]] && bad="duplicate repo"
     [[ -z "$labels" || "$labels" =~ ^[A-Za-z0-9_.-]+(,[A-Za-z0-9_.-]+)*$ ]] || bad="bad labels"
-    [[ "$mem" =~ ^[2-6]g$ ]] || bad="bad mem"
+    [[ "$mem" =~ ^([2-9]|1[0-2])g$ ]] || bad="bad mem"
     case "$sidecar" in
       none) ;;
       postgres)
-        [[ "$pgimg" =~ ^[a-z0-9./_-]+(:[A-Za-z0-9._-]+)?@sha256:[0-9a-f]{64}$ ]] || bad="pg_image must be pinned by digest"
+        [[ "$pgimg" =~ ^(docker\.io/(library/)?)?postgres:[A-Za-z0-9._-]+@sha256:[0-9a-f]{64}$ ]] ||
+          bad="pg_image must be the official postgres image, pinned by digest"
         [[ "$pguser" =~ ^[a-z_][a-z0-9_]{0,62}$ ]] || bad="bad pg_user"
         [[ "$pgdb" =~ ^[a-z_][a-z0-9_]{0,62}$ ]] || bad="bad pg_db"
         ;;
@@ -142,50 +130,52 @@ is_private() { [ "$(gh api "repos/$1" --jq .private 2>/dev/null)" = true ]; }
 # Queued jobs can sit in queued or in_progress runs. This only decides that
 # a runner is needed: GitHub assigns the runner any matching job in the repo.
 find_job() {
-  local repo="$1" have run_ids id
+  local repo="$1" have run_ids id jobs
   have="[\"${2//,/\",\"}\"]"
-  run_ids="$( { gh api "repos/$repo/actions/runs?status=queued&per_page=100" --jq '.workflow_runs[].id'
-    gh api "repos/$repo/actions/runs?status=in_progress&per_page=100" --jq '.workflow_runs[].id'; } 2>/dev/null)"
+  run_ids="$( { gh api --paginate "repos/$repo/actions/runs?status=queued&per_page=100" --jq '.workflow_runs[].id'
+    gh api --paginate "repos/$repo/actions/runs?status=in_progress&per_page=100" --jq '.workflow_runs[].id'; } 2>/dev/null)"
   for id in $run_ids; do
-    gh api --paginate "repos/$repo/actions/runs/$id/jobs?filter=latest&per_page=100" \
-      --jq ".jobs[] | select(.status == \"queued\") | select((.labels - $have) | length == 0) | .id" \
-      2>/dev/null | head -n 1 | grep . && return 0
+    jobs="$(gh api --paginate "repos/$repo/actions/runs/$id/jobs?filter=latest&per_page=100" \
+      --jq ".jobs[] | select(.status == \"queued\") | select((.labels - $have) | length == 0) | .id" 2>/dev/null)"
+    [ -n "$jobs" ] && { echo "${jobs%%$'\n'*}"; return 0; }
   done
   return 1
 }
 
-# Deletes runners this installation minted that are now offline and idle
-# (a job never came, or WSL died mid-job). Others' runners are never touched.
+# Deletes runners this installation minted (recorded by repo and runner id)
+# that are now offline and idle: a job never came, or WSL died mid-job.
+# Runners it did not mint are never touched.
 clean_stale() {
-  local repo="$1" names line id name keep=""
-  names="$(gh api --paginate "repos/$repo/actions/runners?per_page=100" \
-    --jq '.runners[] | "\(.id) \(.name) \(.status) \(.busy)"' 2>/dev/null)" || return 0
-  while read -r r name; do
-    [ "$r" = "$repo" ] || { keep+="$r $name"$'\n'; continue; }
-    line="$(grep -E "^[0-9]+ $name " <<<"$names" || true)"
-    [ -z "$line" ] && continue # gone from GitHub: forget it
-    read -r id _ status busy <<<"$line"
-    if [ "$status" = offline ] && [ "$busy" = false ]; then
-      gh api -X DELETE "repos/$repo/actions/runners/$id" >/dev/null 2>&1 &&
-        { log "$repo: removed stale runner $name"; continue; }
-    fi
-    keep+="$r $name"$'\n'
+  local repo="$1" r id info keep=""
+  while read -r r id; do
+    [ -n "$r" ] || continue
+    [ "$r" = "$repo" ] || { keep+="$r $id"$'\n'; continue; }
+    info="$(gh api "repos/$repo/actions/runners/$id" --jq '"\(.status) \(.busy)"' 2>&1)"
+    case "$info" in
+      *"Not Found"*) continue ;; # gone from GitHub: forget it
+      "offline false")
+        gh api -X DELETE "repos/$repo/actions/runners/$id" >/dev/null 2>&1 &&
+          { log "$repo: removed stale runner $id"; continue; } ;;
+    esac
+    keep+="$r $id"$'\n'
   done <"$MINTED"
   printf '%s' "$keep" >"$MINTED"
 }
 
 run_job() {
-  local i="$1" job="$2" img="$3" repo name jit label_args=() l labels rc
+  local i="$1" job="$2" img="$3" repo name out id jit label_args=() l labels rc
   repo="${R_REPO[i]}"
   is_private "$repo" || { log "$repo: not private (or lookup failed); not serving it"; return 1; }
   name="aci-$(date +%s)-$RANDOM"
   IFS=, read -r -a labels <<<"${R_LABELS[i]}"
   for l in "${labels[@]}"; do label_args+=(-f "labels[]=$l"); done
-  jit="$(gh api -X POST "repos/$repo/actions/runners/generate-jitconfig" \
+  out="$(gh api -X POST "repos/$repo/actions/runners/generate-jitconfig" \
     -f name="$name" -F runner_group_id=1 -f work_folder=_work "${label_args[@]}" \
-    --jq .encoded_jit_config 2>/dev/null)" || { log "$repo: could not mint a JIT config"; return 1; }
-  echo "$repo $name" >>"$MINTED"
-  log "$repo: queued job $job seen; started runner $name"
+    --jq '"\(.runner.id) \(.encoded_jit_config)"' 2>/dev/null)" || { log "$repo: could not mint a JIT config"; return 1; }
+  id="${out%% *}" jit="${out#* }"
+  [[ "$id" =~ ^[0-9]+$ && -n "$jit" ]] || { log "$repo: unexpected JIT response"; return 1; }
+  echo "$repo $id" >>"$MINTED"
+  log "$repo: queued job $job seen; started runner $name (id $id)"
   state "running $repo runner $name"
   JIT="$jit" ACI_IMAGE="$img" ACI_MEM="${R_MEM[i]}" ACI_SIDECAR="${R_SIDECAR[i]}" \
     ACI_PG_IMAGE="${R_PGIMG[i]}" ACI_PG_USER="${R_PGUSER[i]}" ACI_PG_DB="${R_PGDB[i]}" \
