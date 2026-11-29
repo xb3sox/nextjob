@@ -1,6 +1,7 @@
-# Throwaway GitHub Actions runner for NextJob gate checks.
+# Throwaway GitHub Actions runner image for the shared agent-ci runner.
 # One container = one job (JIT config), removed afterwards. No Docker socket,
-# no host mounts, non-root user. See tooling/ci-runner/README.md.
+# no host mounts, non-root user. Build it with install.sh, which tags it
+# agent-ci-runner:<RUNNER_VERSION>-<IMAGE_REV>. See README.md.
 FROM ubuntu:24.04@sha256:562111b88caa79c71391c0c4d3c2114a7d5c35915c20561fd893cb1e07929e6b
 
 ARG RUNNER_VERSION=2.338.2
