@@ -543,3 +543,46 @@ td .badge {
   border-radius: 3px;
   z-index: 2;
 }
+
+/* Narrow viewports: drop the fixed canvas and stack, so the four steps stay
+   visible on first view without horizontal scrolling. */
+@media (max-width: 760px) {
+  .screen {
+    min-width: 0;
+  }
+  .app {
+    flex-direction: column;
+  }
+  .sidebar aside {
+    width: auto;
+    border-inline-end: 0;
+    border-bottom: 1px solid var(--border);
+  }
+  .sidebar nav {
+    flex-direction: row;
+    flex-wrap: wrap;
+  }
+  .sidebar .grp,
+  .me {
+    display: none;
+  }
+  .tb {
+    flex-wrap: wrap;
+  }
+  .steps,
+  .mini .steps {
+    grid-template-columns: repeat(2, 1fr);
+  }
+  .hero,
+  .grid2,
+  .howg {
+    grid-template-columns: 1fr;
+  }
+  .ph {
+    flex-direction: column;
+  }
+  table {
+    display: block;
+    overflow-x: auto;
+  }
+}

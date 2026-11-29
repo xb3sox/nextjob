@@ -77,7 +77,7 @@
       t: "UI Engineer",
       c: "Stripe",
       st: "Interview Thu 10:00",
-      tone: "brand",
+      tone: "muted",
       step: "Track",
       d: "4 days ago",
     },
@@ -311,7 +311,7 @@
         ["Approve the Linear application", "Apply", "warn", "Review"],
         ["Add your end date at Acme", "Prep", "warn", "Add fact"],
         ["Prep Vercel — 87% match", "Find", "muted", "Prep"],
-        ["Interview with Stripe Thu 10:00", "Track", "brand", "Prepare"],
+        ["Interview with Stripe Thu 10:00", "Track", "muted", "Prepare"],
       ]
         .map(function (r) {
           return (
