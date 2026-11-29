@@ -15,6 +15,8 @@ for (const path of [
   pathsConfig.dashboard.user.index,
   `/ar${pathsConfig.dashboard.user.index}`,
   pathsConfig.dashboard.user.career,
+  "/",
+  "/pricing",
 ]) {
   test(`${path} hydrates without errors`, async ({ page }) => {
     const errors: string[] = [];

@@ -1,4 +1,4 @@
-import { ConsentRoot } from "@c15t/nextjs";
+import { ConsentBanner, ConsentDialog, ConsentRoot } from "@c15t/nextjs";
 import { resolveConsent } from "@c15t/nextjs/server";
 
 import { consentMessages } from "~/lib/consent/messages";
@@ -26,6 +26,15 @@ export const ConsentProvider = async ({
       }}
     >
       {children}
+      <ConsentBanner
+        hideBranding
+        legalLinks={["privacyPolicy", "cookiePolicy"]}
+        layout={["customize", ["reject", "accept"]]}
+      />
+      <ConsentDialog
+        hideBranding
+        legalLinks={["privacyPolicy", "cookiePolicy"]}
+      />
     </ConsentRoot>
   );
 };
