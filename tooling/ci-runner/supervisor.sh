@@ -224,6 +224,8 @@ main() {
   log "supervisor started (pid $$, config $CONF)"
   local next=0 i k job img last_clean=0 now repo
   while true; do
+    # stop.sh asks for a stop between jobs.
+    if [ -e "$HOME_DIR/stop" ]; then log "stop requested; supervisor exiting"; exit 0; fi
     rotate_log
     state "idle"
     # Probed every round, before anything else, so a hung distro is

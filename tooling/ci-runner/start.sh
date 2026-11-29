@@ -16,6 +16,7 @@ mkdir -p "$HOME_DIR"
 
 # One launcher only, decided before anything is started.
 take_pidlock "$LAUNCHER" || { echo "launcher already running (pid $(cat "$LAUNCHER" 2>/dev/null))" >&2; exit 1; }
+rm -f "$HOME_DIR/stop" # a stop request from before this start is done
 
 keep_alive() {
   local w=""
@@ -44,10 +45,12 @@ stop_children() {
 trap stop_children EXIT
 trap 'exit 0' TERM INT
 
-while true; do
+# stop.sh is the way to stop this; killing bash.exe skips the cleanup.
+while [ ! -e "$HOME_DIR/stop" ]; do
   bash "$here/supervisor.sh" &
   sup=$!
   wait "$sup"
   sup=""
-  sleep 30
+  [ -e "$HOME_DIR/stop" ] || sleep 30
 done
+exit 0

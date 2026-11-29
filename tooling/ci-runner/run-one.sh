@@ -57,31 +57,47 @@ fi
 exec 9>/run/agent-ci.lock
 flock -n 9 || fail "another job is running"
 
-# Anything left from an earlier job (killed supervisor, WSL restart) is
-# removed first. Only resources this script creates carry the label.
-leftover="$(docker ps -aq --filter label=agent-ci.job)" || fail "cannot list containers"
+# Everything this installation creates carries its install id (written by
+# install.sh), so cleanup never touches anything else.
+iid="$(cat /opt/agent-ci/install-id 2>/dev/null || true)"
+[[ "$iid" =~ ^[0-9a-f]{32}$ ]] || fail "no install id in /opt/agent-ci/install-id; run install.sh"
+mine="agent-ci.install=$iid"
+
+# This Docker is for CI only: refuse while any container that is not ours
+# runs, before deleting anything. (A #536 supervisor cannot start jobs once
+# install.sh has disabled it.)
+others="$(docker ps --filter status=running --format '{{.ID}} {{.Label "agent-ci.install"}}')" || fail "cannot list containers"
+others="$(awk -v i="$iid" '$2 != i { print $1 }' <<<"$others")"
+[ -z "$others" ] || fail "containers not started by agent-ci are running in this distro: $others"
+
+# Anything of ours left from an earlier job (killed supervisor, WSL restart)
+# is removed, by ID.
+leftover="$(docker ps -aq --filter label="$mine")" || fail "cannot list containers"
 if [ -n "$leftover" ]; then
   # shellcheck disable=SC2086 # one id per word
   docker rm -fv $leftover >/dev/null || fail "cannot remove containers left from an earlier job"
 fi
-docker network ls -q --filter label=agent-ci.job | xargs -r docker network rm >/dev/null 2>&1 || true
-# This Docker is for CI only, so nothing may still be running. (A #536
-# supervisor cannot start jobs at all once install.sh has disabled it.)
-running="$(docker ps -q)" || fail "cannot list containers"
-[ -z "$running" ] || fail "containers are still running in this distro: $(docker ps --format '{{.Names}}' | tr '\n' ' ')"
+nets="$(docker network ls -q --filter label="$mine")" || fail "cannot list networks"
+if [ -n "$nets" ]; then
+  # shellcheck disable=SC2086
+  docker network rm $nets >/dev/null || fail "cannot remove networks left from an earlier job"
+fi
 
 id="$(date +%s)-$RANDOM"
 # Cleanup acts only on what this run created, by the IDs Docker returned.
 side_id="" run_id="" net_id="" assigned=""
 cleanup() {
   local rc=$?
-  [ -n "$run_id" ] && docker rm -fv "$run_id" >/dev/null 2>&1
-  [ -n "$side_id" ] && docker rm -fv "$side_id" >/dev/null 2>&1
-  [ -n "$net_id" ] && docker network rm "$net_id" >/dev/null 2>&1
-  [ -n "$assigned" ] && rm -f "$assigned"
+  # Every step runs whatever the others do; the exit status is decided here.
+  set +e
+  if [ -n "$run_id" ]; then docker rm -fv "$run_id" >/dev/null 2>&1; fi
+  if [ -n "$side_id" ]; then docker rm -fv "$side_id" >/dev/null 2>&1; fi
+  if [ -n "$net_id" ]; then docker network rm "$net_id" >/dev/null 2>&1; fi
+  if [ -n "$assigned" ]; then rm -f "$assigned"; fi
   # Return the job's page cache to Windows (autoMemoryReclaim), whose commit
   # limit, not the VM size, is what runs out on this PC.
-  sync; echo 1 >/proc/sys/vm/drop_caches 2>/dev/null
+  sync
+  echo 1 >/proc/sys/vm/drop_caches 2>/dev/null
   if [ "$runner_up" = 0 ] && [ "$rc" != 0 ]; then rc=75; fi
   exit "$rc"
 }
@@ -106,7 +122,7 @@ iptables -I DOCKER-USER -m conntrack --ctstate ESTABLISHED,RELATED -j RETURN
 # before anything starts.
 for _ in 1 2 3 4 5; do
   subnet="172.30.$((RANDOM % 250 + 1)).0/24"
-  net_id="$(docker network create --label agent-ci.job="$id" --subnet "$subnet" "aci-net-$id" 2>/dev/null)" && break
+  net_id="$(docker network create --label "$mine" --label agent-ci.job="$id" --subnet "$subnet" "aci-net-$id" 2>/dev/null)" && break
   net_id=""
 done
 [ -n "$net_id" ] || fail "could not create the job network"
@@ -119,7 +135,7 @@ if [ "$sidecar" = postgres ]; then
   # runner sharing its namespace can reach it. PGDATA is set inside the
   # tmpfs for every image version, so the database never lands on disk even
   # where the image declares a volume elsewhere; rm -v drops that volume.
-  side_id="$(docker run -d --name "aci-side-$id" --label agent-ci.job="$id" --network "$net_id" \
+  side_id="$(docker run -d --name "aci-side-$id" --label "$mine" --label agent-ci.job="$id" --network "$net_id" \
     --cap-drop ALL --cap-add CHOWN --cap-add DAC_OVERRIDE --cap-add FOWNER \
     --cap-add SETUID --cap-add SETGID --security-opt no-new-privileges \
     --memory 768m --memory-swap 768m --pids-limit 512 \
@@ -145,7 +161,7 @@ fi
 # The runner: unprivileged, no capabilities, no Docker socket, no host mounts.
 # Memory without swap, so a runaway job is OOM-killed instead of thrashing
 # the VM into a hang.
-run_id="$(docker run -d --name "aci-run-$id" --label agent-ci.job="$id" \
+run_id="$(docker run -d --name "aci-run-$id" --label "$mine" --label agent-ci.job="$id" \
   --network "$runner_net" --user 1001:1001 \
   --cap-drop ALL --security-opt no-new-privileges \
   --pids-limit 4096 --memory "$mem" --memory-swap "$mem" --cpus 6 \

@@ -9,7 +9,7 @@ $name = 'agent-ci-runner'
 
 if ($Remove) {
   Unregister-ScheduledTask -TaskName $name -Confirm:$false -ErrorAction SilentlyContinue
-  Write-Host "Removed task $name. Stop a running supervisor from Task Manager (bash.exe) or by logging off."
+  Write-Host ("Removed task $name. Stop the running runner with: bash '" + (Join-Path $env:LOCALAPPDATA 'agent-ci\bin\stop.sh') + "'")
   return
 }
 

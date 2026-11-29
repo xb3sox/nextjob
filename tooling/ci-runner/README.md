@@ -58,6 +58,7 @@ The task runs `start.sh`, which keeps the distro alive (WSL stops idle distros) 
 
 2. In that repo's workflows: `runs-on: [self-hosted, linux, agent-ci]`. With the Postgres sidecar, use `postgres://<pg_user>@localhost:5432/<pg_db>`, and drop any `services:` block.
 3. Anyone who can push to the repo can run code on this PC, so the supervisor serves a repo only if it is private, owned by the logged-in personal account (not an organization), and every collaborator other than the owner is listed in that line's `trust=`. Otherwise it skips the repo and logs why.
+   This is the security boundary, not the labels: a runner registered on a repo can be given any of that repo's jobs whose labels it has, including ones that ask only for `self-hosted`. So every workflow in a served repo is treated as trusted code, and a repo should be added only if all of its self-hosted jobs may run here.
 
 ## Check health
 
@@ -67,7 +68,16 @@ bash "$LOCALAPPDATA/agent-ci/bin/status.sh"
 
 It checks the supervisor, keep-alive, WSL, Docker, image, firewall-relevant setup and `gh` login, then shows the current state, memory, runners per repo and recent log lines. The log is `%LOCALAPPDATA%\agent-ci\supervisor.log`, rotated at 5 MB (3 old files kept).
 
+## Stop
+
+```bash
+bash "$LOCALAPPDATA/agent-ci/bin/stop.sh"        # after the running job
+bash "$LOCALAPPDATA/agent-ci/bin/stop.sh" --now  # end the running job too
+```
+
+The supervisor stops between jobs, `start.sh` then stops its keep-alive and exits, and `stop.sh` waits until neither runs. Don't end `bash.exe` from Task Manager: that skips this cleanup. The logon task starts it all again at the next logon.
+
 ## Remove
 
 - One repo: delete its line from `repos.conf` and switch its `runs-on` back.
-- Everything: `install-task.ps1 -Remove`, stop `bash.exe` running `start.sh` (it stops its supervisor and keep-alive and waits for them; `status.sh` should then show neither running), then in WSL `docker rmi agent-ci-runner:<tag>` and `rm -r /opt/agent-ci`, and delete `%LOCALAPPDATA%\agent-ci`. Leftover runners are deleted under each repo's Settings, Actions, Runners.
+- Everything: `install-task.ps1 -Remove`, then `bash "$LOCALAPPDATA/agent-ci/bin/stop.sh"` (waits for a running job; `--now` ends it) until it prints `stopped`, then in WSL `docker rmi agent-ci-runner:<tag>` and `rm -r /opt/agent-ci`, and delete `%LOCALAPPDATA%\agent-ci`. Leftover runners are deleted under each repo's Settings, Actions, Runners.
