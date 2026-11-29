@@ -13,17 +13,21 @@ here="$(cd "$(dirname "$0")" && pwd)"
 # shellcheck source=pidlock.sh
 . "$here/pidlock.sh"
 
-touch "$HOME_DIR/stop"
-if [ "${1:-}" = --now ]; then
-  echo "ending any running job: terminating $DISTRO"
-  MSYS_NO_PATHCONV=1 timeout 60 wsl.exe --terminate "$DISTRO" >/dev/null 2>&1 || echo "terminating $DISTRO failed" >&2
-fi
+touch "$HOME_DIR/stop" && [ -e "$HOME_DIR/stop" ] || { echo "could not write $HOME_DIR/stop" >&2; exit 1; }
+now=0
+[ "${1:-}" = --now ] && now=1
 
 limit=$((7200 + 900)) # longest job plus margin
 for ((t = 0; t < limit; t += 5)); do
   if ! lock_alive "$HOME_DIR/supervisor.pid" && ! lock_alive "$HOME_DIR/launcher.pid"; then
     echo "stopped"
     exit 0
+  fi
+  # The supervisor writes "running" before its last look at the flag, so a
+  # job that started after the flag was written is seen here and ended.
+  if [ "$now" = 1 ] && [[ "$(cat "$HOME_DIR/state" 2>/dev/null)" == *" running "* ]]; then
+    echo "ending the running job: terminating $DISTRO"
+    MSYS_NO_PATHCONV=1 timeout 60 wsl.exe --terminate "$DISTRO" >/dev/null 2>&1 || echo "terminating $DISTRO failed" >&2
   fi
   [ $((t % 60)) = 0 ] && echo "waiting for the supervisor and launcher to stop ($(cat "$HOME_DIR/state" 2>/dev/null))"
   sleep 5

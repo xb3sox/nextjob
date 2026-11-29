@@ -45,6 +45,8 @@ wsl_root sh -c 'mkdir -p /opt/agent-ci && cat > /opt/agent-ci/run-one.sh.new && 
 echo "== building $tag (runner $version, sha256 $sha)"
 wsl_root docker build --pull=false -t "$tag" \
   --build-arg RUNNER_VERSION="$version" --build-arg RUNNER_SHA256="$sha" - <"$here/Dockerfile"
+# run-one.sh runs only this exact build, by ID.
+wsl_root sh -c "docker image inspect -f '{{.Id}}' '$tag' >/opt/agent-ci/image-id"
 echo "$tag" >"$HOME_DIR/image"
 
 echo "== done. Image $tag. Restart the supervisor to pick up script changes."

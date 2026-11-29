@@ -158,6 +158,11 @@ if [ "$sidecar" = postgres ]; then
   runner_net="container:$side_id"
 fi
 
+# Only the image install.sh built here (its ID is recorded at build time), run
+# by ID and never pulled, so a missing image fails instead of fetching one.
+image_id="$(docker image inspect -f '{{.Id}}' "$image" 2>/dev/null)" || fail "runner image $image is not built here; run install.sh"
+[ "$image_id" = "$(cat /opt/agent-ci/image-id 2>/dev/null)" ] || fail "runner image $image is not the one install.sh built; run install.sh"
+
 # The runner: unprivileged, no capabilities, no Docker socket, no host mounts.
 # Memory without swap, so a runaway job is OOM-killed instead of thrashing
 # the VM into a hang.
@@ -167,7 +172,7 @@ run_id="$(docker run -d --name "aci-run-$id" --label "$mine" --label agent-ci.jo
   --pids-limit 4096 --memory "$mem" --memory-swap "$mem" --cpus 6 \
   --log-driver json-file --log-opt max-size=5m --log-opt max-file=1 \
   -e JIT \
-  "$image")" || fail "could not start the runner"
+  --pull=never "$image_id")" || fail "could not start the runner"
 runner_up=1
 # The runner's own output is small (job steps go to GitHub); cap it anyway.
 # The stream is read once, from the start, and marks when a job is assigned.
