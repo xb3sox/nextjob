@@ -120,10 +120,13 @@ export const DashboardSidebar: FC<DashboardSidebarProps> = ({
                     href !== currentHref && href === history.previous,
                 })}
                 style={{
-                  transition:
+                  // Visibility switches at once when a menu becomes active (so
+                  // it can take focus) and only after the fade when it leaves.
+                  transition: `${
                     index === 0
-                      ? "translate 0.2s ease, opacity 0.2s ease, filter 0.2s ease, visibility 0.2s"
-                      : "translate 0.2s, opacity 0.2s, filter 0.2s, visibility 0.2s",
+                      ? "translate 0.2s ease, opacity 0.2s ease, filter 0.2s ease"
+                      : "translate 0.2s, opacity 0.2s, filter 0.2s"
+                  }${href === currentHref ? "" : ", visibility 0s linear 0.2s"}`,
                 }}
                 inert={href !== currentHref}
               >
