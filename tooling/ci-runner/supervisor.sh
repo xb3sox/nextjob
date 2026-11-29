@@ -7,7 +7,8 @@ set -uo pipefail
 
 REPO="${REPO:-xb3sox/nextjob}"
 DISTRO="${DISTRO:-Ubuntu-24.04}"
-SLOTS="${SLOTS:-2}"
+# One job at a time: the WSL VM has 8 GB, shared with Docker Desktop.
+SLOTS="${SLOTS:-1}"
 
 slot() {
   local n="$1"

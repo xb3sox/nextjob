@@ -15,6 +15,19 @@ cleanup() {
 }
 trap cleanup EXIT
 
+# Containers may reach the internet but not the owner's machine or local
+# network. WSL runs in mirrored networking mode, so the Windows host and LAN
+# addresses are local to this VM (INPUT); other private ranges are forwarded
+# (DOCKER-USER). Idempotent.
+iptables -C INPUT -s 172.16.0.0/12 -m conntrack --ctstate NEW -j DROP 2>/dev/null ||
+  iptables -I INPUT -s 172.16.0.0/12 -m conntrack --ctstate NEW -j DROP
+for dst in 10.0.0.0/8 172.16.0.0/12 192.168.0.0/16 169.254.0.0/16 100.64.0.0/10; do
+  iptables -C DOCKER-USER -s 172.16.0.0/12 -d "$dst" -j DROP 2>/dev/null ||
+    iptables -I DOCKER-USER -s 172.16.0.0/12 -d "$dst" -j DROP
+done
+iptables -D DOCKER-USER -m conntrack --ctstate ESTABLISHED,RELATED -j RETURN 2>/dev/null || true
+iptables -I DOCKER-USER -m conntrack --ctstate ESTABLISHED,RELATED -j RETURN
+
 # Each runner/database pair gets its own network, so concurrent jobs cannot
 # reach each other's database.
 docker network create "$net" >/dev/null
@@ -36,6 +49,6 @@ done
 docker run --name "$run" \
   --network "container:$pg" \
   --cap-drop ALL --security-opt no-new-privileges \
-  --pids-limit 4096 --memory 8g --cpus 4 \
+  --pids-limit 4096 --memory 5g --memory-swap 6g --cpus 6 \
   -e JIT \
   nextjob-runner:1
