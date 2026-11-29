@@ -1,11 +1,25 @@
 "use client";
 
 import { useConsent } from "@c15t/nextjs";
-import { useEffect } from "react";
+import { useEffect, useSyncExternalStore } from "react";
 
 import { identify, Provider, reset } from "@workspace/analytics-web";
 
 import { authClient } from "~/lib/auth/client";
+
+const subscribeToNothing = () => () => undefined;
+
+/**
+ * False on the server and while hydrating. Consent kept in the browser is
+ * unknown to the server, so reading it during hydration would render a
+ * different tree (React error 418, #550).
+ */
+const useIsHydrated = () =>
+  useSyncExternalStore(
+    subscribeToNothing,
+    () => true,
+    () => false,
+  );
 
 export const AnalyticsProvider = ({
   children,
@@ -13,7 +27,8 @@ export const AnalyticsProvider = ({
   children: React.ReactNode;
 }) => {
   const session = authClient.useSession();
-  const enabled = useConsent("measurement");
+  const hasConsent = useConsent("measurement");
+  const enabled = useIsHydrated() && hasConsent;
 
   useEffect(() => {
     if (session.isPending) {
