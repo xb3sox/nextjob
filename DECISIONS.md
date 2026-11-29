@@ -53,3 +53,21 @@ We are integrating the existing `xb3sox/nextjob` repository implementation into 
 - **Rejected accents**: number-ticker (count-up gamifies rubric verdicts — scores must read as recorded, `font-mono tabular-nums` instead), radar chart for 3 rubric dimensions (renders a triangle, area distorts — Meter rows chosen), BorderBeam stays restricted to the single hero artifact per PT-01.
 - **Rationale**: satisfies the "best free component per surface" mandate without introducing a second primitive system or theming dialect; every external add has a named consumer and recorded license.
 - **Wave 3 charts (Nov 2026)**: the 7 orphaned shadcn demo charts in `modules/organization/home/charts/` were repurposed into data-driven components under `modules/nextjob/charts/` (`pipeline-chart`, `rubric-chart`, `claims-chart`) fed by real API data, then the demos were deleted. The D-05 radar rejection stands: rubric means render as horizontal bars. The 6-status claims donut was accepted (status mix is categorical, not a perceptual-area claim). All charts wrap recharts in `dir="ltr"` with translated tick/label text.
+
+## D-06: Redesign Visual Direction (#480, Nov 2026)
+
+**Options** (mockups in `docs/design/directions/`, each with Landing, Today, Find Jobs and Applications in light and dark, on TurboStarter defaults: Base UI, Geist, OKLCH tokens, 0.65rem radius):
+
+| Direction         | Look                                                                  | How the 4 steps show                                                             |
+| ----------------- | --------------------------------------------------------------------- | -------------------------------------------------------------------------------- |
+| A — Ink and Brass | Current `ink` theme evolved: warm paper, ink primary, brass accent    | Numbered Stepper under each page title                                           |
+| B — Signal        | TurboStarter neutral greys, one emerald action colour, top navigation | Segmented progress bar with counts                                               |
+| C — Pipeline      | Neutral surfaces, cool indigo primary, TurboStarter Sidebar shell     | The steps are the sidebar navigation (Find, Prep, Apply, Track with live counts) |
+
+**Decision: C — Pipeline.** Chosen by the agent on the owner's delegation (2026-11-29: "pick the best yourself").
+
+- **Find → Prep → Apply → Track in 5 seconds**: C is the only direction where the steps are always on screen as navigation, not as a decoration that each page must remember to draw. The landing hero repeats them as an icon rail on a live product card.
+- **TurboStarter fit**: keeps the kit's Sidebar shell (`#484`) and neutral OKLCH scale; only `primary` changes. A needs a serif display face and the brass token; B drops the Sidebar for a top bar, which fights the kit shell and leaves no room for counts.
+- **One action colour**: indigo is used for the primary action and the current step only; status keeps its own meanings (moss = done, amber = waiting on you, red = failed). In A, brass sat too close to the amber warning colour; in B, emerald primary collided with the success colour.
+- **Components**: Sidebar (grouped), Stepper (hand-built, D-05), Card, Badge, Button, Item, Meter (coss), InputGroup, Toggle, Tabs, Table, Progress, Avatar, NavigationMenu — all shadcn core or the registries in `packages/ui/web/components.json`.
+- **Supersedes** the "Ink & Paper" look in D-03 (Geist stays, Source Serif 4 is dropped). `DESIGN.md` and `PRODUCT.md` are rewritten for C in #481; the theme lands in #482.

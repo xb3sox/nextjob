@@ -1,0 +1,548 @@
+/* Base layout for the #480 direction mockups. Each direction page defines the
+   tokens (--bg, --fg, ... inside .light and .dark) and the variant rules. */
+* {
+  box-sizing: border-box;
+}
+body {
+  margin: 0;
+  font-family: "Geist", system-ui, sans-serif;
+  background: #e9e9ec;
+  color: #111;
+}
+.page {
+  max-width: 1320px;
+  margin: 0 auto;
+  padding: 24px 16px 64px;
+}
+.intro h1 {
+  margin: 0 0 4px;
+  font-size: 26px;
+}
+.intro p {
+  margin: 0 0 8px;
+  max-width: 760px;
+  color: #444;
+  line-height: 1.5;
+}
+.intro label {
+  font-size: 13px;
+}
+.sname {
+  font-size: 15px;
+  margin: 32px 0 8px;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: #555;
+}
+/* Screens are drawn at a 1040px design width; light above dark, scrolling
+   sideways on narrow viewports instead of squashing the layout. */
+.pair {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 16px;
+}
+.frame {
+  overflow-x: auto;
+}
+.screen {
+  min-width: 1040px;
+}
+.frame {
+  margin: 0;
+  border-radius: 12px;
+  overflow: hidden;
+  box-shadow: 0 1px 3px rgb(0 0 0 / 0.15);
+}
+.frame figcaption {
+  font:
+    12px "Geist Mono",
+    monospace;
+  padding: 4px 10px;
+  background: #222;
+  color: #ddd;
+}
+.screen {
+  background: var(--bg);
+  color: var(--fg);
+  font-size: 13px;
+  min-height: 520px;
+  overflow: hidden;
+}
+.screen b {
+  font-weight: 600;
+}
+.mut {
+  color: var(--muted-fg);
+}
+.ic {
+  width: 15px;
+  height: 15px;
+  flex: none;
+}
+.logo {
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  font-size: 15px;
+}
+.sp {
+  flex: 1;
+}
+
+/* components */
+.btn {
+  font: inherit;
+  font-weight: 500;
+  border-radius: var(--radius);
+  padding: 7px 12px;
+  border: 1px solid transparent;
+  cursor: default;
+  white-space: nowrap;
+}
+.btn.primary {
+  background: var(--primary);
+  color: var(--primary-fg);
+}
+.btn.outline {
+  background: transparent;
+  color: var(--fg);
+  border-color: var(--border);
+}
+.btn.ghost {
+  background: transparent;
+  color: var(--fg);
+}
+.btn.sm {
+  padding: 4px 9px;
+  font-size: 12px;
+}
+.btn.dis {
+  opacity: 0.55;
+}
+.badge {
+  display: inline-block;
+  font-size: 12px;
+  font-weight: 500;
+  padding: 1px 8px;
+  border-radius: 999px;
+  margin-inline-start: 6px;
+  border: 1px solid transparent;
+}
+.t-muted {
+  background: var(--muted);
+  color: var(--muted-fg);
+}
+.t-ok {
+  background: color-mix(in oklch, var(--ok) 14%, transparent);
+  color: var(--ok);
+}
+.t-warn {
+  background: color-mix(in oklch, var(--warn) 14%, transparent);
+  color: var(--warn);
+}
+.t-bad {
+  background: color-mix(in oklch, var(--bad) 14%, transparent);
+  color: var(--bad);
+}
+.t-brand {
+  background: color-mix(in oklch, var(--accent) 18%, transparent);
+  color: var(--accent-fg);
+}
+.card,
+.mini,
+.how {
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: calc(var(--radius) + 4px);
+  padding: 14px;
+}
+.card h3 {
+  margin: 0 0 8px;
+  font-size: 13px;
+}
+.row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 0;
+  border-top: 1px solid var(--border);
+}
+.row:first-of-type {
+  border-top: 0;
+}
+.prog {
+  height: 6px;
+  border-radius: 9px;
+  background: var(--muted);
+  overflow: hidden;
+  margin: 6px 0;
+}
+.prog span {
+  display: block;
+  height: 100%;
+  background: var(--ok);
+}
+.avatar {
+  display: inline-grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  background: var(--muted);
+  font-size: 11px;
+  font-weight: 600;
+}
+
+/* shells */
+.app {
+  display: flex;
+  min-height: 520px;
+}
+.app main {
+  flex: 1;
+  padding: 18px 20px;
+  min-width: 0;
+}
+.sidebar aside {
+  width: 170px;
+  border-inline-end: 1px solid var(--border);
+  background: var(--side);
+  padding: 14px 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.sidebar nav {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  flex: 1;
+}
+.sidebar nav a {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  padding: 6px 8px;
+  border-radius: var(--radius);
+  color: var(--muted-fg);
+}
+.sidebar nav a.on {
+  background: var(--muted);
+  color: var(--fg);
+  font-weight: 600;
+}
+.sidebar .grp {
+  font-size: 11px;
+  color: var(--muted-fg);
+  padding: 10px 8px 2px;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+}
+.sidebar .cnt {
+  margin-inline-start: auto;
+  font:
+    11px "Geist Mono",
+    monospace;
+}
+.me {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  font-size: 12px;
+}
+.topbar {
+  flex-direction: column;
+}
+.tb {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  padding: 10px 20px;
+  border-bottom: 1px solid var(--border);
+}
+.tb nav {
+  display: flex;
+  gap: 4px;
+}
+.tb nav a {
+  padding: 5px 10px;
+  border-radius: var(--radius);
+  color: var(--muted-fg);
+}
+.tb nav a.on {
+  color: var(--fg);
+  background: var(--muted);
+  font-weight: 600;
+}
+.ph {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 12px;
+  margin-bottom: 14px;
+}
+.ph h1 {
+  margin: 0;
+  font-size: 20px;
+  letter-spacing: -0.02em;
+}
+.ph p {
+  margin: 2px 0 0;
+  color: var(--muted-fg);
+}
+.grid2 {
+  display: grid;
+  grid-template-columns: 1.6fr 1fr;
+  gap: 12px;
+}
+
+/* steps base */
+.steps {
+  list-style: none;
+  margin: 0 0 14px;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 8px;
+}
+.step {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+.step .dot {
+  display: inline-grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  border: 1px solid var(--border);
+  font:
+    600 12px "Geist Mono",
+    monospace;
+  flex: none;
+}
+.step .lbl {
+  display: flex;
+  flex-direction: column;
+  line-height: 1.25;
+}
+.step small {
+  color: var(--muted-fg);
+  font-size: 12px;
+}
+.step.on .dot {
+  background: var(--primary);
+  color: var(--primary-fg);
+  border-color: var(--primary);
+}
+
+/* find jobs */
+.filters {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  margin-bottom: 10px;
+  flex-wrap: wrap;
+}
+.input {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 6px 10px;
+  flex: 1;
+  min-width: 180px;
+  color: var(--muted-fg);
+  background: var(--card);
+}
+.chip {
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  padding: 4px 10px;
+  font-size: 12px;
+}
+.job {
+  display: flex;
+  gap: 12px;
+  align-items: flex-start;
+  padding: 12px;
+  border: 1px solid var(--border);
+  border-radius: calc(var(--radius) + 4px);
+  background: var(--card);
+  margin-bottom: 8px;
+}
+.jb {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.jb ul {
+  list-style: none;
+  margin: 6px 0 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  font-size: 12px;
+}
+.jb li {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+}
+.jb li .ic {
+  color: var(--ok);
+  width: 13px;
+  height: 13px;
+}
+.jb li.bad {
+  color: var(--bad);
+}
+.score {
+  width: 46px;
+  height: 46px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  align-content: center;
+  border: 3px solid var(--ok);
+  font-family: "Geist Mono", monospace;
+}
+.score b {
+  font-size: 14px;
+  line-height: 1;
+}
+.score small {
+  font-size: 10px;
+  color: var(--muted-fg);
+}
+
+/* applications */
+.tabs {
+  display: flex;
+  gap: 4px;
+  margin-bottom: 8px;
+}
+.tabs a {
+  padding: 5px 10px;
+  border-radius: var(--radius);
+  color: var(--muted-fg);
+}
+.tabs a.on {
+  background: var(--muted);
+  color: var(--fg);
+  font-weight: 600;
+}
+table {
+  width: 100%;
+  border-collapse: collapse;
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+}
+th {
+  text-align: start;
+  font-weight: 500;
+  color: var(--muted-fg);
+  font-size: 12px;
+  padding: 8px 10px;
+  border-bottom: 1px solid var(--border);
+}
+td {
+  padding: 8px 10px;
+  border-bottom: 1px solid var(--border);
+}
+td .badge {
+  margin: 0;
+}
+
+/* landing */
+.lnav {
+  display: flex;
+  gap: 18px;
+  align-items: center;
+  padding: 12px 24px;
+}
+.lnav nav {
+  display: flex;
+  gap: 14px;
+  color: var(--muted-fg);
+}
+.hero {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 20px;
+  padding: 20px 24px 10px;
+  align-items: center;
+}
+.hcopy .badge {
+  margin: 0;
+}
+.hcopy h1 {
+  font-size: 30px;
+  line-height: 1.1;
+  letter-spacing: -0.03em;
+  margin: 10px 0;
+}
+.hcopy p {
+  color: var(--muted-fg);
+  line-height: 1.55;
+  margin: 0 0 14px;
+}
+.cta {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.mini .steps {
+  grid-template-columns: repeat(2, 1fr);
+}
+.mrow {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+  border-top: 1px solid var(--border);
+  padding-top: 10px;
+}
+.how {
+  margin: 10px 24px 20px;
+}
+.how h2 {
+  font-size: 15px;
+  margin: 0 0 10px;
+}
+.howg {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 12px;
+}
+.howg p {
+  margin: 2px 0 0;
+  color: var(--muted-fg);
+  font-size: 12px;
+  line-height: 1.45;
+}
+
+/* component labels */
+.show-c [data-c] {
+  outline: 1px dashed #e11d48;
+  position: relative;
+}
+.show-c [data-c]::before {
+  content: attr(data-c);
+  position: absolute;
+  top: -8px;
+  inset-inline-start: 4px;
+  font:
+    10px "Geist Mono",
+    monospace;
+  background: #e11d48;
+  color: #fff;
+  padding: 0 4px;
+  border-radius: 3px;
+  z-index: 2;
+}
