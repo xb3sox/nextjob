@@ -12,7 +12,7 @@ NextJob runs a job search as four steps, **Find → Prep → Apply → Track**:
 
 1. **Find**: roles from public job boards, scored for fit with the reasons and the deal-breakers.
 2. **Prep**: a CV and answers built only from facts the candidate verified. Nothing invented.
-3. **Apply**: the candidate approves the exact prepared application (approval is bound to that document's SHA-256 hash). NextJob opens the employer's form; where supported, the extension fills it and reports the submit. NextJob records the submission with a receipt: **Confirmed** when there is employer evidence, **Submission Uncertain** until there is.
+3. **Apply**: the candidate approves the exact prepared application (approval is bound to that document's SHA-256 hash), and NextJob opens the employer's form. Where supported, the extension fills it. **The candidate submits it**; the extension records supported submissions, and the candidate can record one in the app when the extension cannot. Each recorded submission gets a receipt: **Confirmed** with employer evidence, **Submission Uncertain** until there is some.
 4. **Track**: replies, interviews and outcomes in one list, each with its next step.
 
 ## Product Purpose
