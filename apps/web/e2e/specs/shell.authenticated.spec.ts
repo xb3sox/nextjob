@@ -139,9 +139,12 @@ test("leaving the Settings menu returns focus to Settings", async ({
   await expect(back).toBeFocused();
   await page.keyboard.press("Enter");
 
-  await expect(
-    page
-      .locator('[data-sidebar="content"]:not([inert])')
-      .getByRole("link", { name: "Settings" }),
-  ).toBeFocused();
+  const settings = page
+    .locator('[data-sidebar="content"]:not([inert])')
+    .getByRole("link", { name: "Settings" });
+  await expect(settings).toBeFocused();
+
+  // Enter reopens the submenu and puts focus on its Back row again.
+  await page.keyboard.press("Enter");
+  await expect(back).toBeFocused();
 });

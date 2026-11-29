@@ -56,21 +56,24 @@ export const DashboardSidebar: FC<DashboardSidebarProps> = ({
     isActive,
   } = useMenu(menu);
 
-  // Leaving a submenu returns keyboard focus to the row that opened it, once
-  // the parent menu is the active (non-inert) one again.
-  const focusAfterBack = useRef<string | null>(null);
+  // Moving between a menu and its submenu keeps keyboard focus in the menu
+  // that becomes active: into a submenu, on its Back row; out of one, on the
+  // row that opened it. Applied once the new menu is the non-inert one.
+  const focusAfterMove = useRef<{ from: string; row?: string } | null>(null);
   useEffect(() => {
-    const target = focusAfterBack.current;
-    // Still on the submenu being left: wait for the parent menu.
-    if (!target || currentHref === target) {
+    const move = focusAfterMove.current;
+    if (!move || currentHref === move.from) {
       return;
     }
-    const row = document.querySelector<HTMLElement>(
-      `[data-sidebar="content"]:not([inert]) a[data-sidebar="menu-button"][href$="${target}"]`,
+    const active = '[data-sidebar="content"]:not([inert])';
+    const target = document.querySelector<HTMLElement>(
+      move.row
+        ? `${active} a[data-sidebar="menu-button"][href$="${move.row}"]`
+        : `${active} [data-sidebar="menu-button"]`,
     );
-    if (row) {
-      row.focus();
-      focusAfterBack.current = null;
+    if (target) {
+      target.focus();
+      focusAfterMove.current = null;
     }
   }, [currentHref]);
 
@@ -133,7 +136,7 @@ export const DashboardSidebar: FC<DashboardSidebarProps> = ({
                       <div className="px-2">
                         <SidebarMenuButton
                           onClick={() => {
-                            focusAfterBack.current = href;
+                            focusAfterMove.current = { from: href, row: href };
                             onBack();
                           }}
                           className="not-data-active:hover:bg-muted not-data-active:hover:text-foreground not-data-active:active:bg-muted not-data-active:active:text-foreground -mb-3 justify-between"
@@ -173,6 +176,7 @@ export const DashboardSidebar: FC<DashboardSidebarProps> = ({
                             }
 
                             if (item.menu) {
+                              focusAfterMove.current = { from: currentHref };
                               onForward(item.href);
                             }
                           },
