@@ -254,11 +254,18 @@ const WORKSPACE_FREE_ROUTES = ["/privacy/consent", "/privacy/delete"] as const;
 export const READ_ROUTE_SLICES: Readonly<
   Record<string, readonly WorkspaceSlice[]>
 > = {
-  "/today": ["claims", "applications", "documents", "savedJobs", "catalog"],
+  "/today": [
+    "claims",
+    "applications",
+    "receipts",
+    "documents",
+    "savedJobs",
+    "catalog",
+  ],
   "/today/actions": ["claims", "applications", "savedJobs", "catalog"],
   "/career": ["claims", "answers"],
   "/jobs": ["claims", "savedJobs", "catalog"],
-  "/applications": ["applications", "documents"],
+  "/applications": ["applications", "receipts", "documents"],
   "/interview/stories": ["interview"],
   "/interview/sessions": ["interview"],
   "/network/contacts": ["network"],
@@ -267,12 +274,15 @@ export const READ_ROUTE_SLICES: Readonly<
   "/reminders": ["applications"],
 };
 
-/** The declared slices for a GET to `path`, or undefined for all of them. */
+/**
+ * The declared slices for a GET to `path`, or undefined for all of them.
+ * `NEXTJOB_FULL_HYDRATION=1` turns slicing off without a deploy.
+ */
 const readSlicesFor = (
   method: string,
   path: string,
 ): readonly WorkspaceSlice[] | undefined => {
-  if (method !== "GET") {
+  if (method !== "GET" || process.env.NEXTJOB_FULL_HYDRATION === "1") {
     return undefined;
   }
   const route = Object.keys(READ_ROUTE_SLICES).find((key) =>
@@ -474,25 +484,34 @@ export const nextjobRouter = new Hono()
         includeDuplicates: z.string().optional(),
         includeExpired: z.string().optional(),
         savedOnly: z.string().optional(),
+        // A page of the ranked list; without `limit`, the whole list.
+        limit: z.coerce.number().int().min(1).max(200).optional(),
+        offset: z.coerce.number().int().min(0).optional(),
       }),
     ),
     (c) => {
       c.header("Cache-Control", "private, no-cache, no-store, must-revalidate");
       const q = c.req.valid("query");
+      const jobs = listJobsWithFitForUser(c.var.user.id, {
+        search: q.search,
+        workMode: q.workMode,
+        employmentType: q.employmentType,
+        salaryMin: parseOptionalNum(q.salaryMin),
+        salaryMax: parseOptionalNum(q.salaryMax),
+        maxExperienceYears: parseOptionalNum(q.maxExperienceYears),
+        sponsorshipOnly: q.sponsorshipOnly === "true",
+        eligibility: q.eligibility,
+        includeDuplicates: q.includeDuplicates === "true",
+        includeExpired: q.includeExpired === "true",
+        savedOnly: q.savedOnly === "true",
+      });
+      const offset = q.offset ?? 0;
       return c.json({
-        jobs: listJobsWithFitForUser(c.var.user.id, {
-          search: q.search,
-          workMode: q.workMode,
-          employmentType: q.employmentType,
-          salaryMin: parseOptionalNum(q.salaryMin),
-          salaryMax: parseOptionalNum(q.salaryMax),
-          maxExperienceYears: parseOptionalNum(q.maxExperienceYears),
-          sponsorshipOnly: q.sponsorshipOnly === "true",
-          eligibility: q.eligibility,
-          includeDuplicates: q.includeDuplicates === "true",
-          includeExpired: q.includeExpired === "true",
-          savedOnly: q.savedOnly === "true",
-        }),
+        jobs:
+          q.limit === undefined
+            ? jobs.slice(offset)
+            : jobs.slice(offset, offset + q.limit),
+        total: jobs.length,
       });
     },
   )

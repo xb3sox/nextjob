@@ -13,6 +13,7 @@ import {
   getActiveWorkspaceScope,
   getProcessUserStore,
   runInWorkspaceScope,
+  WORKSPACE_SLICES,
 } from "./store";
 
 import type { HydrateWorkspaceOptions } from "./db-persistence";
@@ -85,6 +86,16 @@ export const runWithWorkspace = async <T>(
 ): Promise<T> => {
   const active = getActiveWorkspaceScope();
   if (active?.userId === userId) {
+    // A nested caller reuses the request's workspace. If that workspace holds
+    // only some slices, it must hold every slice the caller asked for (all,
+    // when it asked for none), or the caller would read missing data as empty.
+    const loaded = active.store.hydratedSlices;
+    const wanted = hydrateOptions.slices ?? WORKSPACE_SLICES;
+    if (loaded && wanted.some((slice) => !loaded.has(slice))) {
+      throw new Error(
+        "A nested workspace read needs slices the request did not load; declare them on the route.",
+      );
+    }
     return fn();
   }
   const store = await loadWorkspaceStore(userId, hydrateOptions);

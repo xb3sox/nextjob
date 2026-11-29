@@ -71,6 +71,7 @@
     "RECEIPT_HMAC_SECRET",
     "RECEIPT_HMAC_PREVIOUS_SECRETS",
     "CSP_REPORT_ONLY",
+    "NEXTJOB_FULL_HYDRATION",
     "NEXT_PHASE"
   ],
   "globalPassThroughEnv": [

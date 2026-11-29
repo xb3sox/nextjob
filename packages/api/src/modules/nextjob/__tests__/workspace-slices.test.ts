@@ -13,19 +13,19 @@ import {
 
 const recorded = vi.hoisted(() => ({
   tables: [] as unknown[],
-  limits: [] as number[],
+  /** Rows every job_listing read returns. */
+  listingRows: [] as Record<string, unknown>[],
+  listingTable: undefined as unknown,
 }));
 
-/** A query that resolves to no rows, shaped like drizzle's builder. */
-const rows = () => {
-  const result = Promise.resolve([] as unknown[]);
+/** A query that resolves like drizzle's builder does. */
+const rows = (table: unknown) => {
+  const result = Promise.resolve(
+    table === recorded.listingTable ? recorded.listingRows : [],
+  );
   const builder = {
     where: () => builder,
     orderBy: () => builder,
-    limit: (count: number) => {
-      recorded.limits.push(count);
-      return builder;
-    },
     // eslint-disable-next-line unicorn/no-thenable -- mimics drizzle's builder
     then: result.then.bind(result),
   };
@@ -57,27 +57,51 @@ vi.mock("@workspace/db/server", () => ({
     select: () => ({
       from: (table: unknown) => {
         recorded.tables.push(table);
-        return rows();
+        return rows(table);
       },
     }),
   },
 }));
 
-const {
-  CATALOG_PAGE_SIZE,
-  hydrateWorkspaceFromPostgres,
-  syncUserWorkspaceWithPostgres,
-} = await import("../db-persistence");
+const { hydrateWorkspaceFromPostgres, syncUserWorkspaceWithPostgres } =
+  await import("../db-persistence");
 const {
   WORKSPACE_SLICES,
   createFreshUserStore,
+  getGlobalJobCatalog,
+  getVisibleJobCatalog,
   isPartialWorkspace,
   resetStoreForTesting,
   runInWorkspaceScope,
 } = await import("../store");
+const { runWithWorkspace } = await import("../workspace-context");
 const { READ_ROUTE_SLICES, nextjobRouter } = await import("../router");
 
 const USER = "workspace-slices-user";
+
+const listing = (id: string) => ({
+  id,
+  externalId: id,
+  sourceName: "Test",
+  sourceUrl: `https://example.test/${id}`,
+  fingerprint: id,
+  title: `Rust Engineer ${id}`,
+  companyName: "Acme",
+  locationCountry: "Remote",
+  workMode: "remote",
+  salaryMin: null,
+  salaryMax: null,
+  salaryCurrency: "USD",
+  description: "Test listing.",
+  requiredSkills: ["Rust"],
+  preferredSkills: [],
+  minimumYearsExperience: null,
+  minimumDegree: null,
+  visaSponsorship: false,
+  status: "active",
+  postedAt: new Date("2026-11-01T00:00:00Z"),
+  capturedByUserId: null,
+});
 
 const hydrateInScope = async (
   options: Parameters<typeof hydrateWorkspaceFromPostgres>[1],
@@ -94,7 +118,8 @@ describe("workspace slices (#506)", () => {
     process.env.DATABASE_URL = "postgres://test.invalid/none";
     resetStoreForTesting();
     recorded.tables.length = 0;
-    recorded.limits.length = 0;
+    recorded.listingRows = [];
+    recorded.listingTable = jobListing;
   });
 
   it("reads only the profile, preferences and the requested slices", async () => {
@@ -122,14 +147,27 @@ describe("workspace slices (#506)", () => {
     expect(isPartialWorkspace(store)).toBe(false);
   });
 
-  it("reads one bounded catalog page for a catalog query", async () => {
-    await hydrateInScope({
+  it("keeps a catalog query's listings to the request", async () => {
+    recorded.listingRows = [listing("job-page-1"), listing("job-page-2")];
+    const processCatalogBefore = getGlobalJobCatalog().map((job) => job.id);
+
+    const store = await hydrateInScope({
       slices: ["catalog"],
-      catalogQuery: { search: "react", workMode: "remote" },
+      catalogQuery: { search: "rust", workMode: "remote" },
     });
 
-    expect(recorded.tables).toContain(jobListing);
-    expect(recorded.limits).toEqual([CATALOG_PAGE_SIZE]);
+    expect(store.catalogPage?.map((job) => job.id)).toEqual([
+      "job-page-1",
+      "job-page-2",
+    ]);
+    // Nothing leaks into the process catalog other requests read.
+    expect(getGlobalJobCatalog().map((job) => job.id)).toEqual(
+      processCatalogBefore,
+    );
+    const visible = runInWorkspaceScope({ userId: USER, store }, () =>
+      getVisibleJobCatalog(USER).map((job) => job.id),
+    );
+    expect(visible).toEqual(["job-page-1", "job-page-2"]);
   });
 
   it("refuses to persist a partially hydrated workspace", async () => {
@@ -140,6 +178,21 @@ describe("workspace slices (#506)", () => {
         syncUserWorkspaceWithPostgres(USER),
       ),
     ).rejects.toThrow(/partially hydrated/u);
+  });
+
+  it("refuses a nested read that needs slices the request did not load", async () => {
+    const store = await hydrateInScope({ slices: ["claims"] });
+
+    await expect(
+      runInWorkspaceScope({ userId: USER, store }, () =>
+        runWithWorkspace(USER, async () => "read"),
+      ),
+    ).rejects.toThrow(/nested workspace read/u);
+    await expect(
+      runInWorkspaceScope({ userId: USER, store }, () =>
+        runWithWorkspace(USER, async () => "read", { slices: ["claims"] }),
+      ),
+    ).resolves.toBe("read");
   });
 });
 
@@ -153,6 +206,12 @@ describe("read routes that declare slices", () => {
 
     for (const path of Object.keys(READ_ROUTE_SLICES)) {
       expect([...getPaths]).toContain(path);
+    }
+  });
+
+  it("load receipts wherever they return applications", () => {
+    for (const path of ["/today", "/applications"]) {
+      expect(READ_ROUTE_SLICES[path]).toContain("receipts");
     }
   });
 });
