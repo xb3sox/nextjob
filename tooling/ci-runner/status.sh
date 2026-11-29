@@ -4,10 +4,10 @@
 # Exit 0 when everything is healthy, 1 otherwise.
 set -uo pipefail
 
-readonly DISTRO="${AGENT_CI_DISTRO:-Ubuntu-24.04}"
-readonly HOME_DIR="${AGENT_CI_HOME:-${LOCALAPPDATA:?LOCALAPPDATA unset}/agent-ci}"
-readonly CONF="${AGENT_CI_CONF:-$HOME_DIR/repos.conf}"
-image="$(cat "$HOME_DIR/image" 2>/dev/null || echo agent-ci-runner:2.338.2-1)"
+readonly DISTRO="Ubuntu-24.04"
+readonly HOME_DIR="${LOCALAPPDATA:?LOCALAPPDATA unset}/agent-ci"
+readonly CONF="$HOME_DIR/repos.conf"
+image="$(tr -d '\r\n' <"$HOME_DIR/image" 2>/dev/null)"
 ok=0
 
 check() { # check <label> <command...>
@@ -17,7 +17,7 @@ check() { # check <label> <command...>
 alive() { local p; p="$(cat "$1" 2>/dev/null)" && [ -n "$p" ] && kill -0 "$p"; }
 wsl_root() { timeout 60 env MSYS_NO_PATHCONV=1 wsl.exe -d "$DISTRO" -u root -- "$@"; }
 
-check "supervisor running" alive "$HOME_DIR/supervisor.lock/pid"
+check "supervisor running" alive "$HOME_DIR/supervisor.pid"
 check "keep-alive running" alive "$HOME_DIR/keepalive.pid"
 check "WSL $DISTRO responds" wsl_root true
 check "docker in WSL" wsl_root docker info

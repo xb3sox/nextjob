@@ -14,14 +14,15 @@
 set -euo pipefail
 
 : "${JIT:?JIT config missing}"
-image="${ACI_IMAGE:-agent-ci-runner:2.338.2-1}"
+image="${ACI_IMAGE:-}"
 mem="${ACI_MEM:-4g}"
 sidecar="${ACI_SIDECAR:-none}"
 job_timeout="${ACI_JOB_TIMEOUT:-7200}"
 idle_timeout=300 # give up if no job is assigned within 5 minutes
 
 fail() { echo "refusing: $*" >&2; exit 1; }
-[[ "$image" =~ ^[a-z0-9._/-]+:[A-Za-z0-9._-]+$ ]] || fail "bad image '$image'"
+# Only the image install.sh builds; it also runs as the runner user below.
+[[ "$image" =~ ^agent-ci-runner:[0-9]+\.[0-9]+\.[0-9]+-[0-9]+$ ]] || fail "bad image '$image'"
 [[ "$mem" =~ ^[2-6]g$ ]] || fail "bad memory cap '$mem'"
 [[ "$job_timeout" =~ ^[0-9]{2,5}$ ]] || fail "bad job timeout"
 case "$sidecar" in
@@ -35,10 +36,22 @@ case "$sidecar" in
   *) fail "unknown sidecar '$sidecar'" ;;
 esac
 
-# One job per host at a time, so anything left from an earlier job (killed
-# supervisor, WSL restart) is removed first.
-docker ps -aq --filter name='^aci-' | xargs -r docker rm -f >/dev/null 2>&1 || true
-docker network ls -q --filter name='^aci-net-' | xargs -r docker network rm >/dev/null 2>&1 || true
+# This distro must not see Windows files or start Windows programs.
+section_disabled() { sed -n "/^\[$1\]/,/^\[/p" /etc/wsl.conf | grep -Eq '^[[:space:]]*enabled[[:space:]]*=[[:space:]]*false'; }
+section_disabled automount || fail "automount is not disabled in /etc/wsl.conf"
+section_disabled interop || fail "interop is not disabled in /etc/wsl.conf"
+if awk '$3 == "drvfs" || ($3 == "9p" && $2 != "/usr/lib/wsl/drivers")' /proc/mounts | grep -q .; then
+  fail "a Windows drive is mounted"
+fi
+
+# One job at a time on this host, held for the whole job.
+exec 9>/run/agent-ci.lock
+flock -n 9 || fail "another job is running"
+
+# Anything left from an earlier job (killed supervisor, WSL restart) is
+# removed first. Only resources this script creates carry the label.
+docker ps -aq --filter label=agent-ci.job | xargs -r docker rm -f >/dev/null 2>&1 || true
+docker network ls -q --filter label=agent-ci.job | xargs -r docker network rm >/dev/null 2>&1 || true
 
 id="$(date +%s)-$RANDOM"
 side="aci-side-$id"
@@ -69,7 +82,7 @@ iptables -I DOCKER-USER -m conntrack --ctstate ESTABLISHED,RELATED -j RETURN
 # before anything starts.
 for _ in 1 2 3 4 5; do
   subnet="172.30.$((RANDOM % 250 + 1)).0/24"
-  docker network create --subnet "$subnet" "$net" >/dev/null 2>&1 && break
+  docker network create --label agent-ci.job="$id" --subnet "$subnet" "$net" >/dev/null 2>&1 && break
 done
 actual="$(docker network inspect "$net" --format '{{(index .IPAM.Config 0).Subnet}}' 2>/dev/null || true)"
 [[ "$actual" =~ ^172\.30\.[0-9]{1,3}\.0/24$ ]] || fail "job network subnet '$actual' is outside 172.30.0.0/16"
@@ -78,7 +91,7 @@ runner_net="$net"
 if [ "$sidecar" = postgres ]; then
   # Disposable test database on tmpfs, listening on loopback only: just the
   # runner sharing its namespace can reach it.
-  docker run -d --name "$side" --network "$net" \
+  docker run -d --name "$side" --label agent-ci.job="$id" --network "$net" \
     --memory 768m --memory-swap 768m --pids-limit 512 \
     --tmpfs /var/lib/postgresql:rw \
     -e POSTGRES_USER="$ACI_PG_USER" -e POSTGRES_DB="$ACI_PG_DB" -e POSTGRES_HOST_AUTH_METHOD=trust \
@@ -101,13 +114,14 @@ fi
 # The runner: unprivileged, no capabilities, no Docker socket, no host mounts.
 # Memory without swap, so a runaway job is OOM-killed instead of thrashing
 # the VM into a hang.
-docker run -d --name "$run" \
-  --network "$runner_net" \
+docker run -d --name "$run" --label agent-ci.job="$id" \
+  --network "$runner_net" --user 1001:1001 \
   --cap-drop ALL --security-opt no-new-privileges \
   --pids-limit 4096 --memory "$mem" --memory-swap "$mem" --cpus 6 \
   -e JIT \
   "$image" >/dev/null
-docker logs -f "$run" 2>&1 &
+# The runner's own output is small (job steps go to GitHub); cap it anyway.
+docker logs -f "$run" 2>&1 | head -c 1048576 &
 
 running() { [ "$(docker inspect -f '{{.State.Running}}' "$run" 2>/dev/null)" = true ]; }
 
@@ -115,7 +129,8 @@ running() { [ "$(docker inspect -f '{{.State.Running}}' "$run" 2>/dev/null)" = t
 # another runner; a JIT runner would then wait forever.
 started=0
 for _ in $(seq 1 "$idle_timeout"); do
-  if docker logs "$run" 2>&1 | grep -q 'Running job:'; then started=1; break; fi
+  out="$(docker logs "$run" 2>&1 || true)"
+  if [[ "$out" == *"Running job:"* ]]; then started=1; break; fi
   running || break
   sleep 1
 done

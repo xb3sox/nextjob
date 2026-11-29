@@ -11,8 +11,8 @@
 set -euo pipefail
 
 readonly IMAGE_REV=1
-readonly DISTRO="${AGENT_CI_DISTRO:-Ubuntu-24.04}"
-readonly HOME_DIR="${AGENT_CI_HOME:-${LOCALAPPDATA:?LOCALAPPDATA unset}/agent-ci}"
+readonly DISTRO="Ubuntu-24.04"
+readonly HOME_DIR="${LOCALAPPDATA:?LOCALAPPDATA unset}/agent-ci"
 here="$(cd "$(dirname "$0")" && pwd)"
 
 version="$(sed -n 's/^ARG RUNNER_VERSION=//p' "$here/Dockerfile")"

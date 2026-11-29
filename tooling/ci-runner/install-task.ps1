@@ -21,8 +21,10 @@ $startUnix = '/' + ($start -replace '^([A-Za-z]):', '$1').Replace('\', '/')
 $startUnix = $startUnix.Substring(0, 2).ToLower() + $startUnix.Substring(2)
 
 # -l loads the login profile so gh and wsl.exe are on PATH; hidden window.
+# Paths go into single-quoted PowerShell strings, so double any apostrophe.
+$q = { param($s) "'" + $s.Replace("'", "''") + "'" }
 $action = New-ScheduledTaskAction -Execute 'powershell.exe' `
-  -Argument "-NoProfile -WindowStyle Hidden -Command `"& '$bash' -l '$startUnix'`""
+  -Argument "-NoProfile -WindowStyle Hidden -Command `"& $(& $q $bash) -l $(& $q $startUnix)`""
 $trigger = New-ScheduledTaskTrigger -AtLogOn -User "$env:USERDOMAIN\$env:USERNAME"
 $settings = New-ScheduledTaskSettingsSet -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries `
   -ExecutionTimeLimit ([TimeSpan]::Zero) -MultipleInstances IgnoreNew `

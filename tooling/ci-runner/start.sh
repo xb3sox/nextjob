@@ -6,8 +6,8 @@
 #   - supervisor: restarted if it ever exits (it refuses to start twice)
 set -uo pipefail
 
-readonly DISTRO="${AGENT_CI_DISTRO:-Ubuntu-24.04}"
-readonly HOME_DIR="${AGENT_CI_HOME:-${LOCALAPPDATA:?LOCALAPPDATA unset}/agent-ci}"
+readonly DISTRO="Ubuntu-24.04"
+readonly HOME_DIR="${LOCALAPPDATA:?LOCALAPPDATA unset}/agent-ci"
 here="$(cd "$(dirname "$0")" && pwd)"
 mkdir -p "$HOME_DIR"
 
@@ -19,14 +19,20 @@ keep_alive() {
   done
 }
 
+alive() { local p; p="$(cat "$1" 2>/dev/null)" && [ -n "$p" ] && kill -0 "$p" 2>/dev/null; }
+
+# Another launcher already running: leave it be.
+alive "$HOME_DIR/supervisor.pid" && { echo "supervisor already running" >&2; exit 1; }
+
 keep_alive &
-echo $! >"$HOME_DIR/keepalive.pid"
-trap 'kill "$(cat "$HOME_DIR/keepalive.pid")" 2>/dev/null; rm -f "$HOME_DIR/keepalive.pid"' EXIT
+ka=$!
+echo "$ka" >"$HOME_DIR/keepalive.pid"
+# Clean up only our own keep-alive.
+trap 'kill "$ka" 2>/dev/null; [ "$(cat "$HOME_DIR/keepalive.pid" 2>/dev/null)" = "$ka" ] && rm -f "$HOME_DIR/keepalive.pid"' EXIT
 
 while true; do
   bash "$here/supervisor.sh"
-  rc=$?
-  # Exit 1 right away means another supervisor holds the lock: leave it be.
-  [ "$rc" = 1 ] && [ -f "$HOME_DIR/supervisor.lock/pid" ] && exit 1
+  # Another supervisor holds the lock: stop this launcher.
+  alive "$HOME_DIR/supervisor.pid" && exit 1
   sleep 30
 done
