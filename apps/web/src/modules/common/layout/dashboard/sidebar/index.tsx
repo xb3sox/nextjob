@@ -171,10 +171,11 @@ export const DashboardSidebar: FC<DashboardSidebarProps> = ({
                         const props = {
                           tooltip: title,
                           onClick: (e: React.MouseEvent<HTMLButtonElement>) => {
+                            // The phone drawer closes in onNavigate, after
+                            // the link has started navigating: closing it
+                            // here can tear the link down first.
                             if (active) {
                               e.preventDefault();
-                            } else {
-                              setOpenMobile(false);
                             }
 
                             if (item.menu) {
@@ -196,7 +197,16 @@ export const DashboardSidebar: FC<DashboardSidebarProps> = ({
                               // Indigo marks only the current page; hovering
                               // another row stays neutral (DESIGN.md).
                               className="not-data-active:hover:bg-muted not-data-active:hover:text-foreground not-data-active:active:bg-muted not-data-active:active:text-foreground"
-                              render={<TurboLink href={item.href} />}
+                              render={
+                                <TurboLink
+                                  href={item.href}
+                                  onNavigate={() =>
+                                    requestAnimationFrame(() =>
+                                      setOpenMobile(false),
+                                    )
+                                  }
+                                />
+                              }
                             >
                               {item.icon}
                               <span>{title}</span>
