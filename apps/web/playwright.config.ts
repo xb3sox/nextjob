@@ -72,12 +72,12 @@ export default defineConfig({
   webServer: process.env.E2E_BASE_URL
     ? undefined
     : {
-        command: `pnpm with-env pnpm turbo build --filter=web && pnpm --filter web start -H localhost -p ${PORT}`,
+        command: `pnpm with-env pnpm turbo build --filter=./packages/* && pnpm with-env pnpm --filter web exec next dev -H localhost -p ${PORT}`,
         cwd: repoRoot,
         // Plain http on localhost: keep browsers from upgrading to https.
         env: { CSP_LOCAL_HTTP: "true" },
         reuseExistingServer: !isCI,
         url: `${baseURL}/api/health`,
-        timeout: 300_000,
+        timeout: 600_000,
       },
 });
