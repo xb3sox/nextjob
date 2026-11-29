@@ -110,7 +110,9 @@ export const DashboardSidebar: FC<DashboardSidebarProps> = ({
               <SidebarContent
                 key={href}
                 className={cn("h-full", {
-                  "pointer-events-none absolute inset-x-0 top-0 opacity-0 blur-xs":
+                  // Hidden once faded out, so screen readers and audits never
+                  // meet the menu that is not in use.
+                  "pointer-events-none invisible absolute inset-x-0 top-0 opacity-0 blur-xs":
                     href !== currentHref,
                   "translate-x-4 rtl:-translate-x-4":
                     href !== currentHref && href === history.next,
@@ -120,8 +122,8 @@ export const DashboardSidebar: FC<DashboardSidebarProps> = ({
                 style={{
                   transition:
                     index === 0
-                      ? "translate 0.2s ease, opacity 0.2s ease, filter 0.2s ease"
-                      : "translate 0.2s, opacity 0.2s, filter 0.2s",
+                      ? "translate 0.2s ease, opacity 0.2s ease, filter 0.2s ease, visibility 0.2s"
+                      : "translate 0.2s, opacity 0.2s, filter 0.2s, visibility 0.2s",
                 }}
                 inert={href !== currentHref}
               >
