@@ -1536,7 +1536,12 @@ export const hydrateWorkspaceFromPostgres = async (
       ...getGlobalJobCatalog().map((j) => [j.id, j] as const),
       ...readListings.map((job) => [job.id, job] as const),
     ]);
-    const hydratedJobs = mergePersistedJobListings(readListings);
+    // Only a read of the catalog itself updates the process catalog. A route
+    // that skips it uses what it read for this request alone, so it can never
+    // overwrite what a concurrent full refresh just loaded.
+    const hydratedJobs = want("catalog")
+      ? mergePersistedJobListings(readListings)
+      : readListings.length;
     if (dbCatalogJobs) {
       markJobCatalogRefreshed();
     }

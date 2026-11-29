@@ -232,18 +232,23 @@ describe("workspace slices (#506)", () => {
 
   it("re-reads referenced listings once the catalog window has expired", async () => {
     mergePersistedJobListings([toRaw(listing("job-ref-1", "Old title"))]);
-    recorded.rowsByTable.set(jobApplication, () => [{ jobId: "job-ref-1" }]);
     recorded.rowsByTable.set(jobListing, (call) =>
       call === 1 ? [listing("job-ref-1", "New title")] : [],
     );
 
-    // Applications, without the catalog: the cached copy is never refreshed
-    // by a full catalog read here.
-    await hydrateInScope({ slices: ["savedJobs"] });
+    recorded.rowsByTable.set(jobApplication, () => [
+      appRow("app-ref", "job-ref-1"),
+    ]);
 
+    // Applications, without the catalog: the cached copy is stale, so the
+    // request re-reads the listing it references and uses the new details.
+    const store = await hydrateInScope({ slices: ["applications"] });
+
+    expect(store.applications[0]?.roleTitle).toBe("New title");
+    // The process catalog is left to catalog reads.
     expect(
       getGlobalJobCatalog().find((job) => job.id === "job-ref-1")?.title,
-    ).toBe("New title");
+    ).toBe("Old title");
   });
 
   it("resolves each reference by id even when a merge evicts the other", async () => {
