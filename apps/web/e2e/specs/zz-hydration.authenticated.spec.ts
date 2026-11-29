@@ -49,7 +49,10 @@ for (const path of ["/ar/dashboard", "/dashboard/career", "/dashboard"]) {
     throw new Error(
       `DIAG ${path}\n${events.join("\n")}\n${log
         .filter((line) => !line.includes("<link") && !line.includes("<style"))
-        .slice(0, 120)
+        .slice(
+          Math.max(0, log.findIndex((line) => line.includes(" REMOVED ")) - 5),
+        )
+        .slice(0, 60)
         .join("\n")}`,
     );
   });
