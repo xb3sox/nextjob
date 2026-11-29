@@ -229,6 +229,25 @@ run_job() {
   [ "$rc" != 75 ]
 }
 
+# Polling shares the owner's API quota (5000 requests an hour) with everything
+# else on that login. Below a reserve, wait for the reset instead of polling.
+# (The rate_limit endpoint itself is not counted.)
+readonly RATE_RESERVE=1000
+rate_ok() {
+  local info left reset wait
+  info="$(gh api rate_limit --jq '"\(.resources.core.remaining) \(.resources.core.reset)"' 2>/dev/null)" || return 0
+  left="${info% *}" reset="${info#* }"
+  [[ "$left" =~ ^[0-9]+$ && "$reset" =~ ^[0-9]+$ ]] || return 0
+  [ "$left" -ge "$RATE_RESERVE" ] && return 0
+  wait=$((reset - $(date +%s) + 5))
+  [ "$wait" -lt "$POLL" ] && wait="$POLL"
+  [ "$wait" -gt 3600 ] && wait=3600
+  log "GitHub API quota low ($left left); pausing polling for ${wait}s"
+  state "paused: API quota low"
+  sleep "$wait"
+  return 1
+}
+
 main() {
   take_lock
   log "supervisor started (pid $$, config $CONF)"
@@ -241,6 +260,7 @@ main() {
     # Probed every round, before anything else, so a hung distro is
     # restarted whatever the queue or config says.
     check_wsl || { sleep "$POLL"; continue; }
+    rate_ok || continue
     if ! load_conf; then sleep "$POLL"; continue; fi
     img="$(image)" || { log "no valid image recorded in $HOME_DIR/image; run install.sh"; sleep "$POLL"; continue; }
     now="$(date +%s)"

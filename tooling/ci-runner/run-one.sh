@@ -25,6 +25,37 @@ idle_timeout=300 # give up if no job is assigned within 5 minutes
 # logged, not passed through.
 runner_up=0
 fail() { echo "refusing: $*" >&2; exit 75; }
+# Everything this installation creates carries its install id (written by
+# install.sh), so cleanup never touches anything else.
+iid="$(cat /opt/agent-ci/install-id 2>/dev/null || true)"
+[[ "$iid" =~ ^[0-9a-f]{32}$ ]] || fail "no install id in /opt/agent-ci/install-id; run install.sh"
+mine="agent-ci.install=$iid"
+
+# Removes this installation's containers and networks, by ID (leftovers
+# of a killed supervisor, a WSL restart or stop.sh --now).
+remove_leftovers() {
+  local leftover nets
+  leftover="$(docker ps -aq --filter label="$mine")" || fail "cannot list containers"
+  if [ -n "$leftover" ]; then
+    # shellcheck disable=SC2086 # one id per word
+    docker rm -fv $leftover >/dev/null || fail "cannot remove containers left from an earlier job"
+  fi
+  nets="$(docker network ls -q --filter label="$mine")" || fail "cannot list networks"
+  if [ -n "$nets" ]; then
+    # shellcheck disable=SC2086
+    docker network rm $nets >/dev/null || fail "cannot remove networks left from an earlier job"
+  fi
+}
+
+# stop.sh --now: only clean up, once no job holds the lock.
+if [ "${1:-}" = --cleanup ]; then
+  exec 9>/run/agent-ci.lock
+  flock -w 60 9 || fail "a job is still running"
+  remove_leftovers
+  echo "cleaned up"
+  exit 0
+fi
+
 [ -n "${JIT:-}" ] || fail "JIT config missing"
 # Only the image install.sh builds; it also runs as the runner user below.
 [[ "$image" =~ ^agent-ci-runner:[0-9]+\.[0-9]+\.[0-9]+-[0-9]+$ ]] || fail "bad image '$image'"
@@ -57,11 +88,6 @@ fi
 exec 9>/run/agent-ci.lock
 flock -n 9 || fail "another job is running"
 
-# Everything this installation creates carries its install id (written by
-# install.sh), so cleanup never touches anything else.
-iid="$(cat /opt/agent-ci/install-id 2>/dev/null || true)"
-[[ "$iid" =~ ^[0-9a-f]{32}$ ]] || fail "no install id in /opt/agent-ci/install-id; run install.sh"
-mine="agent-ci.install=$iid"
 
 # This Docker is for CI only: refuse while any container that is not ours
 # runs, before deleting anything. (A #536 supervisor cannot start jobs once
@@ -70,18 +96,7 @@ others="$(docker ps --filter status=running --format '{{.ID}} {{.Label "agent-ci
 others="$(awk -v i="$iid" '$2 != i { print $1 }' <<<"$others")"
 [ -z "$others" ] || fail "containers not started by agent-ci are running in this distro: $others"
 
-# Anything of ours left from an earlier job (killed supervisor, WSL restart)
-# is removed, by ID.
-leftover="$(docker ps -aq --filter label="$mine")" || fail "cannot list containers"
-if [ -n "$leftover" ]; then
-  # shellcheck disable=SC2086 # one id per word
-  docker rm -fv $leftover >/dev/null || fail "cannot remove containers left from an earlier job"
-fi
-nets="$(docker network ls -q --filter label="$mine")" || fail "cannot list networks"
-if [ -n "$nets" ]; then
-  # shellcheck disable=SC2086
-  docker network rm $nets >/dev/null || fail "cannot remove networks left from an earlier job"
-fi
+remove_leftovers
 
 id="$(date +%s)-$RANDOM"
 # Cleanup acts only on what this run created, by the IDs Docker returned.
