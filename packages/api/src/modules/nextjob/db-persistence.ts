@@ -1531,7 +1531,15 @@ export const hydrateWorkspaceFromPostgres = async (
     if (dbCatalogJobs) {
       markJobCatalogRefreshed();
     }
-    const jobMap = new Map(getGlobalJobCatalog().map((j) => [j.id, j]));
+    // Rows read now win, keyed by primary key: the process catalog keeps one
+    // listing per external id, so a reference must not depend on which of
+    // two such listings it happened to keep.
+    const jobMap = new Map([
+      ...getGlobalJobCatalog().map((j) => [j.id, j] as const),
+      ...[...catalogRows, ...referencedRows].map(
+        (row) => [row.id, toRawJobListing(row)] as const,
+      ),
+    ]);
 
     const existingDocIds = new Set(store.tailoredDocuments.map((d) => d.id));
 

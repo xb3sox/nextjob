@@ -280,7 +280,13 @@ describe("read routes that declare slices", () => {
   });
 
   it("hydrate only their slices through the router", async () => {
-    const response = await app.request("/nextjob/career");
+    vi.stubEnv("NEXTJOB_FULL_HYDRATION", "0");
+    let response: Response;
+    try {
+      response = await app.request("/nextjob/career");
+    } finally {
+      vi.unstubAllEnvs();
+    }
 
     expect(response.status).toBe(200);
     expect(new Set(recorded.tables)).toEqual(

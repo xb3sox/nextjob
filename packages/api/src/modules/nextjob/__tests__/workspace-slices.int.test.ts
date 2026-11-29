@@ -154,8 +154,8 @@ describe.skipIf(!TEST_DATABASE_URL)(
       });
 
       const postedAt = Date.now();
-      await db.insert(jobListing).values(
-        Array.from({ length: LISTING_COUNT }, (_, index) => {
+      await db.insert(jobListing).values([
+        ...Array.from({ length: LISTING_COUNT }, (_, index) => {
           const isRust = index % RUST_EVERY === 0;
           return {
             id: `${LISTING_PREFIX}${index}`,
@@ -172,13 +172,32 @@ describe.skipIf(!TEST_DATABASE_URL)(
             postedAt: new Date(postedAt - index * 60_000),
           };
         }),
-      );
+        // Listing 0 is the one the application references. A duplicate of it
+        // (same company, title and location, same posting time) and a peer
+        // with an equal score exercise canonical choice and tie order.
+        ...[
+          { suffix: "0-dup", companyName: "Company 0" },
+          { suffix: "0-peer", companyName: "Company 0 Peer" },
+        ].map(({ suffix, companyName }) => ({
+          id: `${LISTING_PREFIX}${suffix}`,
+          externalId: `${LISTING_PREFIX}${suffix}`,
+          sourceName: "Integration Test",
+          sourceUrl: `https://example.test/jobs/${suffix}`,
+          fingerprint: `${LISTING_PREFIX}${suffix}`,
+          title: "Rust Engineer 0",
+          companyName,
+          workMode: "remote" as const,
+          description: "Integration test listing.",
+          requiredSkills: ["Rust"],
+          postedAt: new Date(postedAt),
+        })),
+      ]);
 
       // A persisted workspace with an application and its receipt, and a
       // push device, so the receipts and devices slices carry data.
       await loaded().runWithWorkspace(USER_ID, async () => {
         const { application } = loaded().createOrPrepareApplication(USER_ID, {
-          jobId: "job-remotive-101",
+          jobId: `${LISTING_PREFIX}0`,
           language: "en",
         });
         loaded().approveApplicationForSubmission(USER_ID, {
@@ -255,6 +274,17 @@ describe.skipIf(!TEST_DATABASE_URL)(
           cold: false,
         });
         expect(afterSliced).toEqual(afterFull);
+        const ids = (afterSliced as { jobs: { id: string }[] }).jobs.map(
+          (job) => job.id,
+        );
+        // One of the duplicate pair survives, and the equal-score peer is
+        // listed too.
+        expect(
+          [`${LISTING_PREFIX}0`, `${LISTING_PREFIX}0-dup`].filter((id) =>
+            ids.includes(id),
+          ),
+        ).toHaveLength(1);
+        expect(ids).toContain(`${LISTING_PREFIX}0-peer`);
       }));
 
     it("returns the persisted receipt on Today and Applications", async () => {
