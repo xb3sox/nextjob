@@ -7,6 +7,9 @@ import { pathsConfig } from "~/config/paths";
  * 390px wide in English and Arabic, and usable by keyboard.
  */
 
+/** The sidebar keeps inert copies of nearby menus; only one is active. */
+const ACTIVE_MENU = '[data-sidebar="content"]:not([inert])';
+
 const PRIMARY = [
   "Today",
   "Find Jobs",
@@ -20,7 +23,7 @@ test("the primary navigation has five destinations at most", async ({
 }) => {
   await page.goto(pathsConfig.dashboard.user.index);
   const primary = page
-    .locator('[data-sidebar="group"]')
+    .locator(`${ACTIVE_MENU} [data-sidebar="group"]`)
     .filter({ has: page.getByText("Platform", { exact: true }) });
 
   for (const name of PRIMARY) {
@@ -50,7 +53,9 @@ for (const [locale, prefix, dir, today, toggle] of [
 
     await page.getByRole("button", { name: toggle }).first().click();
     const sheet = page.locator('[data-slot="sidebar"][data-mobile="true"]');
-    await expect(sheet.getByRole("link", { name: today })).toBeVisible();
+    await expect(
+      sheet.locator(ACTIVE_MENU).getByRole("link", { name: today }),
+    ).toBeVisible();
 
     // The drawer opens from the reading start, flush with that edge once
     // its animation has settled: left in English, right in Arabic.
@@ -112,7 +117,9 @@ test("the phone navigation works by keyboard", async ({ page }) => {
 
   // Open it again and go to another destination with the keyboard alone.
   await page.keyboard.press("Enter");
-  const findJobs = sheet.getByRole("link", { name: "البحث عن وظائف" });
+  const findJobs = sheet
+    .locator(ACTIVE_MENU)
+    .getByRole("link", { name: "البحث عن وظائف" });
   // Reach it with Tab, as a keyboard user would.
   for (let step = 0; step < 15; step += 1) {
     if (await findJobs.evaluate((link) => link === document.activeElement)) {
@@ -134,7 +141,7 @@ test("leaving the Settings menu returns focus to Settings", async ({
 
   // The Settings submenu is open on its own pages; its first row goes back.
   const back = page
-    .locator('[data-sidebar="content"]:not([inert])')
+    .locator(ACTIVE_MENU)
     .getByRole("button", { name: "Settings" });
   for (let step = 0; step < 15; step += 1) {
     if (await back.evaluate((button) => button === document.activeElement)) {
@@ -146,7 +153,7 @@ test("leaving the Settings menu returns focus to Settings", async ({
   await page.keyboard.press("Enter");
 
   const settings = page
-    .locator('[data-sidebar="content"]:not([inert])')
+    .locator(ACTIVE_MENU)
     .getByRole("link", { name: "Settings" });
   await expect(settings).toBeFocused();
 
