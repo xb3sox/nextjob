@@ -120,3 +120,28 @@ test("the phone navigation works by keyboard", async ({ page }) => {
     new RegExp(`/ar${pathsConfig.dashboard.user.jobs}$`),
   );
 });
+
+test("leaving the Settings menu returns focus to Settings", async ({
+  page,
+}) => {
+  await page.goto(pathsConfig.dashboard.user.settings.index);
+
+  // The Settings submenu is open on its own pages; its first row goes back.
+  const back = page
+    .locator('[data-sidebar="content"]:not([inert])')
+    .getByRole("button", { name: "Settings" });
+  for (let step = 0; step < 15; step += 1) {
+    if (await back.evaluate((button) => button === document.activeElement)) {
+      break;
+    }
+    await page.keyboard.press("Tab");
+  }
+  await expect(back).toBeFocused();
+  await page.keyboard.press("Enter");
+
+  await expect(
+    page
+      .locator('[data-sidebar="content"]:not([inert])')
+      .getByRole("link", { name: "Settings" }),
+  ).toBeFocused();
+});

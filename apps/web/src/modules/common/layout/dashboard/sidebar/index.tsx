@@ -114,8 +114,19 @@ export const DashboardSidebar: FC<DashboardSidebarProps> = ({
                     return (
                       <div className="px-2">
                         <SidebarMenuButton
-                          onClick={onBack}
-                          className="-mb-3 justify-between"
+                          onClick={() => {
+                            onBack();
+                            // Keyboard focus returns to the row that opened
+                            // this menu once the parent menu is active again.
+                            requestAnimationFrame(() => {
+                              document
+                                .querySelector<HTMLElement>(
+                                  `[data-sidebar="content"]:not([inert]) a[data-sidebar="menu-button"][href$="${href}"]`,
+                                )
+                                ?.focus();
+                            });
+                          }}
+                          className="not-data-active:hover:bg-muted not-data-active:hover:text-foreground not-data-active:active:bg-muted not-data-active:active:text-foreground -mb-3 justify-between"
                           tooltip={title}
                         >
                           <Icons.ChevronLeft className="rtl:rotate-180" />
