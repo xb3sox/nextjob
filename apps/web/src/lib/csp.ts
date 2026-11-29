@@ -76,6 +76,14 @@ export interface ContentSecurityPolicyOptions {
   nonce?: string;
   isDevelopment: boolean;
   /**
+   * A local production build served over plain http (the e2e suite), opted
+   * in with `CSP_LOCAL_HTTP=true` and reached on a loopback host. Browsers
+   * would otherwise upgrade redirects and requests to an https port that
+   * does not exist. Off by default: a deployment behind a proxy that
+   * forwards to a loopback listener keeps the directive.
+   */
+  isLocalHttp?: boolean;
+  /**
    * Origins of services this deployment configured (a self-hosted PostHog,
    * a hosted c15t backend, Sentry). The browser calls them; PostHog also
    * serves scripts. See `originsFromUrls`.
@@ -112,6 +120,7 @@ export const originsFromUrls = (
 export const buildContentSecurityPolicy = ({
   nonce,
   isDevelopment,
+  isLocalHttp = false,
   configuredOrigins = {},
 }: ContentSecurityPolicyOptions): string => {
   const configuredConnect = configuredOrigins.connect ?? [];
@@ -150,11 +159,26 @@ export const buildContentSecurityPolicy = ({
     "base-uri 'self'",
     "form-action 'self'",
   ];
-  if (!isDevelopment) {
+  if (!isDevelopment && !isLocalHttp) {
     directives.push("upgrade-insecure-requests");
   }
   return directives.join("; ");
 };
+
+const LOOPBACK_HOSTS = new Set(["localhost", "127.0.0.1", "[::1]"]);
+
+/**
+ * Whether a request to `url` comes to an opted-in local http build:
+ * `CSP_LOCAL_HTTP` is `"true"` and the URL is plain http on a loopback host
+ * (Next.js reports `localhost`).
+ */
+export const isLocalHttpRequest = (
+  url: URL,
+  optIn: string | undefined,
+): boolean =>
+  optIn === "true" &&
+  url.protocol === "http:" &&
+  LOOPBACK_HOSTS.has(url.hostname);
 
 /**
  * Whether `pathname` belongs to a dynamic area, with or without a leading
