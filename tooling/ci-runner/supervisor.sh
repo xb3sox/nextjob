@@ -86,6 +86,7 @@ load_conf() {
     [ -z "${line//[[:space:]]/}" ] && continue
     repo="" labels="" sidecar="none" pgimg="" pguser="" pgdb="" mem="4g" trust="" bad=""
     for kv in $line; do
+      [[ "$kv" == *=* ]] || { bad="token without '=': $kv"; continue; }
       k="${kv%%=*}" v="${kv#*=}"
       case "$k" in
         repo) repo="$v" ;;
@@ -200,7 +201,9 @@ run_job() {
   [[ "$id" =~ ^[0-9]+$ && -n "$jit" ]] || { log "$repo: unexpected JIT response"; return 1; }
   echo "$repo $id" >>"$MINTED"
   log "$repo: queued job $job seen; started runner $name (id $id)"
-  state "running $repo runner $name"
+  # stop.sh --now relies on seeing this state, so no launch without it.
+  state "running $repo runner $name" && grep -q " running " "$STATE" ||
+    { log "$repo: could not record the running state; runner $name not started"; return 1; }
   # Checked after "running" is written: stop.sh --now writes the flag, then
   # keeps terminating the distro while the state says running, so either
   # this sees the flag or stop.sh sees the job.

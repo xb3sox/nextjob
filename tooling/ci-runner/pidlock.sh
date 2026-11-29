@@ -40,5 +40,13 @@ release_pidlock() {
   return 0
 }
 
+# lock_held <file>: some process holds <file>.lock (the Windows handle, not
+# the recorded PID). Opening it ourselves for a moment makes a launcher
+# starting at that instant fail to take it, which is safe.
+lock_held() {
+  powershell.exe -NoProfile -NonInteractive -Command "
+    try { \$h = [IO.File]::Open($(_pidlock_q "$(cygpath -w "$1.lock")"), 'OpenOrCreate', 'ReadWrite', 'None'); \$h.Close(); exit 1 } catch { exit 0 }" >/dev/null 2>&1
+}
+
 # lock_alive <file>: the recorded holder is running.
 lock_alive() { local p; p="$(cat "$1" 2>/dev/null)" && [ -n "$p" ] && kill -0 "$p" 2>/dev/null; }
