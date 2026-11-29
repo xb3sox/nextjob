@@ -149,7 +149,9 @@ is_trusted() {
 # a runner is needed: GitHub assigns the runner any matching job in the repo.
 find_job() {
   local repo="$1" have run_ids id jobs
-  have="[\"${2//,/\",\"}\"]"
+  # GitHub matches labels case-insensitively, so compare lowercased.
+  local want="${2,,}"
+  have="[\"${want//,/\",\"}\"]"
   local st ids err
   run_ids=""
   for st in queued pending waiting requested in_progress; do
@@ -159,7 +161,7 @@ find_job() {
   done
   for id in $run_ids; do
     jobs="$(gh api --paginate "repos/$repo/actions/runs/$id/jobs?filter=latest&per_page=100" \
-      --jq ".jobs[] | select(.status == \"queued\") | select((.labels - $have) | length == 0) | .id" 2>&1)" ||
+      --jq ".jobs[] | select(.status == \"queued\") | select(((.labels | map(ascii_downcase)) - $have) | length == 0) | .id" 2>&1)" ||
       { err="${jobs//$'\n'/ }"; log "$repo: listing jobs of run $id failed: ${err:0:200}"; continue; }
     [ -n "$jobs" ] && { echo "${jobs%%$'\n'*}"; return 0; }
   done
