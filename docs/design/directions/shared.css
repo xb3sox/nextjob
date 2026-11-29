@@ -545,8 +545,9 @@ td .badge {
 }
 
 /* Narrow viewports: drop the fixed canvas and stack, so the four steps stay
-   visible on first view without horizontal scrolling. */
-@media (max-width: 760px) {
+   visible on first view without horizontal scrolling. The
+   breakpoint is where the 1040px canvas no longer fits the page. */
+@media (max-width: 1100px) {
   .screen {
     min-width: 0;
   }

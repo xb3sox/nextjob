@@ -256,7 +256,7 @@
       steps("apply", true) +
       '<div class="mrow"><b>Senior Frontend Engineer · Linear</b>' +
       badge("Ready to approve", "warn") +
-      btn("Review and approve", "primary sm") +
+      btn("Approve & open", "primary sm") +
       "</div></div>";
     return (
       '<div class="land"><header class="lnav" data-c="NavigationMenu"><span class="logo">NextJob</span><nav><a>Product</a><a>Pricing</a><a>Privacy</a></nav><span class="sp"></span>' +
@@ -267,7 +267,7 @@
       badge("Only facts you have verified", "ok") +
       "<h1>" +
       D.headline +
-      '</h1><p>Paste your CV once. NextJob finds roles that fit, prepares each application from your verified facts, and tracks every reply — you approve before anything is sent.</p><div class="cta">' +
+      '</h1><p>Paste your CV once. NextJob finds roles that fit, prepares each application from your verified facts, and tracks every reply. You approve each one, submit it yourself, and confirm it was sent.</p><div class="cta">' +
       btn("Paste your CV — free preview") +
       btn("See how it works", "outline") +
       '</div></div><div class="hshot">' +
@@ -285,7 +285,10 @@
           "Prep",
           "A CV and answers built only from facts you verified. No invented skills.",
         ],
-        ["Apply", "You review and approve. Then it is sent, with a receipt."],
+        [
+          "Apply",
+          "Approve, and NextJob opens the application filled in. You submit it and confirm; NextJob keeps a receipt.",
+        ],
         [
           "Track",
           "Replies, interviews and outcomes in one list, with the next step.",
