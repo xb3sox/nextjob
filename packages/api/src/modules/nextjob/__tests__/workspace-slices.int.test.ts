@@ -88,15 +88,19 @@ const read = async (
   if (cold) {
     loaded().resetStoreForTesting();
   }
-  if (full) {
-    process.env.NEXTJOB_FULL_HYDRATION = "1";
-  }
+  // Set either way: an inherited value must not turn a sliced read full.
+  const previous = process.env.NEXTJOB_FULL_HYDRATION;
+  process.env.NEXTJOB_FULL_HYDRATION = full ? "1" : "0";
   try {
     const response = await app.request(`/nextjob${path}`);
     expect(response.status).toBe(200);
     return await response.json();
   } finally {
-    delete process.env.NEXTJOB_FULL_HYDRATION;
+    if (previous === undefined) {
+      delete process.env.NEXTJOB_FULL_HYDRATION;
+    } else {
+      process.env.NEXTJOB_FULL_HYDRATION = previous;
+    }
   }
 };
 
@@ -233,6 +237,24 @@ describe.skipIf(!TEST_DATABASE_URL)(
             await read(path, { full: true, cold: false }),
           );
         }
+      }));
+
+    it("lists the same jobs after a sliced read loaded a reference first", () =>
+      withFrozenClock(async () => {
+        // A sliced route loads only referenced listings into a cold process
+        // catalog; a later full catalog read must not rank or group
+        // differently because of that.
+        await read("/applications", { full: false });
+        const afterSliced = await read(`/jobs${JOBS_QUERY}`, {
+          full: false,
+          cold: false,
+        });
+        await read("/applications", { full: true });
+        const afterFull = await read(`/jobs${JOBS_QUERY}`, {
+          full: true,
+          cold: false,
+        });
+        expect(afterSliced).toEqual(afterFull);
       }));
 
     it("returns the persisted receipt on Today and Applications", async () => {
