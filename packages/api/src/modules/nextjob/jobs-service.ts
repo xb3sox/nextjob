@@ -742,6 +742,10 @@ const normalizeEmploymentToken = (value: string): string => {
 // Deduplication grouping by SHA-256 fingerprint:
 // Optimization: Precompute and cache the SHA-256 fingerprint once per listing in a Map
 // to avoid redundant cryptographic hashing in the second pass and inside evaluateJobFitForUser.
+/** Newest posting first; equal dates by id. */
+const byNewestListing = (a: RawJobListing, b: RawJobListing): number =>
+  b.postedAt.localeCompare(a.postedAt) || a.id.localeCompare(b.id);
+
 const buildFingerprintContext = (
   catalog: RawJobListing[],
 ): {
@@ -751,7 +755,9 @@ const buildFingerprintContext = (
   const fingerprintGroups = new Map<string, RawJobListing[]>();
   const jobFingerprints = new Map<RawJobListing, string>();
 
-  for (const rawJob of catalog) {
+  // Groups list their newest listing first (ties by id), so the canonical
+  // listing never depends on the order this process happened to load them.
+  for (const rawJob of [...catalog].sort(byNewestListing)) {
     const fp = computeJobFingerprint(
       rawJob.company,
       rawJob.title,
@@ -924,7 +930,11 @@ export const listJobsWithFitForUser = (
     results.push(evaluated);
   }
 
-  return results.sort((a, b) => b.overallScore - a.overallScore);
+  // Equal scores by id: the order never depends on how the process catalog
+  // was loaded.
+  return results.sort(
+    (a, b) => b.overallScore - a.overallScore || a.id.localeCompare(b.id),
+  );
 };
 
 /**
