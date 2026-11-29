@@ -134,3 +134,41 @@ describe("pipeline theme contrast", () => {
     }
   }
 });
+
+/**
+ * The checks above prove the opaque `input` and `destructive` tokens. A
+ * field edge drawn with an opacity modifier (`border-input/30`, a dimmed
+ * switch track, a faded invalid border) renders below 3:1 even though the
+ * token passes, so the vendored components must not use one.
+ */
+const COMPONENT_DIRS = [
+  "../../../../../packages/ui/web/src/components",
+  "../../../../../packages/ui/mobile/src/components",
+].map((dir) => fileURLToPath(new URL(dir, import.meta.url)));
+
+const TRANSLUCENT_EDGE =
+  /(?:border-input|data-unchecked:bg-input)\/\d+|aria-invalid[^\s"'`]*border-destructive\/\d+/u;
+
+const SWITCH_TRACK_EDGE = new RegExp(
+  `${TRANSLUCENT_EDGE.source}|bg-input\\/\\d+`,
+  "u",
+);
+
+describe("field edges are drawn at full strength", () => {
+  for (const dir of COMPONENT_DIRS) {
+    for (const file of readdirSync(dir).filter((name) =>
+      name.endsWith(".tsx"),
+    )) {
+      it(`${file} (${dir.includes("mobile") ? "mobile" : "web"})`, () => {
+        // A switch track has no border, so its fill is the edge.
+        const edge =
+          file === "switch.tsx" ? SWITCH_TRACK_EDGE : TRANSLUCENT_EDGE;
+        const offending = readFileSync(join(dir, file), "utf8")
+          .split("\n")
+          .filter((line) => edge.test(line))
+          .map((line) => line.trim().slice(0, 120));
+        expect(offending).toEqual([]);
+      });
+    }
+  }
+});
