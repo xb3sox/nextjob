@@ -74,7 +74,8 @@ if (modules) {
 }
 
 // Unique per run: concurrent runs on one database never share fixtures.
-const LISTING_PREFIX = `job-it-slices-${USER_ID.slice(3, 11)}-`;
+const RUN = USER_ID.slice(3, 11);
+const LISTING_PREFIX = `job-it-slices-${RUN}-`;
 const LISTING_COUNT = 2000;
 const RUST_EVERY = 40;
 const RUNS = 15;
@@ -155,29 +156,13 @@ describe.skipIf(!TEST_DATABASE_URL)(
 
       const postedAt = Date.now();
       await db.insert(jobListing).values([
-        ...Array.from({ length: LISTING_COUNT }, (_, index) => {
-          const isRust = index % RUST_EVERY === 0;
-          return {
-            id: `${LISTING_PREFIX}${index}`,
-            externalId: `${LISTING_PREFIX}${index}`,
-            sourceName: "Integration Test",
-            sourceUrl: `https://example.test/jobs/${index}`,
-            fingerprint: `${LISTING_PREFIX}${index}`,
-            title: isRust ? `Rust Engineer ${index}` : `Engineer ${index}`,
-            companyName: `Company ${index}`,
-            workMode:
-              index % 2 === 0 ? ("remote" as const) : ("hybrid" as const),
-            description: "Integration test listing.",
-            requiredSkills: isRust ? ["Rust"] : ["TypeScript"],
-            postedAt: new Date(postedAt - index * 60_000),
-          };
-        }),
-        // Listing 0 is the one the application references. A duplicate of it
-        // (same company, title and location, same posting time) and a peer
-        // with an equal score exercise canonical choice and tie order.
+        // A duplicate of listing 0 (same company, title and location, same
+        // posting time) and an equal-score peer, inserted before listing 0 so
+        // the process catalog meets them against id order. They exercise
+        // canonical choice and tie order.
         ...[
-          { suffix: "0-dup", companyName: "Company 0" },
-          { suffix: "0-peer", companyName: "Company 0 Peer" },
+          { suffix: "0-dup", companyName: `Company 0 ${RUN}` },
+          { suffix: "0-peer", companyName: `Company 0 ${RUN} Peer` },
         ].map(({ suffix, companyName }) => ({
           id: `${LISTING_PREFIX}${suffix}`,
           externalId: `${LISTING_PREFIX}${suffix}`,
@@ -191,6 +176,23 @@ describe.skipIf(!TEST_DATABASE_URL)(
           requiredSkills: ["Rust"],
           postedAt: new Date(postedAt),
         })),
+        ...Array.from({ length: LISTING_COUNT }, (_, index) => {
+          const isRust = index % RUST_EVERY === 0;
+          return {
+            id: `${LISTING_PREFIX}${index}`,
+            externalId: `${LISTING_PREFIX}${index}`,
+            sourceName: "Integration Test",
+            sourceUrl: `https://example.test/jobs/${index}`,
+            fingerprint: `${LISTING_PREFIX}${index}`,
+            title: isRust ? `Rust Engineer ${index}` : `Engineer ${index}`,
+            companyName: `Company ${index} ${RUN}`,
+            workMode:
+              index % 2 === 0 ? ("remote" as const) : ("hybrid" as const),
+            description: "Integration test listing.",
+            requiredSkills: isRust ? ["Rust"] : ["TypeScript"],
+            postedAt: new Date(postedAt - index * 60_000),
+          };
+        }),
       ]);
 
       // A persisted workspace with an application and its receipt, and a
@@ -277,14 +279,13 @@ describe.skipIf(!TEST_DATABASE_URL)(
         const ids = (afterSliced as { jobs: { id: string }[] }).jobs.map(
           (job) => job.id,
         );
-        // One of the duplicate pair survives, and the equal-score peer is
-        // listed too.
-        expect(
-          [`${LISTING_PREFIX}0`, `${LISTING_PREFIX}0-dup`].filter((id) =>
-            ids.includes(id),
-          ),
-        ).toHaveLength(1);
-        expect(ids).toContain(`${LISTING_PREFIX}0-peer`);
+        // Same posting time: the canonical listing is the lower id, and the
+        // equal-score peer follows it.
+        expect(ids).toContain(`${LISTING_PREFIX}0`);
+        expect(ids).not.toContain(`${LISTING_PREFIX}0-dup`);
+        expect(ids.indexOf(`${LISTING_PREFIX}0`)).toBeLessThan(
+          ids.indexOf(`${LISTING_PREFIX}0-peer`),
+        );
       }));
 
     it("returns the persisted receipt on Today and Applications", async () => {

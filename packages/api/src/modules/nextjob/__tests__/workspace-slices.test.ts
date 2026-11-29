@@ -148,6 +148,20 @@ const toRaw = (row: ReturnType<typeof listing>): RawJobListing => ({
   capturedByUserId: row.capturedByUserId,
 });
 
+/** A job_application row with only what hydration reads. */
+const appRow = (id: string, jobId: string) => ({
+  id,
+  jobId,
+  documentId: null,
+  status: "Saved",
+  machineState: "SAVED",
+  sourceSnapshot: {},
+  submittedAt: null,
+  notes: null,
+  createdAt: new Date("2026-11-01T00:00:00Z"),
+  updatedAt: new Date("2026-11-01T00:00:00Z"),
+});
+
 const hydrateInScope = async (
   options: Parameters<typeof hydrateWorkspaceFromPostgres>[1],
 ) => {
@@ -230,6 +244,33 @@ describe("workspace slices (#506)", () => {
     expect(
       getGlobalJobCatalog().find((job) => job.id === "job-ref-1")?.title,
     ).toBe("New title");
+  });
+
+  it("resolves each reference by id even when a merge evicts the other", async () => {
+    // A is cached and fresh; B shares A's external id and is read now.
+    // Merging B evicts A from the process catalog, but an application that
+    // references A still gets A's details.
+    markJobCatalogRefreshed();
+    mergePersistedJobListings([
+      { ...toRaw(listing("job-a", "Alpha role")), externalId: "ext-shared" },
+    ]);
+    recorded.rowsByTable.set(jobApplication, () => [
+      appRow("app-a", "job-a"),
+      appRow("app-b", "job-b"),
+    ]);
+    recorded.rowsByTable.set(jobListing, (call) =>
+      call === 1
+        ? [{ ...listing("job-b", "Beta role"), externalId: "ext-shared" }]
+        : [],
+    );
+
+    const store = await hydrateInScope({ slices: ["applications"] });
+
+    const titles = Object.fromEntries(
+      store.applications.map((app) => [app.id, app.roleTitle]),
+    );
+    expect(titles["app-a"]).toBe("Alpha role");
+    expect(titles["app-b"]).toBe("Beta role");
   });
 
   it("drops a capture removed elsewhere on a sliced listing route", async () => {

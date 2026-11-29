@@ -1525,21 +1525,21 @@ export const hydrateWorkspaceFromPostgres = async (
             .from(jobListing)
             .where(inArray(jobListing.id, missingJobIds))
         : [];
-    const hydratedJobs = mergePersistedJobListings(
-      [...catalogRows, ...referencedRows].map(toRawJobListing),
+    // References resolve by primary key against what the process held and
+    // what was just read, captured before the merge: the process catalog
+    // keeps one listing per external id, so merging may evict a listing
+    // this request still refers to.
+    const readListings = [...catalogRows, ...referencedRows].map(
+      toRawJobListing,
     );
+    const jobMap = new Map([
+      ...getGlobalJobCatalog().map((j) => [j.id, j] as const),
+      ...readListings.map((job) => [job.id, job] as const),
+    ]);
+    const hydratedJobs = mergePersistedJobListings(readListings);
     if (dbCatalogJobs) {
       markJobCatalogRefreshed();
     }
-    // Rows read now win, keyed by primary key: the process catalog keeps one
-    // listing per external id, so a reference must not depend on which of
-    // two such listings it happened to keep.
-    const jobMap = new Map([
-      ...getGlobalJobCatalog().map((j) => [j.id, j] as const),
-      ...[...catalogRows, ...referencedRows].map(
-        (row) => [row.id, toRawJobListing(row)] as const,
-      ),
-    ]);
 
     const existingDocIds = new Set(store.tailoredDocuments.map((d) => d.id));
 
