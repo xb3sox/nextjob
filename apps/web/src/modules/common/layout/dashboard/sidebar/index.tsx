@@ -1,6 +1,6 @@
 "use client";
 
-import React, { type FC } from "react";
+import React, { type FC, useEffect, useRef } from "react";
 
 import { isKey, useTranslation } from "@workspace/i18n";
 import { cn } from "@workspace/ui";
@@ -55,6 +55,24 @@ export const DashboardSidebar: FC<DashboardSidebarProps> = ({
     findParentByHref,
     isActive,
   } = useMenu(menu);
+
+  // Leaving a submenu returns keyboard focus to the row that opened it, once
+  // the parent menu is the active (non-inert) one again.
+  const focusAfterBack = useRef<string | null>(null);
+  useEffect(() => {
+    const target = focusAfterBack.current;
+    // Still on the submenu being left: wait for the parent menu.
+    if (!target || currentHref === target) {
+      return;
+    }
+    const row = document.querySelector<HTMLElement>(
+      `[data-sidebar="content"]:not([inert]) a[data-sidebar="menu-button"][href$="${target}"]`,
+    );
+    if (row) {
+      row.focus();
+      focusAfterBack.current = null;
+    }
+  }, [currentHref]);
 
   return (
     <Sidebar
@@ -115,16 +133,8 @@ export const DashboardSidebar: FC<DashboardSidebarProps> = ({
                       <div className="px-2">
                         <SidebarMenuButton
                           onClick={() => {
+                            focusAfterBack.current = href;
                             onBack();
-                            // Keyboard focus returns to the row that opened
-                            // this menu once the parent menu is active again.
-                            requestAnimationFrame(() => {
-                              document
-                                .querySelector<HTMLElement>(
-                                  `[data-sidebar="content"]:not([inert]) a[data-sidebar="menu-button"][href$="${href}"]`,
-                                )
-                                ?.focus();
-                            });
                           }}
                           className="not-data-active:hover:bg-muted not-data-active:hover:text-foreground not-data-active:active:bg-muted not-data-active:active:text-foreground -mb-3 justify-between"
                           tooltip={title}
