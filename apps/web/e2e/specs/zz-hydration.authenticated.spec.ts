@@ -1,8 +1,8 @@
 /* oxlint-disable unicorn/consistent-function-scoping -- temporary diagnostic, runs in the page */
 import { test } from "@playwright/test";
 
-// TEMPORARY diagnostic (draft PR, never merged, #550): top-level children
-// of head and body as the server sent them and after React recovered.
+// TEMPORARY diagnostic (draft PR, never merged, #550): the element tree as
+// the server sent it and after React recovered, around the first difference.
 for (const path of ["/ar/dashboard", "/dashboard/career"]) {
   test(`hydration diag ${path}`, async ({ page }) => {
     const events: string[] = [];
@@ -10,75 +10,61 @@ for (const path of ["/ar/dashboard", "/dashboard/career"]) {
       events.push(`PAGEERROR ${error.message.slice(0, 60)}`),
     );
     await page.addInitScript(() => {
-      const signature = (parent: Element | null) =>
-        [...(parent?.childNodes ?? [])].map((node) => {
-          if (node.nodeType === 8) return `<!--${node.textContent}-->`;
-          if (node.nodeType === 3)
-            return `#text(${node.textContent?.trim().slice(0, 20)})`;
-          const element = node as Element;
-          const attributes = [...element.attributes]
-            .filter(
-              (attribute) =>
-                attribute.name !== "class" &&
-                attribute.name !== "style" &&
-                attribute.name !== "href",
+      const walk = (root: Element, depth: number, out: string[]) => {
+        for (const child of root.children) {
+          if (
+            ["SCRIPT", "TEMPLATE", "STYLE", "LINK", "META"].includes(
+              child.tagName,
             )
-            .map(
-              (attribute) =>
-                `${attribute.name}=${attribute.value.slice(0, 30)}`,
-            )
-            .join(" ");
-          return `<${element.tagName.toLowerCase()} ${attributes}>${element.tagName === "SCRIPT" ? (element.textContent ?? "").slice(0, 30) : ""}`;
-        });
-      const store = window as unknown as { __before?: string[] };
+          ) {
+            continue;
+          }
+          if (child.hasAttribute("hidden") && child.id.startsWith('S:')) continue;
+          const slot = child.getAttribute("data-slot");
+          const text = [...child.childNodes]
+            .filter((node) => node.nodeType === 3)
+            .map((node) => node.textContent?.trim())
+            .filter(Boolean)
+            .join("|")
+            .slice(0, 30);
+          out.push(
+            `${"  ".repeat(depth)}${child.tagName.toLowerCase()}${slot ? `[${slot}]` : ""}${text ? ` "${text}"` : ""}`,
+          );
+          walk(child, depth + 1, out);
+        }
+        return out;
+      };
+      const store = window as unknown as {
+        __before?: string[];
+        __walk: typeof walk;
+      };
+      store.__walk = walk;
       document.addEventListener("DOMContentLoaded", () => {
-        store.__before = [
-          "HTML " +
-            [...document.documentElement.attributes]
-              .map((a) => `${a.name}=${a.value.slice(0, 40)}`)
-              .join(" "),
-          "--HEAD",
-          ...signature(document.head),
-          "--BODY",
-          ...signature(document.body),
-        ];
+        store.__before = walk(document.body, 0, []);
       });
-      (window as unknown as { __signature: typeof signature }).__signature =
-        signature;
     });
     await page.goto(path);
     await page.waitForTimeout(6000);
-    const result = await page.evaluate(() => {
+    const { before, after } = await page.evaluate(() => {
       const store = window as unknown as {
         __before?: string[];
-        __signature: (parent: Element | null) => string[];
+        __walk: (root: Element, depth: number, out: string[]) => string[];
       };
       return {
         before: store.__before ?? [],
-        after: [
-          "HTML " +
-            [...document.documentElement.attributes]
-              .map((a) => `${a.name}=${a.value.slice(0, 40)}`)
-              .join(" "),
-          "--HEAD",
-          ...store.__signature(document.head),
-          "--BODY",
-          ...store.__signature(document.body),
-        ],
+        after: store.__walk(document.body, 0, []),
       };
     });
+    let first = 0;
+    while (first < before.length && before[first] === after[first]) first += 1;
     throw new Error(
       [
-        `DIAG ${path}`,
+        `DIAG ${path} lines=${before.length}/${after.length} firstDiff=${first}`,
         ...events,
         "=== BEFORE",
-        ...result.before.filter(
-          (line) => !/^<(link|style|meta|script src)/u.test(line),
-        ),
+        ...before.slice(Math.max(0, first - 8), first + 12),
         "=== AFTER",
-        ...result.after.filter(
-          (line) => !/^<(link|style|meta|script src)/u.test(line),
-        ),
+        ...after.slice(Math.max(0, first - 8), first + 12),
       ].join("\n"),
     );
   });
