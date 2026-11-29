@@ -548,6 +548,9 @@ td .badge {
    visible on first view without horizontal scrolling. The
    breakpoint is where the 1040px canvas no longer fits the page. */
 @media (max-width: 1100px) {
+  .tb nav {
+    flex-wrap: wrap;
+  }
   /* The product card carries the four steps: show it before the copy. */
   .hero .hshot {
     order: -1;
