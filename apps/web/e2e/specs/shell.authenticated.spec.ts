@@ -67,8 +67,11 @@ for (const [locale, prefix, dir, today, toggle] of [
       .poll(() =>
         sheet.evaluate((element) => {
           const rect = element.getBoundingClientRect();
+          // Measured against the layout viewport: a scrollbar gutter is
+          // not part of it.
+          const width = document.documentElement.clientWidth;
           return Math.round(
-            document.dir === "rtl" ? window.innerWidth - rect.right : rect.left,
+            document.dir === "rtl" ? width - rect.right : rect.left,
           );
         }),
       )
@@ -129,8 +132,11 @@ test("the phone navigation works by keyboard", async ({ page }) => {
   }
   await expect(findJobs).toBeFocused();
   await page.keyboard.press("Enter");
+  // The drawer closes at once; the Find Jobs page can take a while to render.
+  await expect(sheet).toBeHidden();
   await expect(page).toHaveURL(
     new RegExp(`/ar${pathsConfig.dashboard.user.jobs}$`),
+    { timeout: 30_000 },
   );
 });
 
