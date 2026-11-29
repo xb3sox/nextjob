@@ -52,7 +52,7 @@ const config: NextConfig = {
     /** Keep soft navigations / Server Actions pending and retry on reconnect */
     useOffline: true,
     /** Faster React Compiler inside Turbopack (requires reactCompiler: true) */
-    turbopackRustReactCompiler: true,
+    turbopackRustReactCompiler: false,
     /** Required when `[locale]` is the root layout (Next.js 16.3 pattern) */
     globalNotFound: true,
   },

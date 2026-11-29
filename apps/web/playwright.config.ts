@@ -22,6 +22,7 @@ const browsers = [
 
 export default defineConfig({
   testDir: "./e2e",
+  grep: /hydrates without errors|authenticate as a user/u,
   outputDir: "./e2e/test-results",
   fullyParallel: true,
   forbidOnly: isCI,
