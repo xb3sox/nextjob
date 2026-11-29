@@ -32,11 +32,22 @@ keep_alive() {
 keep_alive &
 ka=$!
 echo "$ka" >"$HOME_DIR/keepalive.pid"
-# Stop our keep-alive (and its wsl.exe), and release only our own locks.
-trap 'kill "$ka" 2>/dev/null; wait "$ka" 2>/dev/null; rm -f "$HOME_DIR/keepalive.pid"; release_pidlock "$LAUNCHER"' EXIT
+# On exit, stop both children and wait for them: the supervisor (which then
+# releases its own lock) and the keep-alive (and its wsl.exe).
+sup=""
+stop_children() {
+  [ -n "$sup" ] && kill "$sup" 2>/dev/null && wait "$sup" 2>/dev/null
+  kill "$ka" 2>/dev/null; wait "$ka" 2>/dev/null
+  rm -f "$HOME_DIR/keepalive.pid"
+  release_pidlock "$LAUNCHER"
+}
+trap stop_children EXIT
 trap 'exit 0' TERM INT
 
 while true; do
-  bash "$here/supervisor.sh"
+  bash "$here/supervisor.sh" &
+  sup=$!
+  wait "$sup"
+  sup=""
   sleep 30
 done

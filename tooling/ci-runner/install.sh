@@ -28,15 +28,16 @@ mkdir -p "$HOME_DIR/bin"
 cp "$here/supervisor.sh" "$here/start.sh" "$here/status.sh" "$here/pidlock.sh" "$HOME_DIR/bin/"
 [ -f "$HOME_DIR/repos.conf" ] || cp "$here/repos.conf" "$HOME_DIR/repos.conf"
 
-echo "== run-one.sh -> $DISTRO:/opt/agent-ci"
-wsl_root sh -c 'mkdir -p /opt/agent-ci && cat > /opt/agent-ci/run-one.sh.new && chmod 755 /opt/agent-ci/run-one.sh.new && mv /opt/agent-ci/run-one.sh.new /opt/agent-ci/run-one.sh' \
-  <"$here/run-one.sh"
-
 # Hard cutover from the single-repo runner (#536): its run-one.sh takes no
 # lock, so it is disabled here and its supervisor can no longer start jobs.
 # Rollback: rename it back (see the README).
 echo "== disabling the #536 runner in $DISTRO, if present"
-wsl_root sh -c 'if [ -e /opt/nextjob-ci/run-one.sh ]; then mv /opt/nextjob-ci/run-one.sh /opt/nextjob-ci/run-one.sh.disabled; echo disabled; fi'
+wsl_root sh -c 'if [ -e /opt/nextjob-ci/run-one.sh ]; then mv /opt/nextjob-ci/run-one.sh /opt/nextjob-ci/run-one.sh.disabled || exit 1; echo disabled; fi; [ ! -e /opt/nextjob-ci/run-one.sh ]' ||
+  { echo "could not disable /opt/nextjob-ci/run-one.sh; stopping" >&2; exit 1; }
+
+echo "== run-one.sh -> $DISTRO:/opt/agent-ci"
+wsl_root sh -c 'mkdir -p /opt/agent-ci && cat > /opt/agent-ci/run-one.sh.new && chmod 755 /opt/agent-ci/run-one.sh.new && mv /opt/agent-ci/run-one.sh.new /opt/agent-ci/run-one.sh' \
+  <"$here/run-one.sh"
 
 echo "== building $tag (runner $version, sha256 $sha)"
 wsl_root docker build --pull=false -t "$tag" \

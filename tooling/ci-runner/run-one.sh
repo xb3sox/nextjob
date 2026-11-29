@@ -13,16 +13,19 @@
 #   ACI_JOB_TIMEOUT  seconds before the job is killed
 set -euo pipefail
 
-: "${JIT:?JIT config missing}"
 image="${ACI_IMAGE:-}"
 mem="${ACI_MEM:-4g}"
 sidecar="${ACI_SIDECAR:-none}"
 job_timeout="${ACI_JOB_TIMEOUT:-7200}"
 idle_timeout=300 # give up if no job is assigned within 5 minutes
 
-# Exit 87 means nothing was started (supervisor.sh relies on it); every
-# fail happens before the runner container starts.
-fail() { echo "refusing: $*" >&2; exit 87; }
+# Exit codes, for supervisor.sh: 0 job done (or never assigned), 1 job
+# failed or timed out, 75 nothing was started (any failure before the runner
+# container is up, including set -e ones). The runner's own exit code is
+# logged, not passed through.
+runner_up=0
+fail() { echo "refusing: $*" >&2; exit 75; }
+[ -n "${JIT:-}" ] || fail "JIT config missing"
 # Only the image install.sh builds; it also runs as the runner user below.
 [[ "$image" =~ ^agent-ci-runner:[0-9]+\.[0-9]+\.[0-9]+-[0-9]+$ ]] || fail "bad image '$image'"
 [[ "$mem" =~ ^([2-9]|1[0-2])g$ ]] || fail "bad memory cap '$mem'"
@@ -46,6 +49,10 @@ if awk '$3 == "drvfs" || ($3 == "9p" && $2 != "/usr/lib/wsl/drivers")' /proc/mou
   fail "a Windows drive is mounted"
 fi
 
+# The #536 runner takes no lock; install.sh disables it, and nothing starts
+# while it is still installed.
+[ ! -e /opt/nextjob-ci/run-one.sh ] || fail "the #536 runner (/opt/nextjob-ci/run-one.sh) is still installed; run install.sh"
+
 # One job at a time on this host, held for the whole job.
 exec 9>/run/agent-ci.lock
 flock -n 9 || fail "another job is running"
@@ -64,16 +71,19 @@ running="$(docker ps -q)" || fail "cannot list containers"
 [ -z "$running" ] || fail "containers are still running in this distro: $(docker ps --format '{{.Names}}' | tr '\n' ' ')"
 
 id="$(date +%s)-$RANDOM"
-side="aci-side-$id"
-run="aci-run-$id"
-net="aci-net-$id"
+# Cleanup acts only on what this run created, by the IDs Docker returned.
+side_id="" run_id="" net_id="" assigned=""
 cleanup() {
-  docker rm -fv "$run" "$side" >/dev/null 2>&1 || true
-  docker network rm "$net" >/dev/null 2>&1 || true
-  rm -f "${assigned:-}"
+  local rc=$?
+  [ -n "$run_id" ] && docker rm -fv "$run_id" >/dev/null 2>&1
+  [ -n "$side_id" ] && docker rm -fv "$side_id" >/dev/null 2>&1
+  [ -n "$net_id" ] && docker network rm "$net_id" >/dev/null 2>&1
+  [ -n "$assigned" ] && rm -f "$assigned"
   # Return the job's page cache to Windows (autoMemoryReclaim), whose commit
   # limit, not the VM size, is what runs out on this PC.
-  sync; echo 1 >/proc/sys/vm/drop_caches 2>/dev/null || true
+  sync; echo 1 >/proc/sys/vm/drop_caches 2>/dev/null
+  if [ "$runner_up" = 0 ] && [ "$rc" != 0 ]; then rc=75; fi
+  exit "$rc"
 }
 trap cleanup EXIT
 
@@ -96,57 +106,61 @@ iptables -I DOCKER-USER -m conntrack --ctstate ESTABLISHED,RELATED -j RETURN
 # before anything starts.
 for _ in 1 2 3 4 5; do
   subnet="172.30.$((RANDOM % 250 + 1)).0/24"
-  docker network create --label agent-ci.job="$id" --subnet "$subnet" "$net" >/dev/null 2>&1 && break
+  net_id="$(docker network create --label agent-ci.job="$id" --subnet "$subnet" "aci-net-$id" 2>/dev/null)" && break
+  net_id=""
 done
-actual="$(docker network inspect "$net" --format '{{(index .IPAM.Config 0).Subnet}}' 2>/dev/null || true)"
+[ -n "$net_id" ] || fail "could not create the job network"
+actual="$(docker network inspect "$net_id" --format '{{(index .IPAM.Config 0).Subnet}}' 2>/dev/null || true)"
 [[ "$actual" =~ ^172\.30\.[0-9]{1,3}\.0/24$ ]] || fail "job network subnet '$actual' is outside 172.30.0.0/16"
 
-runner_net="$net"
+runner_net="$net_id"
 if [ "$sidecar" = postgres ]; then
   # Disposable test database on tmpfs, listening on loopback only: just the
   # runner sharing its namespace can reach it. PGDATA is set inside the
   # tmpfs for every image version, so the database never lands on disk even
   # where the image declares a volume elsewhere; rm -v drops that volume.
-  docker run -d --name "$side" --label agent-ci.job="$id" --network "$net" \
+  side_id="$(docker run -d --name "aci-side-$id" --label agent-ci.job="$id" --network "$net_id" \
     --cap-drop ALL --cap-add CHOWN --cap-add DAC_OVERRIDE --cap-add FOWNER \
     --cap-add SETUID --cap-add SETGID --security-opt no-new-privileges \
-    --memory 768m --memory-swap 768m --pids-limit 512     --log-driver json-file --log-opt max-size=5m --log-opt max-file=1 \
+    --memory 768m --memory-swap 768m --pids-limit 512 \
+    --log-driver json-file --log-opt max-size=5m --log-opt max-file=1 \
     --tmpfs /var/lib/postgresql:rw -e PGDATA=/var/lib/postgresql/aci \
     -e POSTGRES_USER="$ACI_PG_USER" -e POSTGRES_DB="$ACI_PG_DB" -e POSTGRES_HOST_AUTH_METHOD=trust \
-    "$ACI_PG_IMAGE" -c listen_addresses=127.0.0.1 >/dev/null
+    "$ACI_PG_IMAGE" -c listen_addresses=127.0.0.1)" || fail "could not start the test database"
 
   # Probe the loopback TCP listener (not the Unix socket, which the temporary
   # init server also answers on), and give up rather than start the job early.
   ready=0
   for _ in $(seq 1 60); do
-    if docker exec "$side" pg_isready -h 127.0.0.1 -p 5432 -U "$ACI_PG_USER" -d "$ACI_PG_DB" >/dev/null 2>&1; then
+    if docker exec "$side_id" pg_isready -h 127.0.0.1 -p 5432 -U "$ACI_PG_USER" -d "$ACI_PG_DB" >/dev/null 2>&1; then
       ready=1
       break
     fi
     sleep 1
   done
   [ "$ready" = 1 ] || fail "test database not ready on 127.0.0.1:5432"
-  runner_net="container:$side"
+  runner_net="container:$side_id"
 fi
 
 # The runner: unprivileged, no capabilities, no Docker socket, no host mounts.
 # Memory without swap, so a runaway job is OOM-killed instead of thrashing
 # the VM into a hang.
-docker run -d --name "$run" --label agent-ci.job="$id" \
+run_id="$(docker run -d --name "aci-run-$id" --label agent-ci.job="$id" \
   --network "$runner_net" --user 1001:1001 \
   --cap-drop ALL --security-opt no-new-privileges \
   --pids-limit 4096 --memory "$mem" --memory-swap "$mem" --cpus 6 \
   --log-driver json-file --log-opt max-size=5m --log-opt max-file=1 \
   -e JIT \
-  "$image" >/dev/null
+  "$image")" || fail "could not start the runner"
+runner_up=1
 # The runner's own output is small (job steps go to GitHub); cap it anyway.
 # The stream is read once, from the start, and marks when a job is assigned.
 assigned="$(mktemp /run/agent-ci.assigned.XXXXXX)"
 rm -f "$assigned"
-docker logs -f "$run" 2>&1 | head -c 1048576 |
+docker logs -f "$run_id" 2>&1 | head -c 1048576 |
   awk -v f="$assigned" '{ print; fflush() } !s && index($0, "Running job:") { s = 1; printf "" > f; close(f) }' &
 
-running() { [ "$(docker inspect -f '{{.State.Running}}' "$run" 2>/dev/null)" = true ]; }
+running() { [ "$(docker inspect -f '{{.State.Running}}' "$run_id" 2>/dev/null)" = true ]; }
 
 # The job this runner was minted for may have been cancelled or taken by
 # another runner; a JIT runner would then wait forever.
@@ -161,6 +175,8 @@ if [ "$started" = 0 ] && running; then
   exit 0
 fi
 
-rc="$(timeout "$job_timeout" docker wait "$run" || echo timeout)"
+rc="$(timeout "$job_timeout" docker wait "$run_id" || echo timeout)"
 [ "$rc" = timeout ] && { echo "job exceeded ${job_timeout}s; killed" >&2; exit 1; }
-exit "$rc"
+echo "runner exited with $rc"
+[ "$rc" = 0 ] || exit 1
+exit 0

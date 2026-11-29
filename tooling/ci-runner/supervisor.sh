@@ -214,9 +214,9 @@ run_job() {
     timeout 60 wsl.exe --terminate "$DISTRO" >/dev/null 2>&1 || log "terminating $DISTRO failed (exit $?)"
   fi
   clean_stale "$repo"
-  # 87: run-one.sh refused before starting anything, so this repo did not
+  # 75: run-one.sh refused before starting anything, so this repo did not
   # get its turn; the caller goes on to the next one.
-  [ "$rc" != 87 ]
+  [ "$rc" != 75 ]
 }
 
 main() {

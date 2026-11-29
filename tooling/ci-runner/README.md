@@ -68,4 +68,4 @@ It checks the supervisor, keep-alive, WSL, Docker, image, firewall-relevant setu
 ## Remove
 
 - One repo: delete its line from `repos.conf` and switch its `runs-on` back.
-- Everything: `install-task.ps1 -Remove`, stop `bash.exe` running `start.sh`, then in WSL `docker rmi agent-ci-runner:<tag>` and `rm -r /opt/agent-ci`, and delete `%LOCALAPPDATA%\agent-ci`. Leftover runners are deleted under each repo's Settings, Actions, Runners.
+- Everything: `install-task.ps1 -Remove`, stop `bash.exe` running `start.sh` (it stops its supervisor and keep-alive and waits for them; `status.sh` should then show neither running), then in WSL `docker rmi agent-ci-runner:<tag>` and `rm -r /opt/agent-ci`, and delete `%LOCALAPPDATA%\agent-ci`. Leftover runners are deleted under each repo's Settings, Actions, Runners.
