@@ -1,6 +1,6 @@
 # Shared throwaway CI runner (self-hosted, $0)
 
-Hosted Actions minutes are blocked by billing, so CI jobs labelled `agent-ci` run on the owner's PC. One supervisor serves every repo in its config. Every job gets a fresh runner that is deleted afterwards, and only one job runs at a time across all repos (the WSL VM has 16 GB).
+Hosted Actions minutes are blocked by billing, so CI jobs labelled `agent-ci` run on the owner's PC. One supervisor serves every repo in its config. Every job gets a fresh runner that is deleted afterwards, and only one job runs at a time across all repos (the WSL VM has 12 GB).
 
 ## How it works
 

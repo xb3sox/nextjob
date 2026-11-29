@@ -5,7 +5,7 @@
 # offers. Only then does it ask GitHub for a single-use JIT runner config
 # (with the owner's gh login), hand it to WSL through the environment (never
 # a file or an argument) and wait for that one job. No token is stored in WSL.
-# One job at a time across all repos: the WSL VM has 16 GB. run-one.sh also
+# One job at a time across all repos: the WSL VM has 12 GB. run-one.sh also
 # holds a lock in WSL for the whole job, so two jobs can never overlap.
 set -uo pipefail
 set -f # no globbing: config tokens are split on spaces only

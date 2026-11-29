@@ -60,6 +60,9 @@ net="aci-net-$id"
 cleanup() {
   docker rm -f "$run" "$side" >/dev/null 2>&1 || true
   docker network rm "$net" >/dev/null 2>&1 || true
+  # Return the job's page cache to Windows (autoMemoryReclaim), whose commit
+  # limit, not the VM size, is what runs out on this PC.
+  sync; echo 1 >/proc/sys/vm/drop_caches 2>/dev/null || true
 }
 trap cleanup EXIT
 
