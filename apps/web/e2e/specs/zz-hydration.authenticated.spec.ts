@@ -46,14 +46,13 @@ for (const path of ["/ar/dashboard", "/dashboard/career", "/dashboard"]) {
     const log = await page.evaluate(
       () => (window as unknown as { __log: string[] }).__log,
     );
+    const kept = log.filter(
+      (line) => !line.includes("<link") && !line.includes("<style"),
+    );
+    const first = kept.findIndex((line) => line.includes(" REMOVED "));
+    const shown = kept.slice(Math.max(0, first - 5)).slice(0, 60);
     throw new Error(
-      `DIAG ${path}\n${events.join("\n")}\n${log
-        .filter((line) => !line.includes("<link") && !line.includes("<style"))
-        .slice(
-          Math.max(0, log.findIndex((line) => line.includes(" REMOVED ")) - 5),
-        )
-        .slice(0, 60)
-        .join("\n")}`,
+      [`DIAG ${path} firstRemoved=${first}`, ...events, ...shown].join("\n"),
     );
   });
 }
