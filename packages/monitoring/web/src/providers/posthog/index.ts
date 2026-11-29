@@ -46,6 +46,9 @@ export const strategy = {
     posthog.init(env.NEXT_PUBLIC_POSTHOG_KEY, {
       api_host: env.NEXT_PUBLIC_POSTHOG_HOST,
       capture_exceptions: exceptionAutocapture,
+      // PostHog otherwise inserts its scripts before the first script in
+      // <body>, which React is still hydrating (error 418, #550).
+      external_scripts_inject_target: "head",
     });
   },
   onRouterTransitionStart: () => {

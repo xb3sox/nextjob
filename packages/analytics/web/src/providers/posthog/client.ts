@@ -11,6 +11,9 @@ const getInitOptions = () => ({
   capture_pageview: false,
   autocapture: false,
   disable_external_dependency_loading: true,
+  // PostHog otherwise inserts its scripts before the first script in
+  // <body>, which React is still hydrating (error 418, #550).
+  external_scripts_inject_target: "head" as const,
   disable_session_recording: true,
   opt_out_capturing_by_default: true,
   opt_out_persistence_by_default: true,
