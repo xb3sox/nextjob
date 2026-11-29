@@ -46,15 +46,22 @@ for (const [locale, prefix, dir, today, toggle] of [
     const sheet = page.locator('[data-slot="sidebar"][data-mobile="true"]');
     await expect(sheet.getByRole("link", { name: today })).toBeVisible();
 
-    // The drawer opens from the reading start: left in English, right in
-    // Arabic.
-    const box = await sheet.boundingBox();
-    expect(box).not.toBeNull();
-    if (dir === "ltr") {
-      expect(box!.x).toBeLessThanOrEqual(1);
-    } else {
-      expect(box!.x + box!.width).toBeGreaterThanOrEqual(389);
-    }
+    // The drawer opens from the reading start, flush with that edge once
+    // its animation has settled: left in English, right in Arabic.
+    await expect(sheet).toHaveAttribute(
+      "data-side",
+      dir === "ltr" ? "left" : "right",
+    );
+    await expect
+      .poll(() =>
+        sheet.evaluate((element) => {
+          const rect = element.getBoundingClientRect();
+          return Math.round(
+            document.dir === "rtl" ? window.innerWidth - rect.right : rect.left,
+          );
+        }),
+      )
+      .toBe(0);
 
     await testInfo.attach(`shell-${locale}-390.png`, {
       body: await page.screenshot(),
@@ -80,7 +87,14 @@ test("the phone navigation works by keyboard", async ({ page }) => {
   await page.goto(`/ar${pathsConfig.dashboard.user.index}`);
 
   const toggle = page.getByRole("button", { name: "تبديل" }).first();
-  await toggle.focus();
+  // Reach the toggle with Tab (the skip link comes first).
+  for (let step = 0; step < 10; step += 1) {
+    if (await toggle.evaluate((button) => button === document.activeElement)) {
+      break;
+    }
+    await page.keyboard.press("Tab");
+  }
+  await expect(toggle).toBeFocused();
   await page.keyboard.press("Enter");
   const sheet = page.locator('[data-slot="sidebar"][data-mobile="true"]');
   await expect(sheet).toBeVisible();

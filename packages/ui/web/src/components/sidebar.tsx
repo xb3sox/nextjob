@@ -203,7 +203,9 @@ function Sidebar({
           data-sidebar="sidebar"
           data-slot="sidebar"
           data-mobile="true"
-          className="bg-sidebar text-sidebar-foreground w-(--sidebar-width) p-0 [&>button]:hidden"
+          // The sheet's own RTL rules mirror a logical side; this side is
+          // already physical, so it slides in from its own edge.
+          className="bg-sidebar text-sidebar-foreground w-(--sidebar-width) p-0 rtl:data-[side=left]:data-ending-style:translate-x-[-2.5rem] rtl:data-[side=left]:data-starting-style:translate-x-[-2.5rem] rtl:data-[side=right]:data-ending-style:translate-x-[2.5rem] rtl:data-[side=right]:data-starting-style:translate-x-[2.5rem] [&>button]:hidden"
           style={
             {
               "--sidebar-width": SIDEBAR_WIDTH_MOBILE,

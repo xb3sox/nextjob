@@ -168,7 +168,7 @@ export const DashboardSidebar: FC<DashboardSidebarProps> = ({
                               {...props}
                               // Indigo marks only the current page; hovering
                               // another row stays neutral (DESIGN.md).
-                              className="not-data-active:hover:bg-muted not-data-active:hover:text-foreground"
+                              className="not-data-active:hover:bg-muted not-data-active:hover:text-foreground not-data-active:active:bg-muted not-data-active:active:text-foreground"
                               render={<TurboLink href={item.href} />}
                             >
                               {item.icon}
