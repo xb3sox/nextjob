@@ -24,25 +24,14 @@ env:
 jobs:
   verify:
     name: verify
-    runs-on: ubuntu-latest
+    runs-on: [self-hosted, linux, nextjob]
 
-    # Disposable database for the PostgreSQL integration suite
-    # (NEXTJOB_TEST_DATABASE_URL). Reachable on the runner's loopback only,
-    # no password, discarded with the job.
-    services:
-      postgres:
-        image: postgres:18-alpine
-        env:
-          POSTGRES_USER: nextjob
-          POSTGRES_DB: nextjob_test
-          POSTGRES_HOST_AUTH_METHOD: trust
-        ports:
-          - 5432:5432
-        options: >-
-          --health-cmd "pg_isready -U nextjob -d nextjob_test"
-          --health-interval 5s
-          --health-timeout 5s
-          --health-retries 12
+    # The disposable database for the PostgreSQL integration suite
+    # (NEXTJOB_TEST_DATABASE_URL) is started per job by
+    # tooling/ci-runner/run-one.sh: same image and settings, on the runner's
+    # loopback only, no password, discarded with the job. The runner has no
+    # Docker socket, so `services:` cannot be used here. Back on hosted
+    # runners, restore the `services: postgres` block from git history.
 
     steps:
       - name: ✅ Checkout code
@@ -83,7 +72,7 @@ jobs:
   # gitleaks over git history replaces them. Baseline: .gitleaksignore.
   secrets-history:
     name: secrets-history
-    runs-on: ubuntu-latest
+    runs-on: [self-hosted, linux, nextjob]
     steps:
       - name: ✅ Checkout code
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
