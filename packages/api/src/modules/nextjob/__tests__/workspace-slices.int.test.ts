@@ -100,6 +100,20 @@ const read = async (
   }
 };
 
+// Seeded workspaces stamp records with the current time; one frozen clock
+// keeps two hydrations of the same data byte-identical.
+const withFrozenClock = async (fn: () => Promise<void>) => {
+  vi.useFakeTimers({
+    toFake: ["Date"],
+    now: new Date("2026-11-29T00:00:00Z"),
+  });
+  try {
+    await fn();
+  } finally {
+    vi.useRealTimers();
+  }
+};
+
 const p95 = (samples: number[]): number => {
   const sorted = [...samples].sort((a, b) => a - b);
   return sorted[
@@ -199,25 +213,27 @@ describe.skipIf(!TEST_DATABASE_URL)(
 
     it.each(ROUTES)(
       "%s answers the same as with the whole workspace",
-      async (route) => {
-        const path = route === "/jobs" ? `${route}${JOBS_QUERY}` : route;
-        expect(await read(path, { full: false })).toEqual(
-          await read(path, { full: true }),
-        );
-      },
+      (route) =>
+        withFrozenClock(async () => {
+          const path = route === "/jobs" ? `${route}${JOBS_QUERY}` : route;
+          expect(await read(path, { full: false })).toEqual(
+            await read(path, { full: true }),
+          );
+        }),
     );
 
-    it("answers the same with a warm process catalog", async () => {
-      // A full read fills the process catalog and starts its refresh window;
-      // later reads in the window skip the catalog query in both modes.
-      await read("/today", { full: true });
-      for (const route of Object.keys(loaded().READ_ROUTE_SLICES)) {
-        const path = route === "/jobs" ? `${route}${JOBS_QUERY}` : route;
-        expect(await read(path, { full: false, cold: false })).toEqual(
-          await read(path, { full: true, cold: false }),
-        );
-      }
-    });
+    it("answers the same with a warm process catalog", () =>
+      withFrozenClock(async () => {
+        // A full read fills the process catalog and starts its refresh window;
+        // later reads in the window skip the catalog query in both modes.
+        await read("/today", { full: true });
+        for (const route of Object.keys(loaded().READ_ROUTE_SLICES)) {
+          const path = route === "/jobs" ? `${route}${JOBS_QUERY}` : route;
+          expect(await read(path, { full: false, cold: false })).toEqual(
+            await read(path, { full: true, cold: false }),
+          );
+        }
+      }));
 
     it("returns the persisted receipt on Today and Applications", async () => {
       const applications = (await read("/applications", { full: false })) as {

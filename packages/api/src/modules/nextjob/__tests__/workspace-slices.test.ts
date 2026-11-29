@@ -15,13 +15,20 @@ import {
   tailoredDocument,
 } from "@workspace/db/schema";
 
+import type { RawJobListing } from "../store";
+
 const recorded = vi.hoisted(() => ({
   tables: [] as unknown[],
+  /** Rows the n-th read (from 0) of each table returns; none when unset. */
+  rowsByTable: new Map<unknown, (call: number) => unknown[]>(),
+  calls: new Map<unknown, number>(),
 }));
 
 /** A query that resolves like drizzle's builder does. */
-const rows = () => {
-  const result = Promise.resolve([] as unknown[]);
+const rows = (table: unknown) => {
+  const call = recorded.calls.get(table) ?? 0;
+  recorded.calls.set(table, call + 1);
+  const result = Promise.resolve(recorded.rowsByTable.get(table)?.(call) ?? []);
   const builder = {
     where: () => builder,
     orderBy: () => builder,
@@ -67,7 +74,7 @@ vi.mock("@workspace/db/server", () => ({
     select: () => ({
       from: (table: unknown) => {
         recorded.tables.push(table);
-        return rows();
+        return rows(table);
       },
     }),
   },
@@ -78,6 +85,9 @@ const { hydrateWorkspaceFromPostgres, syncUserWorkspaceWithPostgres } =
 const {
   WORKSPACE_SLICES,
   createFreshUserStore,
+  getGlobalJobCatalog,
+  markJobCatalogRefreshed,
+  mergePersistedJobListings,
   isPartialWorkspace,
   resetStoreForTesting,
   runInWorkspaceScope,
@@ -86,6 +96,57 @@ const { runWithWorkspace } = await import("../workspace-context");
 const { READ_ROUTE_SLICES, nextjobRouter } = await import("../router");
 
 const USER = "workspace-slices-user";
+
+const listing = (id: string, title: string) => ({
+  id,
+  externalId: id,
+  sourceName: "Test",
+  sourceUrl: `https://example.test/${id}`,
+  fingerprint: id,
+  title,
+  companyName: "Acme",
+  locationCountry: "Remote",
+  workMode: "remote",
+  salaryMin: null,
+  salaryMax: null,
+  salaryCurrency: "USD",
+  description: "Test listing.",
+  requiredSkills: ["Rust"],
+  preferredSkills: [],
+  minimumYearsExperience: null,
+  minimumDegree: null,
+  visaSponsorship: false,
+  status: "active",
+  postedAt: new Date("2026-11-01T00:00:00Z"),
+  capturedByUserId: null,
+});
+
+/** The listing as the process catalog holds it. */
+const toRaw = (row: ReturnType<typeof listing>): RawJobListing => ({
+  id: row.id,
+  externalId: row.externalId,
+  sourceName: row.sourceName,
+  sourceUrl: row.sourceUrl,
+  title: row.title,
+  company: row.companyName,
+  location: row.locationCountry,
+  workMode: "remote",
+  employmentType: "full-time",
+  seniorityLevel: "Senior",
+  salaryMin: null,
+  salaryMax: null,
+  salaryCurrency: row.salaryCurrency,
+  description: row.description,
+  requiredSkills: row.requiredSkills,
+  preferredSkills: [],
+  requiredExperienceYears: null,
+  requiredEducation: null,
+  sponsorshipAvailable: false,
+  allowedCountries: ["Global"],
+  status: "active",
+  postedAt: row.postedAt.toISOString(),
+  capturedByUserId: row.capturedByUserId,
+});
 
 const hydrateInScope = async (
   options: Parameters<typeof hydrateWorkspaceFromPostgres>[1],
@@ -102,6 +163,8 @@ describe("workspace slices (#506)", () => {
     process.env.DATABASE_URL = "postgres://test.invalid/none";
     resetStoreForTesting();
     recorded.tables.length = 0;
+    recorded.rowsByTable.clear();
+    recorded.calls.clear();
   });
 
   it("reads only the profile, preferences and the requested slices", async () => {
@@ -137,6 +200,48 @@ describe("workspace slices (#506)", () => {
     expect(recorded.tables).toContain(jobApplication);
     expect(recorded.tables).toContain(tailoredDocument);
     expect(recorded.tables).toContain(jobListing);
+  });
+
+  it("loads a listing referenced only by an unloaded slice", async () => {
+    // A fresh catalog copy: no catalog query, so only the reference lookup
+    // (the second listing read, after the user's captures) can load it.
+    markJobCatalogRefreshed();
+    recorded.rowsByTable.set(jobApplication, () => [{ jobId: "job-ref-1" }]);
+    recorded.rowsByTable.set(jobListing, (call) =>
+      call === 1 ? [listing("job-ref-1", "Engineer")] : [],
+    );
+
+    await hydrateInScope({ slices: ["claims", "savedJobs", "catalog"] });
+
+    expect(getGlobalJobCatalog().map((job) => job.id)).toContain("job-ref-1");
+  });
+
+  it("re-reads referenced listings once the catalog window has expired", async () => {
+    mergePersistedJobListings([toRaw(listing("job-ref-1", "Old title"))]);
+    recorded.rowsByTable.set(jobApplication, () => [{ jobId: "job-ref-1" }]);
+    recorded.rowsByTable.set(jobListing, (call) =>
+      call === 1 ? [listing("job-ref-1", "New title")] : [],
+    );
+
+    // Applications, without the catalog: the cached copy is never refreshed
+    // by a full catalog read here.
+    await hydrateInScope({ slices: ["savedJobs"] });
+
+    expect(
+      getGlobalJobCatalog().find((job) => job.id === "job-ref-1")?.title,
+    ).toBe("New title");
+  });
+
+  it("drops a capture removed elsewhere on a sliced listing route", async () => {
+    mergePersistedJobListings([
+      { ...toRaw(listing("job-cap-gone", "Captured")), capturedByUserId: USER },
+    ]);
+
+    await hydrateInScope({ slices: ["applications"] });
+
+    expect(getGlobalJobCatalog().map((job) => job.id)).not.toContain(
+      "job-cap-gone",
+    );
   });
 
   it("refuses to persist a partially hydrated workspace", async () => {

@@ -1148,6 +1148,9 @@ export const hydrateWorkspaceFromPostgres = async (
     // request, so its latency is the slowest query rather than the sum. A
     // slice the caller did not ask for is not read at all.
     const want = (slice: WorkspaceSlice) => slices.has(slice);
+    // Read once: whether this process's catalog copy is within its refresh
+    // window decides both the catalog query and which cached listings count.
+    const catalogFresh = isJobCatalogFresh();
     // Any slice that shows listings needs the user's own captures as
     // PostgreSQL has them and every listing the user references, exactly as
     // a full hydration loads them.
@@ -1272,7 +1275,7 @@ export const hydrateWorkspaceFromPostgres = async (
       // Full public catalog at most once per refresh window per process, and
       // only for a route that reads the catalog. Other users' captures are
       // private and never loaded.
-      !want("catalog") || isJobCatalogFresh()
+      !want("catalog") || catalogFresh
         ? null
         : db
             .select()
@@ -1495,8 +1498,14 @@ export const hydrateWorkspaceFromPostgres = async (
         onlyPersisted: true,
       });
     }
+    // Cached listings count as loaded only while the catalog copy is fresh
+    // or was just re-read. A route that skips the catalog after the window
+    // expired re-reads the listings it references, as a full read would.
+    const trustCachedListings = catalogFresh || want("catalog");
     const knownJobIds = new Set([
-      ...getGlobalJobCatalog().map((job) => job.id),
+      ...(trustCachedListings
+        ? getGlobalJobCatalog().map((job) => job.id)
+        : []),
       ...catalogRows.map((row) => row.id),
     ]);
     const missingJobIds = [
