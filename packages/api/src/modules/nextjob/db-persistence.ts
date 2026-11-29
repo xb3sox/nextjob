@@ -1,6 +1,7 @@
 import {
   and,
   asc,
+  desc,
   eq,
   gt,
   inArray,
@@ -47,6 +48,7 @@ import {
   getUserStore,
   isJobCatalogFresh,
   isJobVisibleTo,
+  isPartialWorkspace,
   isSeedDataEnabled,
   listUnpersistedJobListings,
   markJobCatalogRefreshed,
@@ -59,6 +61,7 @@ import {
   dropCapturedListingsFromProcess,
   seedMarkersFor,
   toMatchTokens,
+  WORKSPACE_SLICES,
 } from "./store";
 
 import type {
@@ -68,6 +71,7 @@ import type {
   RawJobListing,
   TailoredDocumentItem,
   UserCareerStore,
+  WorkspaceSlice,
 } from "./store";
 import type { SQL } from "@workspace/db";
 import type { CareerClaimType } from "@workspace/db/schema";
@@ -178,6 +182,14 @@ export const syncUserWorkspaceWithPostgres = async (
   userId: string,
 ): Promise<PostgresSyncSummary> => {
   const store = getUserStore(userId);
+  // A store with only some slices never reaches the delete-by-absence below:
+  // it would erase every row of the slices it never read. A write path that
+  // gets here was declared as a read route by mistake; fail loudly.
+  if (isPartialWorkspace(store)) {
+    throw new Error(
+      "A partially hydrated workspace cannot be persisted; load all slices for write routes.",
+    );
+  }
   const catalog = getGlobalJobCatalog();
   const syncedAt = new Date().toISOString();
 
@@ -1085,11 +1097,95 @@ const toRawJobListing = (j: JobListingRow): RawJobListing => ({
 });
 
 /**
- * Hydrates in-memory store from PostgreSQL when a database connection is active.
+ * Filters a catalog read can apply in SQL. They only narrow what is read:
+ * `listJobsWithFitForUser` applies the exact same filters again in memory, so
+ * each condition here must keep every listing the in-memory filter keeps.
+ */
+export interface CatalogQuery {
+  search?: string;
+  workMode?: string;
+  sponsorshipOnly?: boolean;
+  includeExpired?: boolean;
+}
+
+/** Most recent public listings one catalog page reads. */
+export const CATALOG_PAGE_SIZE = 500;
+
+export interface HydrateWorkspaceOptions {
+  /** Slices to read; all of them when omitted. */
+  slices?: readonly WorkspaceSlice[];
+  /** Read one filtered page of the public catalog instead of all of it. */
+  catalogQuery?: CatalogQuery;
+}
+
+/** Stands in for the read of a slice nobody asked for. */
+const skip = <T>(): Promise<T[]> => Promise.resolve([]);
+
+/** Public listings, without the fictional samples outside dev and test. */
+const publicCatalogConditions = (): (SQL | undefined)[] => [
+  isNull(jobListing.capturedByUserId),
+  isSeedDataEnabled()
+    ? undefined
+    : notInArray(jobListing.id, [...SEED_JOB_IDS]),
+];
+
+const escapeLikePattern = (value: string): string =>
+  value.replace(/[\\%_]/g, (character) => `\\${character}`);
+
+/**
+ * SQL conditions for `query`. Mirrors `toRawJobListing`: a stored work mode
+ * other than hybrid or on-site reads as remote, and only `expired` is
+ * expired. Search keeps a listing when every whitespace-separated word
+ * appears in its title, company, location or required skills; the in-memory
+ * phrase match is stricter, so nothing it would keep is dropped here.
+ */
+export const catalogQueryConditions = (query: CatalogQuery): SQL[] => {
+  const conditions: SQL[] = [];
+  if (!query.includeExpired) {
+    conditions.push(sql`${jobListing.status} <> 'expired'`);
+  }
+  if (query.workMode === "remote") {
+    conditions.push(sql`${jobListing.workMode} not in ('hybrid', 'on-site')`);
+  } else if (query.workMode === "hybrid" || query.workMode === "on-site") {
+    conditions.push(eq(jobListing.workMode, query.workMode));
+  }
+  if (query.sponsorshipOnly) {
+    conditions.push(eq(jobListing.visaSponsorship, true));
+  }
+  const words = (query.search ?? "").trim().split(/\s+/u).filter(Boolean);
+  for (const word of words) {
+    conditions.push(
+      sql`concat_ws(' ', ${jobListing.title}, ${jobListing.companyName}, ${jobListing.locationCountry}, (select string_agg(skill, ' ') from jsonb_array_elements_text(${jobListing.requiredSkills}) as skill)) ilike ${`%${escapeLikePattern(word)}%`}`,
+    );
+  }
+  return conditions;
+};
+
+/** One page of the public catalog matching `query`, newest first. */
+export const readCatalogPage = async (
+  query: CatalogQuery,
+): Promise<JobListingRow[]> => {
+  const { db } = await import("@workspace/db/server");
+  return db
+    .select()
+    .from(jobListing)
+    .where(and(...publicCatalogConditions(), ...catalogQueryConditions(query)))
+    .orderBy(desc(jobListing.postedAt), asc(jobListing.id))
+    .limit(CATALOG_PAGE_SIZE);
+};
+
+/**
+ * Hydrates in-memory store from PostgreSQL when a database connection is
+ * active. `slices` limits what is read (see `WORKSPACE_SLICES`); a store
+ * hydrated with fewer than all slices is read-only.
  */
 export const hydrateWorkspaceFromPostgres = async (
   userId: string,
+  { slices: requestedSlices, catalogQuery }: HydrateWorkspaceOptions = {},
 ): Promise<{ hydratedClaims: number; hydratedJobs: number }> => {
+  const slices: ReadonlySet<WorkspaceSlice> = new Set(
+    requestedSlices ?? WORKSPACE_SLICES,
+  );
   if (!process.env.DATABASE_URL) {
     return { hydratedClaims: 0, hydratedJobs: 0 };
   }
@@ -1112,7 +1208,9 @@ export const hydrateWorkspaceFromPostgres = async (
       .where(eq(careerProfile.userId, userId));
 
     // The remaining user-scoped reads run in parallel: this runs once per
-    // request, so its latency is the slowest query rather than the sum.
+    // request, so its latency is the slowest query rather than the sum. A
+    // slice the caller did not ask for is not read at all.
+    const want = (slice: WorkspaceSlice) => slices.has(slice);
     const [
       dbPrefs,
       dbClaims,
@@ -1136,64 +1234,105 @@ export const hydrateWorkspaceFromPostgres = async (
         .select()
         .from(careerPreference)
         .where(eq(careerPreference.userId, userId)),
-      db.select().from(careerClaim).where(eq(careerClaim.userId, userId)),
-      db.select().from(careerEvidence).where(eq(careerEvidence.userId, userId)),
-      db
-        .select()
-        .from(tailoredDocument)
-        .where(eq(tailoredDocument.userId, userId)),
-      db
-        .select()
-        .from(submissionReceiptTable)
-        .where(eq(submissionReceiptTable.userId, userId)),
-      db.select().from(jobApplication).where(eq(jobApplication.userId, userId)),
-      db.select().from(savedJob).where(eq(savedJob.userId, userId)),
-      db.select().from(interviewStory).where(eq(interviewStory.userId, userId)),
-      db
-        .select()
-        .from(interviewSession)
-        .where(eq(interviewSession.userId, userId)),
-      db.select().from(networkContact).where(eq(networkContact.userId, userId)),
-      db
-        .select()
-        .from(referralRequest)
-        .where(eq(referralRequest.userId, userId)),
-      db.select().from(pushDevice).where(eq(pushDevice.userId, userId)),
-      db
-        .select()
-        .from(notificationState)
-        .where(eq(notificationState.userId, userId)),
-      db.select().from(reusableAnswer).where(eq(reusableAnswer.userId, userId)),
-      db
-        .select()
-        .from(applicationEvent)
-        .where(eq(applicationEvent.userId, userId))
-        // created_at and id break ties deterministically.
-        .orderBy(
-          asc(applicationEvent.sequence),
-          asc(applicationEvent.createdAt),
-          asc(applicationEvent.id),
-        ),
-      // Full public catalog at most once per refresh window per process.
-      // Other users' captures are private and never loaded.
-      isJobCatalogFresh()
+      want("claims")
+        ? db.select().from(careerClaim).where(eq(careerClaim.userId, userId))
+        : skip<typeof careerClaim.$inferSelect>(),
+      want("claims")
+        ? db
+            .select()
+            .from(careerEvidence)
+            .where(eq(careerEvidence.userId, userId))
+        : skip<typeof careerEvidence.$inferSelect>(),
+      want("documents")
+        ? db
+            .select()
+            .from(tailoredDocument)
+            .where(eq(tailoredDocument.userId, userId))
+        : skip<typeof tailoredDocument.$inferSelect>(),
+      want("receipts")
+        ? db
+            .select()
+            .from(submissionReceiptTable)
+            .where(eq(submissionReceiptTable.userId, userId))
+        : skip<typeof submissionReceiptTable.$inferSelect>(),
+      want("applications")
+        ? db
+            .select()
+            .from(jobApplication)
+            .where(eq(jobApplication.userId, userId))
+        : skip<typeof jobApplication.$inferSelect>(),
+      want("savedJobs")
+        ? db.select().from(savedJob).where(eq(savedJob.userId, userId))
+        : skip<typeof savedJob.$inferSelect>(),
+      want("interview")
+        ? db
+            .select()
+            .from(interviewStory)
+            .where(eq(interviewStory.userId, userId))
+        : skip<typeof interviewStory.$inferSelect>(),
+      want("interview")
+        ? db
+            .select()
+            .from(interviewSession)
+            .where(eq(interviewSession.userId, userId))
+        : skip<typeof interviewSession.$inferSelect>(),
+      want("network")
+        ? db
+            .select()
+            .from(networkContact)
+            .where(eq(networkContact.userId, userId))
+        : skip<typeof networkContact.$inferSelect>(),
+      want("network")
+        ? db
+            .select()
+            .from(referralRequest)
+            .where(eq(referralRequest.userId, userId))
+        : skip<typeof referralRequest.$inferSelect>(),
+      want("devices")
+        ? db.select().from(pushDevice).where(eq(pushDevice.userId, userId))
+        : skip<typeof pushDevice.$inferSelect>(),
+      want("notifications")
+        ? db
+            .select()
+            .from(notificationState)
+            .where(eq(notificationState.userId, userId))
+        : skip<typeof notificationState.$inferSelect>(),
+      want("answers")
+        ? db
+            .select()
+            .from(reusableAnswer)
+            .where(eq(reusableAnswer.userId, userId))
+        : skip<typeof reusableAnswer.$inferSelect>(),
+      want("applications")
+        ? db
+            .select()
+            .from(applicationEvent)
+            .where(eq(applicationEvent.userId, userId))
+            // created_at and id break ties deterministically.
+            .orderBy(
+              asc(applicationEvent.sequence),
+              asc(applicationEvent.createdAt),
+              asc(applicationEvent.id),
+            )
+        : skip<typeof applicationEvent.$inferSelect>(),
+      // Public catalog: with a catalog query, one page filtered in SQL;
+      // otherwise the full catalog at most once per refresh window per
+      // process. Other users' captures are private and never loaded.
+      !want("catalog") || isJobCatalogFresh()
         ? null
-        : db
+        : catalogQuery
+          ? readCatalogPage(catalogQuery)
+          : db
+              .select()
+              .from(jobListing)
+              .where(and(...publicCatalogConditions())),
+      // This user's own captures, saved or not, whenever the catalog is read.
+      want("catalog")
+        ? db
             .select()
             .from(jobListing)
-            .where(
-              and(
-                isNull(jobListing.capturedByUserId),
-                isSeedDataEnabled()
-                  ? undefined
-                  : notInArray(jobListing.id, [...SEED_JOB_IDS]),
-              ),
-            ),
-      // This user's own captures, saved or not, on every hydration.
-      db
-        .select()
-        .from(jobListing)
-        .where(eq(jobListing.capturedByUserId, userId)),
+            .where(eq(jobListing.capturedByUserId, userId))
+        : null,
     ]);
 
     // Outside dev and test, what an earlier build seeded for this user is
@@ -1373,13 +1512,19 @@ export const hydrateWorkspaceFromPostgres = async (
     // Listings this user references (saved, applied to, tailored for) are
     // always loaded, even between full catalog refreshes, so the user's own
     // jobs never go missing from a fresh instance.
-    const catalogRows = [...(dbCatalogJobs ?? []), ...dbOwnCapturedJobs];
+    const catalogRows = [
+      ...(dbCatalogJobs ?? []),
+      ...(dbOwnCapturedJobs ?? []),
+    ];
     // This user's captures as PostgreSQL has them now: one erased or removed
-    // through another instance leaves this process's catalog too.
-    dropCapturedListingsFromProcess(userId, {
-      keepIds: new Set(dbOwnCapturedJobs.map((row) => row.id)),
-      onlyPersisted: true,
-    });
+    // through another instance leaves this process's catalog too. Only when
+    // they were read: an unread slice says nothing about them.
+    if (dbOwnCapturedJobs) {
+      dropCapturedListingsFromProcess(userId, {
+        keepIds: new Set(dbOwnCapturedJobs.map((row) => row.id)),
+        onlyPersisted: true,
+      });
+    }
     const knownJobIds = new Set([
       ...getGlobalJobCatalog().map((job) => job.id),
       ...catalogRows.map((row) => row.id),
@@ -1401,7 +1546,8 @@ export const hydrateWorkspaceFromPostgres = async (
     const hydratedJobs = mergePersistedJobListings(
       [...catalogRows, ...referencedRows].map(toRawJobListing),
     );
-    if (dbCatalogJobs) {
+    // A page is not the full catalog: only a full read restarts the window.
+    if (dbCatalogJobs && !catalogQuery) {
       markJobCatalogRefreshed();
     }
     const jobMap = new Map(getGlobalJobCatalog().map((j) => [j.id, j]));
@@ -1710,6 +1856,8 @@ export const hydrateWorkspaceFromPostgres = async (
     }
 
     store.postgresHydrated = true;
+    store.hydratedSlices =
+      slices.size < WORKSPACE_SLICES.length ? slices : undefined;
     return { hydratedClaims, hydratedJobs };
   } catch (error) {
     // Leave `store.postgresHydrated` unset: the next sync retries hydration

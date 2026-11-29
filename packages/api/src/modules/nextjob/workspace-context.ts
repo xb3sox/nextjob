@@ -15,6 +15,7 @@ import {
   runInWorkspaceScope,
 } from "./store";
 
+import type { HydrateWorkspaceOptions } from "./db-persistence";
 import type { UserCareerStore } from "./store";
 
 /**
@@ -27,9 +28,13 @@ import type { UserCareerStore } from "./store";
  *
  * In-memory mode (no `DATABASE_URL`: tests, offline dev): the process store,
  * which is the only copy of the data there.
+ *
+ * `options.slices` loads only part of the workspace for a read; such a store
+ * cannot be persisted (see `isPartialWorkspace`).
  */
 export const loadWorkspaceStore = async (
   userId: string,
+  options: HydrateWorkspaceOptions = {},
 ): Promise<UserCareerStore> => {
   if (!process.env.DATABASE_URL) {
     return getProcessUserStore(userId);
@@ -37,7 +42,7 @@ export const loadWorkspaceStore = async (
 
   const store = createFreshUserStore(userId);
   await runInWorkspaceScope({ userId, store }, () =>
-    hydrateWorkspaceFromPostgres(userId),
+    hydrateWorkspaceFromPostgres(userId, options),
   );
   if (!store.postgresHydrated) {
     throw new HttpException(HttpStatusCode.SERVICE_UNAVAILABLE, {
@@ -69,16 +74,20 @@ export const loadConsentedWorkspaceStore = async (
     : createEmptyWorkspaceStore(userId);
 };
 
+export interface RunWithWorkspaceOptions extends HydrateWorkspaceOptions {
+  isAnonymous?: boolean;
+}
+
 export const runWithWorkspace = async <T>(
   userId: string,
   fn: () => Promise<T>,
-  { isAnonymous = false }: { isAnonymous?: boolean } = {},
+  { isAnonymous = false, ...hydrateOptions }: RunWithWorkspaceOptions = {},
 ): Promise<T> => {
   const active = getActiveWorkspaceScope();
   if (active?.userId === userId) {
     return fn();
   }
-  const store = await loadWorkspaceStore(userId);
+  const store = await loadWorkspaceStore(userId, hydrateOptions);
   return runInWorkspaceScope({ userId, store, isAnonymous }, fn);
 };
 
