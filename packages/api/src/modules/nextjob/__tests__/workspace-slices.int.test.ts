@@ -94,19 +94,6 @@ const read = async (path: string, { full }: { full: boolean }) => {
   }
 };
 
-/**
- * Find Jobs ranks by score; listings with equal scores keep catalog order,
- * which differs between the process catalog and a request catalog. Compare
- * the set of results.
- */
-const comparable = (route: string, body: unknown): unknown => {
-  if (route !== "/jobs") {
-    return body;
-  }
-  const { jobs, total } = body as { jobs: { id: string }[]; total: number };
-  return { total, jobs: [...jobs].sort((a, b) => a.id.localeCompare(b.id)) };
-};
-
 const p95 = (samples: number[]): number => {
   const sorted = [...samples].sort((a, b) => a - b);
   return sorted[
@@ -143,8 +130,8 @@ describe.skipIf(!TEST_DATABASE_URL)(
       });
 
       const postedAt = Date.now();
-      await db.insert(jobListing).values([
-        ...Array.from({ length: LISTING_COUNT }, (_, index) => {
+      await db.insert(jobListing).values(
+        Array.from({ length: LISTING_COUNT }, (_, index) => {
           const isRust = index % RUST_EVERY === 0;
           return {
             id: `${LISTING_PREFIX}${index}`,
@@ -161,22 +148,7 @@ describe.skipIf(!TEST_DATABASE_URL)(
             postedAt: new Date(postedAt - index * 60_000),
           };
         }),
-        // A duplicate pair: only the remote one matches a remote query, but
-        // the request catalog must hold the whole group.
-        ...(["hybrid", "remote"] as const).map((workMode) => ({
-          id: `${LISTING_PREFIX}dup-${workMode}`,
-          externalId: `${LISTING_PREFIX}dup-${workMode}`,
-          sourceName: "Integration Test",
-          sourceUrl: `https://example.test/jobs/dup-${workMode}`,
-          fingerprint: `${LISTING_PREFIX}dup`,
-          title: "Dupcheck Engineer",
-          companyName: "Dupcheck",
-          workMode,
-          description: "Integration test duplicate.",
-          requiredSkills: ["Go"],
-          postedAt: new Date(postedAt),
-        })),
-      ]);
+      );
 
       // A persisted workspace with an application and its receipt, and a
       // push device, so the receipts and devices slices carry data.
@@ -223,47 +195,25 @@ describe.skipIf(!TEST_DATABASE_URL)(
       "%s answers the same as with the whole workspace",
       async (route) => {
         const path = route === "/jobs" ? `${route}${JOBS_QUERY}` : route;
-        expect(comparable(route, await read(path, { full: false }))).toEqual(
-          comparable(route, await read(path, { full: true })),
+        expect(await read(path, { full: false })).toEqual(
+          await read(path, { full: true }),
         );
       },
     );
 
     it("returns the persisted receipt on Today and Applications", async () => {
-      const body = (await read("/applications", { full: false })) as {
-        applications: { receipt: { confirmationCode?: string } | null }[];
+      const applications = (await read("/applications", { full: false })) as {
+        applications: { receipt: { confirmationCode: string | null } | null }[];
       };
-      expect(body.applications).toHaveLength(1);
-      expect(body.applications[0]?.receipt).not.toBeNull();
-    });
-
-    it("finds every match, with no cap on the listings read", async () => {
-      const body = (await read(`/jobs${JOBS_QUERY}`, { full: false })) as {
-        jobs: { id: string }[];
-        total: number;
+      const today = (await read("/today", { full: false })) as {
+        applications: { receipt: { confirmationCode: string | null } | null }[];
       };
-      const ours = body.jobs.filter((job) => job.id.startsWith(LISTING_PREFIX));
-      expect(ours).toHaveLength(LISTING_COUNT / RUST_EVERY);
-
-      const page = (await read(`/jobs${JOBS_QUERY}&limit=5&offset=5`, {
-        full: false,
-      })) as { jobs: { id: string }[]; total: number };
-      expect(page.total).toBe(body.total);
-      expect(page.jobs.map((job) => job.id)).toEqual(
-        body.jobs.slice(5, 10).map((job) => job.id),
-      );
-    });
-
-    it("reads whole duplicate groups for a filtered catalog", async () => {
-      loaded().resetStoreForTesting();
-      const store = await loaded().loadWorkspaceStore(USER_ID, {
-        slices: ["claims", "savedJobs", "catalog"],
-        catalogQuery: { search: "dupcheck", workMode: "remote" },
-      });
-      expect(store.catalogPage?.map((job) => job.id).sort()).toEqual([
-        `${LISTING_PREFIX}dup-hybrid`,
-        `${LISTING_PREFIX}dup-remote`,
-      ]);
+      for (const body of [applications, today]) {
+        expect(body.applications).toHaveLength(1);
+        expect(body.applications[0]?.receipt?.confirmationCode).toBe(
+          "CONF-SLICES-1",
+        );
+      }
     });
 
     it("records full versus sliced request timings", async () => {

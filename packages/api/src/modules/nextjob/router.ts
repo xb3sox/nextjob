@@ -135,7 +135,6 @@ import { getTodayActionQueue } from "./today-service";
 import { atsWebhookRouter } from "./webhook-router";
 import { commitWorkspaceChange, runWithWorkspace } from "./workspace-context";
 
-import type { CatalogQuery } from "./db-persistence";
 import type { WorkspaceSlice } from "./store";
 import type { User } from "@workspace/auth";
 
@@ -291,20 +290,6 @@ const readSlicesFor = (
   return route ? READ_ROUTE_SLICES[route] : undefined;
 };
 
-/** Find Jobs filters the catalog read can narrow in SQL (see `CatalogQuery`). */
-const catalogQueryFor = (
-  path: string,
-  query: (key: string) => string | undefined,
-): CatalogQuery | undefined =>
-  path.endsWith("/nextjob/jobs")
-    ? {
-        search: query("search"),
-        workMode: query("workMode"),
-        sponsorshipOnly: query("sponsorshipOnly") === "true",
-        includeExpired: query("includeExpired") === "true",
-      }
-    : undefined;
-
 const withWorkspace = createMiddleware<{ Variables: { user: User } }>(
   async (c, next) => {
     const path = c.req.path;
@@ -316,9 +301,6 @@ const withWorkspace = createMiddleware<{ Variables: { user: User } }>(
     await runWithWorkspace(c.var.user.id, () => next(), {
       isAnonymous: c.var.user.isAnonymous === true,
       slices,
-      catalogQuery: slices
-        ? catalogQueryFor(path, (key) => c.req.query(key))
-        : undefined,
     });
   },
 );
@@ -484,34 +466,25 @@ export const nextjobRouter = new Hono()
         includeDuplicates: z.string().optional(),
         includeExpired: z.string().optional(),
         savedOnly: z.string().optional(),
-        // A page of the ranked list; without `limit`, the whole list.
-        limit: z.coerce.number().int().min(1).max(200).optional(),
-        offset: z.coerce.number().int().min(0).optional(),
       }),
     ),
     (c) => {
       c.header("Cache-Control", "private, no-cache, no-store, must-revalidate");
       const q = c.req.valid("query");
-      const jobs = listJobsWithFitForUser(c.var.user.id, {
-        search: q.search,
-        workMode: q.workMode,
-        employmentType: q.employmentType,
-        salaryMin: parseOptionalNum(q.salaryMin),
-        salaryMax: parseOptionalNum(q.salaryMax),
-        maxExperienceYears: parseOptionalNum(q.maxExperienceYears),
-        sponsorshipOnly: q.sponsorshipOnly === "true",
-        eligibility: q.eligibility,
-        includeDuplicates: q.includeDuplicates === "true",
-        includeExpired: q.includeExpired === "true",
-        savedOnly: q.savedOnly === "true",
-      });
-      const offset = q.offset ?? 0;
       return c.json({
-        jobs:
-          q.limit === undefined
-            ? jobs.slice(offset)
-            : jobs.slice(offset, offset + q.limit),
-        total: jobs.length,
+        jobs: listJobsWithFitForUser(c.var.user.id, {
+          search: q.search,
+          workMode: q.workMode,
+          employmentType: q.employmentType,
+          salaryMin: parseOptionalNum(q.salaryMin),
+          salaryMax: parseOptionalNum(q.salaryMax),
+          maxExperienceYears: parseOptionalNum(q.maxExperienceYears),
+          sponsorshipOnly: q.sponsorshipOnly === "true",
+          eligibility: q.eligibility,
+          includeDuplicates: q.includeDuplicates === "true",
+          includeExpired: q.includeExpired === "true",
+          savedOnly: q.savedOnly === "true",
+        }),
       });
     },
   )

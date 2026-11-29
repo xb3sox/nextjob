@@ -1,7 +1,6 @@
 import {
   and,
   asc,
-  desc,
   eq,
   gt,
   inArray,
@@ -1096,27 +1095,9 @@ const toRawJobListing = (j: JobListingRow): RawJobListing => ({
   capturedByUserId: j.capturedByUserId,
 });
 
-/**
- * Filters a catalog read can apply in SQL. They only narrow what is read:
- * `listJobsWithFitForUser` applies the exact same filters again in memory, so
- * each condition here must keep every listing the in-memory filter keeps.
- */
-export interface CatalogQuery {
-  search?: string;
-  workMode?: string;
-  sponsorshipOnly?: boolean;
-  includeExpired?: boolean;
-}
-
 export interface HydrateWorkspaceOptions {
   /** Slices to read; all of them when omitted. */
   slices?: readonly WorkspaceSlice[];
-  /**
-   * Read only the public listings that can match `catalogQuery`, into a
-   * catalog for this request alone (`store.catalogPage`), instead of the
-   * process-wide catalog.
-   */
-  catalogQuery?: CatalogQuery;
 }
 
 /** Stands in for the read of a slice nobody asked for. */
@@ -1130,72 +1111,6 @@ const publicCatalogConditions = (): (SQL | undefined)[] => [
     : notInArray(jobListing.id, [...SEED_JOB_IDS]),
 ];
 
-const escapeLikePattern = (value: string): string =>
-  value.replace(/[\\%_]/g, (character) => `\\${character}`);
-
-/** Words SQL can match case-insensitively the way JavaScript does. */
-const isAsciiWord = (word: string): boolean => /^[!-~]+$/u.test(word);
-
-/**
- * SQL conditions for `query`. Mirrors `toRawJobListing`: a stored work mode
- * other than hybrid or on-site reads as remote, and only `expired` is
- * expired. Search keeps a listing when every whitespace-separated ASCII word
- * appears in its title, company, location or required skills; the in-memory
- * phrase match is stricter, so nothing it would keep is dropped here. A
- * non-ASCII word is left to the in-memory match: `ILIKE` folds case by the
- * database collation, which can differ from JavaScript's `toLowerCase`.
- */
-export const catalogQueryConditions = (query: CatalogQuery): SQL[] => {
-  const conditions: SQL[] = [];
-  if (!query.includeExpired) {
-    conditions.push(sql`${jobListing.status} <> 'expired'`);
-  }
-  if (query.workMode === "remote") {
-    conditions.push(sql`${jobListing.workMode} not in ('hybrid', 'on-site')`);
-  } else if (query.workMode === "hybrid" || query.workMode === "on-site") {
-    conditions.push(eq(jobListing.workMode, query.workMode));
-  }
-  if (query.sponsorshipOnly) {
-    conditions.push(eq(jobListing.visaSponsorship, true));
-  }
-  const words = (query.search ?? "")
-    .trim()
-    .split(/\s+/u)
-    .filter((word) => word.length > 0 && isAsciiWord(word));
-  for (const word of words) {
-    conditions.push(
-      sql`concat_ws(' ', ${jobListing.title}, ${jobListing.companyName}, ${jobListing.locationCountry}, (select string_agg(skill, ' ') from jsonb_array_elements_text(${jobListing.requiredSkills}) as skill)) ilike ${`%${escapeLikePattern(word)}%`}`,
-    );
-  }
-  return conditions;
-};
-
-/**
- * The public listings that can match `query`, plus every listing sharing a
- * fingerprint with one of them, newest first. Duplicate grouping in
- * `listJobsWithFitForUser` then sees whole groups, so a filter never drops a
- * group's canonical listing and promotes its duplicate instead.
- */
-export const readCatalogMatches = async (
-  query: CatalogQuery,
-): Promise<JobListingRow[]> => {
-  const { db } = await import("@workspace/db/server");
-  const matchingFingerprints = db
-    .select({ fingerprint: jobListing.fingerprint })
-    .from(jobListing)
-    .where(and(...publicCatalogConditions(), ...catalogQueryConditions(query)));
-  return db
-    .select()
-    .from(jobListing)
-    .where(
-      and(
-        ...publicCatalogConditions(),
-        inArray(jobListing.fingerprint, matchingFingerprints),
-      ),
-    )
-    .orderBy(desc(jobListing.postedAt), asc(jobListing.id));
-};
-
 /**
  * Hydrates in-memory store from PostgreSQL when a database connection is
  * active. `slices` limits what is read (see `WORKSPACE_SLICES`); a store
@@ -1203,7 +1118,7 @@ export const readCatalogMatches = async (
  */
 export const hydrateWorkspaceFromPostgres = async (
   userId: string,
-  { slices: requestedSlices, catalogQuery }: HydrateWorkspaceOptions = {},
+  { slices: requestedSlices }: HydrateWorkspaceOptions = {},
 ): Promise<{ hydratedClaims: number; hydratedJobs: number }> => {
   const slices: ReadonlySet<WorkspaceSlice> = new Set(
     requestedSlices ?? WORKSPACE_SLICES,
@@ -1337,19 +1252,15 @@ export const hydrateWorkspaceFromPostgres = async (
               asc(applicationEvent.id),
             )
         : skip<typeof applicationEvent.$inferSelect>(),
-      // Public catalog: with a catalog query, the listings that can match it,
-      // for this request only; otherwise the full catalog at most once per
-      // refresh window per process. Other users' captures are never loaded.
-      !want("catalog")
+      // Full public catalog at most once per refresh window per process, and
+      // only for a route that reads the catalog. Other users' captures are
+      // private and never loaded.
+      !want("catalog") || isJobCatalogFresh()
         ? null
-        : catalogQuery
-          ? readCatalogMatches(catalogQuery)
-          : isJobCatalogFresh()
-            ? null
-            : db
-                .select()
-                .from(jobListing)
-                .where(and(...publicCatalogConditions())),
+        : db
+            .select()
+            .from(jobListing)
+            .where(and(...publicCatalogConditions())),
       // This user's own captures, saved or not, whenever the catalog is read.
       want("catalog")
         ? db
@@ -1549,11 +1460,8 @@ export const hydrateWorkspaceFromPostgres = async (
         onlyPersisted: true,
       });
     }
-    // A request-local catalog has to hold the listings the user references
-    // itself; the process catalog may already have them.
-    const isRequestCatalog = Boolean(catalogQuery) && want("catalog");
     const knownJobIds = new Set([
-      ...(isRequestCatalog ? [] : getGlobalJobCatalog().map((job) => job.id)),
+      ...getGlobalJobCatalog().map((job) => job.id),
       ...catalogRows.map((row) => row.id),
     ]);
     const missingJobIds = [
@@ -1570,29 +1478,13 @@ export const hydrateWorkspaceFromPostgres = async (
             .from(jobListing)
             .where(inArray(jobListing.id, missingJobIds))
         : [];
-    let hydratedJobs: number;
-    if (isRequestCatalog) {
-      // Never merged into the process catalog: what this request sees must
-      // not depend on what earlier requests to this process read.
-      const byId = new Map(
-        [...catalogRows, ...referencedRows].map((row) => [row.id, row]),
-      );
-      store.catalogPage = [...byId.values()].map(toRawJobListing);
-      hydratedJobs = store.catalogPage.length;
-    } else {
-      hydratedJobs = mergePersistedJobListings(
-        [...catalogRows, ...referencedRows].map(toRawJobListing),
-      );
-      if (dbCatalogJobs) {
-        markJobCatalogRefreshed();
-      }
-    }
-    const jobMap = new Map(
-      [...getGlobalJobCatalog(), ...(store.catalogPage ?? [])].map((j) => [
-        j.id,
-        j,
-      ]),
+    const hydratedJobs = mergePersistedJobListings(
+      [...catalogRows, ...referencedRows].map(toRawJobListing),
     );
+    if (dbCatalogJobs) {
+      markJobCatalogRefreshed();
+    }
+    const jobMap = new Map(getGlobalJobCatalog().map((j) => [j.id, j]));
 
     const existingDocIds = new Set(store.tailoredDocuments.map((d) => d.id));
 

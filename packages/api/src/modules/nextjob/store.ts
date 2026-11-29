@@ -151,13 +151,6 @@ export interface UserCareerStore {
    * delete-by-absence would remove every row of the slices it never read.
    */
   hydratedSlices?: ReadonlySet<WorkspaceSlice>;
-  /**
-   * A catalog for this request alone: the listings a Find Jobs query can
-   * match, read from PostgreSQL (see `HydrateWorkspaceOptions.catalogQuery`).
-   * When set, catalog reads in this workspace use it instead of the process
-   * catalog.
-   */
-  catalogPage?: RawJobListing[];
 }
 
 /**
@@ -1264,28 +1257,18 @@ export const getGlobalJobCatalog = (): RawJobListing[] => {
 export const isJobVisibleTo = (job: RawJobListing, userId: string): boolean =>
   !job.capturedByUserId || job.capturedByUserId === userId;
 
-/**
- * The listings catalog reads for `userId` start from: the request's own
- * catalog when its workspace has one, otherwise the process catalog.
- */
-const catalogFor = (userId: string): RawJobListing[] => {
-  const scope = workspaceScopeStorage.getStore();
-  return (
-    (scope?.userId === userId ? scope.store.catalogPage : undefined) ??
-    getGlobalStoreState().globalJobCatalog
-  );
-};
-
 /** The catalog as `userId` may see it. */
 export const getVisibleJobCatalog = (userId: string): RawJobListing[] =>
-  catalogFor(userId).filter((job) => isJobVisibleTo(job, userId));
+  getGlobalStoreState().globalJobCatalog.filter((job) =>
+    isJobVisibleTo(job, userId),
+  );
 
 /** A listing by id, or undefined when it does not exist for `userId`. */
 export const findVisibleJob = (
   userId: string,
   jobId: string,
 ): RawJobListing | undefined =>
-  catalogFor(userId).find(
+  getGlobalStoreState().globalJobCatalog.find(
     (job) => job.id === jobId && isJobVisibleTo(job, userId),
   );
 
