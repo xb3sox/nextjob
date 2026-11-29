@@ -81,20 +81,28 @@ Each colour means one thing:
 - **Destructive (red)**: failed or blocking — rejected or failed applications, disputed facts, ineligible roles, errors.
 - **Outline (no colour)**: in progress or neutral.
 
-| Token              | Light           | Dark              |
-| ------------------ | --------------- | ----------------- |
-| background         | 0.985 0.002 265 | 0.16 0.02 265     |
-| foreground         | 0.2 0.03 265    | 0.96 0.005 265    |
-| card               | 1 0 0           | 0.2 0.022 265     |
-| sidebar            | 0.97 0.006 265  | 0.18 0.02 265     |
-| muted              | 0.95 0.01 265   | 0.26 0.025 265    |
-| muted-foreground   | 0.5 0.025 265   | 0.72 0.02 265     |
-| border             | 0.91 0.01 265   | 0.3 0.025 265     |
-| primary, ring      | 0.48 0.18 268   | 0.7 0.15 268      |
-| primary-foreground | 0.99 0 0        | 0.16 0.03 268     |
-| success            | 0.48 0.1 157    | 0.696 0.17 162.48 |
-| warning            | 0.5 0.155 46    | 0.8 0.15 60       |
-| destructive        | 0.5 0.2 27      | 0.72 0.18 22      |
+| Token                                                 | Light                | Dark                 |
+| ----------------------------------------------------- | -------------------- | -------------------- |
+| background                                            | 0.985 0.002 265      | 0.16 0.02 265        |
+| foreground                                            | 0.2 0.03 265         | 0.96 0.005 265       |
+| card                                                  | 1 0 0                | 0.2 0.022 265        |
+| sidebar                                               | 0.97 0.006 265       | 0.18 0.02 265        |
+| sidebar-foreground                                    | 0.2 0.03 265         | 0.96 0.005 265       |
+| sidebar-accent (active step background)               | 0.94 0.04 268        | 0.28 0.06 268        |
+| sidebar-accent-foreground (active step text and icon) | 0.45 0.18 268        | 0.86 0.08 268        |
+| sidebar-primary, sidebar-ring                         | = primary            | = primary            |
+| sidebar-primary-foreground                            | = primary-foreground | = primary-foreground |
+| sidebar-border                                        | = border             | = border             |
+| muted                                                 | 0.95 0.01 265        | 0.26 0.025 265       |
+| muted-foreground                                      | 0.5 0.025 265        | 0.72 0.02 265        |
+| border                                                | 0.91 0.01 265        | 0.3 0.025 265        |
+| primary, ring                                         | 0.48 0.18 268        | 0.7 0.15 268         |
+| primary-foreground                                    | 0.99 0 0             | 0.16 0.03 268        |
+| success                                               | 0.48 0.1 157         | 0.696 0.17 162.48    |
+| warning                                               | 0.5 0.155 46         | 0.8 0.15 60          |
+| destructive                                           | 0.5 0.2 27           | 0.72 0.18 22         |
+
+The active step in the sidebar is the one place indigo marks navigation: its row uses `sidebar-accent` (a light indigo tint) with `sidebar-accent-foreground` (indigo) text and icon, and its count badge stays neutral. Hover uses `muted`. `sidebar-accent-foreground` on `sidebar-accent` must reach 4.5:1 in both modes.
 
 Status values are deliberately kept from the `ink` theme (they differ slightly from the mockup's), because their meanings and tints are already tuned. Their contrast must still be proven again: the test checks each palette against its own page and card surfaces, and Pipeline changes those surfaces, so #482 adds the theme file and the test must pass for it. Status badges write their colour as text on a tint of itself (10% in light mode, 20% in dark); every pair must keep 4.5:1 or more over both the page background and cards, and `apps/web/src/lib/test/status-contrast.test.ts` checks it. Body text on `background` and `card`, and `primary-foreground` on `primary`, must also reach 4.5:1.
 
