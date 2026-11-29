@@ -29,8 +29,17 @@ iptables -D DOCKER-USER -m conntrack --ctstate ESTABLISHED,RELATED -j RETURN 2>/
 iptables -I DOCKER-USER -m conntrack --ctstate ESTABLISHED,RELATED -j RETURN
 
 # Each runner/database pair gets its own network, so concurrent jobs cannot
-# reach each other's database.
-docker network create "$net" >/dev/null
+# reach each other's database. Its subnet is set explicitly inside
+# 172.16.0.0/12 so the firewall rules above always match it.
+for _ in 1 2 3 4 5; do
+  subnet="172.30.$((RANDOM % 250 + 1)).0/24"
+  docker network create --subnet "$subnet" "$net" >/dev/null 2>&1 && break
+done
+actual="$(docker network inspect "$net" --format '{{(index .IPAM.Config 0).Subnet}}')"
+case "$actual" in
+  172.30.*.0/24) ;;
+  *) echo "refusing: job network subnet '$actual' is outside 172.30.0.0/16" >&2; exit 1 ;;
+esac
 
 # Disposable test database (same settings as the old `services:` block),
 # listening on loopback only: just the runner sharing its namespace can reach it.
