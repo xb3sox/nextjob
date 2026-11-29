@@ -38,6 +38,7 @@ export const ThemeColor = {
   BLUE: "blue",
   VIOLET: "violet",
   INK: "ink",
+  PIPELINE: "pipeline",
 } as const;
 
 export const DEFAULT_BREAKPOINTS = {

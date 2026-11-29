@@ -99,3 +99,38 @@ describe("status badge contrast", () => {
     }
   }
 });
+
+/**
+ * The `pipeline` theme (DESIGN.md Colors) also promises the active sidebar
+ * step is readable (4.5:1) and that field outlines reach 3:1 on the page and
+ * on cards, in both modes.
+ */
+describe("pipeline theme contrast", () => {
+  const [light = "", dark = ""] = readFileSync(
+    join(PALETTES, "pipeline.ts"),
+    "utf8",
+  ).split("[ThemeMode.DARK]");
+
+  for (const { mode } of MODES) {
+    const block = mode === "light" ? light : dark;
+    const ratioOf = (foreground: string, background: string) =>
+      Number(
+        contrast(
+          oklchToLinearSrgb(readToken(block, foreground)),
+          oklchToLinearSrgb(readToken(block, background)),
+        ).toFixed(2),
+      );
+
+    it(`${mode} sidebar-accent-foreground on sidebar-accent reaches 4.5:1`, () => {
+      expect(
+        ratioOf("sidebar-accent-foreground", "sidebar-accent"),
+      ).toBeGreaterThanOrEqual(4.5);
+    });
+
+    for (const surface of ["background", "card"]) {
+      it(`${mode} input on ${surface} reaches 3:1`, () => {
+        expect(ratioOf("input", surface)).toBeGreaterThanOrEqual(3);
+      });
+    }
+  }
+});
