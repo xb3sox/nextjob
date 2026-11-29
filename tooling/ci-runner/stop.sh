@@ -20,7 +20,7 @@ now=0
 
 limit=$((7200 + 900)) # longest job plus margin
 for ((t = 0; t < limit; t += 5)); do
-  # Re-asserted every time: a launcher starting now clears an older flag.
+  # Re-asserted every time, in case anything removed it.
   request_stop || echo "could not write $HOME_DIR/stop" >&2
   # Judged by the locks themselves, so a launcher that holds its lock but
   # has not written its PID yet still counts as running.

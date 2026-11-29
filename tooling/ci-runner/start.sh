@@ -14,12 +14,15 @@ mkdir -p "$HOME_DIR"
 # shellcheck source=pidlock.sh
 . "$here/pidlock.sh"
 
-# A stop request left from before this start is cleared before the lock is
-# taken; stop.sh writes its flag again for as long as it waits, so a stop
-# issued while this starts is not lost.
-rm -f "$HOME_DIR/stop"
 # One launcher only, decided before anything is started.
+started_at="$(date +%s)"
 take_pidlock "$LAUNCHER" || { echo "launcher already running (pid $(cat "$LAUNCHER" 2>/dev/null))" >&2; exit 1; }
+# Only the launcher that owns the lock clears a stop request, and only one
+# written before it started (left over from an earlier stop). A request
+# from this second or later stays, and stop.sh keeps rewriting it anyway.
+if [ -e "$HOME_DIR/stop" ] && [ "$(stat -c %Y "$HOME_DIR/stop" 2>/dev/null || echo "$started_at")" -lt "$started_at" ]; then
+  rm -f "$HOME_DIR/stop"
+fi
 
 keep_alive() {
   local w=""
