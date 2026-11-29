@@ -50,10 +50,10 @@ The task runs `start.sh`, which keeps the distro alive (WSL stops idle distros) 
    repo=xb3sox/api sidecar=postgres pg_image=postgres:18-alpine@sha256:<digest> pg_user=app pg_db=app_test mem=4g
    ```
 
-   Keys: `repo` (required), `labels` (extra labels), `sidecar` (`none` or `postgres`; `postgres` needs `pg_image`: the official `postgres` image pinned by digest, `pg_user`, `pg_db`), `mem` (`2g` to `12g`, default `4g`). Bad lines are skipped and logged.
+   Keys: `repo` (required), `labels` (extra labels), `sidecar` (`none` or `postgres`; `postgres` needs `pg_image`: the official `postgres` image pinned by digest, `pg_user`, `pg_db`), `mem` (`2g` to `12g`, default `4g`), `trust` (comma-separated collaborator logins allowed to run code here). Bad lines are skipped and logged.
 
 2. In that repo's workflows: `runs-on: [self-hosted, linux, agent-ci]`. With the Postgres sidecar, use `postgres://<pg_user>@localhost:5432/<pg_db>`, and drop any `services:` block.
-3. The repo must be private: the supervisor skips public repos, since their pull requests could run anyone's code on this PC.
+3. Anyone who can push to the repo can run code on this PC, so the supervisor serves a repo only if it is private, owned by the logged-in personal account (not an organization), and every collaborator other than the owner is listed in that line's `trust=`. Otherwise it skips the repo and logs why.
 
 ## Check health
 

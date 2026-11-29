@@ -1,36 +1,44 @@
-# Sourced by supervisor.sh and start.sh (Git Bash has no flock).
-# take_pidlock <file>: creates <file> holding our PID. The PID is written to
-# a private file first and then hard-linked into place, which fails if
-# <file> exists, so a lock never exists without its PID.
-# A lock whose PID is dead is removed only by the process holding
-# <file>.reap, a second lock taken the same way, after reading the main lock
-# again: a dead lock cannot be replaced by a live one while it still exists,
-# so the lock removed is always the dead one. A .reap is reclaimed only when
-# its own PID is dead too, never by age, so a stalled live reaper keeps it.
+# Sourced by supervisor.sh and start.sh. Git Bash has no flock, so the lock
+# is a Windows file handle opened with no sharing, held by a small
+# PowerShell process that waits for this bash process to exit. Windows
+# closes the handle when that process ends, so a lock can never go stale and
+# is never reclaimed by checking a PID. <file> itself only records our PID
+# for status.sh.
+#
+# take_pidlock <file>: returns 0 once we hold <file>.lock, 1 if another
+# process holds it (or the lock could not be taken).
+_pidlock_q() { local s="$1"; printf "'%s'" "${s//\'/\'\'}"; }
 take_pidlock() {
-  local f="$1" mine="$1.$$" reap="$1.reap" other
-  echo $$ >"$mine" || return 1
-  for _ in 1 2 3 4 5; do
-    if ln "$mine" "$f" 2>/dev/null; then rm -f "$mine"; return 0; fi
-    other="$(cat "$f" 2>/dev/null || true)"
-    if [ -n "$other" ] && kill -0 "$other" 2>/dev/null; then rm -f "$mine"; return 1; fi
-    if ln "$mine" "$reap" 2>/dev/null; then
-      other="$(cat "$f" 2>/dev/null || true)"
-      if [ -n "$other" ] && ! kill -0 "$other" 2>/dev/null; then rm -f "$f"; fi
-      rm -f "$reap"
-    else
-      # The reaper died mid-way (it holds .reap only for a moment).
-      other="$(cat "$reap" 2>/dev/null || true)"
-      [ -n "$other" ] && ! kill -0 "$other" 2>/dev/null && rm -f "$reap"
+  local f="$1" ok="$1.ok.$$" wp holder
+  wp="$(cat /proc/$$/winpid 2>/dev/null)" && [[ "$wp" =~ ^[0-9]+$ ]] || return 1
+  rm -f "$ok"
+  powershell.exe -NoProfile -NonInteractive -Command "
+    try { \$h = [IO.File]::Open($(_pidlock_q "$(cygpath -w "$f.lock")"), 'OpenOrCreate', 'ReadWrite', 'None') } catch { exit 1 }
+    Set-Content -LiteralPath $(_pidlock_q "$(cygpath -w "$ok")") -Value ok
+    Wait-Process -Id $wp -ErrorAction SilentlyContinue
+    \$h.Close()" >/dev/null 2>&1 &
+  holder=$!
+  for _ in $(seq 1 60); do
+    if [ -e "$ok" ]; then
+      rm -f "$ok"
+      echo $$ >"$f"
+      _PIDLOCK_HOLDER="$holder"
+      return 0
     fi
-    sleep 1
+    kill -0 "$holder" 2>/dev/null || return 1 # could not open: held elsewhere
+    sleep 0.5
   done
-  rm -f "$mine"
+  kill "$holder" 2>/dev/null
+  rm -f "$ok"
   return 1
 }
 
-# release_pidlock <file>: removes the lock only if we hold it.
-release_pidlock() { [ "$(cat "$1" 2>/dev/null)" = "$$" ] && rm -f "$1"; }
+# release_pidlock <file>: drops our lock (it also goes when we exit).
+release_pidlock() {
+  [ "$(cat "$1" 2>/dev/null)" = "$$" ] && rm -f "$1"
+  [ -n "${_PIDLOCK_HOLDER:-}" ] && kill "$_PIDLOCK_HOLDER" 2>/dev/null
+  return 0
+}
 
-# lock_alive <file>: the lock's holder is running.
+# lock_alive <file>: the recorded holder is running.
 lock_alive() { local p; p="$(cat "$1" 2>/dev/null)" && [ -n "$p" ] && kill -0 "$p" 2>/dev/null; }

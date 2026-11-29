@@ -57,7 +57,9 @@ image() {
 # terminate the CI distro (only that one); the keep-alive starts it again.
 wsl_fails=0
 check_wsl() {
-  if timeout 60 env MSYS_NO_PATHCONV=1 wsl.exe -d "$DISTRO" -u root -- true >/dev/null 2>&1; then
+  # Healthy means WSL answers and no job still holds the job lock (between
+  # jobs nothing should): a job left over from a timeout counts as a failure.
+  if timeout 60 env MSYS_NO_PATHCONV=1 wsl.exe -d "$DISTRO" -u root -- flock -n /run/agent-ci.lock true >/dev/null 2>&1; then
     wsl_fails=0
     return 0
   fi
@@ -73,16 +75,16 @@ check_wsl() {
 
 # repos.conf parsing: key=value tokens per line, values checked strictly
 # because they reach run-one.sh.
-declare -a R_REPO R_LABELS R_SIDECAR R_PGIMG R_PGUSER R_PGDB R_MEM
+declare -a R_REPO R_LABELS R_SIDECAR R_PGIMG R_PGUSER R_PGDB R_MEM R_TRUST
 load_conf() {
-  R_REPO=() R_LABELS=() R_SIDECAR=() R_PGIMG=() R_PGUSER=() R_PGDB=() R_MEM=()
+  R_REPO=() R_LABELS=() R_SIDECAR=() R_PGIMG=() R_PGUSER=() R_PGDB=() R_MEM=() R_TRUST=()
   [ -f "$CONF" ] || { log "no config at $CONF"; return 1; }
-  local line n=0 kv k v repo labels sidecar pgimg pguser pgdb mem bad seen=" "
+  local line n=0 kv k v repo labels sidecar pgimg pguser pgdb mem trust bad seen=" "
   while IFS= read -r line || [ -n "$line" ]; do
     line="${line%%#*}"
     line="${line//$'\r'/}"
     [ -z "${line//[[:space:]]/}" ] && continue
-    repo="" labels="" sidecar="none" pgimg="" pguser="" pgdb="" mem="4g" bad=""
+    repo="" labels="" sidecar="none" pgimg="" pguser="" pgdb="" mem="4g" trust="" bad=""
     for kv in $line; do
       k="${kv%%=*}" v="${kv#*=}"
       case "$k" in
@@ -93,6 +95,7 @@ load_conf() {
         pg_user) pguser="$v" ;;
         pg_db) pgdb="$v" ;;
         mem) mem="$v" ;;
+        trust) trust="$v" ;;
         *) bad="unknown key $k" ;;
       esac
     done
@@ -100,6 +103,7 @@ load_conf() {
     [[ "$seen" == *" ${repo,,} "* ]] && bad="duplicate repo"
     [[ -z "$labels" || "$labels" =~ ^[A-Za-z0-9_.-]+(,[A-Za-z0-9_.-]+)*$ ]] || bad="bad labels"
     [[ "$mem" =~ ^([2-9]|1[0-2])g$ ]] || bad="bad mem"
+    [[ -z "$trust" || "$trust" =~ ^[A-Za-z0-9-]+(,[A-Za-z0-9-]+)*$ ]] || bad="bad trust"
     case "$sidecar" in
       none) ;;
       postgres)
@@ -116,15 +120,27 @@ load_conf() {
     fi
     seen+="${repo,,} "
     R_REPO[n]="$repo" R_LABELS[n]="$BASE_LABELS${labels:+,$labels}" R_SIDECAR[n]="$sidecar"
-    R_PGIMG[n]="$pgimg" R_PGUSER[n]="$pguser" R_PGDB[n]="$pgdb" R_MEM[n]="$mem"
+    R_PGIMG[n]="$pgimg" R_PGUSER[n]="$pguser" R_PGDB[n]="$pgdb" R_MEM[n]="$mem" R_TRUST[n]="$trust"
     n=$((n + 1))
   done <"$CONF"
   [ "$n" -gt 0 ]
 }
 
-# Public repos would let anyone's pull request run code on this PC. Checked
-# right before every mint; a failed lookup counts as public.
-is_private() { [ "$(gh api "repos/$1" --jq .private 2>/dev/null)" = true ]; }
+# Whoever can push to a repo can run code on this PC through its workflows,
+# so only the owner's own repos are served: private, owned by the logged-in
+# personal account (not an organization), and with no collaborator other
+# than the owner and the logins the owner listed in trust= for that repo.
+# Checked right before every mint; a failed lookup refuses.
+is_trusted() {
+  local me info others login
+  me="$(gh api user --jq .login 2>/dev/null)" && [ -n "$me" ] || return 1
+  info="$(gh api "repos/$1" --jq '"\(.private) \(.owner.type) \(.owner.login)"' 2>/dev/null)" || return 1
+  [ "$info" = "true User $me" ] || return 1
+  others="$(gh api --paginate "repos/$1/collaborators?affiliation=all&per_page=100" --jq ".[].login | select(. != \"$me\")" 2>/dev/null)" || return 1
+  for login in $others; do
+    [[ ",${2,,}," == *",${login,,},"* ]] || { log "$1: collaborator $login is not in trust="; return 1; }
+  done
+}
 
 # Prints the id of one queued job in $1 whose labels are all in $2, if any.
 # Queued jobs can sit in queued or in_progress runs. This only decides that
@@ -165,7 +181,7 @@ clean_stale() {
 run_job() {
   local i="$1" job="$2" img="$3" repo name out id jit label_args=() l labels rc
   repo="${R_REPO[i]}"
-  is_private "$repo" || { log "$repo: not private (or lookup failed); not serving it"; return 1; }
+  is_trusted "$repo" "${R_TRUST[i]}" || { log "$repo: not a private repo of this account whose collaborators are all trusted (or lookup failed); not serving it"; return 1; }
   name="aci-$(date +%s)-$RANDOM"
   IFS=, read -r -a labels <<<"${R_LABELS[i]}"
   for l in "${labels[@]}"; do label_args+=(-f "labels[]=$l"); done
@@ -188,7 +204,7 @@ run_job() {
   # A job that outlived its own timeout means WSL hung: restart the distro.
   if [ "$rc" = 124 ]; then
     log "WSL did not return from the job; terminating distro $DISTRO"
-    timeout 60 wsl.exe --terminate "$DISTRO" >/dev/null 2>&1 || true
+    timeout 60 wsl.exe --terminate "$DISTRO" >/dev/null 2>&1 || log "terminating $DISTRO failed (exit $?)"
   fi
   clean_stale "$repo"
 }
@@ -200,9 +216,10 @@ main() {
   while true; do
     rotate_log
     state "idle"
-    if ! load_conf; then sleep "$POLL"; continue; fi
-    # Probed every round, queued jobs or not, so a hung distro is restarted.
+    # Probed every round, before anything else, so a hung distro is
+    # restarted whatever the queue or config says.
     check_wsl || { sleep "$POLL"; continue; }
+    if ! load_conf; then sleep "$POLL"; continue; fi
     img="$(image)" || { log "no valid image recorded in $HOME_DIR/image; run install.sh"; sleep "$POLL"; continue; }
     now="$(date +%s)"
     if [ $((now - last_clean)) -ge 600 ]; then
