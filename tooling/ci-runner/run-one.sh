@@ -60,6 +60,7 @@ net="aci-net-$id"
 cleanup() {
   docker rm -fv "$run" "$side" >/dev/null 2>&1 || true
   docker network rm "$net" >/dev/null 2>&1 || true
+  rm -f "${assigned:-}"
   # Return the job's page cache to Windows (autoMemoryReclaim), whose commit
   # limit, not the VM size, is what runs out on this PC.
   sync; echo 1 >/proc/sys/vm/drop_caches 2>/dev/null || true
@@ -99,7 +100,7 @@ if [ "$sidecar" = postgres ]; then
   docker run -d --name "$side" --label agent-ci.job="$id" --network "$net" \
     --cap-drop ALL --cap-add CHOWN --cap-add DAC_OVERRIDE --cap-add FOWNER \
     --cap-add SETUID --cap-add SETGID --security-opt no-new-privileges \
-    --memory 768m --memory-swap 768m --pids-limit 512 \
+    --memory 768m --memory-swap 768m --pids-limit 512     --log-driver json-file --log-opt max-size=5m --log-opt max-file=1 \
     --tmpfs /var/lib/postgresql:rw -e PGDATA=/var/lib/postgresql/aci \
     -e POSTGRES_USER="$ACI_PG_USER" -e POSTGRES_DB="$ACI_PG_DB" -e POSTGRES_HOST_AUTH_METHOD=trust \
     "$ACI_PG_IMAGE" -c listen_addresses=127.0.0.1 >/dev/null
@@ -129,7 +130,11 @@ docker run -d --name "$run" --label agent-ci.job="$id" \
   -e JIT \
   "$image" >/dev/null
 # The runner's own output is small (job steps go to GitHub); cap it anyway.
-docker logs -f "$run" 2>&1 | head -c 1048576 &
+# The stream is read once, from the start, and marks when a job is assigned.
+assigned="$(mktemp /run/agent-ci.assigned.XXXXXX)"
+rm -f "$assigned"
+docker logs -f "$run" 2>&1 | head -c 1048576 |
+  awk -v f="$assigned" '{ print; fflush() } !s && index($0, "Running job:") { s = 1; printf "" > f; close(f) }' &
 
 running() { [ "$(docker inspect -f '{{.State.Running}}' "$run" 2>/dev/null)" = true ]; }
 
@@ -137,7 +142,7 @@ running() { [ "$(docker inspect -f '{{.State.Running}}' "$run" 2>/dev/null)" = t
 # another runner; a JIT runner would then wait forever.
 started=0
 for _ in $(seq 1 "$idle_timeout"); do
-  if { docker logs --tail 500 "$run" 2>&1 || true; } | grep -qF "Running job:"; then started=1; break; fi
+  if [ -e "$assigned" ]; then started=1; break; fi
   running || break
   sleep 1
 done

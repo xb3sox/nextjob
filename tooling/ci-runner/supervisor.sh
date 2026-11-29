@@ -185,6 +185,11 @@ run_job() {
     wsl.exe -d "$DISTRO" -u root -- /opt/agent-ci/run-one.sh >>"$LOG" 2>&1
   rc=$?
   log "$repo: runner $name finished (exit $rc)"
+  # A job that outlived its own timeout means WSL hung: restart the distro.
+  if [ "$rc" = 124 ]; then
+    log "WSL did not return from the job; terminating distro $DISTRO"
+    timeout 60 wsl.exe --terminate "$DISTRO" >/dev/null 2>&1 || true
+  fi
   clean_stale "$repo"
 }
 
@@ -196,6 +201,8 @@ main() {
     rotate_log
     state "idle"
     if ! load_conf; then sleep "$POLL"; continue; fi
+    # Probed every round, queued jobs or not, so a hung distro is restarted.
+    check_wsl || { sleep "$POLL"; continue; }
     img="$(image)" || { log "no valid image recorded in $HOME_DIR/image; run install.sh"; sleep "$POLL"; continue; }
     now="$(date +%s)"
     if [ $((now - last_clean)) -ge 600 ]; then
@@ -207,7 +214,6 @@ main() {
     for ((k = 0; k < ${#R_REPO[@]}; k++)); do
       i=$(((next + k) % ${#R_REPO[@]}))
       job="$(find_job "${R_REPO[i]}" "${R_LABELS[i]}")" || continue
-      check_wsl || break
       run_job "$i" "$job" "$img"
       next=$((i + 1))
       break

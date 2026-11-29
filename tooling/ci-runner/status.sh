@@ -32,10 +32,14 @@ echo "state: $(cat "$HOME_DIR/state" 2>/dev/null || echo unknown)"
 echo "memory (MB): $(wsl_root free -m 2>/dev/null | awk '/Mem:/ {print $3 " used / " $2}')"
 echo
 echo "runners per repo:"
-grep -oE '^repo=[^ ]+' "$CONF" 2>/dev/null | cut -d= -f2 | while read -r repo; do
-  n="$(gh api "repos/$repo/actions/runners" --jq '[.runners[] | "\(.name):\(.status)"] | join(" ")' 2>/dev/null)"
-  echo "  $repo: ${n:-none}"
-done
+while read -r repo; do
+  if n="$(gh api "repos/$repo/actions/runners" --jq '[.runners[] | "\(.name):\(.status)"] | join(" ")' 2>/dev/null)"; then
+    echo "  $repo: ${n:-none}"
+  else
+    echo "  $repo: LOOKUP FAILED"
+    ok=1
+  fi
+done < <(grep -oE '^repo=[^ ]+' "$CONF" 2>/dev/null | cut -d= -f2)
 echo
 echo "last log lines ($HOME_DIR/supervisor.log):"
 tail -n 8 "$HOME_DIR/supervisor.log" 2>/dev/null | sed 's/^/  /'
