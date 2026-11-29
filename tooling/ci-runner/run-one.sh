@@ -50,8 +50,16 @@ flock -n 9 || fail "another job is running"
 
 # Anything left from an earlier job (killed supervisor, WSL restart) is
 # removed first. Only resources this script creates carry the label.
-docker ps -aq --filter label=agent-ci.job | xargs -r docker rm -fv >/dev/null 2>&1 || true
+leftover="$(docker ps -aq --filter label=agent-ci.job)" || fail "cannot list containers"
+if [ -n "$leftover" ]; then
+  # shellcheck disable=SC2086 # one id per word
+  docker rm -fv $leftover >/dev/null || fail "cannot remove containers left from an earlier job"
+fi
 docker network ls -q --filter label=agent-ci.job | xargs -r docker network rm >/dev/null 2>&1 || true
+# This Docker is for CI only, so nothing may still be running: not a job
+# from before, not one started by the old (#536) supervisor.
+running="$(docker ps -q)" || fail "cannot list containers"
+[ -z "$running" ] || fail "containers are still running in this distro: $(docker ps --format '{{.Names}}' | tr '\n' ' ')"
 
 id="$(date +%s)-$RANDOM"
 side="aci-side-$id"

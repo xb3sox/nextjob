@@ -67,7 +67,7 @@ check_wsl() {
   log "WSL probe failed ($wsl_fails/3)"
   if [ "$wsl_fails" -ge 3 ]; then
     log "terminating unresponsive distro $DISTRO"
-    timeout 60 wsl.exe --terminate "$DISTRO" >/dev/null 2>&1 || true
+    timeout 60 wsl.exe --terminate "$DISTRO" >/dev/null 2>&1 || log "terminating $DISTRO failed (exit $?)"
     wsl_fails=0
   fi
   return 1
@@ -143,13 +143,16 @@ is_trusted() {
 }
 
 # Prints the id of one queued job in $1 whose labels are all in $2, if any.
-# Queued jobs can sit in queued or in_progress runs. This only decides that
+# Queued jobs can sit in queued, pending (waiting on a concurrency group),
+# waiting, requested or in_progress runs. This only decides that
 # a runner is needed: GitHub assigns the runner any matching job in the repo.
 find_job() {
   local repo="$1" have run_ids id jobs
   have="[\"${2//,/\",\"}\"]"
-  run_ids="$( { gh api --paginate "repos/$repo/actions/runs?status=queued&per_page=100" --jq '.workflow_runs[].id'
-    gh api --paginate "repos/$repo/actions/runs?status=in_progress&per_page=100" --jq '.workflow_runs[].id'; } 2>/dev/null)"
+  local st
+  run_ids="$(for st in queued pending waiting requested in_progress; do
+    gh api --paginate "repos/$repo/actions/runs?status=$st&per_page=100" --jq '.workflow_runs[].id'
+  done 2>/dev/null)"
   for id in $run_ids; do
     jobs="$(gh api --paginate "repos/$repo/actions/runs/$id/jobs?filter=latest&per_page=100" \
       --jq ".jobs[] | select(.status == \"queued\") | select((.labels - $have) | length == 0) | .id" 2>/dev/null)"
@@ -227,11 +230,12 @@ main() {
       last_clean="$now"
     fi
     # Round-robin from the repo after the last one served, so a busy repo
-    # cannot starve the others.
+    # cannot starve the others. A repo that is refused or cannot get a
+    # runner does not use up the round.
     for ((k = 0; k < ${#R_REPO[@]}; k++)); do
       i=$(((next + k) % ${#R_REPO[@]}))
       job="$(find_job "${R_REPO[i]}" "${R_LABELS[i]}")" || continue
-      run_job "$i" "$job" "$img"
+      run_job "$i" "$job" "$img" || continue
       next=$((i + 1))
       break
     done

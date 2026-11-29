@@ -30,6 +30,8 @@ Once, the WSL distro needs Docker and the `/etc/wsl.conf` above. Then, from a ch
 bash tooling/ci-runner/install.sh
 ```
 
+Coming from the single-repo runner (#536): first stop its supervisor (its `bash` in Task Manager, or the session that started it) and let its job finish. `run-one.sh` refuses to start while any container still runs in the distro, so the two never run jobs at the same time.
+
 It copies the scripts to `%LOCALAPPDATA%\agent-ci\bin`, seeds `%LOCALAPPDATA%\agent-ci\repos.conf` (an existing one is kept), installs `run-one.sh` in WSL and builds `agent-ci-runner:<runner version>-<IMAGE_REV>`. To move to a new runner release, change `RUNNER_VERSION` and `RUNNER_SHA256` in the `Dockerfile` (from the release notes) and run it again. Then restart the supervisor.
 
 Start at logon (the owner runs this once, in PowerShell):
