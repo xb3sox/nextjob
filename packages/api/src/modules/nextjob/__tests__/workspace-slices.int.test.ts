@@ -73,15 +73,21 @@ if (modules) {
   app.route("/nextjob", modules.nextjobRouter);
 }
 
-const LISTING_PREFIX = "job-it-slices-";
+// Unique per run: concurrent runs on one database never share fixtures.
+const LISTING_PREFIX = `job-it-slices-${USER_ID.slice(3, 11)}-`;
 const LISTING_COUNT = 2000;
 const RUST_EVERY = 40;
 const RUNS = 15;
 const JOBS_QUERY = "?search=rust&workMode=remote";
 
 /** A route's JSON from a cold process, sliced or with the whole workspace. */
-const read = async (path: string, { full }: { full: boolean }) => {
-  loaded().resetStoreForTesting();
+const read = async (
+  path: string,
+  { full, cold = true }: { full: boolean; cold?: boolean },
+) => {
+  if (cold) {
+    loaded().resetStoreForTesting();
+  }
   if (full) {
     process.env.NEXTJOB_FULL_HYDRATION = "1";
   }
@@ -200,6 +206,18 @@ describe.skipIf(!TEST_DATABASE_URL)(
         );
       },
     );
+
+    it("answers the same with a warm process catalog", async () => {
+      // A full read fills the process catalog and starts its refresh window;
+      // later reads in the window skip the catalog query in both modes.
+      await read("/today", { full: true });
+      for (const route of Object.keys(loaded().READ_ROUTE_SLICES)) {
+        const path = route === "/jobs" ? `${route}${JOBS_QUERY}` : route;
+        expect(await read(path, { full: false, cold: false })).toEqual(
+          await read(path, { full: true, cold: false }),
+        );
+      }
+    });
 
     it("returns the persisted receipt on Today and Applications", async () => {
       const applications = (await read("/applications", { full: false })) as {

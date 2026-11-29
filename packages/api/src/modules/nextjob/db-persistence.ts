@@ -1148,6 +1148,20 @@ export const hydrateWorkspaceFromPostgres = async (
     // request, so its latency is the slowest query rather than the sum. A
     // slice the caller did not ask for is not read at all.
     const want = (slice: WorkspaceSlice) => slices.has(slice);
+    // Any slice that shows listings needs the user's own captures as
+    // PostgreSQL has them and every listing the user references, exactly as
+    // a full hydration loads them.
+    const readsListings =
+      want("catalog") ||
+      want("applications") ||
+      want("documents") ||
+      want("savedJobs");
+    /** Job ids `table` references for this user, when its slice is skipped. */
+    const referencedIds = (
+      slice: WorkspaceSlice,
+      read: () => Promise<{ jobId: string | null }[]>,
+    ): Promise<{ jobId: string | null }[]> =>
+      readsListings && !want(slice) ? read() : skip();
     const [
       dbPrefs,
       dbClaims,
@@ -1166,6 +1180,9 @@ export const hydrateWorkspaceFromPostgres = async (
       dbApplicationEvents,
       dbCatalogJobs,
       dbOwnCapturedJobs,
+      savedJobRefs,
+      applicationRefs,
+      documentRefs,
     ] = await Promise.all([
       db
         .select()
@@ -1261,13 +1278,31 @@ export const hydrateWorkspaceFromPostgres = async (
             .select()
             .from(jobListing)
             .where(and(...publicCatalogConditions())),
-      // This user's own captures, saved or not, whenever the catalog is read.
-      want("catalog")
+      // This user's own captures, saved or not, whenever listings are shown.
+      readsListings
         ? db
             .select()
             .from(jobListing)
             .where(eq(jobListing.capturedByUserId, userId))
         : null,
+      referencedIds("savedJobs", () =>
+        db
+          .select({ jobId: savedJob.jobId })
+          .from(savedJob)
+          .where(eq(savedJob.userId, userId)),
+      ),
+      referencedIds("applications", () =>
+        db
+          .select({ jobId: jobApplication.jobId })
+          .from(jobApplication)
+          .where(eq(jobApplication.userId, userId)),
+      ),
+      referencedIds("documents", () =>
+        db
+          .select({ jobId: tailoredDocument.jobId })
+          .from(tailoredDocument)
+          .where(eq(tailoredDocument.userId, userId)),
+      ),
     ]);
 
     // Outside dev and test, what an earlier build seeded for this user is
@@ -1469,6 +1504,9 @@ export const hydrateWorkspaceFromPostgres = async (
         ...dbSavedJobs.map((row) => row.jobId),
         ...dbApps.map((row) => row.jobId),
         ...dbDocs.flatMap((row) => (row.jobId ? [row.jobId] : [])),
+        ...[...savedJobRefs, ...applicationRefs, ...documentRefs].flatMap(
+          (row) => (row.jobId ? [row.jobId] : []),
+        ),
       ]),
     ].filter((jobId) => !knownJobIds.has(jobId));
     const referencedRows =

@@ -1,4 +1,5 @@
 import { zValidator } from "@hono/zod-validator";
+import { Hono } from "hono";
 import { createMiddleware } from "hono/factory";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -7,8 +8,11 @@ import {
   careerEvidence,
   careerPreference,
   careerProfile,
+  jobApplication,
   jobListing,
+  reusableAnswer,
   savedJob,
+  tailoredDocument,
 } from "@workspace/db/schema";
 
 const recorded = vi.hoisted(() => ({
@@ -30,7 +34,12 @@ const rows = () => {
 // The router's real middleware pulls in auth and email configuration; the
 // route table is all this file reads from it.
 vi.mock("../../../middleware", () => ({
-  enforceAuth: createMiddleware(async (_, next) => {
+  enforceAuth: createMiddleware(async (c, next) => {
+    c.set("user", {
+      id: "workspace-slices-user",
+      name: "Test",
+      email: "t@example.test",
+    });
     await next();
   }),
   enforceUserRateLimit: () =>
@@ -45,6 +54,12 @@ vi.mock("../../../middleware", () => ({
     target: "json" | "query",
     schema: Parameters<typeof zValidator>[1],
   ) => zValidator(target, schema),
+}));
+
+// Consent is covered elsewhere; here every request has it.
+vi.mock("../privacy-service", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../privacy-service")>()),
+  ensureDataProcessingConsent: async () => {},
 }));
 
 vi.mock("@workspace/db/server", () => ({
@@ -114,6 +129,16 @@ describe("workspace slices (#506)", () => {
     expect(isPartialWorkspace(store)).toBe(false);
   });
 
+  it("still reads the job ids a sliced listing route references", async () => {
+    await hydrateInScope({ slices: ["claims", "savedJobs", "catalog"] });
+
+    // Applications and documents are not loaded, but the listings they
+    // reference are, as with the whole workspace.
+    expect(recorded.tables).toContain(jobApplication);
+    expect(recorded.tables).toContain(tailoredDocument);
+    expect(recorded.tables).toContain(jobListing);
+  });
+
   it("refuses to persist a partially hydrated workspace", async () => {
     const store = await hydrateInScope({ slices: ["claims"] });
 
@@ -141,6 +166,42 @@ describe("workspace slices (#506)", () => {
 });
 
 describe("read routes that declare slices", () => {
+  const app = new Hono().route("/nextjob", nextjobRouter);
+
+  beforeEach(() => {
+    process.env.DATABASE_URL = "postgres://test.invalid/none";
+    resetStoreForTesting();
+    recorded.tables.length = 0;
+  });
+
+  it("hydrate only their slices through the router", async () => {
+    const response = await app.request("/nextjob/career");
+
+    expect(response.status).toBe(200);
+    expect(new Set(recorded.tables)).toEqual(
+      new Set([
+        careerProfile,
+        careerPreference,
+        careerClaim,
+        careerEvidence,
+        reusableAnswer,
+      ]),
+    );
+  });
+
+  it("hydrate everything with the kill switch on", async () => {
+    vi.stubEnv("NEXTJOB_FULL_HYDRATION", "1");
+    try {
+      const response = await app.request("/nextjob/career");
+      expect(response.status).toBe(200);
+    } finally {
+      vi.unstubAllEnvs();
+    }
+
+    expect(recorded.tables).toContain(savedJob);
+    expect(recorded.tables).toContain(jobListing);
+  });
+
   it("are GET routes of the NextJob router", () => {
     const getPaths = new Set(
       nextjobRouter.routes
