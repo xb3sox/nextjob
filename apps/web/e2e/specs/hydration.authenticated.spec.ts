@@ -34,7 +34,7 @@ for (const path of [
     await page.goto(path);
 
     // The script PostHog adds at start-up lands in <head>, not <body>.
-    if (path.includes("dashboard"))
+    if (!path)
       await expect
         .poll(() =>
           page.evaluate(() => {
