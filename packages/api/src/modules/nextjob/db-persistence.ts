@@ -1492,7 +1492,8 @@ export const hydrateWorkspaceFromPostgres = async (
     // This user's captures as PostgreSQL has them now: one erased or removed
     // through another instance leaves this process's catalog too. Only when
     // they were read: an unread slice says nothing about them.
-    if (dbOwnCapturedJobs) {
+    // Like merging, reconciling the process catalog is left to catalog reads.
+    if (dbOwnCapturedJobs && want("catalog")) {
       dropCapturedListingsFromProcess(userId, {
         keepIds: new Set(dbOwnCapturedJobs.map((row) => row.id)),
         onlyPersisted: true,

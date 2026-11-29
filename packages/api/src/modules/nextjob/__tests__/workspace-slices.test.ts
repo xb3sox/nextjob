@@ -93,6 +93,7 @@ const {
   runInWorkspaceScope,
 } = await import("../store");
 const { runWithWorkspace } = await import("../workspace-context");
+const { listJobsWithFitForUser } = await import("../jobs-service");
 const { READ_ROUTE_SLICES, nextjobRouter } = await import("../router");
 
 const USER = "workspace-slices-user";
@@ -269,8 +270,10 @@ describe("workspace slices (#506)", () => {
         : [],
     );
 
-    const store = await hydrateInScope({ slices: ["applications"] });
+    // With the catalog slice (kept warm), the merge does run and evicts A.
+    const store = await hydrateInScope({ slices: ["applications", "catalog"] });
 
+    expect(getGlobalJobCatalog().map((job) => job.id)).not.toContain("job-a");
     const titles = Object.fromEntries(
       store.applications.map((app) => [app.id, app.roleTitle]),
     );
@@ -278,13 +281,17 @@ describe("workspace slices (#506)", () => {
     expect(titles["app-b"]).toBe("Beta role");
   });
 
-  it("drops a capture removed elsewhere on a sliced listing route", async () => {
+  it("reconciles captures only on routes that read the catalog", async () => {
     mergePersistedJobListings([
       { ...toRaw(listing("job-cap-gone", "Captured")), capturedByUserId: USER },
     ]);
 
     await hydrateInScope({ slices: ["applications"] });
+    expect(getGlobalJobCatalog().map((job) => job.id)).toContain(
+      "job-cap-gone",
+    );
 
+    await hydrateInScope({ slices: ["claims", "savedJobs", "catalog"] });
     expect(getGlobalJobCatalog().map((job) => job.id)).not.toContain(
       "job-cap-gone",
     );
@@ -375,5 +382,40 @@ describe("read routes that declare slices", () => {
     for (const path of ["/today", "/applications"]) {
       expect(READ_ROUTE_SLICES[path]).toContain("receipts");
     }
+  });
+});
+
+/** Find Jobs ids for the tie fixtures, with the catalog loaded in `order`. */
+const idsFor = (order: RawJobListing[]) => {
+  resetStoreForTesting();
+  mergePersistedJobListings(order);
+  return listJobsWithFitForUser(USER, { search: "rust tie" })
+    .filter((job) => job.id.startsWith("job-tie-"))
+    .map((job) => job.id);
+};
+
+/** A Rust listing for the tie fixtures, all posted at the same time. */
+const tie = (id: string, company: string): RawJobListing => ({
+  ...toRaw(listing(id, "Rust Tie Engineer")),
+  company,
+});
+
+describe("job list order", () => {
+  beforeEach(() => {
+    delete process.env.DATABASE_URL;
+    resetStoreForTesting();
+  });
+
+  it("does not depend on the order the process catalog was loaded in", () => {
+    const canonical = tie("job-tie-a", "Tie Co");
+    const duplicate = tie("job-tie-b", "Tie Co");
+    const peer = tie("job-tie-c", "Tie Co Peer");
+
+    const forward = idsFor([canonical, duplicate, peer]);
+    const backward = idsFor([peer, duplicate, canonical]);
+
+    // Same posting time: the lower id is canonical; equal scores by id.
+    expect(forward).toEqual(["job-tie-a", "job-tie-c"]);
+    expect(backward).toEqual(forward);
   });
 });
