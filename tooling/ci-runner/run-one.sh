@@ -20,7 +20,9 @@ sidecar="${ACI_SIDECAR:-none}"
 job_timeout="${ACI_JOB_TIMEOUT:-7200}"
 idle_timeout=300 # give up if no job is assigned within 5 minutes
 
-fail() { echo "refusing: $*" >&2; exit 1; }
+# Exit 87 means nothing was started (supervisor.sh relies on it); every
+# fail happens before the runner container starts.
+fail() { echo "refusing: $*" >&2; exit 87; }
 # Only the image install.sh builds; it also runs as the runner user below.
 [[ "$image" =~ ^agent-ci-runner:[0-9]+\.[0-9]+\.[0-9]+-[0-9]+$ ]] || fail "bad image '$image'"
 [[ "$mem" =~ ^([2-9]|1[0-2])g$ ]] || fail "bad memory cap '$mem'"
@@ -56,8 +58,8 @@ if [ -n "$leftover" ]; then
   docker rm -fv $leftover >/dev/null || fail "cannot remove containers left from an earlier job"
 fi
 docker network ls -q --filter label=agent-ci.job | xargs -r docker network rm >/dev/null 2>&1 || true
-# This Docker is for CI only, so nothing may still be running: not a job
-# from before, not one started by the old (#536) supervisor.
+# This Docker is for CI only, so nothing may still be running. (A #536
+# supervisor cannot start jobs at all once install.sh has disabled it.)
 running="$(docker ps -q)" || fail "cannot list containers"
 [ -z "$running" ] || fail "containers are still running in this distro: $(docker ps --format '{{.Names}}' | tr '\n' ' ')"
 

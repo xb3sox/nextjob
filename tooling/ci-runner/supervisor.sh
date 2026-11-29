@@ -149,13 +149,17 @@ is_trusted() {
 find_job() {
   local repo="$1" have run_ids id jobs
   have="[\"${2//,/\",\"}\"]"
-  local st
-  run_ids="$(for st in queued pending waiting requested in_progress; do
-    gh api --paginate "repos/$repo/actions/runs?status=$st&per_page=100" --jq '.workflow_runs[].id'
-  done 2>/dev/null)"
+  local st ids err
+  run_ids=""
+  for st in queued pending waiting requested in_progress; do
+    ids="$(gh api --paginate "repos/$repo/actions/runs?status=$st&per_page=100" --jq '.workflow_runs[].id' 2>&1)" ||
+      { err="${ids//$'\n'/ }"; log "$repo: listing $st runs failed: ${err:0:200}"; continue; }
+    run_ids+="$ids"$'\n'
+  done
   for id in $run_ids; do
     jobs="$(gh api --paginate "repos/$repo/actions/runs/$id/jobs?filter=latest&per_page=100" \
-      --jq ".jobs[] | select(.status == \"queued\") | select((.labels - $have) | length == 0) | .id" 2>/dev/null)"
+      --jq ".jobs[] | select(.status == \"queued\") | select((.labels - $have) | length == 0) | .id" 2>&1)" ||
+      { err="${jobs//$'\n'/ }"; log "$repo: listing jobs of run $id failed: ${err:0:200}"; continue; }
     [ -n "$jobs" ] && { echo "${jobs%%$'\n'*}"; return 0; }
   done
   return 1
@@ -210,6 +214,9 @@ run_job() {
     timeout 60 wsl.exe --terminate "$DISTRO" >/dev/null 2>&1 || log "terminating $DISTRO failed (exit $?)"
   fi
   clean_stale "$repo"
+  # 87: run-one.sh refused before starting anything, so this repo did not
+  # get its turn; the caller goes on to the next one.
+  [ "$rc" != 87 ]
 }
 
 main() {

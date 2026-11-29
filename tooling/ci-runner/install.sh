@@ -32,6 +32,12 @@ echo "== run-one.sh -> $DISTRO:/opt/agent-ci"
 wsl_root sh -c 'mkdir -p /opt/agent-ci && cat > /opt/agent-ci/run-one.sh.new && chmod 755 /opt/agent-ci/run-one.sh.new && mv /opt/agent-ci/run-one.sh.new /opt/agent-ci/run-one.sh' \
   <"$here/run-one.sh"
 
+# Hard cutover from the single-repo runner (#536): its run-one.sh takes no
+# lock, so it is disabled here and its supervisor can no longer start jobs.
+# Rollback: rename it back (see the README).
+echo "== disabling the #536 runner in $DISTRO, if present"
+wsl_root sh -c 'if [ -e /opt/nextjob-ci/run-one.sh ]; then mv /opt/nextjob-ci/run-one.sh /opt/nextjob-ci/run-one.sh.disabled; echo disabled; fi'
+
 echo "== building $tag (runner $version, sha256 $sha)"
 wsl_root docker build --pull=false -t "$tag" \
   --build-arg RUNNER_VERSION="$version" --build-arg RUNNER_SHA256="$sha" - <"$here/Dockerfile"
