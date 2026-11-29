@@ -2,6 +2,7 @@ import * as fs from "fs";
 import * as path from "path";
 import { fileURLToPath } from "url";
 
+import { ThemeColor } from "../../types";
 import { themes } from "./themes";
 
 import type { ColorVariable, ThemeColorsVariables } from "../../types";
@@ -24,7 +25,8 @@ const generateCSSVariables = (theme: ThemeColorsVariables, indentLevel = 0) =>
 
 const generateThemeCSS = () => {
   const themeEntries = Object.entries(themes);
-  const defaultTheme = themeEntries[0]?.[1];
+  // The unscoped :root fallback is the product's default theme (DESIGN.md).
+  const defaultTheme = themes[ThemeColor.PIPELINE];
 
   if (!defaultTheme) {
     throw new Error("No themes found");
