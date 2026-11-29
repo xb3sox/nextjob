@@ -97,7 +97,7 @@ Each colour means one thing:
 | muted                                                 | 0.95 0.01 265           | 0.26 0.025 265          |
 | muted-foreground                                      | 0.5 0.025 265           | 0.72 0.02 265           |
 | border                                                | 0.91 0.01 265           | 0.3 0.025 265           |
-| input                                                 | = border                | = border                |
+| input (field outline, ≥ 3:1 on page and card)         | 0.62 0.02 265           | 0.52 0.025 265          |
 | popover, popover-foreground                           | = card, card-foreground | = card, card-foreground |
 | accent, accent-foreground (hover and focused options) | = muted, foreground     | = muted, foreground     |
 | secondary, secondary-foreground                       | = muted, foreground     | = muted, foreground     |
