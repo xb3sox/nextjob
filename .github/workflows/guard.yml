@@ -14,7 +14,7 @@ permissions:
 jobs:
   pr-origin:
     name: pr-origin
-    runs-on: [self-hosted, linux, nextjob]
+    runs-on: [self-hosted, linux, agent-ci]
     steps:
       - name: Commit must come from a pull request
         env:

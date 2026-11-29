@@ -1,0 +1,40 @@
+#!/usr/bin/env bash
+# Installs or updates the shared runner from this checkout. Run on Windows
+# (Git Bash): bash tooling/ci-runner/install.sh
+#   - copies the Windows-side scripts to %LOCALAPPDATA%\agent-ci\bin
+#   - seeds %LOCALAPPDATA%\agent-ci\repos.conf (kept if it already exists)
+#   - installs run-one.sh at /opt/agent-ci in WSL (piped over stdin, since
+#     the distro has no access to Windows files)
+#   - builds the versioned runner image in WSL; the Dockerfile checks the
+#     runner tarball's SHA-256 and the build fails on a mismatch
+# Bump IMAGE_REV when the Dockerfile changes without a new runner version.
+set -euo pipefail
+
+readonly IMAGE_REV=1
+readonly DISTRO="${AGENT_CI_DISTRO:-Ubuntu-24.04}"
+readonly HOME_DIR="${AGENT_CI_HOME:-${LOCALAPPDATA:?LOCALAPPDATA unset}/agent-ci}"
+here="$(cd "$(dirname "$0")" && pwd)"
+
+version="$(sed -n 's/^ARG RUNNER_VERSION=//p' "$here/Dockerfile")"
+sha="$(sed -n 's/^ARG RUNNER_SHA256=//p' "$here/Dockerfile")"
+[[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ && "$sha" =~ ^[0-9a-f]{64}$ ]] ||
+  { echo "Dockerfile must set RUNNER_VERSION and RUNNER_SHA256" >&2; exit 1; }
+tag="agent-ci-runner:$version-$IMAGE_REV"
+
+wsl_root() { MSYS_NO_PATHCONV=1 wsl.exe -d "$DISTRO" -u root -- "$@"; }
+
+echo "== Windows scripts -> $HOME_DIR"
+mkdir -p "$HOME_DIR/bin"
+cp "$here/supervisor.sh" "$here/start.sh" "$here/status.sh" "$HOME_DIR/bin/"
+[ -f "$HOME_DIR/repos.conf" ] || cp "$here/repos.conf" "$HOME_DIR/repos.conf"
+
+echo "== run-one.sh -> $DISTRO:/opt/agent-ci"
+wsl_root sh -c 'mkdir -p /opt/agent-ci && cat > /opt/agent-ci/run-one.sh.new && chmod 755 /opt/agent-ci/run-one.sh.new && mv /opt/agent-ci/run-one.sh.new /opt/agent-ci/run-one.sh' \
+  <"$here/run-one.sh"
+
+echo "== building $tag (runner $version, sha256 $sha)"
+wsl_root docker build --pull=false -t "$tag" \
+  --build-arg RUNNER_VERSION="$version" --build-arg RUNNER_SHA256="$sha" - <"$here/Dockerfile"
+echo "$tag" >"$HOME_DIR/image"
+
+echo "== done. Image $tag. Restart the supervisor to pick up script changes."

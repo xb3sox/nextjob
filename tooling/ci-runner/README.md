@@ -1,36 +1,68 @@
-# Throwaway CI runners (self-hosted, $0)
+# Shared throwaway CI runner (self-hosted, $0)
 
-Hosted Actions minutes are blocked by billing, so the gate checks (`verify`, `secrets-history`, `guard`) run on the owner's PC. Every job gets a fresh runner that is deleted afterwards.
+Hosted Actions minutes are blocked by billing, so CI jobs labelled `agent-ci` run on the owner's PC. One supervisor serves every repo in its config. Every job gets a fresh runner that is deleted afterwards, and only one job runs at a time across all repos (the WSL VM has 8 GB).
+
+## How it works
+
+- `supervisor.sh` (Windows, Git Bash) polls each configured repo for queued jobs whose labels it offers (`self-hosted, linux, agent-ci` plus the repo's extra labels). Only when it finds one does it mint a single-use JIT runner config for that repo with the owner's `gh` login.
+- It passes the config to WSL through the environment (`WSLENV`), and `/opt/agent-ci/run-one.sh` starts a new container for that one job, plus the repo's sidecar if it has one. Everything is removed when the job ends.
+- It serves repos in turn (round robin), removes its own stale offline runners, and terminates the CI distro if WSL stops responding (the keep-alive starts it again).
+- A runner that gets no job within 5 minutes (the job was cancelled or taken) is removed. Jobs are killed after 2 hours.
 
 ## How it is isolated
 
-- **One job per runner.** `supervisor.sh` (Windows, Git Bash) asks GitHub for a single-use JIT runner config, then `run-one.sh` starts a new container for it. The container is removed when the job ends, so nothing carries over.
-- **No tokens in WSL.** JIT configs are made on Windows with the owner's `gh` login and passed through the environment. They work for one runner only.
+- **No tokens in WSL.** JIT configs are made on Windows and work for one runner only.
 - **No access to the owner's files.** The WSL distro `Ubuntu-24.04` has `[automount] enabled=false` and `[interop] enabled=false` in `/etc/wsl.conf`: no `/mnt/c`, no Windows programs.
-- **Unprivileged containers.** `--cap-drop ALL`, `no-new-privileges`, non-root user, no Docker socket, no host mounts, CPU/memory/pid limits.
-- **Own database and network per job.** A throwaway `postgres:18-alpine` (tmpfs storage, listening on loopback only) shares its network namespace with the runner on a network created for that job (explicit subnet inside 172.30.0.0/16, checked before the runner starts, so the firewall rules always apply), so `localhost:5432` works, no other job can reach it, and the host port is untouched.
-- **Pinned inputs.** Base images by digest; the runner tarball by SHA-256.
-- **No access to the owner's machine or network.** Firewall rules in WSL drop new connections from containers to the Windows host, the LAN and private ranges; the internet stays reachable.
-- **One job at a time** (fixed in `supervisor.sh`), capped at 5 GB of memory (the WSL VM has 8 GB, shared with Docker Desktop).
+- **Unprivileged containers.** `--cap-drop ALL`, `no-new-privileges`, non-root user, no Docker socket, no host mounts, CPU/pid limits, and a memory cap without swap (a runaway job is OOM-killed instead of hanging the VM).
+- **Own network per job.** Explicit subnet inside 172.30.0.0/16, checked before anything starts, so the firewall rules always apply.
+- **Optional Postgres sidecar per job.** A digest-pinned image on tmpfs, listening on loopback only, sharing its network namespace with the runner, so `localhost:5432` works and no other job can reach it. The job starts only after a TCP readiness probe succeeds.
+- **No access to the owner's machine or network.** Firewall rules in WSL (INPUT and DOCKER-USER, re-applied every job) drop new connections from containers to the Windows host, the LAN and private ranges; the internet stays reachable.
+- **Pinned inputs.** Base images by digest; the runner tarball by SHA-256 (the image build fails on a mismatch).
 
-Not isolated: internet access, and the shared image cache, which jobs cannot change because they have no Docker socket.
+Not isolated: internet access, and the shared image cache, which jobs cannot change because they have no Docker socket. Jobs cannot use Docker themselves (no `services:` or container actions).
 
-## Set up (once, in WSL as root)
+## Install or update
 
-```bash
-mkdir -p /opt/nextjob-ci
-cat > /opt/nextjob-ci/run-one.sh   # paste run-one.sh, then chmod +x
-docker build -t nextjob-runner:1 - < Dockerfile
-```
-
-## Run
+Once, the WSL distro needs Docker and the `/etc/wsl.conf` above. Then, from a checkout on Windows (Git Bash):
 
 ```bash
-bash tooling/ci-runner/supervisor.sh
+bash tooling/ci-runner/install.sh
 ```
 
-The PC must be on, with the supervisor running, for checks to run.
+It copies the scripts to `%LOCALAPPDATA%\agent-ci\bin`, seeds `%LOCALAPPDATA%\agent-ci\repos.conf` (an existing one is kept), installs `run-one.sh` in WSL and builds `agent-ci-runner:<runner version>-<IMAGE_REV>`. To move to a new runner release, change `RUNNER_VERSION` and `RUNNER_SHA256` in the `Dockerfile` (from the release notes) and run it again. Then restart the supervisor.
+
+Start at logon (the owner runs this once, in PowerShell):
+
+```powershell
+powershell -ExecutionPolicy Bypass -File tooling\ci-runner\install-task.ps1
+Start-ScheduledTask agent-ci-runner
+```
+
+The task runs `start.sh`, which keeps the distro alive (WSL stops idle distros) and restarts the supervisor if it exits. Only one supervisor can run; a second one exits.
+
+## Add a repo
+
+1. Add a line to `%LOCALAPPDATA%\agent-ci\repos.conf` (and to `repos.conf` here so new installs get it). The supervisor reads it every scan, so no restart is needed.
+
+   ```
+   repo=xb3sox/other-app
+   repo=xb3sox/api sidecar=postgres pg_image=postgres:18-alpine@sha256:<digest> pg_user=app pg_db=app_test mem=4g
+   ```
+
+   Keys: `repo` (required), `labels` (extra labels), `sidecar` (`none` or `postgres`; `postgres` needs `pg_image` pinned by digest, `pg_user`, `pg_db`), `mem` (`2g` to `6g`, default `4g`). Bad lines are skipped and logged.
+
+2. In that repo's workflows: `runs-on: [self-hosted, linux, agent-ci]`. With the Postgres sidecar, use `postgres://<pg_user>@localhost:5432/<pg_db>`, and drop any `services:` block.
+3. The repo must be private: the supervisor skips public repos, since their pull requests could run anyone's code on this PC.
+
+## Check health
+
+```bash
+bash "$LOCALAPPDATA/agent-ci/bin/status.sh"
+```
+
+It checks the supervisor, keep-alive, WSL, Docker, image, firewall-relevant setup and `gh` login, then shows the current state, memory, runners per repo and recent log lines. The log is `%LOCALAPPDATA%\agent-ci\supervisor.log`, rotated at 5 MB (3 old files kept).
 
 ## Remove
 
-Stop the supervisor, then `docker rmi nextjob-runner:1` in WSL. JIT runners remove themselves from GitHub after their job; idle ones can be deleted under Settings, Actions, Runners.
+- One repo: delete its line from `repos.conf` and switch its `runs-on` back.
+- Everything: `install-task.ps1 -Remove`, stop `bash.exe` running `start.sh`, then in WSL `docker rmi agent-ci-runner:<tag>` and `rm -r /opt/agent-ci`, and delete `%LOCALAPPDATA%\agent-ci`. Leftover runners are deleted under each repo's Settings, Actions, Runners.

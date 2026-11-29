@@ -1,16 +1,51 @@
 #!/usr/bin/env bash
-# Runs inside the WSL distro (as root). Starts one throwaway Postgres and one
-# throwaway runner that share a network namespace, waits for the runner to
-# finish its single job, then removes both. The JIT config comes in $JIT.
+# Runs inside the WSL distro (as root), installed at /opt/agent-ci/run-one.sh.
+# Starts one throwaway runner (plus an optional throwaway sidecar sharing its
+# network namespace) on a network made for this job, waits for its single
+# job, then removes everything. Settings come from the environment, set by
+# supervisor.sh on Windows:
+#   JIT              single-use runner config (required)
+#   ACI_IMAGE        runner image tag
+#   ACI_MEM          runner memory cap, e.g. 4g (no swap)
+#   ACI_SIDECAR      none | postgres
+#   ACI_PG_IMAGE     postgres image pinned by digest   (sidecar=postgres)
+#   ACI_PG_USER, ACI_PG_DB                             (sidecar=postgres)
+#   ACI_JOB_TIMEOUT  seconds before the job is killed
 set -euo pipefail
 
 : "${JIT:?JIT config missing}"
+image="${ACI_IMAGE:-agent-ci-runner:2.338.2-1}"
+mem="${ACI_MEM:-4g}"
+sidecar="${ACI_SIDECAR:-none}"
+job_timeout="${ACI_JOB_TIMEOUT:-7200}"
+idle_timeout=300 # give up if no job is assigned within 5 minutes
+
+fail() { echo "refusing: $*" >&2; exit 1; }
+[[ "$image" =~ ^[a-z0-9._/-]+:[A-Za-z0-9._-]+$ ]] || fail "bad image '$image'"
+[[ "$mem" =~ ^[2-6]g$ ]] || fail "bad memory cap '$mem'"
+[[ "$job_timeout" =~ ^[0-9]{2,5}$ ]] || fail "bad job timeout"
+case "$sidecar" in
+  none) ;;
+  postgres)
+    [[ "${ACI_PG_IMAGE:-}" =~ ^[a-z0-9./_-]+(:[A-Za-z0-9._-]+)?@sha256:[0-9a-f]{64}$ ]] ||
+      fail "postgres image must be pinned by digest"
+    [[ "${ACI_PG_USER:-}" =~ ^[a-z_][a-z0-9_]{0,62}$ ]] || fail "bad postgres user"
+    [[ "${ACI_PG_DB:-}" =~ ^[a-z_][a-z0-9_]{0,62}$ ]] || fail "bad postgres db"
+    ;;
+  *) fail "unknown sidecar '$sidecar'" ;;
+esac
+
+# One job per host at a time, so anything left from an earlier job (killed
+# supervisor, WSL restart) is removed first.
+docker ps -aq --filter name='^aci-' | xargs -r docker rm -f >/dev/null 2>&1 || true
+docker network ls -q --filter name='^aci-net-' | xargs -r docker network rm >/dev/null 2>&1 || true
+
 id="$(date +%s)-$RANDOM"
-pg="nj-pg-$id"
-run="nj-run-$id"
-net="nj-net-$id"
+side="aci-side-$id"
+run="aci-run-$id"
+net="aci-net-$id"
 cleanup() {
-  docker rm -f "$run" "$pg" >/dev/null 2>&1 || true
+  docker rm -f "$run" "$side" >/dev/null 2>&1 || true
   docker network rm "$net" >/dev/null 2>&1 || true
 }
 trap cleanup EXIT
@@ -18,7 +53,8 @@ trap cleanup EXIT
 # Containers may reach the internet but not the owner's machine or local
 # network. WSL runs in mirrored networking mode, so the Windows host and LAN
 # addresses are local to this VM (INPUT); other private ranges are forwarded
-# (DOCKER-USER). Idempotent.
+# (DOCKER-USER). Idempotent; re-applied every job, so a WSL restart that
+# drops them is repaired before the next job.
 iptables -C INPUT -s 172.16.0.0/12 -m conntrack --ctstate NEW -j DROP 2>/dev/null ||
   iptables -I INPUT -s 172.16.0.0/12 -m conntrack --ctstate NEW -j DROP
 for dst in 10.0.0.0/8 172.16.0.0/12 192.168.0.0/16 169.254.0.0/16 100.64.0.0/10; do
@@ -28,43 +64,66 @@ done
 iptables -D DOCKER-USER -m conntrack --ctstate ESTABLISHED,RELATED -j RETURN 2>/dev/null || true
 iptables -I DOCKER-USER -m conntrack --ctstate ESTABLISHED,RELATED -j RETURN
 
-# Each runner/database pair gets its own network, so concurrent jobs cannot
-# reach each other's database. Its subnet is set explicitly inside
-# 172.16.0.0/12 so the firewall rules above always match it.
+# Each job gets its own network. Its subnet is set explicitly inside
+# 172.30.0.0/16 (within the 172.16.0.0/12 the rules above match) and checked
+# before anything starts.
 for _ in 1 2 3 4 5; do
   subnet="172.30.$((RANDOM % 250 + 1)).0/24"
   docker network create --subnet "$subnet" "$net" >/dev/null 2>&1 && break
 done
-actual="$(docker network inspect "$net" --format '{{(index .IPAM.Config 0).Subnet}}')"
-case "$actual" in
-  172.30.*.0/24) ;;
-  *) echo "refusing: job network subnet '$actual' is outside 172.30.0.0/16" >&2; exit 1 ;;
-esac
+actual="$(docker network inspect "$net" --format '{{(index .IPAM.Config 0).Subnet}}' 2>/dev/null || true)"
+[[ "$actual" =~ ^172\.30\.[0-9]{1,3}\.0/24$ ]] || fail "job network subnet '$actual' is outside 172.30.0.0/16"
 
-# Disposable test database (same settings as the old `services:` block),
-# listening on loopback only: just the runner sharing its namespace can reach it.
-docker run -d --name "$pg" --network "$net" \
-  --tmpfs /var/lib/postgresql:rw \
-  -e POSTGRES_USER=nextjob -e POSTGRES_DB=nextjob_test -e POSTGRES_HOST_AUTH_METHOD=trust \
-  postgres:18-alpine@sha256:0115267ab5a509022df9319c77be365cef335adb71556c75f60f5360ee247e71 \
-  -c listen_addresses=127.0.0.1 >/dev/null
+runner_net="$net"
+if [ "$sidecar" = postgres ]; then
+  # Disposable test database on tmpfs, listening on loopback only: just the
+  # runner sharing its namespace can reach it.
+  docker run -d --name "$side" --network "$net" \
+    --memory 768m --memory-swap 768m --pids-limit 512 \
+    --tmpfs /var/lib/postgresql:rw \
+    -e POSTGRES_USER="$ACI_PG_USER" -e POSTGRES_DB="$ACI_PG_DB" -e POSTGRES_HOST_AUTH_METHOD=trust \
+    "$ACI_PG_IMAGE" -c listen_addresses=127.0.0.1 >/dev/null
 
-# Probe the loopback TCP listener (not the Unix socket, which the temporary
-# init server also answers on), and give up rather than start the job early.
-ready=0
-for _ in $(seq 1 60); do
-  if docker exec "$pg" pg_isready -h 127.0.0.1 -p 5432 -U nextjob -d nextjob_test >/dev/null 2>&1; then
-    ready=1
-    break
-  fi
-  sleep 1
-done
-[ "$ready" = 1 ] || { echo "refusing: test database not ready on 127.0.0.1:5432" >&2; exit 1; }
+  # Probe the loopback TCP listener (not the Unix socket, which the temporary
+  # init server also answers on), and give up rather than start the job early.
+  ready=0
+  for _ in $(seq 1 60); do
+    if docker exec "$side" pg_isready -h 127.0.0.1 -p 5432 -U "$ACI_PG_USER" -d "$ACI_PG_DB" >/dev/null 2>&1; then
+      ready=1
+      break
+    fi
+    sleep 1
+  done
+  [ "$ready" = 1 ] || fail "test database not ready on 127.0.0.1:5432"
+  runner_net="container:$side"
+fi
 
 # The runner: unprivileged, no capabilities, no Docker socket, no host mounts.
-docker run --name "$run" \
-  --network "container:$pg" \
+# Memory without swap, so a runaway job is OOM-killed instead of thrashing
+# the VM into a hang.
+docker run -d --name "$run" \
+  --network "$runner_net" \
   --cap-drop ALL --security-opt no-new-privileges \
-  --pids-limit 4096 --memory 5g --memory-swap 6g --cpus 6 \
+  --pids-limit 4096 --memory "$mem" --memory-swap "$mem" --cpus 6 \
   -e JIT \
-  nextjob-runner:1
+  "$image" >/dev/null
+docker logs -f "$run" 2>&1 &
+
+running() { [ "$(docker inspect -f '{{.State.Running}}' "$run" 2>/dev/null)" = true ]; }
+
+# The job this runner was minted for may have been cancelled or taken by
+# another runner; a JIT runner would then wait forever.
+started=0
+for _ in $(seq 1 "$idle_timeout"); do
+  if docker logs "$run" 2>&1 | grep -q 'Running job:'; then started=1; break; fi
+  running || break
+  sleep 1
+done
+if [ "$started" = 0 ] && running; then
+  echo "no job assigned within ${idle_timeout}s; removing runner" >&2
+  exit 0
+fi
+
+rc="$(timeout "$job_timeout" docker wait "$run" || echo timeout)"
+[ "$rc" = timeout ] && { echo "job exceeded ${job_timeout}s; killed" >&2; exit 1; }
+exit "$rc"
