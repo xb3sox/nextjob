@@ -19,7 +19,8 @@ for (const path of ["/ar/dashboard", "/dashboard/career"]) {
           ) {
             continue;
           }
-          if (child.hasAttribute("hidden") && child.id.startsWith('S:')) continue;
+          if (child.hasAttribute("hidden") && child.id.startsWith("S:"))
+            continue;
           const slot = child.getAttribute("data-slot");
           const text = [...child.childNodes]
             .filter((node) => node.nodeType === 3)
@@ -39,9 +40,23 @@ for (const path of ["/ar/dashboard", "/dashboard/career"]) {
         __walk: typeof walk;
       };
       store.__walk = walk;
-      document.addEventListener("DOMContentLoaded", () => {
-        store.__before = walk(document.body, 0, []);
-      });
+      // The server's shell, as React removes it to client-render the root.
+      new MutationObserver((records) => {
+        if (store.__before) return;
+        for (const record of records) {
+          for (const node of record.removedNodes) {
+            if (
+              node.nodeType === 1 &&
+              (node as Element).getAttribute("data-slot") === "sidebar-wrapper"
+            ) {
+              const holder = document.createElement("div");
+              holder.append(node.cloneNode(true));
+              store.__before = walk(holder, 0, []);
+              return;
+            }
+          }
+        }
+      }).observe(document, { childList: true, subtree: true });
     });
     await page.goto(path);
     await page.waitForTimeout(6000);
@@ -52,7 +67,18 @@ for (const path of ["/ar/dashboard", "/dashboard/career"]) {
       };
       return {
         before: store.__before ?? [],
-        after: store.__walk(document.body, 0, []),
+        after: store.__walk(
+          (() => {
+            const holder = document.createElement("div");
+            const wrapper = document.querySelector(
+              '[data-slot="sidebar-wrapper"]',
+            );
+            if (wrapper) holder.append(wrapper.cloneNode(true));
+            return holder;
+          })(),
+          0,
+          [],
+        ),
       };
     });
     let first = 0;
