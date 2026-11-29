@@ -118,7 +118,7 @@ export const UserNavigation: FC<UserNavigationProps> = ({ user }) => {
                 onClick={() => setOpenMobile(false)}
               >
                 <Icons.Home className="size-4" />
-                {t("dashboard")}
+                {t("today")}
               </TurboLink>
             }
           />

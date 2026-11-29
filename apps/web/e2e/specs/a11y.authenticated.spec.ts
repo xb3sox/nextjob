@@ -27,6 +27,14 @@ const PAGES = [
     pathsConfig.dashboard.user.settings.index,
     { en: "Account settings", ar: "إعدادات الحساب" },
   ],
+  [
+    pathsConfig.dashboard.user.settings.security,
+    { en: "Security", ar: "الأمان" },
+  ],
+  [
+    pathsConfig.dashboard.user.settings.billing,
+    { en: "Billing", ar: "الفوترة" },
+  ],
 ] as const;
 const LOCALES = [
   ["en", ""],

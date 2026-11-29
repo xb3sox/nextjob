@@ -21,7 +21,7 @@ export const DashboardHeaderTitle = ({
 }: React.ComponentProps<"h1">) => {
   return (
     <h1
-      className={cn("text-3xl font-bold tracking-tighter", className)}
+      className={cn("text-xl font-semibold tracking-tight", className)}
       {...props}
     >
       {props.children ?? ""}

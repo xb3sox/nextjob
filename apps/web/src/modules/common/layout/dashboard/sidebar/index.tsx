@@ -166,6 +166,9 @@ export const DashboardSidebar: FC<DashboardSidebarProps> = ({
                           <SidebarMenuItem key={item.href}>
                             <SidebarMenuButton
                               {...props}
+                              // Indigo marks only the current page; hovering
+                              // another row stays neutral (DESIGN.md).
+                              className="not-data-active:hover:bg-muted not-data-active:hover:text-foreground"
                               render={<TurboLink href={item.href} />}
                             >
                               {item.icon}
@@ -178,7 +181,7 @@ export const DashboardSidebar: FC<DashboardSidebarProps> = ({
                               )}
                             </SidebarMenuButton>
                             {!item.menu && badgeCount > 0 && (
-                              <SidebarMenuBadge className="bg-success/10 text-success tabular-nums">
+                              <SidebarMenuBadge className="bg-muted text-muted-foreground peer-hover/menu-button:text-muted-foreground peer-data-active/menu-button:text-muted-foreground tabular-nums">
                                 {badgeCount}
                               </SidebarMenuBadge>
                             )}
