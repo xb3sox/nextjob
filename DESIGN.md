@@ -86,6 +86,7 @@ Each colour means one thing:
 | background                                            | 0.985 0.002 265      | 0.16 0.02 265        |
 | foreground                                            | 0.2 0.03 265         | 0.96 0.005 265       |
 | card                                                  | 1 0 0                | 0.2 0.022 265        |
+| card-foreground                                       | = foreground         | = foreground         |
 | sidebar                                               | 0.97 0.006 265       | 0.18 0.02 265        |
 | sidebar-foreground                                    | 0.2 0.03 265         | 0.96 0.005 265       |
 | sidebar-accent (active step background)               | 0.94 0.04 268        | 0.28 0.06 268        |
