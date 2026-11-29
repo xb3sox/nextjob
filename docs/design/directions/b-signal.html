@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Direction B — Signal</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&family=Geist+Mono:wght@400;600&display=swap"
+      rel="stylesheet"
+    />
+    <link rel="stylesheet" href="shared.css" />
+    <style>
+      .light {
+        --bg: oklch(1 0 0);
+        --fg: oklch(0.145 0 0);
+        --card: oklch(1 0 0);
+        --side: oklch(0.985 0 0);
+        --muted: oklch(0.97 0 0);
+        --muted-fg: oklch(0.556 0 0);
+        --border: oklch(0.922 0 0);
+        --primary: oklch(0.53 0.14 155);
+        --primary-fg: oklch(0.99 0 0);
+        --accent: oklch(0.53 0.14 155);
+        --accent-fg: oklch(0.45 0.12 155);
+        --ok: oklch(0.5 0.13 155);
+        --warn: oklch(0.55 0.15 60);
+        --bad: oklch(0.55 0.22 27);
+        --radius: 0.65rem;
+      }
+      .dark {
+        --bg: oklch(0.145 0 0);
+        --fg: oklch(0.985 0 0);
+        --card: oklch(0.205 0 0);
+        --side: oklch(0.205 0 0);
+        --muted: oklch(0.269 0 0);
+        --muted-fg: oklch(0.708 0 0);
+        --border: oklch(1 0 0 / 12%);
+        --primary: oklch(0.7 0.15 155);
+        --primary-fg: oklch(0.16 0.03 155);
+        --accent: oklch(0.7 0.15 155);
+        --accent-fg: oklch(0.78 0.13 155);
+        --ok: oklch(0.72 0.15 155);
+        --warn: oklch(0.78 0.14 70);
+        --bad: oklch(0.7 0.19 25);
+        --radius: 0.65rem;
+      }
+      .steps-seg {
+        gap: 3px;
+      }
+      .steps-seg .step {
+        flex-direction: column;
+        align-items: stretch;
+        gap: 6px;
+        padding-top: 8px;
+        border-top: 4px solid var(--muted);
+      }
+      .steps-seg .step.on {
+        border-color: var(--primary);
+      }
+      .steps-seg .dot {
+        display: none;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="page">
+      <div class="intro">
+        <h1>Direction B — Signal</h1>
+        <p>
+          Closest to the TurboStarter default: neutral OKLCH greys, one emerald
+          action colour, top navigation like a product site. The four steps are
+          a segmented progress bar with live counts.
+        </p>
+        <label><input type="checkbox" id="toggle" /> Show components</label> ·
+        <a href="index.html">All directions</a>
+      </div>
+      <div id="screens"></div>
+    </div>
+    <script>
+      window.DIRECTION = {
+        shell: "topbar",
+        steps: "seg",
+        stepsComponent: "Progress (segmented) + Tabs",
+        headline: "Find, prep, apply, track. In one place.",
+      };
+    </script>
+    <script src="shared.js"></script>
+  </body>
+</html>
