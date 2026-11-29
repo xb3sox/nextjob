@@ -76,9 +76,11 @@ export interface ContentSecurityPolicyOptions {
   nonce?: string;
   isDevelopment: boolean;
   /**
-   * The request reached this server over plain http on a loopback host (a
-   * local production build, the e2e suite). Browsers would otherwise upgrade
-   * redirects and requests to an https port that does not exist.
+   * A local production build served over plain http (the e2e suite), opted
+   * in with `CSP_LOCAL_HTTP=true` and reached on a loopback host. Browsers
+   * would otherwise upgrade redirects and requests to an https port that
+   * does not exist. Off by default: a deployment behind a proxy that
+   * forwards to a loopback listener keeps the directive.
    */
   isLocalHttp?: boolean;
   /**
@@ -165,9 +167,18 @@ export const buildContentSecurityPolicy = ({
 
 const LOOPBACK_HOSTS = new Set(["localhost", "127.0.0.1", "[::1]"]);
 
-/** Whether `url` is plain http on a loopback host. */
-export const isLocalHttpUrl = (url: URL): boolean =>
-  url.protocol === "http:" && LOOPBACK_HOSTS.has(url.hostname);
+/**
+ * Whether a request to `url` comes to an opted-in local http build:
+ * `CSP_LOCAL_HTTP` is `"true"` and the URL is plain http on a loopback host
+ * (Next.js reports `localhost`).
+ */
+export const isLocalHttpRequest = (
+  url: URL,
+  optIn: string | undefined,
+): boolean =>
+  optIn === "true" &&
+  url.protocol === "http:" &&
+  LOOPBACK_HOSTS.has(url.hostname);
 
 /**
  * Whether `pathname` belongs to a dynamic area, with or without a leading

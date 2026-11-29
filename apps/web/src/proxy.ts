@@ -11,7 +11,7 @@ import {
   createNonce,
   configuredServiceOrigins,
   isDynamicRoute,
-  isLocalHttpUrl,
+  isLocalHttpRequest,
 } from "~/lib/csp";
 
 import env from "../env.config";
@@ -32,7 +32,10 @@ export const proxy = (request: NextRequest) => {
   const policy = buildContentSecurityPolicy({
     nonce,
     isDevelopment,
-    isLocalHttp: isLocalHttpUrl(request.nextUrl),
+    isLocalHttp: isLocalHttpRequest(
+      request.nextUrl,
+      process.env.CSP_LOCAL_HTTP,
+    ),
     // Hosts this deployment configured for browser-side services.
     configuredOrigins: configuredServiceOrigins({
       NEXT_PUBLIC_POSTHOG_HOST: process.env.NEXT_PUBLIC_POSTHOG_HOST,
