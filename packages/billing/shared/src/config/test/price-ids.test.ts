@@ -9,6 +9,11 @@ const loadIds = async () => {
     .map((variant) => variant.id);
 };
 
+// Each case re-imports the whole billing config after stubbing the
+// environment. Under turbo's parallel test load on CI that cold import alone
+// can pass vitest's 5s default, so this file gets a longer budget.
+vi.setConfig({ testTimeout: 30_000 });
+
 describe("Stripe price ids of the Starter plan", () => {
   afterEach(() => {
     vi.unstubAllEnvs();
