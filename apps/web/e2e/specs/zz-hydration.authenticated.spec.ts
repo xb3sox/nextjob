@@ -81,16 +81,34 @@ for (const path of ["/ar/dashboard", "/dashboard/career"]) {
         ),
       };
     });
+    // Drop the sidebar (a Suspense fallback before, content after).
+    const withoutSidebar = (lines: string[]) => {
+      const out: string[] = [];
+      let skipping = false;
+      for (const line of lines) {
+        if (line === "  aside" || line === "  div[sidebar]") {
+          skipping = true;
+          out.push("  <sidebar>");
+          continue;
+        }
+        if (skipping && /^ {4}/u.test(line)) continue;
+        skipping = false;
+        out.push(line);
+      }
+      return out;
+    };
+    const left = withoutSidebar(before);
+    const right = withoutSidebar(after);
     let first = 0;
-    while (first < before.length && before[first] === after[first]) first += 1;
+    while (first < left.length && left[first] === right[first]) first += 1;
     throw new Error(
       [
         `DIAG ${path} lines=${before.length}/${after.length} firstDiff=${first}`,
         ...events,
         "=== BEFORE",
-        ...before.slice(Math.max(0, first - 8), first + 12),
+        ...left.slice(Math.max(0, first - 6), first + 25),
         "=== AFTER",
-        ...after.slice(Math.max(0, first - 8), first + 12),
+        ...right.slice(Math.max(0, first - 6), first + 25),
       ].join("\n"),
     );
   });
