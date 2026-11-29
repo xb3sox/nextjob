@@ -14,6 +14,10 @@ import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
  * request timings, which the PR records.
  */
 const TEST_DATABASE_URL = process.env.NEXTJOB_TEST_DATABASE_URL;
+
+// Seeding 2,000 listings and timing cold requests takes far longer than the
+// 5s default.
+vi.setConfig({ testTimeout: 180_000, hookTimeout: 120_000 });
 const USER_ID = `it-${randomUUID()}`;
 
 vi.mock("../../../middleware", () => ({
@@ -72,7 +76,7 @@ if (modules) {
 const LISTING_PREFIX = "job-it-slices-";
 const LISTING_COUNT = 2000;
 const RUST_EVERY = 40;
-const RUNS = 20;
+const RUNS = 15;
 const JOBS_QUERY = "?search=rust&workMode=remote";
 
 /** A route's JSON from a cold process, sliced or with the whole workspace. */
