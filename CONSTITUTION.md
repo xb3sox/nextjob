@@ -32,6 +32,8 @@ When instructions conflict, higher wins. Never silently weaken security, user re
 | T2   | Feature code, UI, API routes, bug fixes                                          | T1 + typecheck + tests covering the change + code-reviewer agent  |
 | T3   | Security, auth, DB migrations, dependency changes, architecture, destructive ops | T2 + explicit user approval BEFORE implementation + rollback plan |
 
+Standing T3 approval (owner, 2026-11-29): for the Project #11 backlog, a Codex review that approves the PR, with its rollback plan, counts as the user approval above. Production migration runs and destructive operations are excluded and still need the owner.
+
 ## 3. Code standards (Tan: deterministic engineering; Beck: TDD)
 
 | MUST                                                                                    | MUST NOT                                                                                   | Enforcement                                                                                                 | Verification                     |
