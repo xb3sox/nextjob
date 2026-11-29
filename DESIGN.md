@@ -1,29 +1,30 @@
 ---
 name: NextJob Design System
-description: Editorial, high-contrast, verified career workspace
-# Light mode of the shipped `ink` theme. Source of truth:
-# packages/ui/shared/src/styles/themes/colors/ink.ts (dark values there).
+description: Pipeline — the four steps of a job search, always on screen
+# Light mode of the `pipeline` theme (D-06). Dark values are in the Colors
+# section; the theme file lands in packages/ui/shared/src/styles/themes (#482).
 colors:
-  primary: "oklch(0.22 0.025 260)"
-  primary-foreground: "oklch(0.975 0.004 95)"
-  background: "oklch(0.975 0.004 95)"
-  foreground: "oklch(0.22 0.025 260)"
-  muted: "oklch(0.945 0.006 260)"
-  muted-foreground: "oklch(0.5 0.02 260)"
-  card: "oklch(0.985 0.003 95)"
-  card-foreground: "oklch(0.22 0.025 260)"
-  border: "oklch(0.915 0.006 260)"
-  brand-brass: "oklch(0.66 0.1 78)"
+  background: "oklch(0.985 0.002 265)"
+  foreground: "oklch(0.2 0.03 265)"
+  card: "oklch(1 0 0)"
+  card-foreground: "oklch(0.2 0.03 265)"
+  sidebar: "oklch(0.97 0.006 265)"
+  muted: "oklch(0.95 0.01 265)"
+  muted-foreground: "oklch(0.5 0.025 265)"
+  border: "oklch(0.91 0.01 265)"
+  primary: "oklch(0.48 0.18 268)"
+  primary-foreground: "oklch(0.99 0 0)"
+  ring: "oklch(0.48 0.18 268)"
   success: "oklch(0.48 0.1 157)"
   warning: "oklch(0.5 0.155 46)"
   destructive: "oklch(0.5 0.2 27)"
 typography:
   display:
-    fontFamily: "var(--font-serif), Source Serif 4, Georgia, serif"
-    fontSize: "1.75rem"
-    fontWeight: 600
-    lineHeight: 1.2
-    letterSpacing: "-0.02em"
+    fontFamily: "var(--font-sans), Geist, -apple-system, sans-serif"
+    fontSize: "1.875rem"
+    fontWeight: 700
+    lineHeight: 1.1
+    letterSpacing: "-0.03em"
   sans:
     fontFamily: "var(--font-sans), Geist, -apple-system, sans-serif"
     fontSize: "0.875rem"
@@ -37,9 +38,11 @@ typography:
     lineHeight: 1.4
     letterSpacing: "normal"
 rounded:
-  sm: "6px"
-  md: "8px"
-  lg: "12px"
+  base: "0.65rem"
+  sm: "calc(0.65rem - 4px)"
+  md: "calc(0.65rem - 2px)"
+  lg: "0.65rem"
+  xl: "calc(0.65rem + 4px)"
 spacing:
   xs: "4px"
   sm: "8px"
@@ -55,71 +58,138 @@ components:
   card-surface:
     backgroundColor: "{colors.card}"
     textColor: "{colors.card-foreground}"
-    rounded: "{rounded.lg}"
+    rounded: "{rounded.xl}"
     padding: "16px"
 ---
 
 ## Overview
 
-NextJob employs a calm, high-contrast editorial design language termed "Ink & Paper". It prioritizes reading clarity, verifiable evidence, and actionability over decorative animations or analytics noise. Interfaces serve the candidate through dense, structured layouts, crisp typography, and semantic verification cues.
+NextJob's look is **Pipeline** (DECISIONS.md D-06; mockups in `docs/design/directions/c-pipeline.html`). A job search is four steps, **Find → Prep → Apply → Track**, and those steps are the product's navigation: the sidebar groups them with live counts, the landing page shows them on a real product card, and every page says which step it serves. Someone new should be able to name the four steps within five seconds of any screen.
+
+It sits on TurboStarter's defaults on purpose: Base UI primitives through the shadcn `base-vega` style, Geist, OKLCH tokens, a 0.65rem radius, the kit's Sidebar shell. NextJob changes the tokens, not the system.
 
 ## Colors
 
-NextJob ships one brand, the `ink` theme: ink on warm paper in light mode, warm paper on ink-night in dark mode, with brass as the brand accent. Palette, radius and font are configuration, not user settings; people choose only light, dark or the system's (M4a).
+One theme, `pipeline`: neutral surfaces with a slight cool tint (hue 265, chroma ≤ 0.03) and one indigo action colour. People choose light, dark or the system's; palette, radius and font are configuration, not user settings.
 
-Each color means one thing:
+Each colour means one thing:
 
-- **Ink / Paper**: text and surfaces. Neutrals are tinted slightly toward slate (ink) and warm grey (paper).
-- **Brass (`secondary`)**: the brand accent and milestones worth noticing (an interview). Never a status.
-- **Success (moss green)**: done well: verified facts, re-verified receipts, confirmed submissions, eligible roles, trusted postings.
-- **Warning (amber, more orange and more saturated than brass)**: waiting on the candidate: approvals, applications ready to submit, submissions whose outcome is unknown, claims to review, eligibility not known yet, postings worth a look.
-- **Destructive (red)**: it failed or blocks: rejected or failed applications, disputed claims, ineligible roles, flagged postings, errors.
-- **Outline (no color)**: in progress or neutral.
+- **Indigo (`primary`, `ring`)**: the one action to take on this screen, and the current step. Never a status, never decoration, never a milestone.
+- **Neutrals**: text, surfaces, borders, and neutral badges (milestones such as an interview, counts, tags).
+- **Success (moss green)**: done well — verified facts, confirmed submissions, eligible roles, trusted postings.
+- **Warning (amber)**: waiting on the candidate — approvals, applications ready to submit, outcomes not known yet, facts to check.
+- **Destructive (red)**: failed or blocking — rejected or failed applications, disputed facts, ineligible roles, errors.
+- **Outline (no colour)**: in progress or neutral.
 
-Status values in the `ink` theme (OKLCH). Every palette shares the warning, light-mode success and destructive values; dark-mode success differs per palette (see its file):
+| Token              | Light           | Dark              |
+| ------------------ | --------------- | ----------------- |
+| background         | 0.985 0.002 265 | 0.16 0.02 265     |
+| foreground         | 0.2 0.03 265    | 0.96 0.005 265    |
+| card               | 1 0 0           | 0.2 0.022 265     |
+| sidebar            | 0.97 0.006 265  | 0.18 0.02 265     |
+| muted              | 0.95 0.01 265   | 0.26 0.025 265    |
+| muted-foreground   | 0.5 0.025 265   | 0.72 0.02 265     |
+| border             | 0.91 0.01 265   | 0.3 0.025 265     |
+| primary, ring      | 0.48 0.18 268   | 0.7 0.15 268      |
+| primary-foreground | 0.99 0 0        | 0.16 0.03 268     |
+| success            | 0.48 0.1 157    | 0.696 0.17 162.48 |
+| warning            | 0.5 0.155 46    | 0.8 0.15 60       |
+| destructive        | 0.5 0.2 27      | 0.72 0.18 22      |
 
-| Token       | Light        | Dark              |
-| ----------- | ------------ | ----------------- |
-| success     | 0.48 0.1 157 | 0.696 0.17 162.48 |
-| warning     | 0.5 0.155 46 | 0.8 0.15 60       |
-| destructive | 0.5 0.2 27   | 0.72 0.18 22      |
-
-Status badges write their color as text on a tint of itself (10% in light mode, 20% in dark). Every palette must keep those at 4.5:1 or more over both the page background and cards; `apps/web/src/lib/test/status-contrast.test.ts` checks it.
+Status values are unchanged from the previous theme, so the existing contrast proof still holds. Status badges write their colour as text on a tint of itself (10% in light mode, 20% in dark); every pair must keep 4.5:1 or more over both the page background and cards, and `apps/web/src/lib/test/status-contrast.test.ts` checks it. Body text on `background` and `card`, and `primary-foreground` on `primary`, must also reach 4.5:1.
 
 ## Typography
 
-- **Sans (`Geist`)**: Used for all UI controls, data tables, metrics, navigation, and body copy.
-- **Editorial Display (`Source Serif 4`)**: Reserved for document titles and CV headings. Marketing and app chrome are all-sans (Geist) by decision (Nov 2026): the serif no longer appears on marketing surfaces.
-- **Monospace (`Geist Mono`)**: Used for SHA-256 hashes, submission receipt codes, dates, and tabular numbers.
-- **Arabic Typography**: Full native directionality (`dir="rtl"`) with natural line heights and aligned text flows. Use logical properties (`ps-`/`pe-`, `ms-`/`me-`, `start`/`end`) and mirror directional icons (`rtl:rotate-180`). The wordmark is outlined Geist (paths, not text), so it renders the same in either direction and on every platform; regenerate it from the font rather than typing text into the SVG.
+- **Geist (sans)** for everything a person reads in the product and on the marketing site: headings, body, controls, tables, numbers in prose.
+- **Geist Mono** for hashes, receipt codes, dates in tables and tabular numbers (`tabular-nums`).
+- **No serif in the UI.** Source Serif 4 leaves the web app and marketing site in #482. Exported CV documents are documents, not UI: they keep their own typography, chosen per template.
+- **Arabic**: full `dir="rtl"`, logical properties only (`ps-`/`pe-`, `ms-`/`me-`, `start`/`end`), directional icons mirrored (`rtl:rotate-180`). Geist has no Arabic glyphs; the system Arabic face takes over. The wordmark is outlined Geist (paths, not text).
+
+### Type scale
+
+| Role            | Size             | Weight | Line height |
+| --------------- | ---------------- | ------ | ----------- |
+| Display (hero)  | 30px / 1.875rem  | 700    | 1.1         |
+| Page title      | 20px / 1.25rem   | 600    | 1.25        |
+| Section title   | 15px / 0.9375rem | 600    | 1.3         |
+| Body            | 14px / 0.875rem  | 400    | 1.5         |
+| Small, labels   | 13px / 0.8125rem | 500    | 1.4         |
+| Caption, badges | 12px / 0.75rem   | 500    | 1.4         |
+
+**12px is the floor.** Nothing a person needs to read is smaller: no `text-[10px]`, no `text-[11px]`, including badges, chart ticks and table meta. Display headings tighten tracking (−0.02 to −0.03em); body text never does.
+
+## Spacing and radius
+
+- Spacing follows the 4px grid: 4, 8, 12, 16, 24, 32. Page gutters are 16px on phones and 20–24px from tablet up; cards pad 16px.
+- Radius is TurboStarter's `--radius: 0.65rem` and its derived steps (`sm` −4px, `md` −2px, `lg`, `xl` +4px). Buttons and inputs use `md`, cards `xl`, badges and chips are fully rounded.
+- Layouts work at 390px wide with no horizontal page scroll; tables scroll inside their own box.
 
 ## Elevation
 
-- Flat, tactile borders (`1px solid {colors.border}`) define surface boundaries.
-- Shadows are ultra-subtle (`shadow-xs` / `shadow-2xs`), avoiding floating card clichés.
-- High-contrast modals and dialogs use clean borders with minimal backdrop dimming (`backdrop-blur-sm`).
+- Surfaces are separated by `1px solid border`, not shadows. Shadows are at most `shadow-xs`.
+- One level of surface: **never nest a card in a card.** Group with spacing, a separator, or a list inside one card.
+- Dialogs and sheets use a light backdrop (`bg-black/40`, at most `backdrop-blur-sm`).
+
+## Motion
+
+- Motion explains a change; it never decorates. Use it for: a step completing, an item entering or leaving a list, a sheet or dialog opening, a value updating.
+- Durations: 120–150ms for hover and press, 200–250ms for enter and exit, nothing over 300ms. Ease-out for entering, ease-in for leaving.
+- Animate `opacity` and `transform` only. No layout-shifting animation, no count-up numbers, no looping or attention-seeking motion, no scroll-jacking.
+- `prefers-reduced-motion: reduce` turns every non-essential animation off (opacity changes may stay).
 
 ## Components
 
-- **Metric Cards**: Minimal horizontal rhythm, single key number, secondary status context. Never nested.
-- **Evidence Pill**: Compact badge indicating claim verification state (`verified`, `pending_review`, `unverified`).
-- **Cryptographic Receipt Inspector**: Monospaced fingerprint viewer displaying payload SHA-256 and proof verification.
-- **Statement Review Row**: Interactive sentence-level diff allowing single-click accept, edit, or reject.
+One component per job. The left column is the job; the right column is the only component that does it. Everything comes from shadcn core (`base-vega`) or a registry listed in `packages/ui/web/components.json`, vendored per DECISIONS.md D-05 into `packages/ui/web/src/components/`. A screen that needs something not on this list adds a row here first; a row marked "vendor on first use" is added with `shadcn add` when the first screen needs it.
+
+| Job                                        | Component                                  | Source                       |
+| ------------------------------------------ | ------------------------------------------ | ---------------------------- |
+| App shell and navigation                   | Sidebar (grouped by step, counts as Badge) | shadcn core                  |
+| Marketing navigation                       | NavigationMenu                             | shadcn core                  |
+| Page header (title, one action)            | project `PageHeader` over Button           | project composite (#484)     |
+| The four steps                             | Stepper                                    | project composite (D-05)     |
+| Primary and secondary actions              | Button (`default`, `outline`, `ghost`)     | shadcn core                  |
+| A surface                                  | Card                                       | shadcn core                  |
+| A row in a list (job, action, fact)        | Item (vendor on first use)                 | shadcn core                  |
+| Status                                     | Badge (status variants)                    | shadcn core                  |
+| Match score                                | Meter                                      | coss                         |
+| Progress toward a total                    | Progress                                   | shadcn core                  |
+| Tabular data                               | Table (DataTable pattern)                  | shadcn core                  |
+| Switching views of one list                | Tabs                                       | shadcn core                  |
+| Filters                                    | Toggle / ToggleGroup, Select, Combobox     | shadcn core, coss (Combobox) |
+| Search and text input                      | InputGroup, Input, Textarea                | shadcn core                  |
+| Numbers                                    | NumberField                                | coss                         |
+| Detail without leaving the list            | Sheet                                      | shadcn core                  |
+| Confirmation of something irreversible     | AlertDialog                                | shadcn core                  |
+| Other modal tasks                          | Dialog                                     | shadcn core                  |
+| Feedback after an action                   | Toast (`toast.tsx`)                        | project (vendored)           |
+| Inline notice                              | Alert                                      | shadcn core                  |
+| Nothing here yet                           | Empty                                      | shadcn core                  |
+| Loading                                    | Skeleton                                   | shadcn core                  |
+| History of an application                  | Timeline                                   | project composite (D-05)     |
+| Keyboard hint                              | Kbd                                        | shadcn core                  |
+| Person                                     | Avatar                                     | shadcn core                  |
+| Landing hero                               | Hero block over a live product Card        | shadcn blocks, restyled      |
+| Pricing                                    | Pricing block (Card + Button + Badge)      | shadcn blocks, restyled      |
+| Charts (only where they answer a question) | Chart (recharts)                           | shadcn core                  |
+
+Domain composites (receipt inspector, statement review row, evidence badge) are built from the rows above, never from new primitives.
 
 ## Do's and Don'ts
 
-### Do:
+### Do
 
-- Keep the primary action immediately apparent on every screen.
-- Provide clear visual distinction between verified facts and proposed updates.
-- Display exact reason codes when an opportunity is deemed ineligible.
-- Support full keyboard navigation and accessible ARIA attributes across all interactive components.
+- Name the step a screen serves, and keep **one primary action** per screen in indigo.
+- Show what needs the person first; history and analytics come after, or on demand.
+- Show the exact reason when a job is ineligible or a fact blocks an application.
+- Keep verified facts and proposed changes visibly distinct.
+- Support keyboard navigation, visible focus rings (`ring`), and correct ARIA on every interactive part.
 
-### Don't:
+### Don't (anti-references)
 
-- Never use decorative side-stripe colored borders on cards.
-- Never use gradient text or floating glassmorphism as a default style.
-- Never nest cards within cards.
-- Never present automated actions as confirmed without verifying backend cryptographic receipts.
-- Never use brass (`secondary`) to mean a status, or a status color for decoration.
-- Never use stock photography: brand panels are drawn from tokens so they follow the theme and the reading direction.
+- No neon, no purple-to-pink gradients, no gradient text.
+- No glassmorphism or floating glass cards as a default style.
+- No decorative charts: a chart must answer a question the person has right now, or it moves off the main path.
+- No nested cards, no coloured side-stripe borders on cards.
+- No indigo for status or decoration, and no status colour for decoration.
+- No stock photography or placeholder testimonials; illustrations are drawn from tokens so they follow the theme and the reading direction.
+- Never show an automated action as confirmed without its receipt.

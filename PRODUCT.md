@@ -4,31 +4,43 @@
 
 product
 
+## Positioning
+
+**Apply to every job that fits, in minutes, with only true facts and your OK on each one.**
+
+NextJob runs a job search as four steps, **Find → Prep → Apply → Track**:
+
+1. **Find**: roles from public job boards, scored for fit with the reasons and the deal-breakers.
+2. **Prep**: a CV and answers built only from facts the candidate verified. Nothing invented.
+3. **Apply**: the candidate approves each application; NextJob opens it, the extension fills it where supported, the candidate submits and confirms, and NextJob keeps a receipt.
+4. **Track**: replies, interviews and outcomes in one list, each with its next step.
+
 ## Product Purpose
 
-NextJob is an intelligent, high-trust career copilot and application management platform: _One Profile. Every Opportunity. Less Work._ It unifies career profile management, cryptographic claim verification, automated job matching with deterministic hard eligibility checking, evidence-constrained document tailoring (zero fabrication), and full-lifecycle application tracking with cryptographic SHA-256 submission receipts.
+One career profile of verified facts drives every application. NextJob checks hard eligibility (work authorization, sponsorship, location) before ranking, tailors documents without fabrication, and tracks each application through its lifecycle with a verifiable submission receipt.
 
 ## Target Users
 
-- **Primary:** Job seekers, software engineers, and knowledge workers seeking high-signal career opportunities without tedious manual data entry or inaccurate keyword matching.
-- **Secondary:** Candidates managing multi-stage hiring processes, cross-border or remote applications requiring explicit work authorization and sponsorship eligibility validation.
+- **Primary:** job seekers, especially software engineers and knowledge workers, who apply to many roles and want each application to be accurate without retyping the same facts.
+- **Secondary:** candidates in cross-border or remote searches who need work-authorization and sponsorship checked before they spend time applying.
 
 ## Brand Personality & Voice
 
-- **Tone:** Calm, authoritative, editorial, high-contrast, precise.
-- **Voice:** Direct, honest, transparent. No hyperbole, no generic AI marketing fluff, no false guarantees.
-- **Visual Feel:** "Ink & Paper" editorial minimalism with focused "Moss / Emerald" verification accents. High information density with zero cognitive clutter.
+- **Tone:** calm, clear, practical.
+- **Voice:** plain language, short sentences, honest. Say what happens and what the person needs to do. No hype, no "AI-powered" filler, no promises NextJob cannot keep (it does not guarantee interviews or offers).
+- **Visual feel:** Pipeline (DECISIONS.md D-06, `DESIGN.md`): neutral surfaces, one indigo action colour, the four steps always visible.
 
 ## Anti-References
 
-- **Teal / Jobscan:** Cluttered analytics-heavy dashboards, noisy progress rings, paywalled keyword stuffing, decorative charts without actionable user value.
-- **Simplify / LazyApply:** Opaque automated spraying of applications, fabricated answers to employer questions, lack of claim-to-evidence provenance.
-- **Generic AI SaaS Templates:** Neon purple gradients, oversized floating glass cards, meaningless animations, placeholder testimonials, decorative empty spaces.
+- **Teal / Jobscan:** dashboards full of decorative charts and progress rings, keyword stuffing behind paywalls.
+- **Simplify / LazyApply:** spraying applications without review, invented answers to employer questions, no record of what was sent.
+- **Generic AI SaaS templates:** neon and purple gradients, gradient text, glassmorphism, floating cards, meaningless animation, placeholder testimonials.
 
 ## Strategic Design Principles
 
-1. **Actions Over Analytics:** Prioritize what the user needs to do right now (review tailored resume, verify a claim, approve submission) rather than passive aggregate metrics.
-2. **Deterministic Trust & Zero Fabrication:** Never fabricate skills, dates, employers, or credentials. Only verified claims back tailored documents.
-3. **Progressive Disclosure:** Keep top-level views clean, essential, and readable; reveal full evidence trails, hashes, and detailed questionnaires on demand.
-4. **Bilingual Parity:** First-class LTR (English) and RTL (Arabic) rendering with native typographic scale and semantic directional tokens.
-5. **Human in the Loop:** Never submit an application without explicit user review and payload-hash-bound approval.
+1. **The four steps first:** every screen says which step it serves and offers one primary action.
+2. **Actions over analytics:** show what needs the person now; history and charts come after, or on demand.
+3. **Only true facts:** never fabricate skills, dates, employers or credentials; tailored documents use verified facts only.
+4. **Your OK on each one:** nothing is sent without explicit approval of that application.
+5. **Progressive disclosure:** keep views simple; evidence, hashes and full questionnaires open on demand.
+6. **Bilingual parity:** English and Arabic (RTL) are equal citizens, with logical layout properties and mirrored icons.
