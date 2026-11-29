@@ -244,7 +244,12 @@ rate_ok() {
   [ "$wait" -gt 3600 ] && wait=3600
   log "GitHub API quota low ($left left); pausing polling for ${wait}s"
   state "paused: API quota low"
-  sleep "$wait"
+  # Wait in short steps (no API calls) so a stop request is seen at once.
+  local until_t=$(($(date +%s) + wait))
+  while [ "$(date +%s)" -lt "$until_t" ]; do
+    stop_requested "$HOME_DIR" && return 1
+    sleep 5
+  done
   return 1
 }
 
