@@ -73,11 +73,11 @@ for (const path of ["/ar/dashboard", "/dashboard/career"]) {
         ...events,
         "=== BEFORE",
         ...result.before.filter(
-          (line) => !line.startsWith("<link") && !line.startsWith("<style"),
+          (line) => !/^<(link|style|meta|script src)/u.test(line),
         ),
         "=== AFTER",
         ...result.after.filter(
-          (line) => !line.startsWith("<link") && !line.startsWith("<style"),
+          (line) => !/^<(link|style|meta|script src)/u.test(line),
         ),
       ].join("\n"),
     );
