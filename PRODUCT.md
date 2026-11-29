@@ -12,7 +12,7 @@ NextJob runs a job search as four steps, **Find → Prep → Apply → Track**:
 
 1. **Find**: roles from public job boards, scored for fit with the reasons and the deal-breakers.
 2. **Prep**: a CV and answers built only from facts the candidate verified. Nothing invented.
-3. **Apply**: the candidate approves each application; NextJob opens it, the extension fills it where supported, the candidate submits and confirms, and NextJob keeps a receipt.
+3. **Apply**: the candidate approves the exact prepared application (approval is bound to that document's SHA-256 hash). NextJob opens the employer's form; where supported, the extension fills it and reports the submit. NextJob records the submission with a receipt: **Confirmed** when there is employer evidence, **Submission Uncertain** until there is.
 4. **Track**: replies, interviews and outcomes in one list, each with its next step.
 
 ## Product Purpose
@@ -41,6 +41,6 @@ One career profile of verified facts drives every application. NextJob checks ha
 1. **The four steps first:** every screen says which step it serves and offers one primary action.
 2. **Actions over analytics:** show what needs the person now; history and charts come after, or on demand.
 3. **Only true facts:** never fabricate skills, dates, employers or credentials; tailored documents use verified facts only.
-4. **Your OK on each one:** nothing is sent without explicit approval of that application.
+4. **Your OK on each one:** nothing is sent without explicit approval of that exact application; any change to the document needs a new approval.
 5. **Progressive disclosure:** keep views simple; evidence, hashes and full questionnaires open on demand.
 6. **Bilingual parity:** English and Arabic (RTL) are equal citizens, with logical layout properties and mirrored icons.

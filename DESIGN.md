@@ -96,7 +96,7 @@ Each colour means one thing:
 | warning            | 0.5 0.155 46    | 0.8 0.15 60       |
 | destructive        | 0.5 0.2 27      | 0.72 0.18 22      |
 
-Status values are unchanged from the previous theme, so the existing contrast proof still holds. Status badges write their colour as text on a tint of itself (10% in light mode, 20% in dark); every pair must keep 4.5:1 or more over both the page background and cards, and `apps/web/src/lib/test/status-contrast.test.ts` checks it. Body text on `background` and `card`, and `primary-foreground` on `primary`, must also reach 4.5:1.
+Status values are deliberately kept from the `ink` theme (they differ slightly from the mockup's), because their meanings and tints are already tuned. Their contrast must still be proven again: the test checks each palette against its own page and card surfaces, and Pipeline changes those surfaces, so #482 adds the theme file and the test must pass for it. Status badges write their colour as text on a tint of itself (10% in light mode, 20% in dark); every pair must keep 4.5:1 or more over both the page background and cards, and `apps/web/src/lib/test/status-contrast.test.ts` checks it. Body text on `background` and `card`, and `primary-foreground` on `primary`, must also reach 4.5:1.
 
 ## Typography
 
@@ -141,38 +141,43 @@ Status values are unchanged from the previous theme, so the existing contrast pr
 
 One component per job. The left column is the job; the right column is the only component that does it. Everything comes from shadcn core (`base-vega`) or a registry listed in `packages/ui/web/components.json`, vendored per DECISIONS.md D-05 into `packages/ui/web/src/components/`. A screen that needs something not on this list adds a row here first; a row marked "vendor on first use" is added with `shadcn add` when the first screen needs it.
 
-| Job                                        | Component                                  | Source                       |
-| ------------------------------------------ | ------------------------------------------ | ---------------------------- |
-| App shell and navigation                   | Sidebar (grouped by step, counts as Badge) | shadcn core                  |
-| Marketing navigation                       | NavigationMenu                             | shadcn core                  |
-| Page header (title, one action)            | project `PageHeader` over Button           | project composite (#484)     |
-| The four steps                             | Stepper                                    | project composite (D-05)     |
-| Primary and secondary actions              | Button (`default`, `outline`, `ghost`)     | shadcn core                  |
-| A surface                                  | Card                                       | shadcn core                  |
-| A row in a list (job, action, fact)        | Item (vendor on first use)                 | shadcn core                  |
-| Status                                     | Badge (status variants)                    | shadcn core                  |
-| Match score                                | Meter                                      | coss                         |
-| Progress toward a total                    | Progress                                   | shadcn core                  |
-| Tabular data                               | Table (DataTable pattern)                  | shadcn core                  |
-| Switching views of one list                | Tabs                                       | shadcn core                  |
-| Filters                                    | Toggle / ToggleGroup, Select, Combobox     | shadcn core, coss (Combobox) |
-| Search and text input                      | InputGroup, Input, Textarea                | shadcn core                  |
-| Numbers                                    | NumberField                                | coss                         |
-| Detail without leaving the list            | Sheet                                      | shadcn core                  |
-| Confirmation of something irreversible     | AlertDialog                                | shadcn core                  |
-| Other modal tasks                          | Dialog                                     | shadcn core                  |
-| Feedback after an action                   | Toast (`toast.tsx`)                        | project (vendored)           |
-| Inline notice                              | Alert                                      | shadcn core                  |
-| Nothing here yet                           | Empty                                      | shadcn core                  |
-| Loading                                    | Skeleton                                   | shadcn core                  |
-| History of an application                  | Timeline                                   | project composite (D-05)     |
-| Keyboard hint                              | Kbd                                        | shadcn core                  |
-| Person                                     | Avatar                                     | shadcn core                  |
-| Landing hero                               | Hero block over a live product Card        | shadcn blocks, restyled      |
-| Pricing                                    | Pricing block (Card + Button + Badge)      | shadcn blocks, restyled      |
-| Charts (only where they answer a question) | Chart (recharts)                           | shadcn core                  |
+| Job                                        | Component                                                          | Source                                |
+| ------------------------------------------ | ------------------------------------------------------------------ | ------------------------------------- |
+| App shell and navigation                   | Sidebar (grouped by step, counts as Badge)                         | shadcn core                           |
+| Marketing navigation                       | NavigationMenu                                                     | shadcn core                           |
+| Page header (title, one action)            | project `PageHeader` over Button                                   | project composite (#484)              |
+| The four steps                             | Stepper                                                            | project composite (D-05)              |
+| Primary and secondary actions              | Button (`default`, `outline`, `ghost`)                             | shadcn core                           |
+| A surface                                  | Card                                                               | shadcn core                           |
+| A row in a list (job, action, fact)        | Item (vendor on first use)                                         | shadcn core                           |
+| Status                                     | Badge (status variants)                                            | shadcn core                           |
+| Match score                                | Meter                                                              | coss                                  |
+| Progress toward a total                    | Progress                                                           | shadcn core                           |
+| Tabular data                               | Table (DataTable pattern)                                          | shadcn core                           |
+| Switching views of one list                | Tabs                                                               | shadcn core                           |
+| An on/off filter                           | Toggle                                                             | shadcn core                           |
+| One of a few filter values                 | ToggleGroup                                                        | shadcn core                           |
+| One value from a short fixed list          | Select                                                             | shadcn core                           |
+| One value from a long searchable list      | Combobox                                                           | coss                                  |
+| Search with an icon or button              | InputGroup                                                         | shadcn core                           |
+| A single-line field                        | Input                                                              | shadcn core                           |
+| A multi-line field                         | Textarea                                                           | shadcn core                           |
+| Numbers                                    | NumberField                                                        | coss                                  |
+| Detail without leaving the list            | Sheet                                                              | shadcn core                           |
+| Confirmation of something irreversible     | AlertDialog                                                        | shadcn core                           |
+| Other modal tasks                          | Dialog                                                             | shadcn core                           |
+| Feedback after an action                   | Toast (`toast.tsx`)                                                | project (vendored)                    |
+| Inline notice                              | Alert                                                              | shadcn core                           |
+| Nothing here yet                           | Empty                                                              | shadcn core                           |
+| Loading                                    | Skeleton                                                           | shadcn core                           |
+| History of an application                  | Timeline                                                           | project composite (D-05)              |
+| Keyboard hint                              | Kbd                                                                | shadcn core                           |
+| Person                                     | Avatar                                                             | shadcn core                           |
+| Landing hero                               | `modules/marketing/home/hero.tsx`, composed of Card, Badge, Button | project composite (no registry block) |
+| Pricing                                    | `modules/billing/pricing/`, composed of Card, Badge, Button        | project composite (no registry block) |
+| Charts (only where they answer a question) | Chart (recharts)                                                   | shadcn core                           |
 
-Domain composites (receipt inspector, statement review row, evidence badge) are built from the rows above, never from new primitives.
+Hero and pricing deliberately use no registry block: the candidates in the configured registries are either rejected in D-05 (Aceternity, Tailark) or bring their own styling dialect, so both stay project composites of the core items above. Domain composites (receipt inspector, statement review row, evidence badge) are built the same way, never from new primitives.
 
 ## Do's and Don'ts
 
