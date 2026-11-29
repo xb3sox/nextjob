@@ -1,6 +1,8 @@
 # Shared throwaway CI runner (self-hosted, $0)
 
-Hosted Actions minutes are blocked by billing, so CI jobs labelled `agent-ci` run on the owner's PC. One supervisor serves every repo in its config. Every job gets a fresh runner that is deleted afterwards, and only one job runs at a time across all repos (the WSL VM has 12 GB).
+**Fallback for private repos.** Since 2026-11-29 NextJob's gate checks (`verify`, `secrets-history`, `guard`) run on GitHub-hosted runners again, and the repo is public, which this runner refuses. To use it (repo private again, or hosted minutes unavailable): set those jobs' `runs-on` to `[self-hosted, linux, agent-ci]` and drop the `services: postgres` block in `.github/workflows/tests.yml` (the runner starts the database itself).
+
+CI jobs labelled `agent-ci` run on the owner's PC. One supervisor serves every repo in its config. Every job gets a fresh runner that is deleted afterwards, and only one job runs at a time across all repos (the WSL VM has 12 GB).
 
 ## How it works
 
