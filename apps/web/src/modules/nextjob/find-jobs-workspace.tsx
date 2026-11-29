@@ -858,8 +858,11 @@ export const FindJobsWorkspace = ({
                       </Toggle>
                     </div>
 
+                    {/* One primary action per page: a repeated row action
+                        is outlined, never the indigo default (DESIGN.md). */}
                     <Button
                       size="sm"
+                      variant="outline"
                       disabled={
                         preparingJobId !== null ||
                         isLoading ||

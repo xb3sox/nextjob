@@ -4,8 +4,10 @@ import { pathsConfig } from "~/config/paths";
 
 /**
  * The dashboard shell (#484): at most five primary destinations, usable at
- * 390px wide in English and Arabic, and reachable by keyboard.
+ * 390px wide in English and Arabic, and usable by keyboard.
  */
+
+const PRIMARY = ["Today", "Find Jobs", "Applications", "My Career"] as const;
 
 test("the primary navigation has five destinations at most", async ({
   page,
@@ -15,12 +17,15 @@ test("the primary navigation has five destinations at most", async ({
     .locator('[data-sidebar="group"]')
     .filter({ has: page.getByText("Platform", { exact: true }) });
 
-  await expect(primary.getByRole("link")).toHaveCount(5);
+  expect(await primary.getByRole("link").count()).toBeLessThanOrEqual(5);
+  for (const name of PRIMARY) {
+    await expect(primary.getByRole("link", { name })).toBeVisible();
+  }
 });
 
-for (const [locale, prefix, dir, today] of [
-  ["en", "", "ltr", "Today"],
-  ["ar", "/ar", "rtl", "اليوم"],
+for (const [locale, prefix, dir, today, toggle] of [
+  ["en", "", "ltr", "Today", "Toggle"],
+  ["ar", "/ar", "rtl", "اليوم", "تبديل"],
 ] as const) {
   test(`works at 390px in ${locale}`, async ({ page }, testInfo) => {
     await page.setViewportSize({ width: 390, height: 844 });
@@ -36,13 +41,19 @@ for (const [locale, prefix, dir, today] of [
     );
     expect(overflow).toBeLessThanOrEqual(0);
 
-    // The navigation opens as a sheet and lists the same destinations.
-    await page
-      .getByRole("button", { name: locale === "ar" ? "تبديل" : "Toggle" })
-      .first()
-      .click();
-    const sheet = page.getByRole("dialog");
+    await page.getByRole("button", { name: toggle }).first().click();
+    const sheet = page.locator('[data-slot="sheet-content"]');
     await expect(sheet.getByRole("link", { name: today })).toBeVisible();
+
+    // The drawer opens from the reading start: left in English, right in
+    // Arabic.
+    const box = await sheet.boundingBox();
+    expect(box).not.toBeNull();
+    if (dir === "ltr") {
+      expect(box!.x).toBeLessThanOrEqual(1);
+    } else {
+      expect(box!.x + box!.width).toBeGreaterThanOrEqual(389);
+    }
 
     await testInfo.attach(`shell-${locale}-390.png`, {
       body: await page.screenshot(),
@@ -55,9 +66,35 @@ test("the skip link moves keyboard focus to the page", async ({ page }) => {
   await page.goto(pathsConfig.dashboard.user.index);
 
   await page.keyboard.press("Tab");
-  const skip = page.getByRole("link", { name: "Skip to content" });
-  await expect(skip).toBeFocused();
+  await expect(
+    page.getByRole("link", { name: "Skip to content" }),
+  ).toBeFocused();
 
   await page.keyboard.press("Enter");
   await expect(page.locator("#main")).toBeFocused();
+});
+
+test("the phone navigation works by keyboard", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto(`/ar${pathsConfig.dashboard.user.index}`);
+
+  const toggle = page.getByRole("button", { name: "تبديل" }).first();
+  await toggle.focus();
+  await page.keyboard.press("Enter");
+  const sheet = page.locator('[data-slot="sheet-content"]');
+  await expect(sheet).toBeVisible();
+
+  // Escape closes the drawer and gives focus back to the toggle.
+  await page.keyboard.press("Escape");
+  await expect(sheet).toBeHidden();
+  await expect(toggle).toBeFocused();
+
+  // Open it again and go to another destination with the keyboard alone.
+  await page.keyboard.press("Enter");
+  const findJobs = sheet.getByRole("link", { name: "البحث عن وظائف" });
+  await findJobs.focus();
+  await page.keyboard.press("Enter");
+  await expect(page).toHaveURL(
+    new RegExp(`/ar${pathsConfig.dashboard.user.jobs}$`),
+  );
 });

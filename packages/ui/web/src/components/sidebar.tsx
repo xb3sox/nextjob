@@ -1,5 +1,6 @@
 "use client";
 
+import { useDirection } from "@base-ui/react/direction-provider";
 import { mergeProps } from "@base-ui/react/merge-props";
 import { useRender } from "@base-ui/react/use-render";
 import { cva, type VariantProps } from "class-variance-authority";
@@ -173,6 +174,11 @@ function Sidebar({
 }) {
   const { isMobile, state, openMobile, setOpenMobile } = useSidebar();
   const { t } = useTranslation("common");
+  // `side` is logical (start or end, like the desktop rail); the sheet's is
+  // physical, so it flips in right-to-left layouts.
+  const direction = useDirection();
+  const sheetSide =
+    (dir ?? direction) === "rtl" ? (side === "left" ? "right" : "left") : side;
 
   if (collapsible === "none") {
     return (
@@ -203,7 +209,7 @@ function Sidebar({
               "--sidebar-width": SIDEBAR_WIDTH_MOBILE,
             } as React.CSSProperties
           }
-          side={side}
+          side={sheetSide}
         >
           <SheetHeader className="sr-only">
             <SheetTitle>{t("menu")}</SheetTitle>

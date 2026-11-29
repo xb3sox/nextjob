@@ -56,7 +56,8 @@ export const UserNavigation: FC<UserNavigationProps> = ({ user }) => {
         render={
           <SidebarMenuButton
             size="lg"
-            className="data-[state=open]:bg-sidebar-accent data-[state=open]:text-sidebar-accent-foreground"
+            // Neutral: indigo marks only the current destination (DESIGN.md).
+            className="hover:bg-muted hover:text-foreground active:bg-muted active:text-foreground data-[state=open]:bg-muted data-[state=open]:text-foreground data-open:hover:bg-muted data-open:hover:text-foreground data-popup-open:bg-muted data-popup-open:text-foreground"
           >
             <Avatar className="size-8">
               <AvatarImage src={user.image ?? undefined} alt={user.name} />
