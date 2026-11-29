@@ -7,7 +7,13 @@ import { pathsConfig } from "~/config/paths";
  * 390px wide in English and Arabic, and usable by keyboard.
  */
 
-const PRIMARY = ["Today", "Find Jobs", "Applications", "My Career"] as const;
+const PRIMARY = [
+  "Today",
+  "Find Jobs",
+  "Applications",
+  "My Career",
+  "Interview Prep",
+] as const;
 
 test("the primary navigation has five destinations at most", async ({
   page,
