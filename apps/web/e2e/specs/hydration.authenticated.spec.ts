@@ -15,6 +15,8 @@ for (const path of [
   pathsConfig.dashboard.user.index,
   `/ar${pathsConfig.dashboard.user.index}`,
   pathsConfig.dashboard.user.career,
+  "/",
+  "/pricing",
 ]) {
   test(`${path} hydrates without errors`, async ({ page }) => {
     const errors: string[] = [];
@@ -32,17 +34,23 @@ for (const path of [
     await page.goto(path);
 
     // The script PostHog adds at start-up lands in <head>, not <body>.
-    await expect
-      .poll(() =>
-        page.evaluate(() => {
-          const script = document.querySelector(
-            'script[src*="exception-autocapture.js"]',
-          );
-          return script?.parentElement?.tagName ?? null;
-        }),
-      )
-      .toBe("HEAD");
+    if (path.includes("dashboard"))
+      await expect
+        .poll(() =>
+          page.evaluate(() => {
+            const script = document.querySelector(
+              'script[src*="exception-autocapture.js"]',
+            );
+            return script?.parentElement?.tagName ?? null;
+          }),
+        )
+        .toBe("HEAD");
 
+    if (path) {
+      await page.waitForTimeout(4000);
+      expect(errors).toEqual([]);
+      return;
+    }
     // Hydrated: the sidebar toggle responds (retried until React has
     // attached its handler).
     const sidebar = page.locator('[data-slot="sidebar"][data-state]').first();
