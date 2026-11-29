@@ -7,9 +7,9 @@
   var D = window.DIRECTION;
   var STEPS = [
     { key: "find", label: "Find", hint: "12 new matches", n: 12 },
-    { key: "prep", label: "Prep", hint: "3 need your facts", n: 3 },
-    { key: "apply", label: "Apply", hint: "2 ready to approve", n: 2 },
-    { key: "track", label: "Track", hint: "5 waiting on employers", n: 5 },
+    { key: "prep", label: "Prep", hint: "1 needs your facts", n: 1 },
+    { key: "apply", label: "Apply", hint: "1 ready to approve", n: 1 },
+    { key: "track", label: "Track", hint: "4 sent so far", n: 4 },
   ];
   var JOBS = [
     {
@@ -287,7 +287,7 @@
         ],
         [
           "Apply",
-          "Approve, and NextJob opens the application filled in. You submit it and confirm; NextJob keeps a receipt.",
+          "Approve, and NextJob opens the job's application page. Where supported, the extension fills it in. You submit, then confirm; NextJob keeps a receipt.",
         ],
         [
           "Track",
@@ -305,8 +305,8 @@
     var body =
       head(
         "Good morning, Sara",
-        "2 applications are ready for you to approve.",
-        "Review 2 applications",
+        "1 application is ready for you to approve.",
+        "Review 1 application",
       ) +
       steps("apply", true) +
       '<div class="grid2"><div data-c="Card" class="card"><h3>Do next</h3>' +

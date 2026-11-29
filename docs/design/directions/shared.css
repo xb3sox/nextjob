@@ -548,6 +548,9 @@ td .badge {
    visible on first view without horizontal scrolling. The
    breakpoint is where the 1040px canvas no longer fits the page. */
 @media (max-width: 1100px) {
+  .lnav {
+    flex-wrap: wrap;
+  }
   .screen {
     min-width: 0;
   }
