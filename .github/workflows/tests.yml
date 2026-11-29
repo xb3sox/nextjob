@@ -24,14 +24,25 @@ env:
 jobs:
   verify:
     name: verify
-    runs-on: [self-hosted, linux, nextjob]
+    runs-on: ubuntu-latest
 
-    # The disposable database for the PostgreSQL integration suite
-    # (NEXTJOB_TEST_DATABASE_URL) is started per job by
-    # tooling/ci-runner/run-one.sh: same image and settings, on the runner's
-    # loopback only, no password, discarded with the job. The runner has no
-    # Docker socket, so `services:` cannot be used here. Back on hosted
-    # runners, restore the `services: postgres` block from git history.
+    # Disposable database for the PostgreSQL integration suite
+    # (NEXTJOB_TEST_DATABASE_URL). Published on the runner's loopback only,
+    # no password, discarded with the job.
+    services:
+      postgres:
+        image: postgres:18-alpine@sha256:0115267ab5a509022df9319c77be365cef335adb71556c75f60f5360ee247e71
+        env:
+          POSTGRES_USER: nextjob
+          POSTGRES_DB: nextjob_test
+          POSTGRES_HOST_AUTH_METHOD: trust
+        ports:
+          - 127.0.0.1:5432:5432
+        options: >-
+          --health-cmd "pg_isready -U nextjob -d nextjob_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 12
 
     steps:
       - name: ✅ Checkout code
@@ -61,18 +72,18 @@ jobs:
       - name: 🐘 Migrate test database
         run: pnpm --filter @workspace/db db:migrate
         env:
-          DATABASE_URL: postgres://nextjob@localhost:5432/nextjob_test
+          DATABASE_URL: postgres://nextjob@127.0.0.1:5432/nextjob_test
 
       - name: 🧪 Test
         run: node --run test
         env:
-          NEXTJOB_TEST_DATABASE_URL: postgres://nextjob@localhost:5432/nextjob_test
+          NEXTJOB_TEST_DATABASE_URL: postgres://nextjob@127.0.0.1:5432/nextjob_test
 
   # Repo is private on GitHub Pro: no secret scanning / push protection.
   # gitleaks over git history replaces them. Baseline: .gitleaksignore.
   secrets-history:
     name: secrets-history
-    runs-on: [self-hosted, linux, nextjob]
+    runs-on: ubuntu-latest
     steps:
       - name: ✅ Checkout code
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1

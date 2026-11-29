@@ -1,6 +1,6 @@
 # Throwaway CI runners (self-hosted, $0)
 
-Hosted Actions minutes are blocked by billing, so the gate checks (`verify`, `secrets-history`, `guard`) run on the owner's PC. Every job gets a fresh runner that is deleted afterwards.
+**Fallback only.** Since 2026-11-29 the gate checks (`verify`, `secrets-history`, `guard`) run on GitHub-hosted runners again. Use this setup when hosted minutes are unavailable: switch those jobs' `runs-on` to `[self-hosted, linux, nextjob]` and drop the `services: postgres` block in `.github/workflows/tests.yml` (the runner starts the database itself). Every job gets a fresh runner that is deleted afterwards.
 
 ## How it is isolated
 
