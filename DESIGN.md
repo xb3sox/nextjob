@@ -113,6 +113,8 @@ The active step in the sidebar is the one place indigo marks navigation: its row
 
 Charts: a series that _is_ a status (claims by verification state, applications by outcome) uses that status colour, or neutral for states with none; several states may share a colour when their labels tell them apart, and every named status keeps its own label and value. Any other series uses the slate ramp: indigo stays reserved for the primary action and the current step (D-06), and brass is gone. Every mark reaches 3:1 against the card, and colour never carries a category alone: each slice or bar has a direct label or a legend entry with its name and value. Only a chart of non-status categories with more categories than the ramp groups the rest as "Other".
 
+Field outlines must reach 3:1 as rendered, in both modes: #482 checks them and replaces opacity overrides that defeat it (the vendored Combobox search field uses `border-input/30`).
+
 Status values are deliberately kept from the `ink` theme (they differ slightly from the mockup's), because their meanings and tints are already tuned. Their contrast must still be proven again: the test checks each palette against its own page and card surfaces, and Pipeline changes those surfaces, so #482 adds the theme file and the test must pass for it. Status badges write their colour as text on a tint of itself (10% in light mode, 20% in dark); every pair must keep 4.5:1 or more over both the page background and cards, and `apps/web/src/lib/test/status-contrast.test.ts` checks it. Body text on `background` and `card`, and `primary-foreground` on `primary`, must also reach 4.5:1.
 
 ## Typography
