@@ -49,10 +49,17 @@ docker run -d --name "$pg" --network "$net" \
   postgres:18-alpine@sha256:0115267ab5a509022df9319c77be365cef335adb71556c75f60f5360ee247e71 \
   -c listen_addresses=127.0.0.1 >/dev/null
 
+# Probe the loopback TCP listener (not the Unix socket, which the temporary
+# init server also answers on), and give up rather than start the job early.
+ready=0
 for _ in $(seq 1 60); do
-  docker exec "$pg" pg_isready -U nextjob -d nextjob_test >/dev/null 2>&1 && break
+  if docker exec "$pg" pg_isready -h 127.0.0.1 -p 5432 -U nextjob -d nextjob_test >/dev/null 2>&1; then
+    ready=1
+    break
+  fi
   sleep 1
 done
+[ "$ready" = 1 ] || { echo "refusing: test database not ready on 127.0.0.1:5432" >&2; exit 1; }
 
 # The runner: unprivileged, no capabilities, no Docker socket, no host mounts.
 docker run --name "$run" \
