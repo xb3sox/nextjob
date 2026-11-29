@@ -15,14 +15,7 @@ mkdir -p "$HOME_DIR"
 . "$here/pidlock.sh"
 
 # One launcher only, decided before anything is started.
-started_at="$(date +%s)"
 take_pidlock "$LAUNCHER" || { echo "launcher already running (pid $(cat "$LAUNCHER" 2>/dev/null))" >&2; exit 1; }
-# Only the launcher that owns the lock clears a stop request, and only one
-# written before it started (left over from an earlier stop). A request
-# from this second or later stays, and stop.sh keeps rewriting it anyway.
-if [ -e "$HOME_DIR/stop" ] && [ "$(stat -c %Y "$HOME_DIR/stop" 2>/dev/null || echo "$started_at")" -lt "$started_at" ]; then
-  rm -f "$HOME_DIR/stop"
-fi
 
 keep_alive() {
   local w=""
@@ -52,11 +45,11 @@ trap stop_children EXIT
 trap 'exit 0' TERM INT
 
 # stop.sh is the way to stop this; killing bash.exe skips the cleanup.
-while [ ! -e "$HOME_DIR/stop" ]; do
+while ! stop_requested "$HOME_DIR"; do
   bash "$here/supervisor.sh" &
   sup=$!
   wait "$sup"
   sup=""
-  [ -e "$HOME_DIR/stop" ] || sleep 30
+  stop_requested "$HOME_DIR" || sleep 30
 done
 exit 0

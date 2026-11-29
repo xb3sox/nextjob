@@ -13,15 +13,18 @@ here="$(cd "$(dirname "$0")" && pwd)"
 # shellcheck source=pidlock.sh
 . "$here/pidlock.sh"
 
-request_stop() { touch "$HOME_DIR/stop" && [ -e "$HOME_DIR/stop" ]; }
-request_stop || { echo "could not write $HOME_DIR/stop" >&2; exit 1; }
+# Our own request file; only we remove it (when we exit).
+flag="$HOME_DIR/stop.$$"
+trap 'rm -f "$flag"' EXIT
+request_stop() { touch "$flag" && [ -e "$flag" ]; }
+request_stop || { echo "could not write $flag" >&2; exit 1; }
 now=0
 [ "${1:-}" = --now ] && now=1
 
 limit=$((7200 + 900)) # longest job plus margin
 for ((t = 0; t < limit; t += 5)); do
   # Re-asserted every time, in case anything removed it.
-  request_stop || echo "could not write $HOME_DIR/stop" >&2
+  request_stop || echo "could not write $flag" >&2
   # Judged by the locks themselves, so a launcher that holds its lock but
   # has not written its PID yet still counts as running.
   if ! lock_held "$HOME_DIR/supervisor.pid" && ! lock_held "$HOME_DIR/launcher.pid"; then

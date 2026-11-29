@@ -190,7 +190,7 @@ run_job() {
   local i="$1" job="$2" img="$3" repo name out id jit label_args=() l labels rc
   repo="${R_REPO[i]}"
   is_trusted "$repo" "${R_TRUST[i]}" || { log "$repo: not a private repo of this account whose collaborators are all trusted (or lookup failed); not serving it"; return 1; }
-  [ -e "$HOME_DIR/stop" ] && return 1 # stop.sh: do not mint
+  stop_requested "$HOME_DIR" && return 1 # stop.sh: do not mint
   name="aci-$(date +%s)-$RANDOM"
   IFS=, read -r -a labels <<<"${R_LABELS[i]}"
   for l in "${labels[@]}"; do label_args+=(-f "labels[]=$l"); done
@@ -207,7 +207,7 @@ run_job() {
   # Checked after "running" is written: stop.sh --now writes the flag, then
   # keeps terminating the distro while the state says running, so either
   # this sees the flag or stop.sh sees the job.
-  if [ -e "$HOME_DIR/stop" ]; then log "$repo: stop requested; runner $name not started"; return 1; fi
+  if stop_requested "$HOME_DIR"; then log "$repo: stop requested; runner $name not started"; return 1; fi
   JIT="$jit" ACI_IMAGE="$img" ACI_MEM="${R_MEM[i]}" ACI_SIDECAR="${R_SIDECAR[i]}" \
     ACI_PG_IMAGE="${R_PGIMG[i]}" ACI_PG_USER="${R_PGUSER[i]}" ACI_PG_DB="${R_PGDB[i]}" \
     ACI_JOB_TIMEOUT="$JOB_TIMEOUT" \
@@ -233,7 +233,7 @@ main() {
   local next=0 i k job img last_clean=0 now repo
   while true; do
     # stop.sh asks for a stop between jobs.
-    if [ -e "$HOME_DIR/stop" ]; then log "stop requested; supervisor exiting"; exit 0; fi
+    if stop_requested "$HOME_DIR"; then log "stop requested; supervisor exiting"; exit 0; fi
     rotate_log
     state "idle"
     # Probed every round, before anything else, so a hung distro is

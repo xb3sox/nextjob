@@ -48,5 +48,19 @@ lock_held() {
     try { \$h = [IO.File]::Open($(_pidlock_q "$(cygpath -w "$1.lock")"), 'OpenOrCreate', 'ReadWrite', 'None'); \$h.Close(); exit 1 } catch { exit 0 }" >/dev/null 2>&1
 }
 
+# Stop requests: each stop.sh owns one file, <dir>/stop.<its pid>, writes it
+# again while it waits and removes it itself, so no other process ever
+# deletes a live request. stop_requested <dir>: one exists whose stop.sh is
+# still running; files of stop.sh runs that died are removed here.
+stop_requested() {
+  local f p found=1
+  while IFS= read -r f; do
+    p="${f#stop.}"
+    [[ "$p" =~ ^[0-9]+$ ]] || continue
+    if kill -0 "$p" 2>/dev/null; then found=0; else rm -f "$1/$f"; fi
+  done < <(ls -1 "$1" 2>/dev/null | grep -E '^stop\.[0-9]+$')
+  return "$found"
+}
+
 # lock_alive <file>: the recorded holder is running.
 lock_alive() { local p; p="$(cat "$1" 2>/dev/null)" && [ -n "$p" ] && kill -0 "$p" 2>/dev/null; }
