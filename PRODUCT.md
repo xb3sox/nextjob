@@ -41,6 +41,6 @@ One career profile of verified facts drives every application. NextJob checks ha
 1. **The four steps first:** every screen says which step it serves and offers one primary action.
 2. **Actions over analytics:** show what needs the person now; history and charts come after, or on demand.
 3. **Only true facts:** never fabricate skills, dates, employers or credentials; tailored documents use verified facts only.
-4. **Your OK on each one:** nothing is sent without explicit approval of that exact application; any change to the document needs a new approval.
+4. **Your OK on each one:** NextJob records a submission only against documents the candidate approved (bound to their hash); any change to them needs a new approval. The candidate submits each form themselves and stays in control of what goes to the employer.
 5. **Progressive disclosure:** keep views simple; evidence, hashes and full questionnaires open on demand.
 6. **Bilingual parity:** English and Arabic (RTL) are equal citizens, with logical layout properties and mirrored icons.
