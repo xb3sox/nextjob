@@ -50,7 +50,7 @@ flock -n 9 || fail "another job is running"
 
 # Anything left from an earlier job (killed supervisor, WSL restart) is
 # removed first. Only resources this script creates carry the label.
-docker ps -aq --filter label=agent-ci.job | xargs -r docker rm -f >/dev/null 2>&1 || true
+docker ps -aq --filter label=agent-ci.job | xargs -r docker rm -fv >/dev/null 2>&1 || true
 docker network ls -q --filter label=agent-ci.job | xargs -r docker network rm >/dev/null 2>&1 || true
 
 id="$(date +%s)-$RANDOM"
@@ -58,7 +58,7 @@ side="aci-side-$id"
 run="aci-run-$id"
 net="aci-net-$id"
 cleanup() {
-  docker rm -f "$run" "$side" >/dev/null 2>&1 || true
+  docker rm -fv "$run" "$side" >/dev/null 2>&1 || true
   docker network rm "$net" >/dev/null 2>&1 || true
   # Return the job's page cache to Windows (autoMemoryReclaim), whose commit
   # limit, not the VM size, is what runs out on this PC.
@@ -93,12 +93,14 @@ actual="$(docker network inspect "$net" --format '{{(index .IPAM.Config 0).Subne
 runner_net="$net"
 if [ "$sidecar" = postgres ]; then
   # Disposable test database on tmpfs, listening on loopback only: just the
-  # runner sharing its namespace can reach it.
+  # runner sharing its namespace can reach it. Both data layouts (17 and
+  # older: .../data, 18: .../<major>/docker) are on tmpfs, so the image's
+  # declared volume never lands on disk; rm -v drops anything left anyway.
   docker run -d --name "$side" --label agent-ci.job="$id" --network "$net" \
     --cap-drop ALL --cap-add CHOWN --cap-add DAC_OVERRIDE --cap-add FOWNER \
     --cap-add SETUID --cap-add SETGID --security-opt no-new-privileges \
     --memory 768m --memory-swap 768m --pids-limit 512 \
-    --tmpfs /var/lib/postgresql:rw \
+    --tmpfs /var/lib/postgresql:rw --tmpfs /var/lib/postgresql/data:rw \
     -e POSTGRES_USER="$ACI_PG_USER" -e POSTGRES_DB="$ACI_PG_DB" -e POSTGRES_HOST_AUTH_METHOD=trust \
     "$ACI_PG_IMAGE" -c listen_addresses=127.0.0.1 >/dev/null
 
@@ -123,6 +125,7 @@ docker run -d --name "$run" --label agent-ci.job="$id" \
   --network "$runner_net" --user 1001:1001 \
   --cap-drop ALL --security-opt no-new-privileges \
   --pids-limit 4096 --memory "$mem" --memory-swap "$mem" --cpus 6 \
+  --log-driver json-file --log-opt max-size=5m --log-opt max-file=1 \
   -e JIT \
   "$image" >/dev/null
 # The runner's own output is small (job steps go to GitHub); cap it anyway.
@@ -134,8 +137,7 @@ running() { [ "$(docker inspect -f '{{.State.Running}}' "$run" 2>/dev/null)" = t
 # another runner; a JIT runner would then wait forever.
 started=0
 for _ in $(seq 1 "$idle_timeout"); do
-  out="$(docker logs "$run" 2>&1 || true)"
-  if [[ "$out" == *"Running job:"* ]]; then started=1; break; fi
+  if { docker logs --tail 500 "$run" 2>&1 || true; } | grep -qF "Running job:"; then started=1; break; fi
   running || break
   sleep 1
 done

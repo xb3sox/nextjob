@@ -15,8 +15,9 @@ Hosted Actions minutes are blocked by billing, so CI jobs labelled `agent-ci` ru
 - **No access to the owner's files.** The WSL distro `Ubuntu-24.04` has `[automount] enabled=false` and `[interop] enabled=false` in `/etc/wsl.conf`: no `/mnt/c`, no Windows programs.
 - **Unprivileged containers.** `--cap-drop ALL`, `no-new-privileges`, non-root user, no Docker socket, no host mounts, CPU/pid limits, and a memory cap without swap (a runaway job is OOM-killed instead of hanging the VM).
 - **Own network per job.** Explicit subnet inside 172.30.0.0/16, checked before anything starts, so the firewall rules always apply.
-- **Optional Postgres sidecar per job.** A digest-pinned image on tmpfs, listening on loopback only, sharing its network namespace with the runner, so `localhost:5432` works and no other job can reach it. The job starts only after a TCP readiness probe succeeds.
+- **Optional Postgres sidecar per job.** A digest-pinned image with all its data on tmpfs (anonymous volumes removed with the container), listening on loopback only, sharing its network namespace with the runner, so `localhost:5432` works and no other job can reach it. The job starts only after a TCP readiness probe succeeds.
 - **No access to the owner's machine or network.** Firewall rules in WSL (INPUT and DOCKER-USER, re-applied every job) drop new connections from containers to the Windows host, the LAN and private ranges; the internet stays reachable.
+- **Only these runners take the jobs.** The repos are on a personal account, which has no organization or enterprise runners, so `agent-ci` jobs can only go to runners registered on that repo, which only the owner can add. Each one here is a single-use JIT runner scoped to that repo. `status.sh` lists each repo's runners; any other runner should not be there.
 - **Pinned inputs.** Base images by digest; the runner tarball by SHA-256 (the image build fails on a mismatch).
 
 Not isolated: internet access, and the shared image cache, which jobs cannot change because they have no Docker socket. Jobs cannot use Docker themselves (no `services:` or container actions).
