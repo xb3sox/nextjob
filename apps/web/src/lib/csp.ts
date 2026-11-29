@@ -76,6 +76,12 @@ export interface ContentSecurityPolicyOptions {
   nonce?: string;
   isDevelopment: boolean;
   /**
+   * The request reached this server over plain http on a loopback host (a
+   * local production build, the e2e suite). Browsers would otherwise upgrade
+   * redirects and requests to an https port that does not exist.
+   */
+  isLocalHttp?: boolean;
+  /**
    * Origins of services this deployment configured (a self-hosted PostHog,
    * a hosted c15t backend, Sentry). The browser calls them; PostHog also
    * serves scripts. See `originsFromUrls`.
@@ -112,6 +118,7 @@ export const originsFromUrls = (
 export const buildContentSecurityPolicy = ({
   nonce,
   isDevelopment,
+  isLocalHttp = false,
   configuredOrigins = {},
 }: ContentSecurityPolicyOptions): string => {
   const configuredConnect = configuredOrigins.connect ?? [];
@@ -150,11 +157,17 @@ export const buildContentSecurityPolicy = ({
     "base-uri 'self'",
     "form-action 'self'",
   ];
-  if (!isDevelopment) {
+  if (!isDevelopment && !isLocalHttp) {
     directives.push("upgrade-insecure-requests");
   }
   return directives.join("; ");
 };
+
+const LOOPBACK_HOSTS = new Set(["localhost", "127.0.0.1", "[::1]"]);
+
+/** Whether `url` is plain http on a loopback host. */
+export const isLocalHttpUrl = (url: URL): boolean =>
+  url.protocol === "http:" && LOOPBACK_HOSTS.has(url.hostname);
 
 /**
  * Whether `pathname` belongs to a dynamic area, with or without a leading

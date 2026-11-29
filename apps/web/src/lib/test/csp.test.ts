@@ -6,6 +6,7 @@ import {
   contentSecurityPolicyHeaderName,
   createNonce,
   isDynamicRoute,
+  isLocalHttpUrl,
   originsFromUrls,
 } from "../csp";
 
@@ -60,6 +61,32 @@ describe("content security policy", () => {
     expect(directive(policy, "script-src")).toContain("'unsafe-eval'");
     expect(directive(policy, "connect-src")).toContain("ws://localhost:*");
     expect(policy).not.toContain("upgrade-insecure-requests");
+  });
+
+  it("does not upgrade requests on a local http production build", () => {
+    const policy = buildContentSecurityPolicy({
+      isDevelopment: false,
+      isLocalHttp: true,
+    });
+
+    expect(policy).not.toContain("upgrade-insecure-requests");
+  });
+
+  it("treats only plain http on a loopback host as local", () => {
+    for (const url of [
+      "http://localhost:3000/ar/dashboard",
+      "http://127.0.0.1:3000/",
+      "http://[::1]:3000/",
+    ]) {
+      expect(isLocalHttpUrl(new URL(url))).toBe(true);
+    }
+    for (const url of [
+      "https://localhost:3000/",
+      "http://example.com/",
+      "http://localhost.example.com/",
+    ]) {
+      expect(isLocalHttpUrl(new URL(url))).toBe(false);
+    }
   });
 
   it("tells the dynamic areas apart from prerendered pages, with or without a locale", () => {
