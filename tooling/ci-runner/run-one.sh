@@ -93,14 +93,14 @@ actual="$(docker network inspect "$net" --format '{{(index .IPAM.Config 0).Subne
 runner_net="$net"
 if [ "$sidecar" = postgres ]; then
   # Disposable test database on tmpfs, listening on loopback only: just the
-  # runner sharing its namespace can reach it. Both data layouts (17 and
-  # older: .../data, 18: .../<major>/docker) are on tmpfs, so the image's
-  # declared volume never lands on disk; rm -v drops anything left anyway.
+  # runner sharing its namespace can reach it. PGDATA is set inside the
+  # tmpfs for every image version, so the database never lands on disk even
+  # where the image declares a volume elsewhere; rm -v drops that volume.
   docker run -d --name "$side" --label agent-ci.job="$id" --network "$net" \
     --cap-drop ALL --cap-add CHOWN --cap-add DAC_OVERRIDE --cap-add FOWNER \
     --cap-add SETUID --cap-add SETGID --security-opt no-new-privileges \
     --memory 768m --memory-swap 768m --pids-limit 512 \
-    --tmpfs /var/lib/postgresql:rw --tmpfs /var/lib/postgresql/data:rw \
+    --tmpfs /var/lib/postgresql:rw -e PGDATA=/var/lib/postgresql/aci \
     -e POSTGRES_USER="$ACI_PG_USER" -e POSTGRES_DB="$ACI_PG_DB" -e POSTGRES_HOST_AUTH_METHOD=trust \
     "$ACI_PG_IMAGE" -c listen_addresses=127.0.0.1 >/dev/null
 
