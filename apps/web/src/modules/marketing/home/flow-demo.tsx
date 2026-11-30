@@ -117,6 +117,7 @@ export const FlowDemo = ({ text }: { text: FlowDemoText }) => {
         <AnimatePresence mode="wait" initial={false}>
           <m.div
             key={activeKey}
+            data-step={activeKey}
             initial={prefersReducedMotion ? false : { opacity: 0, y: 10 }}
             animate={{ opacity: 1, y: 0 }}
             exit={

@@ -46,25 +46,56 @@ const STEPS = ["scan", "match", "tailor", "approve", "receipt"] as const;
  */
 const stepName = (label: string) => new RegExp(`(^|\\s)${label}$`);
 
-/** Text inside `figure` that is cut off or sticks out of the figure. */
+/**
+ * Text inside `figure` that is cut off: wider than its own box, or reaching
+ * past the figure or any ancestor that clips, horizontally or vertically.
+ */
 const clipped = (figure: Locator) =>
   figure.evaluate((element) => {
-    const frame = element.getBoundingClientRect();
     return [...element.querySelectorAll("p, li, span, dt, dd")]
       .filter((child) => {
         if (!(child instanceof HTMLElement) || child.offsetWidth === 0)
           return false;
         if (child.classList.contains("sr-only")) return false;
         const box = child.getBoundingClientRect();
-        const overflows = child.scrollWidth > child.clientWidth + 1;
-        return (
-          (overflows && getComputedStyle(child).display !== "inline") ||
-          box.left < frame.left - 1 ||
-          box.right > frame.right + 1
-        );
+        if (
+          child.scrollWidth > child.clientWidth + 1 &&
+          getComputedStyle(child).display !== "inline"
+        )
+          return true;
+        for (
+          let ancestor = child.parentElement;
+          ancestor;
+          ancestor = ancestor.parentElement
+        ) {
+          const style = getComputedStyle(ancestor);
+          const clips =
+            ancestor === element ||
+            /(auto|scroll|hidden|clip)/.test(style.overflowX + style.overflowY);
+          const frame = ancestor.getBoundingClientRect();
+          if (
+            clips &&
+            (box.left < frame.left - 1 ||
+              box.right > frame.right + 1 ||
+              box.top < frame.top - 1 ||
+              box.bottom > frame.bottom + 1)
+          )
+            return true;
+          if (ancestor === element) break;
+        }
+        return false;
       })
       .map((child) => child.textContent?.trim().slice(0, 30));
   });
+
+/** A line only the given step's panel shows, to know it is on screen. */
+const STEP_MARKERS = {
+  scan: (text: typeof en) => text.hero.demo.scan.status,
+  match: (text: typeof en) => text.hero.demo.match.gap,
+  tailor: (text: typeof en) => text.hero.demo.tailor.stamp,
+  approve: (text: typeof en) => text.hero.demo.approve.status,
+  receipt: (text: typeof en) => text.hero.demo.receipt.status,
+} as const;
 
 const settle = (page: Page) => page.evaluate(() => document.fonts.ready);
 
@@ -107,7 +138,13 @@ for (const { locale, path, dir, text } of PAGES) {
         await hero
           .getByRole("button", { name: stepName(text.hero.demo[step].label) })
           .click();
-        expect(await clipped(hero.locator("figure")), step).toEqual([]);
+        // The outgoing panel stays mounted until its exit finishes; measure
+        // only once the selected panel is the one on screen.
+        const figure = hero.locator("figure");
+        await expect(figure.locator("[data-step]")).toHaveCount(1);
+        await expect(figure.locator(`[data-step="${step}"]`)).toBeVisible();
+        await expect(figure.getByText(STEP_MARKERS[step](text))).toBeVisible();
+        expect(await clipped(figure), step).toEqual([]);
       }
 
       const comparison = page.locator("#comparison");

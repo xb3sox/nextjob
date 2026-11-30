@@ -165,7 +165,7 @@
       },
       "volume": {
         "label": "Applications per day",
-        "nextjob": "Within your plan's quota and the daily limit you set",
+        "nextjob": "Autopilot keeps to the daily limit you set; your plan sets the total",
         "bots": "Varies",
         "manual": "Limited by your time"
       },

@@ -165,7 +165,7 @@
       },
       "volume": {
         "label": "Solicitudes por día",
-        "nextjob": "Dentro de la cuota de tu plan y del límite diario que fijes",
+        "nextjob": "El piloto automático respeta el límite diario que fijes; tu plan fija el total",
         "bots": "Varía",
         "manual": "Limitadas por tu tiempo"
       },
