@@ -7,6 +7,8 @@ import { pathsConfig } from "~/config/paths";
  * (#550). A client-only difference at the root made React re-render the
  * whole document after load, which replaced every element on the page.
  */
+test.use({ viewport: { width: 390, height: 844 } });
+
 for (const path of [pathsConfig.index, pathsConfig.marketing.pricing, "/ar"]) {
   test(`${path} hydrates without replacing the server HTML`, async ({
     page,
@@ -19,15 +21,22 @@ for (const path of [pathsConfig.index, pathsConfig.marketing.pricing, "/ar"]) {
     });
 
     await page.goto(path);
-    const heading = page.locator("h1").first();
+    const heading = page.locator("main :is(h1, h2)").first();
     await expect(heading).toBeVisible();
     await heading.evaluate((element) => {
       (window as { __heading?: Element }).__heading = element;
     });
 
-    // A mismatch shows up within moments of load; give it time to happen.
-    await page.waitForFunction(() => document.readyState === "complete");
-    await page.waitForTimeout(1_500);
+    // The menu opens only once React has hydrated the header, and a
+    // mismatch surfaces before React handles any event.
+    const menu = page.locator("header button[aria-expanded]").first();
+    await expect(async () => {
+      if ((await menu.getAttribute("aria-expanded")) !== "true")
+        await menu.click();
+      await expect(menu).toHaveAttribute("aria-expanded", "true", {
+        timeout: 1_000,
+      });
+    }).toPass();
 
     expect(
       await page.evaluate(
