@@ -46,8 +46,42 @@ export const Comparison = async () => {
         description={t("comparison.description")}
       />
 
-      <div className="w-full overflow-x-auto rounded-xl border">
-        <table className="w-full min-w-[40rem] text-start text-sm">
+      {/* Phones get one card per row; four columns do not fit. */}
+      <ul className="grid w-full gap-4 md:hidden">
+        {ROWS.map((row) => (
+          <li key={row.key} className="rounded-xl border p-4">
+            <h3 className="text-sm font-medium">
+              {t(`comparison.rows.${row.key}.label`)}
+            </h3>
+            <dl className="mt-3 grid gap-2.5 text-sm">
+              {COLUMNS.map((column) => (
+                <div key={column} className="grid grid-cols-[7rem_1fr] gap-3">
+                  <dt
+                    className={cn(
+                      "text-muted-foreground",
+                      column === "nextjob" && "text-foreground font-medium",
+                    )}
+                  >
+                    {t(`comparison.columns.${column}`)}
+                  </dt>
+                  <dd className="flex items-start gap-2">
+                    <StatusIcon status={row.status[column]} />
+                    <span>
+                      <span className="sr-only">
+                        {t(`comparison.status.${row.status[column]}`)}:{" "}
+                      </span>
+                      {t(`comparison.rows.${row.key}.${column}`)}
+                    </span>
+                  </dd>
+                </div>
+              ))}
+            </dl>
+          </li>
+        ))}
+      </ul>
+
+      <div className="hidden w-full min-w-0 rounded-xl border md:block">
+        <table className="w-full text-start text-sm">
           <caption className="sr-only">{t("comparison.caption")}</caption>
           <thead className="bg-muted/40">
             <tr className="border-b">
