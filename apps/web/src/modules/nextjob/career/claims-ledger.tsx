@@ -354,7 +354,12 @@ export function ClaimsLedger({
             </p>
           </header>
 
-          <ul className="divide-y">
+          <ul
+            // Safari drops list semantics once Preflight removes the markers.
+            // oxlint-disable-next-line jsx-a11y/no-redundant-roles
+            role="list"
+            className="divide-y"
+          >
             {pendingClaims.map((claim) => (
               <li
                 key={claim.id}
@@ -564,7 +569,12 @@ export function ClaimsLedger({
             </EmptyContent>
           </Empty>
         ) : (
-          <ul className="divide-y rounded-xl border">
+          <ul
+            // Safari drops list semantics once Preflight removes the markers.
+            // oxlint-disable-next-line jsx-a11y/no-redundant-roles
+            role="list"
+            className="divide-y rounded-xl border"
+          >
             {ledgerClaims.map((claim) => (
               <li
                 key={claim.id}

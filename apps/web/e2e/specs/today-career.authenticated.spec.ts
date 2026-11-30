@@ -96,10 +96,13 @@ for (const { locale, prefix, dir, text } of LOCALES) {
         const queue = main.locator("ol").filter({ has: page.locator("li h2") });
         await expect(empty.or(queue)).toBeVisible();
         await expect(main.locator('[aria-busy="true"]')).toHaveCount(0);
-        // Each count is waiting on the candidate: the warning tone.
-        const counts = queue.locator('h2 [data-slot="badge"]');
-        for (const count of await counts.all())
+        // Each action heading has one count, in the warning tone: it is
+        // waiting on the candidate.
+        for (const heading of await queue.locator("li h2").all()) {
+          const count = heading.locator('[data-slot="badge"]');
+          await expect(count).toHaveCount(1);
           await expect(count).toHaveAttribute("data-variant", "warning");
+        }
         expect(await nestedCards(page)).toBe(0);
 
         await expectDocument(page, theme, locale, dir);
