@@ -38,6 +38,34 @@ const overflowing = (root: Locator) =>
       .slice(0, 5);
   });
 
+const STEPS = ["scan", "match", "tailor", "approve", "receipt"] as const;
+
+/**
+ * A step button is named "<number> <label>". Match the label as a whole
+ * word: Arabic "توافق" (Match) ends with "وافق" (Approve).
+ */
+const stepName = (label: string) => new RegExp(`(^|\\s)${label}$`);
+
+/** Text inside `figure` that is cut off or sticks out of the figure. */
+const clipped = (figure: Locator) =>
+  figure.evaluate((element) => {
+    const frame = element.getBoundingClientRect();
+    return [...element.querySelectorAll("p, li, span, dt, dd")]
+      .filter((child) => {
+        if (!(child instanceof HTMLElement) || child.offsetWidth === 0)
+          return false;
+        if (child.classList.contains("sr-only")) return false;
+        const box = child.getBoundingClientRect();
+        const overflows = child.scrollWidth > child.clientWidth + 1;
+        return (
+          (overflows && getComputedStyle(child).display !== "inline") ||
+          box.left < frame.left - 1 ||
+          box.right > frame.right + 1
+        );
+      })
+      .map((child) => child.textContent?.trim().slice(0, 30));
+  });
+
 const settle = (page: Page) => page.evaluate(() => document.fonts.ready);
 
 for (const { locale, path, dir, text } of PAGES) {
@@ -55,8 +83,8 @@ for (const { locale, path, dir, text } of PAGES) {
       // One call to action (sign up) and the preview link, nothing else.
       await expect(hero.getByRole("link")).toHaveCount(2);
       await expect(
-        hero.locator(`a[href$="${pathsConfig.auth.register}"]`),
-      ).toBeVisible();
+        hero.getByRole("link", { name: text.cta.button }),
+      ).toHaveAttribute("href", new RegExp(`${pathsConfig.auth.register}$`));
       await expect(
         hero.getByRole("link", { name: text.hero.previewCta }),
       ).toHaveAttribute(
@@ -69,10 +97,18 @@ for (const { locale, path, dir, text } of PAGES) {
         hero.getByText(text.hero.demo.sample, { exact: true }),
       ).toBeVisible();
       await hero
-        .getByRole("button", { name: text.hero.demo.match.label })
+        .getByRole("button", { name: stepName(text.hero.demo.match.label) })
         .click();
       await expect(hero.getByText(text.hero.demo.match.gap)).toBeVisible();
       expect(await overflowing(hero)).toEqual([]);
+      // The demo clips its own content, so check inside it: every step label
+      // and panel line fits its box and stays within the demo.
+      for (const step of STEPS) {
+        await hero
+          .getByRole("button", { name: stepName(text.hero.demo[step].label) })
+          .click();
+        expect(await clipped(hero.locator("figure")), step).toEqual([]);
+      }
 
       const comparison = page.locator("#comparison");
       await comparison.scrollIntoViewIfNeeded();

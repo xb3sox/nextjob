@@ -41,7 +41,7 @@
       "lead": "The AI job‑search assistant",
       "accent": "you can verify."
     },
-    "description": "NextJob tailors every application from experience you have verified, waits for your approval, and keeps a receipt of exactly what was sent.",
+    "description": "NextJob tailors every application from experience you have verified, waits for your approval, and keeps a signed receipt for each submission you record.",
     "previewCta": "Try it on a job post",
     "note": "The preview needs no account and saves nothing.",
     "platforms": "Captures jobs and autofills on",
@@ -86,7 +86,7 @@
         "sentValue": "2026-11-14 09:32",
         "digestLabel": "Hash of the approved documents",
         "digestValue": "a3f9c2d1…7be10492",
-        "status": "Receipt saved, verifiable later"
+        "status": "Submission recorded, receipt saved"
       }
     }
   },
@@ -165,7 +165,7 @@
       },
       "volume": {
         "label": "Applications per day",
-        "nextjob": "Capped daily by your plan",
+        "nextjob": "Within your plan's quota and the daily limit you set",
         "bots": "Varies",
         "manual": "Limited by your time"
       },

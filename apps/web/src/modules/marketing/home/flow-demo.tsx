@@ -93,8 +93,8 @@ export const FlowDemo = ({ text }: { text: FlowDemoText }) => {
       className="bg-card relative w-full overflow-hidden rounded-xl border shadow-xs"
     >
       <div className="flex items-center justify-between gap-4 border-b px-5 py-3.5">
-        <div className="flex min-w-0 items-center gap-2">
-          <p className="min-w-0 truncate text-sm font-medium">{text.role}</p>
+        <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
+          <p className="min-w-0 text-sm font-medium">{text.role}</p>
           <span className="bg-muted text-muted-foreground shrink-0 rounded px-1.5 py-0.5 text-[11px] font-medium">
             {text.sample}
           </span>
@@ -318,15 +318,15 @@ const StepPanel = ({ step, text }: { step: StepKey; text: FlowDemoText }) => {
   return (
     <div className="flex flex-col items-start gap-4">
       <dl className="w-full divide-y text-[13.5px]">
-        <div className="flex items-center justify-between gap-4 py-2 first:pt-0">
+        <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 py-2 first:pt-0">
           <dt className="text-muted-foreground">{s.sentLabel}</dt>
           <dd className="font-mono text-xs tabular-nums" dir="ltr">
             {s.sentValue}
           </dd>
         </div>
-        <div className="flex items-center justify-between gap-4 py-2">
+        <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 py-2">
           <dt className="text-muted-foreground">{s.digestLabel}</dt>
-          <dd className="truncate font-mono text-xs" dir="ltr">
+          <dd className="font-mono text-xs" dir="ltr">
             {s.digestValue}
           </dd>
         </div>

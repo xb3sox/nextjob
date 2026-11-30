@@ -41,7 +41,7 @@
       "lead": "El asistente de búsqueda de empleo con IA",
       "accent": "que puedes verificar."
     },
-    "description": "NextJob adapta cada solicitud a partir de la experiencia que verificaste, espera tu aprobación y guarda un recibo de exactamente lo que se envió.",
+    "description": "NextJob adapta cada solicitud a partir de la experiencia que verificaste, espera tu aprobación y guarda un recibo firmado de cada envío que registres.",
     "previewCta": "Pruébalo con una oferta",
     "note": "La vista previa no necesita cuenta y no guarda nada.",
     "platforms": "Captura ofertas y autocompleta en",
@@ -86,7 +86,7 @@
         "sentValue": "2026-11-14 09:32",
         "digestLabel": "Hash de los documentos aprobados",
         "digestValue": "a3f9c2d1…7be10492",
-        "status": "Recibo guardado, verificable más tarde"
+        "status": "Envío registrado, recibo guardado"
       }
     }
   },
@@ -165,7 +165,7 @@
       },
       "volume": {
         "label": "Solicitudes por día",
-        "nextjob": "Con un límite diario según tu plan",
+        "nextjob": "Dentro de la cuota de tu plan y del límite diario que fijes",
         "bots": "Varía",
         "manual": "Limitadas por tu tiempo"
       },
