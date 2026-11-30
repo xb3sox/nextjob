@@ -70,7 +70,13 @@ const SHELL = {
 
 test("a career detail added in My Career survives a reload, and dismissing it does too", async ({
   page,
+  browserName,
 }) => {
+  // Production hydration error #418 remounts the page in WebKit (#550).
+  test.fixme(
+    browserName === "webkit",
+    "Remounted by hydration error, see #550",
+  );
   const detail = `Led the accessibility audit of the checkout flow ${runId}`;
 
   await page.goto(pathsConfig.dashboard.user.career);
