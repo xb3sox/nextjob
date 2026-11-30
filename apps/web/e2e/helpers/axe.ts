@@ -11,9 +11,14 @@ const WCAG_AA = [
 ];
 const BLOCKING_IMPACTS = new Set(["serious", "critical"]);
 
+/** One line of up to `length` characters. */
+const oneLine = (text: string, length: number) =>
+  text.replaceAll(/\s+/gu, " ").slice(0, length);
+
 /**
  * Runs axe against the current page (WCAG 2.2 A/AA rules) and fails on any
- * serious or critical violation, listing the rule and the first elements.
+ * serious or critical violation, listing the rule and the first elements
+ * with their markup (generated ids alone do not say which element failed).
  */
 export const expectNoSeriousA11yViolations = async (page: Page) => {
   const { violations } = await new AxeBuilder({ page })
@@ -26,7 +31,10 @@ export const expectNoSeriousA11yViolations = async (page: Page) => {
       ({ id, impact, help, nodes }) =>
         `${id} (${impact}): ${help} at ${nodes
           .slice(0, 3)
-          .map(({ target }) => target.join(" "))
+          .map(
+            ({ target, html, failureSummary }) =>
+              `${target.join(" ")} ${oneLine(html, 200)} ${oneLine(failureSummary ?? "", 200)}`,
+          )
           .join(", ")}`,
     );
 

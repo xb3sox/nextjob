@@ -1,5 +1,6 @@
 "use client";
 
+import { useDirection } from "@base-ui/react/direction-provider";
 import { mergeProps } from "@base-ui/react/merge-props";
 import { useRender } from "@base-ui/react/use-render";
 import { cva, type VariantProps } from "class-variance-authority";
@@ -173,6 +174,11 @@ function Sidebar({
 }) {
   const { isMobile, state, openMobile, setOpenMobile } = useSidebar();
   const { t } = useTranslation("common");
+  // `side` is logical (start or end, like the desktop rail); the sheet's is
+  // physical, so it flips in right-to-left layouts.
+  const direction = useDirection();
+  const sheetSide =
+    (dir ?? direction) === "rtl" ? (side === "left" ? "right" : "left") : side;
 
   if (collapsible === "none") {
     return (
@@ -197,13 +203,15 @@ function Sidebar({
           data-sidebar="sidebar"
           data-slot="sidebar"
           data-mobile="true"
-          className="bg-sidebar text-sidebar-foreground w-(--sidebar-width) p-0 [&>button]:hidden"
+          // The sheet's own RTL rules mirror a logical side; this side is
+          // already physical, so it slides in from its own edge.
+          className="bg-sidebar text-sidebar-foreground w-(--sidebar-width) p-0 rtl:data-[side=left]:data-ending-style:translate-x-[-2.5rem] rtl:data-[side=left]:data-starting-style:translate-x-[-2.5rem] rtl:data-[side=right]:data-ending-style:translate-x-[2.5rem] rtl:data-[side=right]:data-starting-style:translate-x-[2.5rem] [&>button]:hidden"
           style={
             {
               "--sidebar-width": SIDEBAR_WIDTH_MOBILE,
             } as React.CSSProperties
           }
-          side={side}
+          side={sheetSide}
         >
           <SheetHeader className="sr-only">
             <SheetTitle>{t("menu")}</SheetTitle>

@@ -525,8 +525,8 @@ export const FindJobsWorkspace = ({
           </DashboardHeaderDescription>
         </div>
 
+        {/* The page's one primary action: fetch new matches. */}
         <Button
-          variant="outline"
           size="sm"
           disabled={isSyncing || preparingJobId !== null}
           onClick={() => syncMutation.mutate()}
@@ -858,8 +858,11 @@ export const FindJobsWorkspace = ({
                       </Toggle>
                     </div>
 
+                    {/* One primary action per page: a repeated row action
+                        is outlined, never the indigo default (DESIGN.md). */}
                     <Button
                       size="sm"
+                      variant="outline"
                       disabled={
                         preparingJobId !== null ||
                         isLoading ||

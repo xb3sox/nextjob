@@ -6,6 +6,7 @@ import {
   contentSecurityPolicyHeaderName,
   createNonce,
   isDynamicRoute,
+  isLocalHttpRequest,
   originsFromUrls,
 } from "../csp";
 
@@ -60,6 +61,41 @@ describe("content security policy", () => {
     expect(directive(policy, "script-src")).toContain("'unsafe-eval'");
     expect(directive(policy, "connect-src")).toContain("ws://localhost:*");
     expect(policy).not.toContain("upgrade-insecure-requests");
+  });
+
+  it("does not upgrade requests on a local http production build", () => {
+    const policy = buildContentSecurityPolicy({
+      isDevelopment: false,
+      isLocalHttp: true,
+    });
+
+    expect(policy).not.toContain("upgrade-insecure-requests");
+  });
+
+  it("treats only opted-in plain http on a loopback host as local", () => {
+    for (const url of [
+      "http://localhost:3000/ar/dashboard",
+      "http://127.0.0.1:3000/",
+      "http://[::1]:3000/",
+    ]) {
+      expect(isLocalHttpRequest(new URL(url), "true")).toBe(true);
+    }
+    for (const url of [
+      "https://localhost:3000/",
+      "http://example.com/",
+      "http://localhost.example.com/",
+    ]) {
+      expect(isLocalHttpRequest(new URL(url), "true")).toBe(false);
+    }
+  });
+
+  it("keeps the upgrade on a loopback listener without the opt-in", () => {
+    // A proxy that forwards to a local listener without X-Forwarded-Proto.
+    const url = new URL("http://localhost:3000/dashboard");
+
+    for (const optIn of [undefined, "", "false", "1"]) {
+      expect(isLocalHttpRequest(url, optIn)).toBe(false);
+    }
   });
 
   it("tells the dynamic areas apart from prerendered pages, with or without a locale", () => {

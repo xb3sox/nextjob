@@ -1269,8 +1269,10 @@ export const InterviewPrepWorkspace = ({
                 <span className="text-muted-foreground text-xs tabular-nums">
                   {selectedQuestionIds.size}
                 </span>
+                {/* Adding a story is the page's primary action. */}
                 <Button
                   size="sm"
+                  variant="outline"
                   disabled={selectedQuestionIds.size === 0 || isStartingSession}
                   onClick={handleStartSession}
                 >

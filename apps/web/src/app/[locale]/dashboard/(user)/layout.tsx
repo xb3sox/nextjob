@@ -21,6 +21,8 @@ import type {
   SidebarCounts,
 } from "~/modules/common/layout/dashboard/sidebar/types";
 
+// Five primary destinations at most (DESIGN.md): the job-search loop first,
+// everything else under "more" and "account". Badges show real counts only.
 const menu: Menu = [
   {
     label: "platform",
@@ -54,6 +56,11 @@ const menu: Menu = [
         icon: <Icons.GraduationCap />,
         badgeKey: "upcomingInterviewsCount",
       },
+    ],
+  },
+  {
+    label: "more",
+    items: [
       {
         title: "networking",
         href: pathsConfig.dashboard.user.network,

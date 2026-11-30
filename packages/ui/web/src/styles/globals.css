@@ -18,6 +18,13 @@
     overscroll-behavior: none;
   }
 
+  /* Right-to-left, Chromium keeps the stable gutter beside a right-side
+     drawer while scroll is locked, leaving a strip between the drawer and
+     the edge. Drop the gutter while the phone sidebar is open. */
+  html[dir="rtl"]:has([data-slot="sidebar"][data-mobile="true"][data-open]) {
+    scrollbar-width: none;
+  }
+
   @media (prefers-reduced-motion: reduce) {
     html {
       scroll-behavior: auto;

@@ -1,6 +1,6 @@
 "use client";
 
-import React, { type FC } from "react";
+import React, { type FC, useEffect, useRef } from "react";
 
 import { isKey, useTranslation } from "@workspace/i18n";
 import { cn } from "@workspace/ui";
@@ -56,6 +56,27 @@ export const DashboardSidebar: FC<DashboardSidebarProps> = ({
     isActive,
   } = useMenu(menu);
 
+  // Moving between a menu and its submenu keeps keyboard focus in the menu
+  // that becomes active: into a submenu, on its Back row; out of one, on the
+  // row that opened it. Applied once the new menu is the non-inert one.
+  const focusAfterMove = useRef<{ from: string; row?: string } | null>(null);
+  useEffect(() => {
+    const move = focusAfterMove.current;
+    if (!move || currentHref === move.from) {
+      return;
+    }
+    const active = '[data-sidebar="content"]:not([inert])';
+    const target = document.querySelector<HTMLElement>(
+      move.row
+        ? `${active} a[data-sidebar="menu-button"][href$="${move.row}"]`
+        : `${active} [data-sidebar="menu-button"]`,
+    );
+    if (target) {
+      target.focus();
+      focusAfterMove.current = null;
+    }
+  }, [currentHref]);
+
   return (
     <Sidebar
       collapsible="icon"
@@ -89,7 +110,9 @@ export const DashboardSidebar: FC<DashboardSidebarProps> = ({
               <SidebarContent
                 key={href}
                 className={cn("h-full", {
-                  "pointer-events-none absolute inset-x-0 top-0 opacity-0 blur-xs":
+                  // Hidden once faded out, so screen readers and audits never
+                  // meet the menu that is not in use.
+                  "pointer-events-none invisible absolute inset-x-0 top-0 opacity-0 blur-xs":
                     href !== currentHref,
                   "translate-x-4 rtl:-translate-x-4":
                     href !== currentHref && href === history.next,
@@ -97,10 +120,13 @@ export const DashboardSidebar: FC<DashboardSidebarProps> = ({
                     href !== currentHref && href === history.previous,
                 })}
                 style={{
-                  transition:
+                  // Visibility switches at once when a menu becomes active (so
+                  // it can take focus) and only after the fade when it leaves.
+                  transition: `${
                     index === 0
                       ? "translate 0.2s ease, opacity 0.2s ease, filter 0.2s ease"
-                      : "translate 0.2s, opacity 0.2s, filter 0.2s",
+                      : "translate 0.2s, opacity 0.2s, filter 0.2s"
+                  }${href === currentHref ? "" : ", visibility 0s linear 0.2s"}`,
                 }}
                 inert={href !== currentHref}
               >
@@ -114,8 +140,11 @@ export const DashboardSidebar: FC<DashboardSidebarProps> = ({
                     return (
                       <div className="px-2">
                         <SidebarMenuButton
-                          onClick={onBack}
-                          className="-mb-3 justify-between"
+                          onClick={() => {
+                            focusAfterMove.current = { from: href, row: href };
+                            onBack();
+                          }}
+                          className="not-data-active:hover:bg-muted not-data-active:hover:text-foreground not-data-active:active:bg-muted not-data-active:active:text-foreground -mb-3 justify-between"
                           tooltip={title}
                         >
                           <Icons.ChevronLeft className="rtl:rotate-180" />
@@ -145,13 +174,15 @@ export const DashboardSidebar: FC<DashboardSidebarProps> = ({
                         const props = {
                           tooltip: title,
                           onClick: (e: React.MouseEvent<HTMLButtonElement>) => {
+                            // The phone drawer closes in onNavigate, after
+                            // the link has started navigating: closing it
+                            // here can tear the link down first.
                             if (active) {
                               e.preventDefault();
-                            } else {
-                              setOpenMobile(false);
                             }
 
                             if (item.menu) {
+                              focusAfterMove.current = { from: currentHref };
                               onForward(item.href);
                             }
                           },
@@ -166,7 +197,19 @@ export const DashboardSidebar: FC<DashboardSidebarProps> = ({
                           <SidebarMenuItem key={item.href}>
                             <SidebarMenuButton
                               {...props}
-                              render={<TurboLink href={item.href} />}
+                              // Indigo marks only the current page; hovering
+                              // another row stays neutral (DESIGN.md).
+                              className="not-data-active:hover:bg-muted not-data-active:hover:text-foreground not-data-active:active:bg-muted not-data-active:active:text-foreground"
+                              render={
+                                <TurboLink
+                                  href={item.href}
+                                  onNavigate={() =>
+                                    requestAnimationFrame(() =>
+                                      setOpenMobile(false),
+                                    )
+                                  }
+                                />
+                              }
                             >
                               {item.icon}
                               <span>{title}</span>
@@ -178,7 +221,7 @@ export const DashboardSidebar: FC<DashboardSidebarProps> = ({
                               )}
                             </SidebarMenuButton>
                             {!item.menu && badgeCount > 0 && (
-                              <SidebarMenuBadge className="bg-success/10 text-success tabular-nums">
+                              <SidebarMenuBadge className="bg-muted text-muted-foreground peer-hover/menu-button:text-muted-foreground peer-data-active/menu-button:text-muted-foreground tabular-nums">
                                 {badgeCount}
                               </SidebarMenuBadge>
                             )}

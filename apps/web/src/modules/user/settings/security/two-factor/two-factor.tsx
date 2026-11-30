@@ -3,8 +3,7 @@
 import { useCallback, useMemo, useState } from "react";
 
 import { useTranslation } from "@workspace/i18n";
-import { cn } from "@workspace/ui";
-import { Switch } from "@workspace/ui-web/switch";
+import { Button } from "@workspace/ui-web/button";
 
 import {
   SettingsCard,
@@ -105,21 +104,18 @@ const TwoFactorSwitch = ({
 
   return (
     <RequirePassword
-      nativeButton={false}
       onConfirm={onSubmit}
       open={open}
       onOpenChange={onOpenChange}
       title={t(`account.twoFactor.${key}.title`)}
       description={t(`account.twoFactor.${key}.description`)}
       cta={t(key)}
+      // A button, not a switch: it opens a password dialog, so it cannot
+      // also claim a checked state (axe: aria-allowed-attr).
       render={
-        <Switch
-          checked={enabled}
-          className={cn({
-            "bg-input": !enabled,
-            "bg-primary": enabled,
-          })}
-        />
+        <Button variant="outline" size="sm">
+          {t(key)}
+        </Button>
       }
     />
   );
