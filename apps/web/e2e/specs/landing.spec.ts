@@ -141,9 +141,20 @@ for (const { locale, path, dir, text } of PAGES) {
         // The outgoing panel stays mounted until its exit finishes; measure
         // only once the selected panel is the one on screen.
         const figure = hero.locator("figure");
-        await expect(figure.locator("[data-step]")).toHaveCount(1);
-        await expect(figure.locator(`[data-step="${step}"]`)).toBeVisible();
-        await expect(figure.getByText(STEP_MARKERS[step](text))).toBeVisible();
+        await expect
+          .poll(() =>
+            figure
+              .locator("[data-step]")
+              .evaluateAll((panels) =>
+                panels.map((panel) => panel.getAttribute("data-step")),
+              ),
+          )
+          .toEqual([step]);
+        await expect(
+          figure
+            .locator(`[data-step="${step}"]`)
+            .getByText(STEP_MARKERS[step](text)),
+        ).toBeVisible();
         expect(await clipped(figure), step).toEqual([]);
       }
 
