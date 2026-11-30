@@ -46,15 +46,25 @@
     "note": "La vista previa no necesita cuenta y no guarda nada.",
     "platforms": "Captura ofertas y autocompleta en",
     "demo": {
-      "label": "Ejemplo: una solicitud que pasa de un logro verificado a un recibo",
+      "label": "Ejemplo: una oferta que pasa de la búsqueda a un recibo",
+      "sample": "Datos de ejemplo",
       "role": "Ingeniero de plataforma sénior · Northwind",
       "pause": "Pausar el ejemplo",
       "play": "Reproducir el ejemplo",
-      "verify": {
-        "label": "Verificar",
-        "claim": "Reduje las reversiones de despliegue un 38% al mover las migraciones de staging a AWS",
-        "source": "Fuente: evaluación de desempeño 2024, confirmada por ti",
-        "status": "Verificado"
+      "scan": {
+        "label": "Buscar",
+        "line1": "214 ofertas nuevas revisadas en 4 portales públicos de empleo",
+        "line2": "38 encajan con tu puesto, ubicación y salario",
+        "line3": "Ingeniero de plataforma sénior · Northwind, encaje 82",
+        "status": "Añadida a tu selección de hoy"
+      },
+      "match": {
+        "label": "Encaje",
+        "score": "82",
+        "scoreLabel": "Encaje",
+        "strength1": "Migraciones a AWS: 3 logros verificados",
+        "strength2": "Guardias de Kubernetes: 2 logros verificados",
+        "gap": "Terraform: sin logro verificado, así que no se incluye"
       },
       "tailor": {
         "label": "Adaptar",
@@ -116,6 +126,54 @@
         "title": "Tus datos, tus derechos",
         "mechanism": "Exportación y borrado de tu espacio de trabajo en un clic, integrados como endpoints de GDPR y no como solicitud de soporte.",
         "where": "Configuración · Privacidad y datos"
+      }
+    }
+  },
+  "comparison": {
+    "title": "Cómo se compara NextJob",
+    "description": "Frente a las dos formas habituales de postular. Son categorías, no productos concretos, y lo que hace un bot varía según el producto.",
+    "caption": "NextJob comparado con los bots de postulación masiva y con postular a mano",
+    "feature": "Lo que importa",
+    "columns": {
+      "nextjob": "NextJob",
+      "bots": "Bots de postulación masiva",
+      "manual": "Postular a mano"
+    },
+    "status": {
+      "yes": "Sí",
+      "no": "No",
+      "partial": "En parte"
+    },
+    "rows": {
+      "approval": {
+        "label": "Solo envía cuando tú apruebas",
+        "nextjob": "Cada envío te espera",
+        "bots": "Suele enviar por su cuenta",
+        "manual": "Tú pulsas enviar"
+      },
+      "sourcing": {
+        "label": "Cada línea sale de tu propio historial",
+        "nextjob": "Contrastada con logros verificados",
+        "bots": "A menudo texto generado",
+        "manual": "Depende de ti"
+      },
+      "receipt": {
+        "label": "Prueba de lo que se envió exactamente",
+        "nextjob": "Recibo SHA-256",
+        "bots": "Rara vez se guarda",
+        "manual": "Lo que hayas guardado"
+      },
+      "volume": {
+        "label": "Solicitudes por día",
+        "nextjob": "Tantas como revises",
+        "bots": "Cientos",
+        "manual": "Unas pocas"
+      },
+      "coverage": {
+        "label": "Funciona en cualquier portal de empleo",
+        "nextjob": "Autocompleta en 4 sistemas de selección y captura de LinkedIn e Indeed",
+        "bots": "Varía",
+        "manual": "En cualquiera"
       }
     }
   },

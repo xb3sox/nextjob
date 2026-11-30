@@ -46,15 +46,25 @@
     "note": "The preview needs no account and saves nothing.",
     "platforms": "Captures jobs and autofills on",
     "demo": {
-      "label": "Example: one application moving from a verified claim to a receipt",
+      "label": "Example: one job moving from a scan to a receipt",
+      "sample": "Sample data",
       "role": "Senior Platform Engineer · Northwind",
       "pause": "Pause the example",
       "play": "Play the example",
-      "verify": {
-        "label": "Verify",
-        "claim": "Cut deployment rollbacks 38% by moving staging migrations to AWS",
-        "source": "Source: 2024 performance review, confirmed by you",
-        "status": "Verified"
+      "scan": {
+        "label": "Scan",
+        "line1": "Scanned 214 new postings from 4 public job boards",
+        "line2": "38 fit your title, location and salary",
+        "line3": "Senior Platform Engineer · Northwind, fit 82",
+        "status": "Added to today's picks"
+      },
+      "match": {
+        "label": "Match",
+        "score": "82",
+        "scoreLabel": "Fit",
+        "strength1": "AWS migrations: 3 verified claims",
+        "strength2": "Kubernetes on-call: 2 verified claims",
+        "gap": "Terraform: no verified claim, so it is left out"
       },
       "tailor": {
         "label": "Tailor",
@@ -116,6 +126,54 @@
         "title": "Your data, your rights",
         "mechanism": "One-click export and erasure of your workspace, built in as GDPR endpoints rather than a support request.",
         "where": "Settings · Privacy & data"
+      }
+    }
+  },
+  "comparison": {
+    "title": "How NextJob compares",
+    "description": "Set against the two usual ways to apply. These are categories, not named products, and what a bot does varies by product.",
+    "caption": "NextJob compared with mass-apply bots and applying by hand",
+    "feature": "What matters",
+    "columns": {
+      "nextjob": "NextJob",
+      "bots": "Mass-apply bots",
+      "manual": "Applying by hand"
+    },
+    "status": {
+      "yes": "Yes",
+      "no": "No",
+      "partial": "Partly"
+    },
+    "rows": {
+      "approval": {
+        "label": "Sends only after you approve",
+        "nextjob": "Every send waits for you",
+        "bots": "Usually sends on its own",
+        "manual": "You press send"
+      },
+      "sourcing": {
+        "label": "Every line comes from your own record",
+        "nextjob": "Checked against verified claims",
+        "bots": "Often generated text",
+        "manual": "Up to you"
+      },
+      "receipt": {
+        "label": "Proof of exactly what was sent",
+        "nextjob": "SHA-256 receipt",
+        "bots": "Rarely kept",
+        "manual": "Whatever you saved"
+      },
+      "volume": {
+        "label": "Applications per day",
+        "nextjob": "As many as you review",
+        "bots": "Hundreds",
+        "manual": "A handful"
+      },
+      "coverage": {
+        "label": "Works on any job site",
+        "nextjob": "Autofill on 4 applicant systems, capture on LinkedIn and Indeed",
+        "bots": "Varies",
+        "manual": "Anywhere"
       }
     }
   },

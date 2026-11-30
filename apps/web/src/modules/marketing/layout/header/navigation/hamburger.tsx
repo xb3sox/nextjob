@@ -1,4 +1,4 @@
-import { motion } from "motion/react";
+import { m } from "motion/react";
 import { type FC } from "react";
 
 import { useTranslation } from "@workspace/i18n";
@@ -11,7 +11,7 @@ const Path = (
     ForwardRefComponent<SVGPathElement, SVGMotionProps<SVGPathElement>>
   >,
 ) => (
-  <motion.path
+  <m.path
     fill="transparent"
     strokeWidth="2"
     className="stroke-foreground"

@@ -1,6 +1,6 @@
 "use client";
 
-import { motion, useInView, useReducedMotion } from "motion/react";
+import { m, useInView, useReducedMotion } from "motion/react";
 import { useRef } from "react";
 
 import type { MotionProps, UseInViewOptions, Variants } from "motion/react";
@@ -71,7 +71,7 @@ export function BlurFade({
     hiddenFilter !== visibleFilter;
 
   return (
-    <motion.div
+    <m.div
       {...props}
       ref={ref}
       initial={prefersReducedMotion ? false : "hidden"}
@@ -88,6 +88,6 @@ export function BlurFade({
       className={className}
     >
       {children}
-    </motion.div>
+    </m.div>
   );
 }
