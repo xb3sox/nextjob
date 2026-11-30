@@ -57,6 +57,9 @@ export default defineEnv({
    */
   env: {
     ...process.env,
+    // Named so the browser bundle gets the inlined value; spread alone it is
+    // empty there and would default to development (#550).
+    NODE_ENV: process.env.NODE_ENV,
     NEXT_PUBLIC_PRODUCT_NAME: process.env.NEXT_PUBLIC_PRODUCT_NAME,
     NEXT_PUBLIC_URL: process.env.NEXT_PUBLIC_URL,
     NEXT_PUBLIC_DEFAULT_LOCALE: process.env.NEXT_PUBLIC_DEFAULT_LOCALE,

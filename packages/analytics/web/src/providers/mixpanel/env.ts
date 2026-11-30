@@ -20,6 +20,8 @@ export const env = defineEnv({
   },
   env: {
     ...process.env,
+    // Named so the browser gets the inlined value (#550).
+    NODE_ENV: process.env.NODE_ENV,
     NEXT_PUBLIC_MIXPANEL_TOKEN: process.env.NEXT_PUBLIC_MIXPANEL_TOKEN,
   },
 });
