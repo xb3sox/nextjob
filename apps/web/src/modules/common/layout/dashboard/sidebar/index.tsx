@@ -221,7 +221,17 @@ export const DashboardSidebar: FC<DashboardSidebarProps> = ({
                               )}
                             </SidebarMenuButton>
                             {!item.menu && badgeCount > 0 && (
-                              <SidebarMenuBadge className="bg-muted text-muted-foreground peer-hover/menu-button:text-muted-foreground peer-data-active/menu-button:text-muted-foreground tabular-nums">
+                              <SidebarMenuBadge
+                                className={cn(
+                                  "tabular-nums",
+                                  // Claims to review wait on the candidate:
+                                  // the warning tone, like the page's count.
+                                  item.badgeKey ===
+                                    "claimsNeedingVerificationCount"
+                                    ? "bg-warning/10 text-warning peer-hover/menu-button:text-warning peer-data-active/menu-button:text-warning dark:bg-warning/20"
+                                    : "bg-muted text-muted-foreground peer-hover/menu-button:text-muted-foreground peer-data-active/menu-button:text-muted-foreground",
+                                )}
+                              >
                                 {badgeCount}
                               </SidebarMenuBadge>
                             )}
