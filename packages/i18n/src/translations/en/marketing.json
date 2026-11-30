@@ -41,20 +41,30 @@
       "lead": "The AI job‑search assistant",
       "accent": "you can verify."
     },
-    "description": "NextJob tailors every application from experience you have verified, waits for your approval, and keeps a receipt of exactly what was sent.",
+    "description": "NextJob tailors every application from experience you have verified, waits for your approval, and keeps a receipt for each submission you record.",
     "previewCta": "Try it on a job post",
     "note": "The preview needs no account and saves nothing.",
     "platforms": "Captures jobs and autofills on",
     "demo": {
-      "label": "Example: one application moving from a verified claim to a receipt",
+      "label": "Example: one job moving from a scan to a receipt",
+      "sample": "Sample data",
       "role": "Senior Platform Engineer · Northwind",
       "pause": "Pause the example",
       "play": "Play the example",
-      "verify": {
-        "label": "Verify",
-        "claim": "Cut deployment rollbacks 38% by moving staging migrations to AWS",
-        "source": "Source: 2024 performance review, confirmed by you",
-        "status": "Verified"
+      "scan": {
+        "label": "Scan",
+        "line1": "Synced new postings from Remotive, Greenhouse and Lever",
+        "line2": "Each one scored on role, work mode and verified skills",
+        "line3": "Senior Platform Engineer · Northwind, fit 82",
+        "status": "Ready for your review"
+      },
+      "match": {
+        "label": "Match",
+        "score": "82",
+        "scoreLabel": "Fit",
+        "strength1": "Matches your target role and work mode",
+        "strength2": "Your verified record covers 4 of 5 required skills",
+        "gap": "Terraform is not in your record, so the resume leaves it out"
       },
       "tailor": {
         "label": "Tailor",
@@ -68,15 +78,15 @@
         "answers": "Answers to 4 screening questions",
         "letter": "Cover letter",
         "status": "Waiting for your approval",
-        "action": "Approve and submit"
+        "action": "Approve"
       },
       "receipt": {
         "label": "Receipt",
-        "sentLabel": "Sent",
+        "sentLabel": "Recorded",
         "sentValue": "2026-11-14 09:32",
-        "digestLabel": "SHA-256 of what was sent",
+        "digestLabel": "Hash of the approved documents",
         "digestValue": "a3f9c2d1…7be10492",
-        "status": "Receipt saved, re-verifiable"
+        "status": "Submission recorded, receipt saved"
       }
     }
   },
@@ -116,6 +126,54 @@
         "title": "Your data, your rights",
         "mechanism": "One-click export and erasure of your workspace, built in as GDPR endpoints rather than a support request.",
         "where": "Settings · Privacy & data"
+      }
+    }
+  },
+  "comparison": {
+    "title": "How NextJob compares",
+    "description": "Set against the two usual ways to apply. Bots differ a lot from one product to the next, so they are marked as varying.",
+    "caption": "NextJob compared with mass-apply bots and applying by hand",
+    "feature": "What matters",
+    "columns": {
+      "nextjob": "NextJob",
+      "bots": "Mass-apply bots",
+      "manual": "Applying by hand"
+    },
+    "status": {
+      "yes": "Yes",
+      "no": "No",
+      "partial": "Partly"
+    },
+    "rows": {
+      "approval": {
+        "label": "You approve each application's documents",
+        "nextjob": "Every application waits for you",
+        "bots": "Varies",
+        "manual": "You decide"
+      },
+      "sourcing": {
+        "label": "Tailored lines trace to your own record",
+        "nextjob": "Checked against verified claims",
+        "bots": "Varies",
+        "manual": "Up to you"
+      },
+      "receipt": {
+        "label": "A record of what you approved",
+        "nextjob": "Document hash and submission status",
+        "bots": "Varies",
+        "manual": "Whatever you saved"
+      },
+      "volume": {
+        "label": "Applications per day",
+        "nextjob": "Autopilot keeps to the daily limit you set; your plan sets the total",
+        "bots": "Varies",
+        "manual": "Limited by your time"
+      },
+      "coverage": {
+        "label": "Works on any job site",
+        "nextjob": "Autofill on 4 applicant systems, capture on LinkedIn and Indeed",
+        "bots": "Varies",
+        "manual": "Anywhere"
       }
     }
   },

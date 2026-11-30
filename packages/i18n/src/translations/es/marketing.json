@@ -41,20 +41,30 @@
       "lead": "El asistente de búsqueda de empleo con IA",
       "accent": "que puedes verificar."
     },
-    "description": "NextJob adapta cada solicitud a partir de la experiencia que verificaste, espera tu aprobación y guarda un recibo de exactamente lo que se envió.",
+    "description": "NextJob adapta cada solicitud a partir de la experiencia que verificaste, espera tu aprobación y guarda un recibo de cada envío que registres.",
     "previewCta": "Pruébalo con una oferta",
     "note": "La vista previa no necesita cuenta y no guarda nada.",
     "platforms": "Captura ofertas y autocompleta en",
     "demo": {
-      "label": "Ejemplo: una solicitud que pasa de un logro verificado a un recibo",
+      "label": "Ejemplo: una oferta que pasa de la búsqueda a un recibo",
+      "sample": "Datos de ejemplo",
       "role": "Ingeniero de plataforma sénior · Northwind",
       "pause": "Pausar el ejemplo",
       "play": "Reproducir el ejemplo",
-      "verify": {
-        "label": "Verificar",
-        "claim": "Reduje las reversiones de despliegue un 38% al mover las migraciones de staging a AWS",
-        "source": "Fuente: evaluación de desempeño 2024, confirmada por ti",
-        "status": "Verificado"
+      "scan": {
+        "label": "Buscar",
+        "line1": "Ofertas nuevas sincronizadas de Remotive, Greenhouse y Lever",
+        "line2": "Cada una puntuada por puesto, modalidad y habilidades verificadas",
+        "line3": "Ingeniero de plataforma sénior · Northwind, encaje 82",
+        "status": "Lista para tu revisión"
+      },
+      "match": {
+        "label": "Encaje",
+        "score": "82",
+        "scoreLabel": "Encaje",
+        "strength1": "Coincide con tu puesto objetivo y tu modalidad",
+        "strength2": "Tu historial verificado cubre 4 de 5 habilidades requeridas",
+        "gap": "Terraform no está en tu historial, así que el CV no lo incluye"
       },
       "tailor": {
         "label": "Adaptar",
@@ -68,15 +78,15 @@
         "answers": "Respuestas a 4 preguntas de selección",
         "letter": "Carta de presentación",
         "status": "Esperando tu aprobación",
-        "action": "Aprobar y enviar"
+        "action": "Aprobar"
       },
       "receipt": {
         "label": "Recibo",
-        "sentLabel": "Enviado",
+        "sentLabel": "Registrado",
         "sentValue": "2026-11-14 09:32",
-        "digestLabel": "SHA-256 de lo enviado",
+        "digestLabel": "Hash de los documentos aprobados",
         "digestValue": "a3f9c2d1…7be10492",
-        "status": "Recibo guardado y verificable"
+        "status": "Envío registrado, recibo guardado"
       }
     }
   },
@@ -116,6 +126,54 @@
         "title": "Tus datos, tus derechos",
         "mechanism": "Exportación y borrado de tu espacio de trabajo en un clic, integrados como endpoints de GDPR y no como solicitud de soporte.",
         "where": "Configuración · Privacidad y datos"
+      }
+    }
+  },
+  "comparison": {
+    "title": "Cómo se compara NextJob",
+    "description": "Frente a las dos formas habituales de postular. Los bots cambian mucho de un producto a otro, así que se marcan como variables.",
+    "caption": "NextJob comparado con los bots de postulación masiva y con postular a mano",
+    "feature": "Lo que importa",
+    "columns": {
+      "nextjob": "NextJob",
+      "bots": "Bots de postulación masiva",
+      "manual": "Postular a mano"
+    },
+    "status": {
+      "yes": "Sí",
+      "no": "No",
+      "partial": "En parte"
+    },
+    "rows": {
+      "approval": {
+        "label": "Apruebas los documentos de cada solicitud",
+        "nextjob": "Cada solicitud te espera",
+        "bots": "Varía",
+        "manual": "Tú decides"
+      },
+      "sourcing": {
+        "label": "Las líneas adaptadas salen de tu propio historial",
+        "nextjob": "Contrastadas con logros verificados",
+        "bots": "Varía",
+        "manual": "Depende de ti"
+      },
+      "receipt": {
+        "label": "Un registro de lo que aprobaste",
+        "nextjob": "Hash de los documentos y estado del envío",
+        "bots": "Varía",
+        "manual": "Lo que hayas guardado"
+      },
+      "volume": {
+        "label": "Solicitudes por día",
+        "nextjob": "El piloto automático respeta el límite diario que fijes; tu plan fija el total",
+        "bots": "Varía",
+        "manual": "Limitadas por tu tiempo"
+      },
+      "coverage": {
+        "label": "Funciona en cualquier portal de empleo",
+        "nextjob": "Autocompleta en 4 sistemas de selección y captura de LinkedIn e Indeed",
+        "bots": "Varía",
+        "manual": "En cualquiera"
       }
     }
   },

@@ -1,5 +1,3 @@
-import { BlurFade } from "@workspace/ui-web/blur-fade";
-import { Button } from "@workspace/ui-web/button";
 import { Icons } from "@workspace/ui-web/icons";
 
 import { pathsConfig } from "~/config/paths";
@@ -28,15 +26,29 @@ export const Hero = async () => {
 
   const demo: FlowDemoText = {
     label: t("hero.demo.label"),
+    sample: t("hero.demo.sample"),
     role: t("hero.demo.role"),
     pause: t("hero.demo.pause"),
     play: t("hero.demo.play"),
     steps: {
-      verify: {
-        label: t("hero.demo.verify.label"),
-        claim: t("hero.demo.verify.claim"),
-        source: t("hero.demo.verify.source"),
-        status: t("hero.demo.verify.status"),
+      scan: {
+        label: t("hero.demo.scan.label"),
+        lines: [
+          t("hero.demo.scan.line1"),
+          t("hero.demo.scan.line2"),
+          t("hero.demo.scan.line3"),
+        ],
+        status: t("hero.demo.scan.status"),
+      },
+      match: {
+        label: t("hero.demo.match.label"),
+        score: t("hero.demo.match.score"),
+        scoreLabel: t("hero.demo.match.scoreLabel"),
+        strengths: [
+          t("hero.demo.match.strength1"),
+          t("hero.demo.match.strength2"),
+        ],
+        gap: t("hero.demo.match.gap"),
       },
       tailor: {
         label: t("hero.demo.tailor.label"),
@@ -67,54 +79,56 @@ export const Hero = async () => {
     <Section id="hero" className="items-start! py-14! sm:py-20! lg:py-28!">
       <div className="grid w-full grid-cols-1 items-center gap-12 lg:grid-cols-[1.1fr_0.9fr] lg:gap-16">
         <div className="flex flex-col items-start">
-          <BlurFade delay={0.04}>
+          <div>
             <h1 className="text-[clamp(2.25rem,1.5rem+3vw,3.75rem)] leading-[1.04] font-semibold tracking-tighter text-balance">
               {t("hero.headline.lead")}{" "}
               <span className="text-brass-ink dark:text-brass-bright">
                 {t("hero.headline.accent")}
               </span>
             </h1>
-          </BlurFade>
+          </div>
 
-          <BlurFade delay={0.1}>
+          <div>
             <p className="text-muted-foreground mt-6 max-w-[50ch] text-base leading-relaxed text-pretty sm:text-lg">
               {t("hero.description")}
             </p>
-          </BlurFade>
+          </div>
 
-          <BlurFade delay={0.16} className="w-full">
-            <div className="mt-8 flex flex-col gap-3 sm:flex-row sm:items-center">
+          <div className="w-full">
+            <div className="mt-8">
               <CtaButton
                 initialSession={session}
                 className="h-12 px-7 text-[15px] font-medium"
               />
-              <Button
-                variant="outline"
-                render={<TurboLink href={pathsConfig.marketing.preview} />}
-                className="h-12 px-7 text-[15px] font-medium"
-              >
-                {t("hero.previewCta")}
-                <Icons.ArrowRight className="rtl:rotate-180" aria-hidden />
-              </Button>
             </div>
             <p className="text-muted-foreground mt-4 text-sm">
+              <TurboLink
+                href={pathsConfig.marketing.preview}
+                className="text-foreground inline-flex items-center gap-1 font-medium underline-offset-4 hover:underline"
+              >
+                {t("hero.previewCta")}
+                <Icons.ArrowRight
+                  className="size-3.5 rtl:rotate-180"
+                  aria-hidden
+                />
+              </TurboLink>{" "}
               {t("hero.note")}
             </p>
-          </BlurFade>
+          </div>
 
-          <BlurFade delay={0.22}>
+          <div>
             <p className="text-muted-foreground mt-10 text-sm">
               {t("hero.platforms")}
               <span className="text-foreground mt-1 block">
                 <bdi dir="ltr">{PLATFORMS.join(" · ")}</bdi>
               </span>
             </p>
-          </BlurFade>
+          </div>
         </div>
 
-        <BlurFade delay={0.2} className="w-full">
+        <div className="w-full">
           <FlowDemo text={demo} />
-        </BlurFade>
+        </div>
       </div>
     </Section>
   );

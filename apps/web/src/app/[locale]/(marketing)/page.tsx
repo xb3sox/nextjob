@@ -1,5 +1,6 @@
 import { pathsConfig } from "~/config/paths";
 import { getMetadata } from "~/lib/metadata";
+import { Comparison } from "~/modules/marketing/home/comparison";
 import { Faq } from "~/modules/marketing/home/faq";
 import { FinalCta } from "~/modules/marketing/home/final-cta";
 import { Flow } from "~/modules/marketing/home/flow";
@@ -19,6 +20,7 @@ export default function HomePage() {
       <Hero />
       <Flow />
       <Proof />
+      <Comparison />
       <PricingTeaser />
       <Faq />
       <FinalCta />

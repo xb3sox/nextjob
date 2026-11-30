@@ -1,19 +1,14 @@
 "use client";
 
-import {
-  AnimatePresence,
-  motion,
-  useInView,
-  useReducedMotion,
-} from "motion/react";
+import { AnimatePresence, m, useInView, useReducedMotion } from "motion/react";
 import { useEffect, useRef, useState } from "react";
 
 import { cn } from "@workspace/ui";
 import { Icons } from "@workspace/ui-web/icons";
 
 /**
- * The hero's product demo: one application moving through the four steps
- * the product actually takes (verify, tailor, approve, receipt), drawn from
+ * The hero's product demo: one application moving through the five steps
+ * the product actually takes (scan, match, tailor, approve, receipt), drawn from
  * the app's own tokens so it follows the theme and the reading direction.
  * It advances on its own only while visible, not hovered or focused, not
  * paused, and when the visitor has not asked for reduced motion.
@@ -25,11 +20,19 @@ const EASE = [0.25, 1, 0.5, 1] as const;
 
 export interface FlowDemoText {
   label: string;
+  sample: string;
   role: string;
   pause: string;
   play: string;
   steps: {
-    verify: { label: string; claim: string; source: string; status: string };
+    scan: { label: string; lines: [string, string, string]; status: string };
+    match: {
+      label: string;
+      score: string;
+      scoreLabel: string;
+      strengths: [string, string];
+      gap: string;
+    };
     tailor: { label: string; removed: string; added: string; stamp: string };
     approve: {
       label: string;
@@ -50,7 +53,7 @@ export interface FlowDemoText {
   };
 }
 
-const STEP_KEYS = ["verify", "tailor", "approve", "receipt"] as const;
+const STEP_KEYS = ["scan", "match", "tailor", "approve", "receipt"] as const;
 type StepKey = (typeof STEP_KEYS)[number];
 
 export const FlowDemo = ({ text }: { text: FlowDemoText }) => {
@@ -59,9 +62,11 @@ export const FlowDemo = ({ text }: { text: FlowDemoText }) => {
   const prefersReducedMotion = useReducedMotion();
   const [active, setActive] = useState(0);
   const [isPaused, setIsPaused] = useState(false);
-  const [isHeld, setIsHeld] = useState(false);
+  const [isHovered, setIsHovered] = useState(false);
+  const [isFocused, setIsFocused] = useState(false);
 
-  const isRunning = !prefersReducedMotion && !isPaused && !isHeld && isVisible;
+  const isRunning =
+    !prefersReducedMotion && !isPaused && !isHovered && !isFocused && isVisible;
 
   useEffect(() => {
     if (!isRunning) return;
@@ -72,23 +77,28 @@ export const FlowDemo = ({ text }: { text: FlowDemoText }) => {
     return () => clearTimeout(timer);
   }, [isRunning, active]);
 
-  const activeKey = STEP_KEYS[active] ?? "verify";
+  const activeKey = STEP_KEYS[active] ?? "scan";
 
   return (
     <figure
       ref={ref}
       aria-label={text.label}
-      onMouseEnter={() => setIsHeld(true)}
-      onMouseLeave={() => setIsHeld(false)}
-      onFocus={() => setIsHeld(true)}
+      onMouseEnter={() => setIsHovered(true)}
+      onMouseLeave={() => setIsHovered(false)}
+      onFocus={() => setIsFocused(true)}
       onBlur={(event) => {
         if (!event.currentTarget.contains(event.relatedTarget))
-          setIsHeld(false);
+          setIsFocused(false);
       }}
       className="bg-card relative w-full overflow-hidden rounded-xl border shadow-xs"
     >
       <div className="flex items-center justify-between gap-4 border-b px-5 py-3.5">
-        <p className="min-w-0 truncate text-sm font-medium">{text.role}</p>
+        <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
+          <p className="min-w-0 text-sm font-medium">{text.role}</p>
+          <span className="bg-muted text-muted-foreground shrink-0 rounded px-1.5 py-0.5 text-[11px] font-medium">
+            {text.sample}
+          </span>
+        </div>
         <button
           type="button"
           onClick={() => setIsPaused((paused) => !paused)}
@@ -105,21 +115,26 @@ export const FlowDemo = ({ text }: { text: FlowDemoText }) => {
 
       <div className="relative min-h-[212px] px-5 py-5 sm:min-h-[196px]">
         <AnimatePresence mode="wait" initial={false}>
-          <motion.div
+          <m.div
             key={activeKey}
+            data-step={activeKey}
             initial={prefersReducedMotion ? false : { opacity: 0, y: 10 }}
             animate={{ opacity: 1, y: 0 }}
             exit={
               prefersReducedMotion ? { opacity: 0 } : { opacity: 0, y: -10 }
             }
-            transition={{ duration: 0.38, ease: EASE }}
+            transition={
+              prefersReducedMotion
+                ? { duration: 0 }
+                : { duration: 0.38, ease: EASE }
+            }
           >
             <StepPanel step={activeKey} text={text} />
-          </motion.div>
+          </m.div>
         </AnimatePresence>
       </div>
 
-      <ol className="grid grid-cols-4 border-t">
+      <ol className="grid grid-cols-5 border-t">
         {STEP_KEYS.map((key, index) => {
           const isActive = index === active;
           const isDone = index < active;
@@ -130,7 +145,7 @@ export const FlowDemo = ({ text }: { text: FlowDemoText }) => {
                 onClick={() => setActive(index)}
                 aria-current={isActive ? "step" : undefined}
                 className={cn(
-                  "focus-visible:ring-ring relative flex w-full flex-col items-start gap-1 overflow-hidden px-3 pt-3 pb-3.5 text-start transition-colors focus-visible:ring-2 focus-visible:outline-none focus-visible:ring-inset sm:px-4",
+                  "focus-visible:ring-ring relative flex w-full flex-col items-start gap-1 overflow-hidden px-2 pt-3 pb-3.5 text-start transition-colors focus-visible:ring-2 focus-visible:outline-none focus-visible:ring-inset sm:px-4",
                   isActive
                     ? "text-foreground"
                     : "text-muted-foreground hover:text-foreground",
@@ -139,7 +154,7 @@ export const FlowDemo = ({ text }: { text: FlowDemoText }) => {
                 <span className="text-2xs font-mono tabular-nums">
                   {String(index + 1).padStart(2, "0")}
                 </span>
-                <span className="text-xs font-medium sm:text-[13px]">
+                <span className="max-w-full text-xs leading-tight font-medium break-words sm:text-[13px]">
                   {text.steps[key].label}
                 </span>
                 <span
@@ -195,20 +210,57 @@ const StatusPill = ({
 );
 
 const StepPanel = ({ step, text }: { step: StepKey; text: FlowDemoText }) => {
-  if (step === "verify") {
-    const s = text.steps.verify;
+  if (step === "scan") {
+    const s = text.steps.scan;
     return (
       <div className="flex flex-col items-start gap-4">
-        <div className="flex w-full items-start gap-3">
-          <span className="bg-success/10 text-success dark:bg-success/20 mt-0.5 grid size-6 shrink-0 place-items-center rounded-full">
-            <Icons.Check className="size-3.5" strokeWidth={3} aria-hidden />
-          </span>
-          <div className="min-w-0">
-            <p className="text-[15px] leading-snug font-medium">{s.claim}</p>
-            <p className="text-muted-foreground mt-1.5 text-xs">{s.source}</p>
-          </div>
-        </div>
+        <ul className="w-full space-y-2 font-mono text-xs" dir="auto">
+          {s.lines.map((line, index) => (
+            <li key={line} className="flex items-start gap-2">
+              <span
+                aria-hidden
+                className={cn(
+                  "mt-1.5 size-1.5 shrink-0 rounded-full",
+                  index === s.lines.length - 1
+                    ? "bg-success"
+                    : "bg-muted-foreground/50",
+                )}
+              />
+              {line}
+            </li>
+          ))}
+        </ul>
         <StatusPill tone="success">{s.status}</StatusPill>
+      </div>
+    );
+  }
+
+  if (step === "match") {
+    const s = text.steps.match;
+    return (
+      <div className="flex items-start gap-5">
+        <div className="flex shrink-0 flex-col items-center gap-1">
+          <span className="text-4xl font-semibold tracking-tight tabular-nums">
+            {s.score}
+          </span>
+          <span className="text-muted-foreground text-xs">{s.scoreLabel}</span>
+        </div>
+        <ul className="min-w-0 space-y-2 text-[13.5px] leading-snug">
+          {s.strengths.map((strength) => (
+            <li key={strength} className="flex items-start gap-2">
+              <Icons.Check
+                className="text-success mt-0.5 size-3.5 shrink-0"
+                strokeWidth={3}
+                aria-hidden
+              />
+              {strength}
+            </li>
+          ))}
+          <li className="text-muted-foreground flex items-start gap-2">
+            <Icons.Minus className="mt-0.5 size-3.5 shrink-0" aria-hidden />
+            {s.gap}
+          </li>
+        </ul>
       </div>
     );
   }
@@ -267,15 +319,15 @@ const StepPanel = ({ step, text }: { step: StepKey; text: FlowDemoText }) => {
   return (
     <div className="flex flex-col items-start gap-4">
       <dl className="w-full divide-y text-[13.5px]">
-        <div className="flex items-center justify-between gap-4 py-2 first:pt-0">
+        <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 py-2 first:pt-0">
           <dt className="text-muted-foreground">{s.sentLabel}</dt>
           <dd className="font-mono text-xs tabular-nums" dir="ltr">
             {s.sentValue}
           </dd>
         </div>
-        <div className="flex items-center justify-between gap-4 py-2">
+        <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 py-2">
           <dt className="text-muted-foreground">{s.digestLabel}</dt>
-          <dd className="truncate font-mono text-xs" dir="ltr">
+          <dd className="font-mono text-xs" dir="ltr">
             {s.digestValue}
           </dd>
         </div>
