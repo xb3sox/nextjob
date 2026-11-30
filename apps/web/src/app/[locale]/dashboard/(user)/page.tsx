@@ -1,4 +1,5 @@
 import { redirect } from "next/navigation";
+import { Suspense } from "react";
 
 import { getTodayActionQueue, getUserStore } from "@workspace/api/nextjob";
 
@@ -12,7 +13,7 @@ import {
   DashboardHeaderDescription,
   DashboardHeaderTitle,
 } from "~/modules/common/layout/dashboard/header";
-import { TodayQueue } from "~/modules/nextjob/today-queue";
+import { TodayQueue, TodayQueueSkeleton } from "~/modules/nextjob/today-queue";
 
 export const generateMetadata = getMetadata({
   title: "common:today",
@@ -28,15 +29,9 @@ export default async function TodayPage() {
     return redirect(pathsConfig.auth.login);
   }
 
-  const userId = session.user.id;
-  const [{ actions, timeZone }, locale, { t }] = await Promise.all([
-    withRequestWorkspace(userId, () => ({
-      actions: getTodayActionQueue(userId),
-      // Dates in the zone the candidate chose for notifications.
-      timeZone: getUserStore(userId).notificationState.timeZone,
-    })),
-    getLocale(),
+  const [{ t }, { t: tCommon }] = await Promise.all([
     getTranslation({ ns: "dashboard" }),
+    getTranslation({ ns: "common" }),
   ]);
 
   return (
@@ -51,7 +46,23 @@ export default async function TodayPage() {
           </DashboardHeaderDescription>
         </div>
       </DashboardHeader>
-      <TodayQueue actions={actions} locale={locale} timeZone={timeZone} />
+      {/* The header shows at once; the queue streams in behind rows. */}
+      <Suspense fallback={<TodayQueueSkeleton label={tCommon("loading")} />}>
+        <TodayQueueStream userId={session.user.id} />
+      </Suspense>
     </>
   );
+}
+
+async function TodayQueueStream({ userId }: { readonly userId: string }) {
+  const [{ actions, timeZone }, locale] = await Promise.all([
+    withRequestWorkspace(userId, () => ({
+      actions: getTodayActionQueue(userId),
+      // Dates in the zone the candidate chose for notifications.
+      timeZone: getUserStore(userId).notificationState.timeZone,
+    })),
+    getLocale(),
+  ]);
+
+  return <TodayQueue actions={actions} locale={locale} timeZone={timeZone} />;
 }

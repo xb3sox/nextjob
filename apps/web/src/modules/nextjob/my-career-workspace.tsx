@@ -8,7 +8,6 @@ import { useState } from "react";
 import { useTranslation } from "@workspace/i18n";
 import { Badge } from "@workspace/ui-web/badge";
 import { Button } from "@workspace/ui-web/button";
-import { Card, CardContent, CardHeader } from "@workspace/ui-web/card";
 import { Icons } from "@workspace/ui-web/icons";
 import { Skeleton } from "@workspace/ui-web/skeleton";
 import { toast } from "@workspace/ui-web/toast";
@@ -362,7 +361,7 @@ export function MyCareerWorkspace({ initialData }: MyCareerWorkspaceProps) {
               {t("nextjob.career.workspace.title")}
             </DashboardHeaderTitle>
             {pendingCount > 0 && (
-              <Badge variant="secondary" className="tabular-nums">
+              <Badge variant="warning" className="tabular-nums">
                 {t("nextjob.career.workspace.needsReviewCount", {
                   count: pendingCount,
                 })}
@@ -452,6 +451,14 @@ export function MyCareerWorkspace({ initialData }: MyCareerWorkspaceProps) {
             onRefresh={refreshWorkspace}
           />
 
+          <ClaimsLedger
+            claims={data.claims}
+            isAddClaimOpen={isAddClaimOpen}
+            onAddClaimOpenChange={setIsAddClaimOpen}
+            onVerifyAction={handleVerifyAction}
+            onCreateManualClaim={handleCreateManualClaim}
+          />
+          {/* Summary only: below the claims, which are the work. */}
           <ClaimsChart
             counts={{
               verified: data.claims.filter(
@@ -474,14 +481,6 @@ export function MyCareerWorkspace({ initialData }: MyCareerWorkspaceProps) {
               ).length,
             }}
             completeness={data.profile.completenessScore}
-          />
-
-          <ClaimsLedger
-            claims={data.claims}
-            isAddClaimOpen={isAddClaimOpen}
-            onAddClaimOpenChange={setIsAddClaimOpen}
-            onVerifyAction={handleVerifyAction}
-            onCreateManualClaim={handleCreateManualClaim}
           />
         </div>
 
@@ -522,17 +521,15 @@ export function MyCareerWorkspaceSkeleton() {
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
         <div className="flex flex-col gap-6 lg:col-span-8">
           <Skeleton className="h-28 w-full rounded-xl" />
-          {Array.from({ length: 3 }).map((_, idx) => (
-            <Card key={idx}>
-              <CardHeader className="gap-2">
+          <div className="divide-y rounded-xl border">
+            {Array.from({ length: 3 }).map((_, idx) => (
+              <div key={idx} className="flex flex-col gap-2 px-4 py-4 sm:px-5">
                 <Skeleton className="h-5 w-44" />
                 <Skeleton className="h-3.5 w-32" />
-              </CardHeader>
-              <CardContent>
                 <Skeleton className="h-12 w-full" />
-              </CardContent>
-            </Card>
-          ))}
+              </div>
+            ))}
+          </div>
         </div>
         <div className="lg:col-span-4">
           <Skeleton className="h-72 w-full rounded-xl" />

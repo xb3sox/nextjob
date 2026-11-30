@@ -7,14 +7,6 @@ import { Alert, AlertDescription, AlertTitle } from "@workspace/ui-web/alert";
 import { Badge } from "@workspace/ui-web/badge";
 import { Button } from "@workspace/ui-web/button";
 import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardFooter,
-  CardHeader,
-  CardTitle,
-} from "@workspace/ui-web/card";
-import {
   Dialog,
   DialogContent,
   DialogDescription,
@@ -343,29 +335,32 @@ export function ClaimsLedger({
   return (
     <div className="flex flex-col gap-6">
       {pendingClaims.length > 0 ? (
-        <Card
+        <section
           aria-label={t(`${CLAIMS_PREFIX}.needsReviewAria`)}
-          className="ring-primary/20 relative overflow-hidden ring-1"
+          className="border-warning/40 flex flex-col rounded-xl border"
         >
-          <CardHeader>
+          <header className="border-warning/30 bg-warning/5 flex flex-col gap-1 rounded-t-xl border-b px-4 py-3 sm:px-5">
             <div className="flex flex-wrap items-center gap-2">
-              <Icons.AlertCircle className="text-primary size-4" />
-              <CardTitle className="text-base">
+              <Icons.AlertCircle className="text-warning size-4" aria-hidden />
+              <h2 className="text-base font-semibold">
                 {t(`${CLAIMS_PREFIX}.needsReviewTitle`)}
-              </CardTitle>
-              <Badge variant="secondary" className="tabular-nums">
+              </h2>
+              <Badge variant="warning" className="tabular-nums">
                 {pendingClaims.length}
               </Badge>
             </div>
-            <CardDescription>
+            <p className="text-muted-foreground text-sm">
               {t(`${CLAIMS_PREFIX}.needsReviewDesc`)}
-            </CardDescription>
-          </CardHeader>
+            </p>
+          </header>
 
-          <CardContent className="flex flex-col gap-3">
+          <ul className="divide-y">
             {pendingClaims.map((claim) => (
-              <Card key={claim.id}>
-                <CardHeader className="flex flex-col gap-2">
+              <li
+                key={claim.id}
+                className="flex flex-col gap-3 px-4 py-4 sm:px-5"
+              >
+                <div className="flex flex-col gap-2">
                   <div className="flex flex-wrap items-center gap-2">
                     <Badge variant="outline">
                       {t(`${CLAIMS_PREFIX}.categories.${claim.category}`)}
@@ -379,17 +374,17 @@ export function ClaimsLedger({
                     </Badge>
                   </div>
                   <div className="flex flex-col gap-0.5">
-                    <CardTitle className="text-base">{claim.title}</CardTitle>
+                    <h3 className="text-base font-medium">{claim.title}</h3>
                     {claim.organization ? (
-                      <CardDescription>
+                      <p className="text-muted-foreground text-sm">
                         {claim.organization}
                         {claim.location ? ` · ${claim.location}` : ""}
-                      </CardDescription>
+                      </p>
                     ) : null}
                   </div>
-                </CardHeader>
+                </div>
 
-                <CardContent className="flex flex-col gap-3">
+                <div className="flex flex-col gap-3">
                   <p className="text-sm leading-relaxed">{claim.description}</p>
 
                   {claim.conflictDetails ? (
@@ -422,9 +417,9 @@ export function ClaimsLedger({
                       </AlertDescription>
                     </Alert>
                   ) : null}
-                </CardContent>
+                </div>
 
-                <CardFooter className="flex flex-wrap gap-2 border-t pt-4">
+                <div className="flex flex-wrap gap-2">
                   {claim.conflictDetails ? (
                     <>
                       <Button
@@ -488,11 +483,11 @@ export function ClaimsLedger({
                   >
                     {t(`${CLAIMS_PREFIX}.dismiss`)}
                   </Button>
-                </CardFooter>
-              </Card>
+                </div>
+              </li>
             ))}
-          </CardContent>
-        </Card>
+          </ul>
+        </section>
       ) : null}
 
       <section
@@ -569,10 +564,13 @@ export function ClaimsLedger({
             </EmptyContent>
           </Empty>
         ) : (
-          <div className="flex flex-col gap-3">
+          <ul className="divide-y rounded-xl border">
             {ledgerClaims.map((claim) => (
-              <Card key={claim.id}>
-                <CardHeader className="flex flex-col gap-2">
+              <li
+                key={claim.id}
+                className="flex flex-col gap-3 px-4 py-4 sm:px-5"
+              >
+                <div className="flex flex-col gap-2">
                   <div className="flex flex-wrap items-center gap-2">
                     <Badge variant="secondary">
                       {t(`${CLAIMS_PREFIX}.categories.${claim.category}`)}
@@ -596,17 +594,17 @@ export function ClaimsLedger({
                     ) : null}
                   </div>
                   <div className="flex flex-col gap-0.5">
-                    <CardTitle className="text-base">{claim.title}</CardTitle>
+                    <h3 className="text-base font-medium">{claim.title}</h3>
                     {claim.organization ? (
-                      <CardDescription>
+                      <p className="text-muted-foreground text-sm">
                         {claim.organization}
                         {claim.location ? ` · ${claim.location}` : ""}
-                      </CardDescription>
+                      </p>
                     ) : null}
                   </div>
-                </CardHeader>
+                </div>
 
-                <CardContent className="flex flex-col gap-3">
+                <div className="flex flex-col gap-3">
                   <p className="text-sm leading-relaxed">{claim.description}</p>
                   {claim.metrics.length > 0 || claim.skills.length > 0 ? (
                     <div className="flex flex-wrap gap-1.5">
@@ -628,9 +626,9 @@ export function ClaimsLedger({
                       ))}
                     </div>
                   ) : null}
-                </CardContent>
+                </div>
 
-                <CardFooter className="flex flex-wrap gap-2 border-t pt-4">
+                <div className="flex flex-wrap gap-2">
                   <Button
                     type="button"
                     size="sm"
@@ -668,10 +666,10 @@ export function ClaimsLedger({
                       {t(`${CLAIMS_PREFIX}.restore`)}
                     </Button>
                   )}
-                </CardFooter>
-              </Card>
+                </div>
+              </li>
             ))}
-          </div>
+          </ul>
         )}
       </section>
 

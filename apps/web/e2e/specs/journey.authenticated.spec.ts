@@ -94,9 +94,9 @@ test("a career detail added in My Career survives a reload, and dismissing it do
 
   // Claims wait for review before an application can cite them.
   const review = page
-    .locator("div", { has: pending })
-    .filter({ has: page.getByRole("button", { name: "Dismiss" }) })
-    .last();
+    .getByRole("region", { name: "Needs Review Queue" })
+    .getByRole("listitem")
+    .filter({ has: pending });
   await review.getByRole("button", { name: "Dismiss" }).click();
   const confirm = page.getByRole("dialog", { name: "Dismiss this item?" });
   await remember(page, SHELL);

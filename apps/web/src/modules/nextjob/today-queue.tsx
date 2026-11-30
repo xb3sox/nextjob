@@ -1,5 +1,15 @@
+import { Badge } from "@workspace/ui-web/badge";
 import { buttonVariants } from "@workspace/ui-web/button";
+import {
+  Empty,
+  EmptyContent,
+  EmptyDescription,
+  EmptyHeader,
+  EmptyMedia,
+  EmptyTitle,
+} from "@workspace/ui-web/empty";
 import { Icons } from "@workspace/ui-web/icons";
+import { Skeleton } from "@workspace/ui-web/skeleton";
 
 import { pathsConfig } from "~/config/paths";
 import { getTranslation } from "~/lib/i18n";
@@ -99,23 +109,30 @@ export const TodayQueue = async ({
 
   if (actions.length === 0) {
     return (
-      <section className="border-border flex flex-col items-start gap-3 rounded-lg border border-dashed p-6">
-        <h2 className="text-lg font-semibold">{t("nextjob.today.empty")}</h2>
-        <p className="text-muted-foreground text-sm">
-          {t("nextjob.today.emptyHint")}
-        </p>
-        <TurboLink
-          href={pathsConfig.dashboard.user.jobs}
-          className={buttonVariants({ variant: "outline" })}
-        >
-          {t("nextjob.today.emptyCta")}
-        </TurboLink>
-      </section>
+      <Empty className="border py-12">
+        <EmptyHeader>
+          <EmptyMedia variant="icon">
+            <Icons.CircleCheck className="text-success" aria-hidden />
+          </EmptyMedia>
+          <EmptyTitle role="heading" aria-level={2}>
+            {t("nextjob.today.empty")}
+          </EmptyTitle>
+          <EmptyDescription>{t("nextjob.today.emptyHint")}</EmptyDescription>
+        </EmptyHeader>
+        <EmptyContent>
+          <TurboLink
+            href={pathsConfig.dashboard.user.jobs}
+            className={buttonVariants({ variant: "outline" })}
+          >
+            {t("nextjob.today.emptyCta")}
+          </TurboLink>
+        </EmptyContent>
+      </Empty>
     );
   }
 
   return (
-    <ol className="divide-border border-border divide-y rounded-lg border">
+    <ol className="divide-border border-border divide-y rounded-xl border">
       {actions.map((action) => {
         const links = ACTION_LINKS[action.kind];
         const dateLabel = ITEM_DATE_LABEL[action.kind];
@@ -130,9 +147,10 @@ export const TodayQueue = async ({
                   className="flex items-center gap-2 text-base font-semibold"
                 >
                   {t(`nextjob.today.actions.${action.kind}.title`)}
-                  <span className="bg-muted text-foreground rounded-full px-2 py-0.5 text-xs font-medium tabular-nums">
+                  {/* Each count is something waiting on the candidate. */}
+                  <Badge variant="warning" className="tabular-nums">
                     {action.count}
-                  </span>
+                  </Badge>
                 </h2>
                 <p className="text-muted-foreground text-sm text-pretty">
                   {t(`nextjob.today.actions.${action.kind}.hint`)}
@@ -193,3 +211,25 @@ export const TodayQueue = async ({
     </ol>
   );
 };
+
+/** Today while its queue loads: rows the size of the real ones. */
+export const TodayQueueSkeleton = ({ label }: { readonly label: string }) => (
+  <div aria-busy="true" className="divide-y rounded-xl border">
+    <span className="sr-only" role="status">
+      {label}
+    </span>
+    {Array.from({ length: 3 }).map((_, idx) => (
+      <div key={idx} className="flex flex-col gap-3 p-4 sm:p-5">
+        <div className="flex items-start justify-between gap-3">
+          <div className="flex flex-col gap-2">
+            <Skeleton className="h-5 w-56 max-w-full" />
+            <Skeleton className="h-4 w-72 max-w-full" />
+          </div>
+          <Skeleton className="h-8 w-28" />
+        </div>
+        <Skeleton className="h-4 w-full" />
+        <Skeleton className="h-4 w-2/3" />
+      </div>
+    ))}
+  </div>
+);
