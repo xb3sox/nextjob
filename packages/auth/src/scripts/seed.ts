@@ -237,6 +237,15 @@ const seedUsers = async () =>
   );
 
 async function main() {
+  // Creates verified accounts (admin included) with a shared password.
+  if (
+    process.env.NODE_ENV === "production" &&
+    process.env.ALLOW_DESTRUCTIVE !== "1"
+  ) {
+    throw new Error(
+      "Refusing to seed in production. Set ALLOW_DESTRUCTIVE=1 to override.",
+    );
+  }
   await seedUsers();
   await seedOrganization();
 

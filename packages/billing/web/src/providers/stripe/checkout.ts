@@ -1,6 +1,7 @@
 import {
   BillingConfigVariant,
   BillingType,
+  PaymentStatus,
   findVariantById,
 } from "@workspace/billing";
 import {
@@ -70,6 +71,8 @@ const getCheckoutSession = async (sessionId: string) => {
 
 export const checkoutStatusChangeHandler = async (
   session: Stripe.Checkout.Session,
+  // A failed delayed payment still reports `unpaid`, so the event is the signal.
+  { paymentFailed = false }: { paymentFailed?: boolean } = {},
 ) => {
   const customerId = session.customer as string | null;
 
@@ -104,7 +107,9 @@ export const checkoutStatusChangeHandler = async (
     });
   }
 
-  const status = toPaymentStatus(checkoutSession.payment_status);
+  const status = paymentFailed
+    ? PaymentStatus.FAILED
+    : toPaymentStatus(checkoutSession.payment_status);
 
   await upsertOrder({
     customerId: customer.id,

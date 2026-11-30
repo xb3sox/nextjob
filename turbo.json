@@ -79,6 +79,7 @@
     "NODE_ENV",
     "SKIP_ENV_VALIDATION",
     "npm_lifecycle_event",
-    "ALLOW_MAIN_PUSH"
+    "ALLOW_MAIN_PUSH",
+    "ALLOW_DESTRUCTIVE"
   ]
 }

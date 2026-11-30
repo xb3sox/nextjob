@@ -33,7 +33,8 @@ export const toPaymentStatus = (
     case "paid":
       return PaymentStatus.SUCCEEDED;
     case "unpaid":
-      return PaymentStatus.FAILED;
+      // Delayed methods settle later via async_payment_succeeded/failed.
+      return PaymentStatus.PENDING;
     case "no_payment_required":
       return PaymentStatus.SUCCEEDED;
     default:

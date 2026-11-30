@@ -656,16 +656,17 @@ export const nextjobRouter = new Hono()
     async (c) => {
       const userId = c.var.user.id;
       const payload = c.req.valid("json");
-      const store = getUserStore(userId);
-      const exists = store.applications.some(
-        (app) => app.jobId === payload.jobId,
-      );
-      if (!exists) {
-        await assertApplicationQuota(userId);
-      }
-      const result = await commitWorkspaceChange(userId, () =>
-        createOrPrepareApplication(userId, payload),
-      );
+      // Checked inside the mutation so a conflict retry re-checks the quota
+      // against the refreshed store.
+      const result = await commitWorkspaceChange(userId, async () => {
+        const exists = getUserStore(userId).applications.some(
+          (app) => app.jobId === payload.jobId,
+        );
+        if (!exists) {
+          await assertApplicationQuota(userId);
+        }
+        return createOrPrepareApplication(userId, payload);
+      });
       return c.json(result);
     },
   )
