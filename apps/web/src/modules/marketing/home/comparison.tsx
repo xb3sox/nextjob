@@ -11,22 +11,29 @@ const COLUMNS = ["nextjob", "bots", "manual"] as const;
 
 /**
  * NextJob against the two usual ways to apply, including the rows where it
- * does less (volume, coverage). Categories only: no named competitors.
+ * does less (volume, coverage). Categories only, no named competitors, and
+ * bots are marked as varying: no claim is made about what a given bot does.
  */
 const ROWS: ReadonlyArray<{
   key: "approval" | "sourcing" | "receipt" | "volume" | "coverage";
   status: Record<(typeof COLUMNS)[number], Status>;
 }> = [
-  { key: "approval", status: { nextjob: "yes", bots: "no", manual: "yes" } },
+  {
+    key: "approval",
+    status: { nextjob: "yes", bots: "partial", manual: "yes" },
+  },
   {
     key: "sourcing",
-    status: { nextjob: "yes", bots: "no", manual: "partial" },
+    status: { nextjob: "yes", bots: "partial", manual: "partial" },
   },
   {
     key: "receipt",
-    status: { nextjob: "yes", bots: "no", manual: "partial" },
+    status: { nextjob: "yes", bots: "partial", manual: "partial" },
   },
-  { key: "volume", status: { nextjob: "partial", bots: "yes", manual: "no" } },
+  {
+    key: "volume",
+    status: { nextjob: "partial", bots: "partial", manual: "partial" },
+  },
   {
     key: "coverage",
     status: { nextjob: "partial", bots: "partial", manual: "yes" },

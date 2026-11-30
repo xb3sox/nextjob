@@ -21,10 +21,12 @@ for (const path of [pathsConfig.index, pathsConfig.marketing.pricing, "/ar"]) {
     });
 
     await page.goto(path);
-    const heading = page.locator("main :is(h1, h2)").first();
-    await expect(heading).toBeVisible();
-    await heading.evaluate((element) => {
-      (window as { __heading?: Element }).__heading = element;
+    // The site header comes from the layout and is never remounted on its
+    // own; a mismatch at the root replaces it with everything else.
+    const header = page.locator("header").first();
+    await expect(header).toBeVisible();
+    await header.evaluate((element) => {
+      (window as { __header?: Element }).__header = element;
     });
 
     // The menu opens only once React has hydrated the header, and a
@@ -40,8 +42,7 @@ for (const path of [pathsConfig.index, pathsConfig.marketing.pricing, "/ar"]) {
 
     expect(
       await page.evaluate(
-        () =>
-          (window as { __heading?: Element }).__heading?.isConnected ?? false,
+        () => (window as { __header?: Element }).__header?.isConnected ?? false,
       ),
     ).toBe(true);
     expect(errors).toEqual([]);

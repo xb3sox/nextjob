@@ -62,9 +62,11 @@ export const FlowDemo = ({ text }: { text: FlowDemoText }) => {
   const prefersReducedMotion = useReducedMotion();
   const [active, setActive] = useState(0);
   const [isPaused, setIsPaused] = useState(false);
-  const [isHeld, setIsHeld] = useState(false);
+  const [isHovered, setIsHovered] = useState(false);
+  const [isFocused, setIsFocused] = useState(false);
 
-  const isRunning = !prefersReducedMotion && !isPaused && !isHeld && isVisible;
+  const isRunning =
+    !prefersReducedMotion && !isPaused && !isHovered && !isFocused && isVisible;
 
   useEffect(() => {
     if (!isRunning) return;
@@ -81,12 +83,12 @@ export const FlowDemo = ({ text }: { text: FlowDemoText }) => {
     <figure
       ref={ref}
       aria-label={text.label}
-      onMouseEnter={() => setIsHeld(true)}
-      onMouseLeave={() => setIsHeld(false)}
-      onFocus={() => setIsHeld(true)}
+      onMouseEnter={() => setIsHovered(true)}
+      onMouseLeave={() => setIsHovered(false)}
+      onFocus={() => setIsFocused(true)}
       onBlur={(event) => {
         if (!event.currentTarget.contains(event.relatedTarget))
-          setIsHeld(false);
+          setIsFocused(false);
       }}
       className="bg-card relative w-full overflow-hidden rounded-xl border shadow-xs"
     >
@@ -120,7 +122,11 @@ export const FlowDemo = ({ text }: { text: FlowDemoText }) => {
             exit={
               prefersReducedMotion ? { opacity: 0 } : { opacity: 0, y: -10 }
             }
-            transition={{ duration: 0.38, ease: EASE }}
+            transition={
+              prefersReducedMotion
+                ? { duration: 0 }
+                : { duration: 0.38, ease: EASE }
+            }
           >
             <StepPanel step={activeKey} text={text} />
           </m.div>
@@ -147,7 +153,7 @@ export const FlowDemo = ({ text }: { text: FlowDemoText }) => {
                 <span className="text-2xs font-mono tabular-nums">
                   {String(index + 1).padStart(2, "0")}
                 </span>
-                <span className="max-w-full truncate text-xs font-medium sm:text-[13px]">
+                <span className="max-w-full text-xs leading-tight font-medium break-words sm:text-[13px]">
                   {text.steps[key].label}
                 </span>
                 <span

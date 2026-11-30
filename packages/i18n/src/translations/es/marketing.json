@@ -53,18 +53,18 @@
       "play": "Reproducir el ejemplo",
       "scan": {
         "label": "Buscar",
-        "line1": "214 ofertas nuevas revisadas en 4 portales públicos de empleo",
-        "line2": "38 encajan con tu puesto, ubicación y salario",
+        "line1": "Ofertas nuevas sincronizadas de Remotive, Greenhouse y Lever",
+        "line2": "Cada una puntuada por puesto, modalidad y habilidades verificadas",
         "line3": "Ingeniero de plataforma sénior · Northwind, encaje 82",
-        "status": "Añadida a tu selección de hoy"
+        "status": "Lista para tu revisión"
       },
       "match": {
         "label": "Encaje",
         "score": "82",
         "scoreLabel": "Encaje",
-        "strength1": "Migraciones a AWS: 3 logros verificados",
-        "strength2": "Guardias de Kubernetes: 2 logros verificados",
-        "gap": "Terraform: sin logro verificado, así que no se incluye"
+        "strength1": "Coincide con tu puesto objetivo y tu modalidad",
+        "strength2": "Tu historial verificado cubre 4 de 5 habilidades requeridas",
+        "gap": "Terraform no está en tu historial, así que el CV no lo incluye"
       },
       "tailor": {
         "label": "Adaptar",
@@ -78,15 +78,15 @@
         "answers": "Respuestas a 4 preguntas de selección",
         "letter": "Carta de presentación",
         "status": "Esperando tu aprobación",
-        "action": "Aprobar y enviar"
+        "action": "Aprobar"
       },
       "receipt": {
         "label": "Recibo",
-        "sentLabel": "Enviado",
+        "sentLabel": "Registrado",
         "sentValue": "2026-11-14 09:32",
-        "digestLabel": "SHA-256 de lo enviado",
+        "digestLabel": "Hash de los documentos aprobados",
         "digestValue": "a3f9c2d1…7be10492",
-        "status": "Recibo guardado y verificable"
+        "status": "Recibo guardado, verificable más tarde"
       }
     }
   },
@@ -131,7 +131,7 @@
   },
   "comparison": {
     "title": "Cómo se compara NextJob",
-    "description": "Frente a las dos formas habituales de postular. Son categorías, no productos concretos, y lo que hace un bot varía según el producto.",
+    "description": "Frente a las dos formas habituales de postular. Los bots cambian mucho de un producto a otro, así que se marcan como variables.",
     "caption": "NextJob comparado con los bots de postulación masiva y con postular a mano",
     "feature": "Lo que importa",
     "columns": {
@@ -146,28 +146,28 @@
     },
     "rows": {
       "approval": {
-        "label": "Solo envía cuando tú apruebas",
-        "nextjob": "Cada envío te espera",
-        "bots": "Suele enviar por su cuenta",
-        "manual": "Tú pulsas enviar"
+        "label": "Apruebas los documentos de cada solicitud",
+        "nextjob": "Cada solicitud te espera",
+        "bots": "Varía",
+        "manual": "Tú decides"
       },
       "sourcing": {
-        "label": "Cada línea sale de tu propio historial",
-        "nextjob": "Contrastada con logros verificados",
-        "bots": "A menudo texto generado",
+        "label": "Las líneas adaptadas salen de tu propio historial",
+        "nextjob": "Contrastadas con logros verificados",
+        "bots": "Varía",
         "manual": "Depende de ti"
       },
       "receipt": {
-        "label": "Prueba de lo que se envió exactamente",
-        "nextjob": "Recibo SHA-256",
-        "bots": "Rara vez se guarda",
+        "label": "Un registro de lo que aprobaste",
+        "nextjob": "Hash de los documentos y estado del envío",
+        "bots": "Varía",
         "manual": "Lo que hayas guardado"
       },
       "volume": {
         "label": "Solicitudes por día",
-        "nextjob": "Tantas como revises",
-        "bots": "Cientos",
-        "manual": "Unas pocas"
+        "nextjob": "Con un límite diario según tu plan",
+        "bots": "Varía",
+        "manual": "Limitadas por tu tiempo"
       },
       "coverage": {
         "label": "Funciona en cualquier portal de empleo",

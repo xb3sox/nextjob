@@ -1,38 +1,100 @@
-import { expect, test } from "@playwright/test";
+import { expect, test, type Locator, type Page } from "@playwright/test";
+
+import { pathsConfig } from "~/config/paths";
+
+import ar from "../../../../packages/i18n/src/translations/ar/marketing.json" with { type: "json" };
+import en from "../../../../packages/i18n/src/translations/en/marketing.json" with { type: "json" };
 
 /**
- * The landing page (#485): one primary call to action in the hero, a demo
- * labelled as sample data, the comparison readable without sideways
- * scrolling on a phone, in English and Arabic. Screenshots go to the report.
+ * The landing page (#485) in English and Arabic, on a phone and a desktop:
+ * one call to action plus the preview link, a demo labelled as sample data
+ * whose steps can be picked, and a comparison that fits the screen (cards on
+ * phones, a table on wider screens). Screenshots go to the report.
  */
 const PAGES = [
-  { locale: "en", path: "/", sample: "Sample data", dir: "ltr" },
-  { locale: "ar", path: "/ar", sample: "بيانات تجريبية", dir: "rtl" },
+  { locale: "en", path: "/", dir: "ltr", text: en },
+  { locale: "ar", path: "/ar", dir: "rtl", text: ar },
 ] as const;
 
-for (const { locale, path, sample, dir } of PAGES) {
+/** Every element inside `root` stays within the viewport horizontally. */
+const overflowing = (root: Locator) =>
+  root.evaluate((element) => {
+    const width = window.innerWidth;
+    return [...element.querySelectorAll("*")]
+      .filter((child) => {
+        const box = child.getBoundingClientRect();
+        if (box.width === 0) return false;
+        // Skip anything inside a container that scrolls or clips on purpose.
+        for (
+          let a = child.parentElement;
+          a && a !== element;
+          a = a.parentElement
+        )
+          if (/(auto|scroll|hidden|clip)/.test(getComputedStyle(a).overflowX))
+            return false;
+        return box.left < -1 || box.right > width + 1;
+      })
+      .map((child) => child.tagName.toLowerCase())
+      .slice(0, 5);
+  });
+
+const settle = (page: Page) => page.evaluate(() => document.fonts.ready);
+
+for (const { locale, path, dir, text } of PAGES) {
   for (const width of [390, 1280]) {
     test(`landing in ${locale} at ${width}px`, async ({ page }, testInfo) => {
       await page.setViewportSize({ width, height: 900 });
       await page.emulateMedia({ reducedMotion: "reduce" });
       await page.goto(path);
+      await settle(page);
 
       await expect(page.locator("html")).toHaveAttribute("dir", dir);
       const hero = page.locator("#hero");
       await expect(hero.locator("h1")).toBeVisible();
-      // One call to action plus the preview text link, nothing else.
+
+      // One call to action (sign up) and the preview link, nothing else.
       await expect(hero.getByRole("link")).toHaveCount(2);
-      await expect(hero.getByText(sample, { exact: true })).toBeVisible();
+      await expect(
+        hero.locator(`a[href$="${pathsConfig.auth.register}"]`),
+      ).toBeVisible();
+      await expect(
+        hero.getByRole("link", { name: text.hero.previewCta }),
+      ).toHaveAttribute(
+        "href",
+        new RegExp(`${pathsConfig.marketing.preview}$`),
+      );
+
+      // The demo says it is sample data, and a step can be picked.
+      await expect(
+        hero.getByText(text.hero.demo.sample, { exact: true }),
+      ).toBeVisible();
+      await hero
+        .getByRole("button", { name: text.hero.demo.match.label })
+        .click();
+      await expect(hero.getByText(text.hero.demo.match.gap)).toBeVisible();
+      expect(await overflowing(hero)).toEqual([]);
 
       const comparison = page.locator("#comparison");
       await comparison.scrollIntoViewIfNeeded();
-      await expect(comparison.getByRole("heading").first()).toBeVisible();
-
-      expect(
-        await page.evaluate(
-          () => document.documentElement.scrollWidth - window.innerWidth,
-        ),
-      ).toBeLessThanOrEqual(0);
+      const approval = text.comparison.rows.approval;
+      if (width < 768) {
+        await expect(comparison.locator("table")).toBeHidden();
+        const cards = comparison.getByRole("listitem");
+        await expect(cards).toHaveCount(5);
+        await expect(
+          cards.first().getByRole("heading", { name: approval.label }),
+        ).toBeVisible();
+        await expect(cards.first().getByText(approval.nextjob)).toBeVisible();
+      } else {
+        const table = comparison.getByRole("table");
+        await expect(table).toBeVisible();
+        await expect(table.getByRole("rowheader")).toHaveCount(5);
+        await expect(
+          table.getByRole("rowheader", { name: approval.label }),
+        ).toBeVisible();
+        await expect(table.getByText(approval.nextjob)).toBeVisible();
+      }
+      expect(await overflowing(comparison)).toEqual([]);
 
       await testInfo.attach(`hero-${locale}-${width}`, {
         body: await hero.screenshot(),
@@ -45,3 +107,27 @@ for (const { locale, path, sample, dir } of PAGES) {
     });
   }
 }
+
+test("sections fade in with full motion", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  await page.goto(pathsConfig.index);
+  const heading = page.locator("#how-it-works h2");
+  await heading.scrollIntoViewIfNeeded();
+
+  // Opacity of the heading and every ancestor: 1 once the fade-in has run,
+  // which needs the lazily loaded animation features.
+  await expect
+    .poll(() =>
+      heading.evaluate((element) => {
+        let opacity = 1;
+        for (
+          let node: Element | null = element;
+          node;
+          node = node.parentElement
+        )
+          opacity *= Number(getComputedStyle(node).opacity);
+        return opacity;
+      }),
+    )
+    .toBe(1);
+});
