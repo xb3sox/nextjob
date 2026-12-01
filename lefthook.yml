@@ -23,6 +23,9 @@ pre-push:
     no-main:
       run: node tooling/scripts/src/no-main-push.mjs
       use_stdin: true
+    # Same checks as CI, so a push never depends on CI being available.
+    verify:
+      run: pnpm format && pnpm lint && pnpm typecheck && pnpm test
 
 commit-msg:
   commands:

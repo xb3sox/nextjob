@@ -1,0 +1,3 @@
+# Git-ignored files copied into each new agent worktree.
+# Env files are deliberately not listed: secrets are never copied automatically.
+# When a task needs them, run ~/.agents/scripts/new-task.ps1 with -CopyEnv for that task only.
