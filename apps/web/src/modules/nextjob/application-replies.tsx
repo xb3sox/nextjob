@@ -1,10 +1,12 @@
 "use client";
 
-import { useState, useSyncExternalStore } from "react";
+import { useMemo, useState, useSyncExternalStore } from "react";
 
 import { useTranslation } from "@workspace/i18n";
 import { Button } from "@workspace/ui-web/button";
 import { Input } from "@workspace/ui-web/input";
+
+import { deadlineInput, deadlineInstants } from "./reply-deadline";
 
 import type {
   applicationItemSchema,
@@ -43,6 +45,8 @@ export function ApplicationReplies({
   // Initialize the clock when the candidate opens the form, in their browser.
   const [time, setTime] = useState("");
   const [deadline, setDeadline] = useState("");
+  const [deadlineZone, setDeadlineZone] = useState("UTC");
+  const [repeatedInstant, setRepeatedInstant] = useState("");
   const [requestId, setRequestId] = useState("");
   const [isOpen, setOpen] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -59,6 +63,21 @@ export function ApplicationReplies({
     subscribeTimeZone,
     browserTimeZone,
     serverTimeZone,
+  );
+  const possibleInstants = useMemo(
+    () => deadlineInstants(deadline, deadlineZone),
+    [deadline, deadlineZone],
+  );
+  const zoneOptions = useMemo(
+    () => [
+      ...new Set([
+        zone,
+        "UTC",
+        deadlineZone,
+        ...Intl.supportedValuesOf("timeZone"),
+      ]),
+    ],
+    [zone, deadlineZone],
   );
   const format = (at: string, timeZone?: string) =>
     new Intl.DateTimeFormat(i18n.language, {
@@ -98,7 +117,20 @@ export function ApplicationReplies({
     setKind(item?.kind ?? "receipt");
     setTime(localInput(item ? new Date(item.occurredAt) : new Date()));
     setSource(item?.source ?? "");
-    setDeadline(item?.deadline ? localInput(new Date(item.deadline.at)) : "");
+    const saved = item?.deadline;
+    const timeZone = saved?.timeZone ?? zone;
+    const minute = saved ? deadlineInput(saved.at, timeZone) : "";
+    setDeadlineZone(timeZone);
+    setDeadline(minute);
+    // Existing API entries may have seconds or milliseconds. Preserve the
+    // exact instant, including which occurrence of a repeated minute it was.
+    const storedMinute = saved
+      ? deadlineInstants(minute, timeZone).find((instant) => {
+          const difference = Date.parse(saved.at) - Date.parse(instant);
+          return difference >= 0 && difference < 60_000;
+        })
+      : undefined;
+    setRepeatedInstant(storedMinute ?? "");
     setNotice(null);
     setOpen(true);
   }
@@ -154,6 +186,18 @@ export function ApplicationReplies({
           className="grid gap-3"
           onSubmit={async (event) => {
             event.preventDefault();
+            const chosenInstant =
+              possibleInstants.length === 1
+                ? possibleInstants[0]
+                : repeatedInstant;
+            if (deadline && !chosenInstant) return;
+            const original = entry?.deadline;
+            const keepOriginal =
+              original &&
+              chosenInstant &&
+              original.timeZone === deadlineZone &&
+              Date.parse(original.at) >= Date.parse(chosenInstant) &&
+              Date.parse(original.at) - Date.parse(chosenInstant) < 60_000;
             const changed = {
               applicationId: application.id,
               id: requestId,
@@ -163,13 +207,11 @@ export function ApplicationReplies({
                 entry && time === localInput(new Date(entry.occurredAt))
                   ? entry.occurredAt
                   : new Date(time).toISOString(),
-              deadline:
-                entry?.deadline &&
-                deadline === localInput(new Date(entry.deadline.at))
-                  ? entry.deadline
-                  : deadline
-                    ? { at: new Date(deadline).toISOString(), timeZone: zone }
-                    : null,
+              deadline: keepOriginal
+                ? original
+                : chosenInstant
+                  ? { at: chosenInstant, timeZone: deadlineZone }
+                  : null,
             };
             if (
               await save(
@@ -217,15 +259,69 @@ export function ApplicationReplies({
             />
           </label>
           <label className={fieldStyle}>
-            {t("nextjob.applications.replies.deadline")} · <bdi>{zone}</bdi>
+            {t("nextjob.applications.replies.deadline")}
             <Input
               type="datetime-local"
               value={deadline}
-              onChange={(e) => setDeadline(e.target.value)}
+              aria-invalid={Boolean(deadline && !possibleInstants.length)}
+              onChange={(e) => {
+                setDeadline(e.target.value);
+                setRepeatedInstant("");
+              }}
             />
           </label>
+          {deadline && (
+            <label className={fieldStyle}>
+              {t("nextjob.applications.replies.deadlineZone")}
+              <select
+                value={deadlineZone}
+                onChange={(e) => {
+                  setDeadlineZone(e.target.value);
+                  setRepeatedInstant("");
+                }}
+              >
+                {zoneOptions.map((option) => (
+                  <option value={option} key={option}>
+                    {option}
+                  </option>
+                ))}
+              </select>
+            </label>
+          )}
+          {deadline && !possibleInstants.length && (
+            <p role="alert">
+              {t("nextjob.applications.replies.skippedMinute")}
+            </p>
+          )}
+          {possibleInstants.length > 1 && (
+            <label className={fieldStyle}>
+              {t("nextjob.applications.replies.repeatedMinute")}
+              <select
+                required
+                value={repeatedInstant}
+                onChange={(e) => setRepeatedInstant(e.target.value)}
+              >
+                <option value="">
+                  {t("nextjob.applications.replies.chooseOffset")}
+                </option>
+                {possibleInstants.map((at) => (
+                  <option key={at} value={at}>
+                    {new Intl.DateTimeFormat(i18n.language, {
+                      timeZone: deadlineZone,
+                      hour: "numeric",
+                      minute: "2-digit",
+                      timeZoneName: "shortOffset",
+                    }).format(new Date(at))}
+                  </option>
+                ))}
+              </select>
+            </label>
+          )}
           <div className="flex gap-2">
-            <Button type="submit" disabled={busy}>
+            <Button
+              type="submit"
+              disabled={busy || Boolean(deadline && !possibleInstants.length)}
+            >
               {t("nextjob.applications.replies.save")}
             </Button>
             <Button

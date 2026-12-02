@@ -34,7 +34,7 @@ Keep your tracker accurate by recording updates:
 
 ## Employer responses
 
-Open **Applications** and select the exact role. Under **Employer responses**, choose **Add response**, choose the message type, enter its source and time, and save. A deadline is optional. Enter local times in the time zone shown beside the inputs. Use **Correct entry** to fix a message you entered. Keep distinct interview rounds as separate entries. Submission receipts and their verification evidence stay available on the same role.
+Open **Applications** and select the exact role. Under **Employer responses**, choose **Add response**, choose the message type, enter its source and time, and save. A deadline is optional. Enter the received time in your local time. For a deadline, enter the time the employer gave, then select their time zone. It defaults to yours. If the clock repeats that minute, choose the UTC offset shown by the employer. Use **Correct entry** to fix a message you entered. Keep distinct interview rounds as separate entries. Submission receipts and their verification evidence stay available on the same role.
 
 An automated acknowledgement records delivery. A substantive reply, interview invitation or confirmed rejection records the employer’s response. An overdue date alone leaves the response unknown. **Today** links an invitation or due reminder to that application.
 
