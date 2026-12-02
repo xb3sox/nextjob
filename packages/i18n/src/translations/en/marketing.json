@@ -114,7 +114,7 @@
       },
       "receipts": {
         "title": "Submission receipts",
-        "mechanism": "Every approved send produces a SHA-256 digest of the exact payload, with a verify endpoint to re-check it later.",
+        "mechanism": "Your receipt links the recorded submission to the documents you approved and shows whether you added confirmation evidence.",
         "where": "Applications · Verify receipt"
       },
       "gates": {
@@ -197,15 +197,15 @@
       },
       "uncertainSubmissions": {
         "question": "What happens when a submission lacks confirmation?",
-        "answer": "NextJob never marks an application as confirmed without confirmation evidence. Uncertain attempts enter a submission-uncertain state and block automatic retries."
+        "answer": "You can record the submission without confirmation. It stays unverified until you add confirmation evidence, such as a code from the employer’s site."
       },
       "importExport": {
         "question": "What import and export formats are supported?",
         "answer": "You can import PDF, DOCX, plain-text, and JSON Resume files, and export tailored documents to DOCX, print-ready PDF or HTML, and JSON Resume. Exports support right-to-left Arabic layouts."
       },
       "verifySubmissions": {
-        "question": "Can I verify exactly what was submitted?",
-        "answer": "Yes. Every approved submission produces a receipt with a SHA-256 digest of the exact payload. You can re-verify it at any time from Applications, using the verify receipt action."
+        "question": "What can I verify with my receipt?",
+        "answer": "In Applications, open Verify receipt to check the saved record, including the hash of the documents you approved. When receipt signing is enabled, NextJob checks the signature. The employer’s own confirmation tells you whether it received your application."
       },
       "conversationalUpdates": {
         "question": "How do conversational career updates work?",
@@ -385,7 +385,7 @@
       "beat2": "Verify: the claim “Cut deployment rollbacks 38% by moving staging migrations to AWS” appears with its source, a 2024 performance review confirmed by you, and is marked Verified.",
       "beat3": "Tailor: a generic line (“Responsible for managing migrations to AWS and improving uptime.”) is crossed out and replaced by the verified line, with 38% and AWS underlined, and the note “Every line traces to a verified claim”.",
       "beat4": "Approve: the tailored resume, answers to 4 screening questions and a cover letter wait for your approval. When “Approve and submit” is pressed, the status changes to “Approved by you”.",
-      "beat5": "Receipt: the application (Northwind, Senior Platform), the time it was sent and the SHA-256 digest of what was sent are saved as a receipt that can be verified again.",
+      "beat5": "The Northwind receipt shows when the submission was recorded and the SHA-256 hash of the approved documents.",
       "beat6": "Closing: “You approve every application.” All data in the film is sample data, and nothing is sent without you."
     },
     "languages": "Works in English, Arabic and Spanish, with right-to-left Arabic exports.",
@@ -404,7 +404,7 @@
       },
       "receipt": {
         "title": "Keep a receipt",
-        "body": "Every approved submission gets a SHA-256 fingerprint of what was sent, with a verify endpoint you can use at any time."
+        "body": "After you submit on the employer’s site, record it in NextJob. The receipt shows the hash of the documents you approved and whether the submission has confirmation evidence."
       }
     },
     "visual": {
@@ -430,10 +430,10 @@
       "receipt": {
         "applicationLabel": "APPLICATION",
         "applicationValue": "Northwind, Senior Platform",
-        "sentLabel": "SENT",
+        "sentLabel": "RECORDED",
         "sentValue": "2026-11-14 09:32",
-        "payloadLabel": "PAYLOAD SHA-256",
-        "verify": "RE-VERIFIED 2026-11-15"
+        "payloadLabel": "APPROVED DOCUMENT HASH",
+        "verify": "RECEIPT CHECKED 2026-11-15"
       }
     }
   },
