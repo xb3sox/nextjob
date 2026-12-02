@@ -197,6 +197,27 @@
       "when": 1795343002739,
       "tag": "0027_silly_darkstar",
       "breakpoints": true
+    },
+    {
+      "idx": 28,
+      "version": "7",
+      "when": 1796222542255,
+      "tag": "0028_pending_employer_replies",
+      "breakpoints": true
+    },
+    {
+      "idx": 29,
+      "version": "7",
+      "when": 1796223661724,
+      "tag": "0029_application_reply_tracking",
+      "breakpoints": true
+    },
+    {
+      "idx": 30,
+      "version": "7",
+      "when": 1796231119568,
+      "tag": "0030_public_job_boards",
+      "breakpoints": true
     }
   ]
 }

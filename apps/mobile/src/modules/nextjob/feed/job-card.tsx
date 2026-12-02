@@ -1,4 +1,4 @@
-import { Pressable, View } from "react-native";
+import { Linking, Pressable, View } from "react-native";
 import Svg, { Circle } from "react-native-svg";
 import { useCSSVariable } from "uniwind";
 
@@ -25,7 +25,9 @@ export interface Job {
   id: string;
   company: string;
   title: string;
-  salary: string;
+  salary: string | null;
+  sourceUrl?: string;
+  sourceName?: string;
   location?: string;
   workMode?: string;
   matchScore: number;
@@ -123,8 +125,19 @@ export function JobCard({ job, onInspectFit }: JobCardProps) {
             {job.company}
             {job.location ? ` · ${job.location}` : ""}
           </Text>
+          {job.sourceUrl && job.sourceName && (
+            <Text
+              accessibilityRole="link"
+              className="text-primary underline"
+              onPress={() => {
+                if (job.sourceUrl) void Linking.openURL(job.sourceUrl);
+              }}
+            >
+              {job.sourceName}
+            </Text>
+          )}
           <View className="mt-1 flex-row flex-wrap gap-2">
-            {job.workMode ? (
+            {job.workMode && job.workMode !== "any" ? (
               <Badge variant="secondary">
                 <Text className="text-xs capitalize">
                   {isWorkMode(job.workMode)
@@ -167,17 +180,19 @@ export function JobCard({ job, onInspectFit }: JobCardProps) {
           </Pressable>
         ) : null}
 
-        <View className="border-border flex-row items-center justify-between border-t pt-4">
-          <Text className="text-muted-foreground font-medium">
-            {t("nextjob.dashboard.estSalary")}
-          </Text>
-          <Text
-            style={{ fontVariant: ["tabular-nums"] }}
-            className="text-lg font-bold"
-          >
-            {job.salary}
-          </Text>
-        </View>
+        {job.salary && (
+          <View className="border-border flex-row items-center justify-between border-t pt-4">
+            <Text className="text-muted-foreground font-medium">
+              {t("nextjob.dashboard.estSalary")}
+            </Text>
+            <Text
+              style={{ fontVariant: ["tabular-nums"] }}
+              className="text-lg font-bold"
+            >
+              {job.salary}
+            </Text>
+          </View>
+        )}
       </View>
     </View>
   );

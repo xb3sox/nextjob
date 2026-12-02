@@ -1,6 +1,10 @@
 export * from "./store";
 export * from "./career-service";
 export * from "./jobs-service";
+export {
+  repairLegacyJobBoardFacts,
+  runJobBoardRefresh,
+} from "./job-board-refresh";
 export * from "./tailoring-service";
 export * from "./applications-service";
 export * from "./autopilot-service";

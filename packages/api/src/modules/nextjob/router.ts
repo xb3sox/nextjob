@@ -15,6 +15,7 @@ import {
   validate,
 } from "../../middleware";
 import {
+  applicationReplyPayloadSchema,
   approveApplicationPayloadSchema,
   captureJobPayloadSchema,
   careerPreferencesInputSchema,
@@ -46,6 +47,7 @@ import {
   generateTailoredDocumentWithAi,
   importCareerDocumentWithAi,
 } from "./ai-provider";
+import { saveApplicationReply } from "./application-replies";
 import {
   approveApplicationForSubmission,
   buildFollowUpDraft,
@@ -617,6 +619,7 @@ export const nextjobRouter = new Hono()
     const store = getUserStore(c.var.user.id);
     return c.json({
       applications: listApplicationsForUser(c.var.user.id),
+      pendingEmployerReplies: store.pendingEmployerReplies,
       documents: store.tailoredDocuments,
     });
   })
@@ -704,6 +707,16 @@ export const nextjobRouter = new Hono()
       );
       return c.json(result);
     },
+  )
+  .post(
+    "/applications/replies",
+    validate("json", applicationReplyPayloadSchema),
+    async (c) =>
+      c.json(
+        await commitWorkspaceChange(c.var.user.id, () =>
+          saveApplicationReply(c.var.user.id, c.req.valid("json")),
+        ),
+      ),
   )
   .post(
     "/applications/transition",

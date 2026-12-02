@@ -6,8 +6,15 @@ import { onUserDeleted } from "@workspace/shared/events";
 import { logger } from "@workspace/shared/logger";
 import { HttpException } from "@workspace/shared/utils";
 
+import {
+  boardKey,
+  configuredJobBoards,
+  importedBoardKey,
+} from "./job-board-permissions";
+
 import type {
   applicationItemSchema,
+  pendingReplySchema,
   careerClaimItemSchema,
   careerEvidenceItemSchema,
   careerPreferencesSchema,
@@ -63,8 +70,11 @@ export interface RawJobListing {
   requiredEducation: string | null;
   sponsorshipAvailable: boolean | null;
   allowedCountries: string[];
-  status: "active" | "expired";
-  postedAt: string;
+  status: "active" | "expired" | "unlisted";
+  postedAt: string | null;
+  feedBoard?: string;
+  firstSeenAt?: string;
+  lastVerifiedAt?: string;
   /**
    * Posting-tampering / prompt-injection flags computed by the posting guard
    * (`posting-guard.ts`). Undefined for listings that have not been inspected.
@@ -94,6 +104,7 @@ export const EMPTY_CONTACT: Readonly<CandidateContact> = {
 };
 
 export interface UserCareerStore {
+  pendingEmployerReplies: z.infer<typeof pendingReplySchema>[];
   userId: string;
   profile: {
     id: string;
@@ -981,6 +992,7 @@ const createSeedStoreForUser = (userId: string): UserCareerStore => {
     referrals: [],
     pushDevices: [],
     notificationState: createDefaultNotificationState(userId),
+    pendingEmployerReplies: [],
     automationPaused: false,
   };
 };
@@ -1035,6 +1047,7 @@ const createEmptyStoreForUser = (userId: string): UserCareerStore => {
     referrals: [],
     pushDevices: [],
     notificationState: createDefaultNotificationState(userId),
+    pendingEmployerReplies: [],
     automationPaused: false,
   };
 };
@@ -1257,20 +1270,58 @@ export const getGlobalJobCatalog = (): RawJobListing[] => {
 export const isJobVisibleTo = (job: RawJobListing, userId: string): boolean =>
   !job.capturedByUserId || job.capturedByUserId === userId;
 
-/** The catalog as `userId` may see it. */
-export const getVisibleJobCatalog = (userId: string): RawJobListing[] =>
-  getGlobalStoreState().globalJobCatalog.filter((job) =>
-    isJobVisibleTo(job, userId),
+/** Withdrawn display permission removes a public import from discovery.
+ * Existing saved, application and document references remain resolvable. */
+function canReadListing(
+  job: RawJobListing,
+  userId: string,
+  permitted: Set<string>,
+  includeHistory: boolean,
+) {
+  if (!isJobVisibleTo(job, userId)) return false;
+  const key = importedBoardKey(job);
+  if (
+    !key ||
+    (job.lastVerifiedAt && permitted.has(key) && job.status !== "unlisted")
+  )
+    return true;
+  if (!includeHistory) return false;
+  const store = getUserStore(userId);
+  return (
+    store.savedJobIds.has(job.id) ||
+    store.applications.some((app) => app.jobId === job.id) ||
+    store.tailoredDocuments.some((doc) => doc.jobId === job.id)
   );
+}
+
+export const getVisibleJobCatalog = (
+  userId: string,
+  includeHistory = false,
+): RawJobListing[] => {
+  const permitted = new Set(configuredJobBoards().map(boardKey));
+  return getGlobalStoreState().globalJobCatalog.filter((job) =>
+    canReadListing(job, userId, permitted, includeHistory),
+  );
+};
 
 /** A listing by id, or undefined when it does not exist for `userId`. */
 export const findVisibleJob = (
   userId: string,
   jobId: string,
-): RawJobListing | undefined =>
-  getGlobalStoreState().globalJobCatalog.find(
-    (job) => job.id === jobId && isJobVisibleTo(job, userId),
+): RawJobListing | undefined => {
+  const job = getGlobalStoreState().globalJobCatalog.find(
+    (item) => item.id === jobId,
   );
+  return job &&
+    canReadListing(
+      job,
+      userId,
+      new Set(configuredJobBoards().map(boardKey)),
+      true,
+    )
+    ? job
+    : undefined;
+};
 
 /**
  * Stable id for a listing `userId` captured from `url`. Two instances

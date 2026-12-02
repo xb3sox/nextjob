@@ -59,6 +59,10 @@ export const careerProfile = pgTable(
     locationCity: text("location_city"),
     locationState: text("location_state"),
     willingToRelocate: boolean("willing_to_relocate").notNull().default(false),
+    pendingEmployerReplies: jsonb("pending_employer_replies")
+      .$type<unknown[]>()
+      .notNull()
+      .default([]),
     workAuthorizations: jsonb("work_authorizations")
       .$type<string[]>()
       .notNull()
@@ -258,12 +262,22 @@ export const jobSource = pgTable("job_source", {
   id: text().primaryKey().$defaultFn(generateId),
   name: text().notNull(),
   adapterType: text("adapter_type")
-    .$type<"remotive" | "greenhouse" | "lever" | "curated">()
+    .$type<"remotive" | "greenhouse" | "lever" | "ashby" | "curated">()
     .notNull(),
   baseUrl: text("base_url").notNull(),
   enabled: boolean().notNull().default(true),
   lastSyncedAt: timestamp("last_synced_at"),
   createdAt: timestamp("created_at").notNull().defaultNow(),
+});
+
+// One durable refresh per authorized board per UTC day. A lease permits recovery
+// after worker termination without overlapping a newer worker's writes.
+export const jobBoardRefresh = pgTable("job_board_refresh", {
+  id: text().primaryKey(),
+  boardKey: text("board_key").notNull(),
+  day: text().notNull(),
+  leaseUntil: timestamp("lease_until"),
+  completedAt: timestamp("completed_at"),
 });
 
 export const jobListing = pgTable(
@@ -287,15 +301,12 @@ export const jobListing = pgTable(
       .$type<"remote" | "hybrid" | "on-site" | "any">()
       .notNull()
       .default("remote"),
-    seniorityLevel: text("seniority_level")
-      .$type<"entry" | "mid" | "senior" | "lead" | "executive">()
-      .notNull()
-      .default("senior"),
+    seniorityLevel: text("seniority_level"),
     employmentType: text("employment_type").notNull().default("full-time"),
-    roleFamily: text("role_family").notNull().default("Engineering"),
+    roleFamily: text("role_family"),
     salaryMin: integer("salary_min"),
     salaryMax: integer("salary_max"),
-    salaryCurrency: text("salary_currency").notNull().default("USD"),
+    salaryCurrency: text("salary_currency"),
     description: text().notNull(),
     requiredSkills: jsonb("required_skills")
       .$type<string[]>()
@@ -307,14 +318,21 @@ export const jobListing = pgTable(
       .default([]),
     minimumYearsExperience: integer("minimum_years_experience"),
     minimumDegree: text("minimum_degree"),
-    visaSponsorship: boolean("visa_sponsorship").notNull().default(false),
+    visaSponsorship: boolean("visa_sponsorship"),
+    allowedCountries: jsonb("allowed_countries").$type<string[]>(),
+    feedBoard: text("feed_board"),
+    lastVerifiedAt: timestamp("last_verified_at"),
+    postingFlags:
+      jsonb("posting_flags").$type<
+        { kind: string; excerpt: string; severity: "info" | "warning" }[]
+      >(),
     sourceUrl: text("source_url").notNull(),
     status: text()
-      .$type<"active" | "expired" | "unknown">()
+      .$type<"active" | "expired" | "unlisted" | "unknown">()
       .notNull()
       .default("active"),
     freshnessScore: real("freshness_score").notNull().default(1.0),
-    postedAt: timestamp("posted_at").notNull().defaultNow(),
+    postedAt: timestamp("posted_at"),
     expiresAt: timestamp("expires_at"),
     // Set for a listing a user captured from a job page: private to that
     // user. Null for public catalog listings.
@@ -473,6 +491,7 @@ export const jobApplication = pgTable(
     // Webhook match words for the company and role title (`toMatchTokens`
     // in the API). Null until a sync or the backfill writes them; such rows
     // take the bounded legacy lookup path.
+    replyTracking: jsonb("reply_tracking").$type<Record<string, unknown>>(),
     companyTokens: text("company_tokens").array(),
     roleTitleTokens: text("role_title_tokens").array(),
     answers: jsonb().$type<Record<string, string>>().notNull().default({}),
@@ -489,6 +508,14 @@ export const jobApplication = pgTable(
     index("job_application_userId_idx").on(t.userId),
     index("job_application_status_idx").on(t.status),
     index("job_application_jobId_idx").on(t.jobId),
+    index("job_application_verified_greenhouse_idx")
+      .on(
+        sql`(${t.replyTracking}->'association'->>'verifiedOrganizationId')`,
+        sql`(${t.replyTracking}->'association'->>'externalId')`,
+      )
+      .where(
+        sql`${t.replyTracking}->'association'->>'provider' = 'greenhouse'`,
+      ),
     index("job_application_company_tokens_idx").using("gin", t.companyTokens),
     index("job_application_role_title_tokens_idx").using(
       "gin",

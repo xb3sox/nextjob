@@ -49,7 +49,7 @@ export const getSalaryCompAnalysis = (userId: string): SalaryCompAnalysis => {
   }> = [];
   let skipped = 0;
 
-  for (const job of getVisibleJobCatalog(userId)) {
+  for (const job of getVisibleJobCatalog(userId, true)) {
     if (!relevantIds.has(job.id)) continue;
     if (job.salaryMin === null && job.salaryMax === null) {
       skipped += 1;

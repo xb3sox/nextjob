@@ -177,6 +177,8 @@ export interface DigestNewMatch {
   company: string;
   overallScore: number;
   sourceUrl: string;
+  sourceName?: string;
+  eligibilityUnverified?: boolean;
 }
 
 export interface UserDigest {
@@ -231,9 +233,17 @@ export const buildDigestForUser = (
     .filter(
       (job) =>
         job.status === "active" &&
-        job.eligibilityStatus === "eligible" &&
+        (job.eligibilityStatus === "eligible" ||
+          (job.lastVerifiedAt &&
+            job.eligibilityStatus === "unknown" &&
+            job.sourceLocationMatched === true &&
+            !store.preferences.requiresSponsorship &&
+            (!store.preferences.workModes.length ||
+              store.preferences.workModes.includes("any") ||
+              (job.workMode !== "any" &&
+                store.preferences.workModes.includes(job.workMode))))) &&
         job.overallScore >= DIGEST_MIN_OVERALL_SCORE &&
-        new Date(job.postedAt).getTime() >= windowStartMs,
+        Date.parse(job.firstSeenAt ?? job.postedAt ?? "") >= windowStartMs,
     )
     .sort((a, b) => b.overallScore - a.overallScore)
     .slice(0, DIGEST_MAX_NEW_MATCHES)
@@ -243,6 +253,10 @@ export const buildDigestForUser = (
       company: job.company,
       overallScore: job.overallScore,
       sourceUrl: job.sourceUrl,
+      ...(job.lastVerifiedAt && {
+        sourceName: job.sourceName,
+        eligibilityUnverified: job.eligibilityStatus === "unknown",
+      }),
     }));
 
   const followUpsDue = store.applications
