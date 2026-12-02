@@ -522,8 +522,20 @@ export const applicationAnalyticsResponseSchema = z.object({
   funnel: z.array(applicationFunnelStageSchema),
   avgResponseDays: z.number().nullable(),
   responseCount: z.number().int().nonnegative(),
-  ghostCount: z.number().int().nonnegative(),
-  ghostRatePct: z.number().int().nonnegative(),
+  replyCounts: z.object({
+    acknowledgement: z.number().int().nonnegative(),
+    substantive: z.number().int().nonnegative(),
+    interview: z.number().int().nonnegative(),
+    confirmedRejection: z.number().int().nonnegative(),
+  }),
+  noReply: z.object({
+    count: z.number().int().nonnegative(),
+    eligibleCount: z.number().int().nonnegative(),
+    pendingCount: z.number().int().nonnegative(),
+    missingDateCount: z.number().int().nonnegative(),
+    windowDays: z.number().int().positive(),
+    ratePct: z.number().int().nonnegative().max(100).nullable(),
+  }),
   totalSubmitted: z.number().int().nonnegative(),
 });
 

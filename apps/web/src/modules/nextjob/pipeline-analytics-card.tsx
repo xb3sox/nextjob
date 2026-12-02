@@ -61,7 +61,7 @@ export const PipelineAnalyticsCard = ({
 }: {
   className?: string;
 }) => {
-  const { t } = useTranslation("dashboard");
+  const { t, i18n } = useTranslation("dashboard");
   const analyticsQuery = useQuery({
     queryKey: ["nextjob", "applications", "analytics"],
     queryFn: async () => {
@@ -78,6 +78,12 @@ export const PipelineAnalyticsCard = ({
   });
 
   const analytics = analyticsQuery.data;
+  const numberFormat = new Intl.NumberFormat(i18n.resolvedLanguage, {
+    maximumFractionDigits: 1,
+  });
+  const percentFormat = new Intl.NumberFormat(i18n.resolvedLanguage, {
+    style: "percent",
+  });
 
   const funnelData = analytics
     ? STAGE_IDS.map((id) => ({
@@ -101,7 +107,7 @@ export const PipelineAnalyticsCard = ({
         {analytics ? (
           <CardDescription>
             {t("nextjob.applications.analytics.ofSubmitted", {
-              count: analytics.totalSubmitted,
+              submitted: numberFormat.format(analytics.totalSubmitted),
             })}
           </CardDescription>
         ) : null}
@@ -159,44 +165,92 @@ export const PipelineAnalyticsCard = ({
               </ChartContainer>
             </div>
 
-            <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
+            <dl className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+              {(
+                [
+                  ["acknowledgements", analytics.replyCounts.acknowledgement],
+                  ["replies", analytics.replyCounts.substantive],
+                  ["interviews", analytics.replyCounts.interview],
+                  ["rejections", analytics.replyCounts.confirmedRejection],
+                ] as const
+              ).map(([label, count]) => (
+                <div
+                  key={label}
+                  className="border-border rounded-lg border px-3 py-2.5"
+                >
+                  <dt className="text-muted-foreground text-xs">
+                    {t(`nextjob.applications.analytics.${label}`)}
+                  </dt>
+                  <dd className="mt-1 text-lg font-semibold tabular-nums">
+                    {numberFormat.format(count)}
+                  </dd>
+                </div>
+              ))}
               <div className="border-border rounded-lg border px-3 py-2.5">
-                <p className="text-muted-foreground text-2xs tracking-wide uppercase">
+                <dt className="text-muted-foreground text-xs">
                   {t("nextjob.applications.analytics.avgResponse")}
-                </p>
-                <p className="mt-1 text-lg font-semibold tabular-nums">
+                </dt>
+                <dd className="mt-1 text-lg font-semibold tabular-nums">
                   {analytics.avgResponseDays === null
                     ? t("nextjob.applications.analytics.noResponses")
                     : t("nextjob.applications.analytics.days", {
-                        count: Math.max(
-                          1,
-                          Math.round(analytics.avgResponseDays),
+                        days: numberFormat.format(analytics.avgResponseDays),
+                      })}
+                </dd>
+              </div>
+              <div className="border-border rounded-lg border px-3 py-2.5">
+                <dt className="text-muted-foreground text-xs">
+                  {t("nextjob.applications.analytics.noReply", {
+                    days: numberFormat.format(analytics.noReply.windowDays),
+                  })}
+                </dt>
+                <dd className="mt-1 space-y-1">
+                  {analytics.noReply.ratePct !== null && (
+                    <p className="text-lg font-semibold tabular-nums">
+                      {percentFormat.format(analytics.noReply.ratePct / 100)}
+                    </p>
+                  )}
+                  <p className="text-muted-foreground text-xs">
+                    {analytics.noReply.eligibleCount > 0
+                      ? t("nextjob.applications.analytics.noReplyDenominator", {
+                          unanswered: numberFormat.format(
+                            analytics.noReply.count,
+                          ),
+                          eligible: numberFormat.format(
+                            analytics.noReply.eligibleCount,
+                          ),
+                          days: numberFormat.format(
+                            analytics.noReply.windowDays,
+                          ),
+                        })
+                      : t("nextjob.applications.analytics.noReplyEmpty", {
+                          days: numberFormat.format(
+                            analytics.noReply.windowDays,
+                          ),
+                        })}
+                  </p>
+                  {analytics.noReply.pendingCount > 0 && (
+                    <p className="text-muted-foreground text-xs">
+                      {t("nextjob.applications.analytics.noReplyPending", {
+                        pending: numberFormat.format(
+                          analytics.noReply.pendingCount,
+                        ),
+                        days: numberFormat.format(analytics.noReply.windowDays),
+                      })}
+                    </p>
+                  )}
+                  {analytics.noReply.missingDateCount > 0 && (
+                    <p className="text-muted-foreground text-xs">
+                      {t("nextjob.applications.analytics.noReplyUndated", {
+                        undated: numberFormat.format(
+                          analytics.noReply.missingDateCount,
                         ),
                       })}
-                </p>
+                    </p>
+                  )}
+                </dd>
               </div>
-              <div className="border-border rounded-lg border px-3 py-2.5">
-                <p className="text-muted-foreground text-2xs tracking-wide uppercase">
-                  {t("nextjob.applications.analytics.replies")}
-                </p>
-                <p className="mt-1 text-lg font-semibold tabular-nums">
-                  {analytics.responseCount}
-                </p>
-              </div>
-              <div className="border-border rounded-lg border px-3 py-2.5">
-                <p className="text-muted-foreground text-2xs tracking-wide uppercase">
-                  {t("nextjob.applications.analytics.ghostRate")}
-                </p>
-                <p className="text-destructive mt-1 text-lg font-semibold tabular-nums">
-                  {analytics.ghostRatePct}%
-                  <span className="text-muted-foreground ms-1.5 text-xs font-normal">
-                    {t("nextjob.applications.analytics.ghosted", {
-                      count: analytics.ghostCount,
-                    })}
-                  </span>
-                </p>
-              </div>
-            </div>
+            </dl>
           </>
         )}
       </CardContent>

@@ -15,6 +15,14 @@ The Application Tracker organizes your active job search into clear status views
 
 Use the search bar and filter controls to narrow applications by company name, job title, status, or date range.
 
+### Pipeline analytics
+
+The submitted stage counts each application once using its receipt, recorded submission date or submission history. It includes submissions you report without an employer confirmation. A failure or withdrawal before sending does not count. A later failure, withdrawal or rejection keeps a recorded submission in the funnel.
+
+“No reply recorded after 14 days” divides the number of applications without a recorded acknowledgement or reply by all recorded submissions sent at least 14 full days ago. A late reply updates this figure when recorded. Younger submissions without a recorded reply appear separately. Submissions without a usable send date remain in the funnel and are excluded from the rate.
+
+Acknowledgements and substantive replies count applications, so repeated events do not increase the totals. Recorded interviews and rejections also count toward substantive replies. The average uses the first dated substantive reply after submission for each application.
+
 ## 2. Submission Receipts
 
 NextJob generates an immutable submission receipt for every completed application:

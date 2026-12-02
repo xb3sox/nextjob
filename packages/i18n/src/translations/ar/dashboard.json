@@ -336,7 +336,7 @@
       },
       "analytics": {
         "analyticsTitle": "تحليلات المسار",
-        "analyticsAria": "قمع الطلبات وزمن استجابة أصحاب العمل ومعدل التجاهل",
+        "analyticsAria": "مراحل الطلبات والردود المسجلة",
         "stages": {
           "captured": "محفوظ",
           "prepared": "مُجهَّز",
@@ -344,13 +344,19 @@
           "interview": "مقابلة",
           "offer": "عرض"
         },
-        "avgResponse": "متوسط استجابة صاحب العمل",
-        "days": "{{count}} أيام",
-        "noResponses": "لا ردود بعد",
-        "ghostRate": "معدل التجاهل",
-        "ghosted": "{{count}} بلا رد",
-        "replies": "ردود أصحاب العمل",
-        "ofSubmitted": "تم إرسال {{count}}",
+        "avgResponse": "متوسط الوقت حتى أول رد يتجاوز تأكيد الاستلام",
+        "days": "{{days}} يوم",
+        "noResponses": "لا توجد بعد ردود مؤرخة تتجاوز تأكيد الاستلام",
+        "acknowledgements": "تأكيدات الاستلام",
+        "replies": "ردود تتجاوز تأكيد الاستلام",
+        "interviews": "المقابلات المسجلة",
+        "rejections": "ردود الرفض المسجلة",
+        "noReply": "لا رد مسجل بعد مرور {{days}} يومًا",
+        "noReplyDenominator": "{{unanswered}} من أصل {{eligible}} من الطلبات التي مضى على إرسالها {{days}} يومًا على الأقل.",
+        "noReplyEmpty": "لم يمضِ {{days}} يومًا على إرسال أي طلب مؤرّخ بعد.",
+        "noReplyPending": "لم يُسجّل رد على {{pending}} من الطلبات التي أُرسلت قبل أقل من {{days}} يومًا.",
+        "noReplyUndated": "استُبعد من حساب النسبة {{undated}} من الطلبات التي لا يتوفر لها تاريخ إرسال صالح.",
+        "ofSubmitted": "تم إرسال {{submitted}}",
         "analyticsError": "التحليلات غير متاحة حالياً."
       }
     },

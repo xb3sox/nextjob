@@ -336,7 +336,7 @@
       },
       "analytics": {
         "analyticsTitle": "Analíticas del embudo",
-        "analyticsAria": "Embudo de solicitudes, tiempo de respuesta y tasa de ignorados",
+        "analyticsAria": "Embudo de solicitudes y respuestas registradas",
         "stages": {
           "captured": "Capturadas",
           "prepared": "Preparadas",
@@ -344,13 +344,19 @@
           "interview": "Entrevista",
           "offer": "Oferta"
         },
-        "avgResponse": "Respuesta media",
-        "days": "{{count}} días",
-        "noResponses": "Sin respuestas aún",
-        "ghostRate": "Tasa de ignorados",
-        "ghosted": "{{count}} en silencio",
-        "replies": "Respuestas de empleadores",
-        "ofSubmitted": "{{count}} enviadas",
+        "avgResponse": "Tiempo medio hasta la primera respuesta sustantiva",
+        "days": "{{days}} días",
+        "noResponses": "Aún no hay respuestas sustantivas con fecha",
+        "acknowledgements": "Acuses de recibo",
+        "replies": "Respuestas sustantivas",
+        "interviews": "Entrevistas registradas",
+        "rejections": "Rechazos registrados",
+        "noReply": "Sin respuesta registrada después de {{days}} días",
+        "noReplyDenominator": "{{unanswered}} de {{eligible}} solicitudes enviadas hace al menos {{days}} días.",
+        "noReplyEmpty": "Ninguna solicitud con fecha ha alcanzado los {{days}} días todavía.",
+        "noReplyPending": "Sin respuesta registrada en {{pending}} solicitudes enviadas hace menos de {{days}} días.",
+        "noReplyUndated": "{{undated}} solicitudes sin fecha de envío válida, excluidas del cálculo.",
+        "ofSubmitted": "{{submitted}} enviadas",
         "analyticsError": "Analíticas no disponibles ahora mismo."
       }
     },
