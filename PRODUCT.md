@@ -23,6 +23,8 @@ One career profile of verified facts drives every application. NextJob checks ha
 
 ## Target Users
 
+NextJob serves job seekers across the GCC and worldwide, including people applying locally, across borders or for remote roles. Candidates choose their target markets independently of their nationality, current location or interface language.
+
 - **Primary:** job seekers, especially software engineers and knowledge workers, who apply to many roles and want each application to be accurate without retyping the same facts.
 - **Secondary:** candidates in cross-border or remote searches who need work-authorization and sponsorship checked before they spend time applying.
 

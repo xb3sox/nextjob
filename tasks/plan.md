@@ -2,6 +2,12 @@
 
 **2 December 2026 · Baseline `456e26b0` · Planning and acceptance criteria.** Help candidates get interviews for jobs they want and evaluate offers. Start with one role, one truthful application and the next useful action. Track implementation in [Project #11](https://github.com/users/xb3sox/projects/11). [Product contract](../PRODUCT.md) · [Research and limits](../docs/research/candidate-journey.md) · [Design](../DESIGN.md).
 
+## Markets
+
+Design the full journey for job seekers across the GCC and worldwide. A candidate in Bahrain can pursue a local role, a UAE role and a remote role abroad in the same workspace. Keep the target location, employer-stated work authorization or sponsorship, compensation currency and interview time zone on each role. Record missing details as unknown.
+
+Use Saudi Arabia as one possible regional employer pilot. Validate discovery and the end-to-end journey with roles elsewhere in the GCC and outside the GCC. Report interviews and offers by target market when the sample supports it. The pilot tests the participating employers’ response commitment.
+
 ## Where to start
 
 Start the shell prototype in [#565](https://github.com/xb3sox/nextjob/issues/565) and the measurement baseline in [#570](https://github.com/xb3sox/nextjob/issues/570). The capture and exact-link fixes can start against the current shell. The five-destination shell and the original Pipeline mockups are the shipped baseline. The four-destination design is provisional until the findability study in #565. Color, typography and approval contracts already exist.
