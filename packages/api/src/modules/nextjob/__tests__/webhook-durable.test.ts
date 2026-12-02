@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { saveApplicationReply } from "../application-replies";
 import { createOrPrepareApplication } from "../applications-service";
 import { getUserStore, resetStoreForTesting } from "../store";
 import {
@@ -76,11 +77,23 @@ const rejectionWebhook = {
   },
 };
 
-const seedApplication = (userId: string) =>
-  createOrPrepareApplication(userId, {
+const seedApplication = (userId: string) => {
+  const application = createOrPrepareApplication(userId, {
     jobId: "job-remotive-101",
     language: "en",
   }).application;
+  saveApplicationReply(userId, {
+    action: "associate",
+    applicationId: application.id,
+    association: { provider: "greenhouse", externalId: "8274" },
+  });
+  return application;
+};
+const mappedRejection = (id: string) => ({
+  action: "reject_candidate",
+  applicationId: id,
+  payload: { application: { id: 8274 } },
+});
 
 const statusOf = (userId: string, applicationId: string) =>
   getUserStore(userId).applications.find((app) => app.id === applicationId)
@@ -109,8 +122,8 @@ describe("durable ATS webhook processing (M1a)", () => {
     persistence.owners = ["webhook-owner-a"];
 
     const result = await processAtsWebhookEventDurably(
-      "lever",
-      rejectionWebhook,
+      "greenhouse",
+      mappedRejection(application.id),
     );
 
     expect(result.handled).toBe(true);
@@ -124,8 +137,8 @@ describe("durable ATS webhook processing (M1a)", () => {
     persistence.withoutConsent.add("webhook-owner-a");
 
     const result = await processAtsWebhookEventDurably(
-      "lever",
-      rejectionWebhook,
+      "greenhouse",
+      mappedRejection(application.id),
     );
 
     expect(result.handled).toBe(false);
@@ -140,8 +153,8 @@ describe("durable ATS webhook processing (M1a)", () => {
     persistence.withoutConsent.add("webhook-owner-b");
 
     const result = await processAtsWebhookEventDurably(
-      "lever",
-      rejectionWebhook,
+      "greenhouse",
+      mappedRejection(appA.id),
     );
 
     expect(result.handled).toBe(false);
@@ -198,23 +211,24 @@ describe("durable ATS webhook processing (M1a)", () => {
   });
 
   it("lets a provider retry apply an event whose write failed", async () => {
-    seedApplication("webhook-owner-a");
+    const original = seedApplication("webhook-owner-a");
     persistence.owners = ["webhook-owner-a"];
     persistence.failSync = true;
 
     await expect(
-      processAtsWebhookEventDurably("lever", rejectionWebhook),
+      processAtsWebhookEventDurably("greenhouse", mappedRejection(original.id)),
     ).rejects.toThrow("database unavailable");
 
     // The failed attempt mutated only the request's copy; a real retry
     // re-hydrates. Reset the process store to model that.
     resetStoreForTesting();
     const retried = seedApplication("webhook-owner-a");
+    retried.id = original.id;
     persistence.failSync = false;
 
     const result = await processAtsWebhookEventDurably(
-      "lever",
-      rejectionWebhook,
+      "greenhouse",
+      mappedRejection(original.id),
     );
 
     expect(result.handled).toBe(true);

@@ -4,6 +4,7 @@ import { HttpStatusCode } from "@workspace/shared/constants";
 import { logger } from "@workspace/shared/logger";
 import { HttpException } from "@workspace/shared/utils";
 
+import { getPilotReply } from "./application-replies";
 import { listJobsWithFitForUser } from "./jobs-service";
 import {
   assertResourceOwnership,
@@ -219,7 +220,10 @@ export const verifySubmissionReceiptIntegrity = (
 
 export const listApplicationsForUser = (userId: string): ApplicationItem[] => {
   const store = getUserStore(userId);
-  return store.applications;
+  return store.applications.map((app) => ({
+    ...app,
+    pilotReply: getPilotReply(app),
+  }));
 };
 
 /**
@@ -1087,7 +1091,13 @@ const getFirstResponseAt = (app: ApplicationItem): string | null => {
   const responseEvent = [...app.events]
     .filter((event) => RESPONSE_EVENT_STATES.has(event.toState))
     .sort((a, b) => a.createdAt.localeCompare(b.createdAt))[0];
-  return responseEvent?.createdAt ?? null;
+  const times = [
+    ...(responseEvent ? [responseEvent.createdAt] : []),
+    ...(app.replyTracking?.entries ?? [])
+      .filter((entry) => entry.kind !== "receipt")
+      .map((entry) => entry.occurredAt),
+  ];
+  return times.sort((a, b) => Date.parse(a) - Date.parse(b))[0] ?? null;
 };
 
 const reachedInternalState = (app: ApplicationItem, state: string): boolean =>

@@ -2,7 +2,9 @@ import { Hono } from "hono";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import * as z from "zod";
 
+import { saveApplicationReply } from "../application-replies";
 import { createOrPrepareApplication } from "../applications-service";
+import { updateCandidateConsent } from "../privacy-service";
 import { getUserStore, resetStoreForTesting } from "../store";
 import { atsWebhookRouter } from "../webhook-router";
 import {
@@ -771,6 +773,11 @@ describe("Inbound Enterprise ATS Webhook Verification (Issue #311)", () => {
         jobId: webhookJobId,
         language: "en",
       });
+      saveApplicationReply(webhookUserId, {
+        action: "associate",
+        applicationId: application.id,
+        association: { provider: "greenhouse", externalId: "54321" },
+      });
       return application;
     };
 
@@ -780,7 +787,7 @@ describe("Inbound Enterprise ATS Webhook Verification (Issue #311)", () => {
       const result = processAtsWebhookEvent("greenhouse", {
         action: "candidate_interview_scheduled",
         applicationId: application.id,
-        payload: { candidate: { id: 42 } },
+        payload: { application: { id: 54321 } },
       });
 
       expect(result.success).toBe(true);
@@ -797,25 +804,22 @@ describe("Inbound Enterprise ATS Webhook Verification (Issue #311)", () => {
       );
     });
 
-    it("transitions a hint-matched application to Rejected on a rejection webhook", () => {
+    it("leaves one unique company/title match unresolved even when a different provider is associated", () => {
       const application = seedApplication();
-
-      const result = processAtsWebhookEvent("lever", {
-        event: "candidateRejected",
-        data: {
-          company: "Acme Cloud Systems",
-          position: "Senior Full-Stack Engineer",
+      const before = structuredClone(application);
+      const result = processAtsWebhookEvent(
+        "lever",
+        {
+          event: "candidateRejected",
+          data: {
+            company: application.company,
+            position: application.roleTitle,
+          },
         },
-      });
-
-      expect(result.success).toBe(true);
-      expect(result.handled).toBe(true);
-      expect(result.details?.mappedToUiStatus).toBe("Rejected");
-
-      const store = getUserStore(webhookUserId);
-      const updated = store.applications.find((a) => a.id === application.id);
-      expect(updated?.uiStatus).toBe("Rejected");
-      expect(updated?.internalState).toBe("REJECTED");
+        true,
+      );
+      expect(result.handled).toBe(false);
+      expect(application).toEqual(before);
     });
 
     it("does not resolve applications from title-only or company-only hints", () => {
@@ -848,6 +852,7 @@ describe("Inbound Enterprise ATS Webhook Verification (Issue #311)", () => {
       const result = processAtsWebhookEvent("greenhouse", {
         action: "assessment_completed",
         applicationId: application.id,
+        payload: { application: { id: 54321 } },
       });
 
       expect(result.success).toBe(true);
@@ -869,6 +874,7 @@ describe("Inbound Enterprise ATS Webhook Verification (Issue #311)", () => {
       const result = processAtsWebhookEvent("greenhouse", {
         action: "note_added",
         applicationId: application.id,
+        payload: { application: { id: 54321 } },
       });
 
       expect(result.success).toBe(true);
@@ -888,6 +894,7 @@ describe("Inbound Enterprise ATS Webhook Verification (Issue #311)", () => {
       const result = processAtsWebhookEvent("greenhouse", {
         action: "application_confirmed",
         applicationId: application.id,
+        payload: { application: { id: 54321 } },
       });
 
       expect(result.success).toBe(true);
@@ -902,8 +909,9 @@ describe("Inbound Enterprise ATS Webhook Verification (Issue #311)", () => {
     it("suppresses an identical retried delivery instead of re-firing the transition", () => {
       const application = seedApplication();
       const payload = {
-        action: "candidate_stage_change_to_interview",
+        action: "interview_scheduled",
         applicationId: application.id,
+        payload: { application: { id: 54321 } },
       };
 
       const first = processAtsWebhookEvent("greenhouse", payload);
@@ -958,11 +966,14 @@ describe("Inbound Enterprise ATS Webhook Verification (Issue #311)", () => {
 
     it("end-to-end: signed router webhook transitions the matched application", async () => {
       const application = seedApplication();
+      await updateCandidateConsent(webhookUserId, {
+        dataProcessingConsent: true,
+      });
 
       const payload = JSON.stringify({
         action: "interview_scheduled",
         applicationId: application.id,
-        payload: { candidate: { id: 7 } },
+        payload: { application: { id: 54321 } },
       });
       const { headerValue } = createAtsWebhookSignature(
         "greenhouse",

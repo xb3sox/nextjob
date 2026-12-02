@@ -1,5 +1,5 @@
 {
-  "id": "e468d690-6665-4757-aaa2-99de0f47985e",
+  "id": "1abcd34b-7e3a-4ef1-9b01-640375b481a2",
   "prevId": "22081962-81dd-4294-a4b7-c48e3584400f",
   "version": "7",
   "dialect": "postgresql",
@@ -2056,6 +2056,13 @@
           "notNull": true,
           "default": false
         },
+        "pending_employer_replies": {
+          "name": "pending_employer_replies",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'[]'::jsonb"
+        },
         "work_authorizations": {
           "name": "work_authorizations",
           "type": "jsonb",
@@ -2749,49 +2756,6 @@
       "checkConstraints": {},
       "isRLSEnabled": false
     },
-    "public.job_board_refresh": {
-      "name": "job_board_refresh",
-      "schema": "",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "text",
-          "primaryKey": true,
-          "notNull": true
-        },
-        "board_key": {
-          "name": "board_key",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "day": {
-          "name": "day",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "lease_until": {
-          "name": "lease_until",
-          "type": "timestamp",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "completed_at": {
-          "name": "completed_at",
-          "type": "timestamp",
-          "primaryKey": false,
-          "notNull": false
-        }
-      },
-      "indexes": {},
-      "foreignKeys": {},
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {},
-      "isRLSEnabled": false
-    },
     "public.job_listing": {
       "name": "job_listing",
       "schema": "",
@@ -2881,7 +2845,8 @@
           "name": "seniority_level",
           "type": "text",
           "primaryKey": false,
-          "notNull": false
+          "notNull": true,
+          "default": "'senior'"
         },
         "employment_type": {
           "name": "employment_type",
@@ -2894,7 +2859,8 @@
           "name": "role_family",
           "type": "text",
           "primaryKey": false,
-          "notNull": false
+          "notNull": true,
+          "default": "'Engineering'"
         },
         "salary_min": {
           "name": "salary_min",
@@ -2912,7 +2878,8 @@
           "name": "salary_currency",
           "type": "text",
           "primaryKey": false,
-          "notNull": false
+          "notNull": true,
+          "default": "'USD'"
         },
         "description": {
           "name": "description",
@@ -2950,31 +2917,8 @@
           "name": "visa_sponsorship",
           "type": "boolean",
           "primaryKey": false,
-          "notNull": false
-        },
-        "allowed_countries": {
-          "name": "allowed_countries",
-          "type": "jsonb",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "feed_board": {
-          "name": "feed_board",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "last_verified_at": {
-          "name": "last_verified_at",
-          "type": "timestamp",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "posting_flags": {
-          "name": "posting_flags",
-          "type": "jsonb",
-          "primaryKey": false,
-          "notNull": false
+          "notNull": true,
+          "default": false
         },
         "source_url": {
           "name": "source_url",
@@ -3000,7 +2944,8 @@
           "name": "posted_at",
           "type": "timestamp",
           "primaryKey": false,
-          "notNull": false
+          "notNull": true,
+          "default": "now()"
         },
         "expires_at": {
           "name": "expires_at",

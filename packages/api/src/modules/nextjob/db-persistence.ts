@@ -26,6 +26,7 @@ import {
   savedJob,
   submissionReceiptTable,
   tailoredDocument,
+  user,
 } from "@workspace/db/schema";
 import { HttpStatusCode } from "@workspace/shared/constants";
 import { logger } from "@workspace/shared/logger";
@@ -34,6 +35,7 @@ import { HttpException } from "@workspace/shared/utils";
 import {
   applicationInternalStateSchema,
   applicationItemSchema,
+  pendingReplySchema,
   applicationUiStatusSchema,
   isValidTimeZone,
   NOTIFICATION_LOCALES,
@@ -271,6 +273,7 @@ export const syncUserWorkspaceWithPostgres = async (
         .values({
           userId,
           headline: store.profile.headline,
+          pendingEmployerReplies: store.pendingEmployerReplies,
           summary: store.profile.summary,
           locationCountry: store.profile.location,
           ...contactColumns(store.profile.contact),
@@ -284,6 +287,7 @@ export const syncUserWorkspaceWithPostgres = async (
           target: careerProfile.userId,
           set: {
             headline: store.profile.headline,
+            pendingEmployerReplies: store.pendingEmployerReplies,
             summary: store.profile.summary,
             locationCountry: store.profile.location,
             ...contactColumns(store.profile.contact),
@@ -511,6 +515,7 @@ export const syncUserWorkspaceWithPostgres = async (
             status: app.uiStatus,
             machineState: app.internalState,
             sourceSnapshot,
+            replyTracking: app.replyTracking ?? null,
             companyTokens: toMatchTokens(app.company),
             roleTitleTokens: toMatchTokens(app.roleTitle),
             notes: app.notes ?? undefined,
@@ -527,6 +532,7 @@ export const syncUserWorkspaceWithPostgres = async (
               status: app.uiStatus,
               machineState: app.internalState,
               sourceSnapshot,
+              replyTracking: app.replyTracking ?? null,
               companyTokens: toMatchTokens(app.company),
               roleTitleTokens: toMatchTokens(app.roleTitle),
               notes: app.notes ?? null,
@@ -1259,6 +1265,9 @@ export const hydrateWorkspaceFromPostgres = async (
       dbProfile?.headline === seedMarkers.headline &&
       dbProfile.summary === seedMarkers.summary;
     if (dbProfile) {
+      store.pendingEmployerReplies = pendingReplySchema
+        .array()
+        .parse(dbProfile.pendingEmployerReplies ?? []);
       store.profile.headline = dbProfile.headline ?? store.profile.headline;
       store.profile.summary = dbProfile.summary ?? store.profile.summary;
       store.profile.location =
@@ -1561,6 +1570,9 @@ export const hydrateWorkspaceFromPostgres = async (
       const job = jobMap.get(row.jobId);
       const dbReceipt = receiptByAppId.get(row.id);
       const snap = row.sourceSnapshot ?? {};
+      const replyTracking = applicationItemSchema.shape.replyTracking.parse(
+        row.replyTracking ?? undefined,
+      );
       const parsedOffer = applicationItemSchema.shape.offerDetails.safeParse(
         snap.offerDetails ?? null,
       );
@@ -1613,6 +1625,7 @@ export const hydrateWorkspaceFromPostgres = async (
             }
           : null,
         events: [],
+        replyTracking,
         updatedAt: row.updatedAt.toISOString(),
       });
     }
@@ -1994,6 +2007,45 @@ const matchesAnyHint = (rawField: string, hints: string[][]): boolean => {
   const field = toMatchTokens(rawField);
   return hints.some((hint) => matchTokenSetsOverlapFully(field, hint));
 };
+
+/** An earlier signed employer record identified a verified account, and that candidate chose the role. */
+export async function findMappedGreenhouseApplication(
+  organizationId: string,
+  nativeId: string,
+) {
+  const { db } = await import("@workspace/db/server");
+  const association = sql`${jobApplication.replyTracking}->'association'`;
+  const matches = await db
+    .select({ id: jobApplication.id, ownerId: jobApplication.userId })
+    .from(jobApplication)
+    .where(
+      and(
+        sql`${association}->>'provider' = 'greenhouse'`,
+        sql`${association}->>'verifiedOrganizationId' = ${organizationId}`,
+        sql`${association}->>'externalId' = ${nativeId}`,
+      ),
+    )
+    .limit(2);
+  return matches.length === 1 ? matches[0] : undefined;
+}
+
+export async function findVerifiedWebhookRecipient(
+  emails: string[],
+): Promise<string | undefined> {
+  if (!emails.length) return undefined;
+  const { db } = await import("@workspace/db/server");
+  const owners = await db
+    .select({ id: user.id })
+    .from(user)
+    .where(
+      and(
+        eq(user.emailVerified, true),
+        inArray(sql`lower(${user.email})`, emails),
+      ),
+    )
+    .limit(2);
+  return owners.length === 1 ? owners[0]?.id : undefined;
+}
 
 /**
  * Owners whose applications could be the target of an inbound ATS webhook,

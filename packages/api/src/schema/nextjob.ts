@@ -484,6 +484,86 @@ export const applicationEventItemSchema = z.object({
   idempotencyKey: z.string().optional(),
 });
 
+export const isValidTimeZone = (value: string): boolean => {
+  try {
+    // Throws RangeError for a zone the runtime does not know.
+    const { timeZone } = new Intl.DateTimeFormat("en-US", {
+      timeZone: value,
+    }).resolvedOptions();
+    return timeZone.length > 0;
+  } catch {
+    return false;
+  }
+};
+
+const replyTimeZone = z.string().max(100).refine(isValidTimeZone);
+const replyDeadlineSchema = z.object({
+  at: z.iso.datetime({ offset: true }),
+  timeZone: replyTimeZone,
+});
+export const pilotReplyCommitmentSchema = replyDeadlineSchema.extend({
+  source: z.string().trim().min(1).max(160),
+});
+const replyFields = z.object({
+  kind: z.enum(["receipt", "reply", "invitation", "rejection"]),
+  source: z.string().trim().min(1).max(160),
+  occurredAt: z.iso.datetime({ offset: true }),
+  deadline: replyDeadlineSchema.nullable(),
+});
+const replyEntry = replyFields.extend({
+  id: z.string(),
+  origin: z.enum(["candidate", "greenhouse", "lever"]),
+  revision: z.number().int().positive(),
+});
+const atsAssociation = z.object({
+  provider: z.enum(["greenhouse", "lever"]),
+  externalId: z.string().trim().min(1).max(160),
+});
+export const pendingReplySchema = replyEntry.extend({
+  origin: z.literal("greenhouse"),
+  externalId: z.string().max(160),
+  organizationId: z.string().max(160).optional(),
+  role: z.string().max(300).nullable(),
+});
+export const replyTrackingSchema = z.object({
+  entries: z.array(replyEntry),
+  personalReminder: replyDeadlineSchema.nullable(),
+  association: atsAssociation
+    .extend({ verifiedOrganizationId: z.string().max(160).optional() })
+    .nullable(),
+  pilotOptIn: z.boolean(),
+});
+const selectedApplication = z.object({ applicationId: z.string().min(1) });
+export const applicationReplyPayloadSchema = z.discriminatedUnion("action", [
+  selectedApplication.extend({
+    action: z.literal("claim"),
+    deliveryId: z.string().max(64),
+  }),
+  selectedApplication.extend({
+    action: z.literal("add"),
+    id: z.uuid(),
+    ...replyFields.shape,
+  }),
+  selectedApplication.extend({
+    action: z.literal("correct"),
+    id: z.uuid(),
+    revision: z.number().int().positive(),
+    ...replyFields.shape,
+  }),
+  selectedApplication.extend({
+    action: z.literal("remind"),
+    reminder: replyDeadlineSchema.nullable(),
+  }),
+  selectedApplication.extend({
+    action: z.literal("associate"),
+    association: atsAssociation.nullable(),
+  }),
+  selectedApplication.extend({
+    action: z.literal("pilotConsent"),
+    optedIn: z.boolean(),
+  }),
+]);
+
 export const applicationItemSchema = z.object({
   id: z.string(),
   userId: z.string(),
@@ -513,6 +593,12 @@ export const applicationItemSchema = z.object({
   notes: z.string().nullable(),
   receipt: submissionReceiptSchema.nullable(),
   events: z.array(applicationEventItemSchema),
+  replyTracking: replyTrackingSchema.optional(),
+  pilotReply: z
+    .object({
+      commitment: pilotReplyCommitmentSchema.nullable(),
+    })
+    .optional(),
   updatedAt: z.string(),
 });
 
@@ -793,17 +879,6 @@ export const generateOutreachDraftPayloadSchema = z.object({
 export const NOTIFICATION_LOCALES = ["en", "ar", "es"] as const;
 
 /** Whether `value` is an IANA time zone this runtime knows. */
-export const isValidTimeZone = (value: string): boolean => {
-  try {
-    // Throws RangeError for a zone the runtime does not know.
-    const { timeZone } = new Intl.DateTimeFormat("en-US", {
-      timeZone: value,
-    }).resolvedOptions();
-    return timeZone.length > 0;
-  } catch {
-    return false;
-  }
-};
 
 export const notificationStateSchema = z.object({
   userId: z.string(),

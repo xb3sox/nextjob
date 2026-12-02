@@ -210,6 +210,40 @@
       }
     },
     "applications": {
+      "replies": {
+        "title": "Respuestas de la empresa",
+        "unknown": "Aún no se ha registrado una respuesta sustantiva.",
+        "unassigned": "Mensaje de la empresa sin vincular",
+        "claim": "Vincular con {{role}} en {{company}}",
+        "kind": "Tipo de mensaje",
+        "source": "Fuente (por ejemplo, correo del reclutador)",
+        "time": "Fecha de recepción",
+        "deadlineZone": "Zona horaria del plazo",
+        "skippedMinute": "Esta hora no existe en la zona horaria elegida. Selecciona otra hora.",
+        "repeatedMinute": "Esta hora se repite. ¿A cuál se refería la empresa?",
+        "chooseOffset": "Selecciona un desfase UTC",
+        "deadline": "Plazo de respuesta (opcional)",
+        "add": "Añadir respuesta",
+        "correct": "Corregir registro",
+        "save": "Guardar",
+        "cancel": "Cancelar",
+        "reminder": "Recordatorio personal",
+        "clear": "Quitar",
+        "pilot": "Mostrar la fecha de respuesta del piloto para este puesto",
+        "promise": "Fecha de respuesta acordada con la empresa",
+        "associate": "Confirmar vínculo con la solicitud",
+        "associationHelp": "Vincula solo la referencia que recibiste para tu propia solicitud al puesto de {{role}} en {{company}}.",
+        "provider": "Plataforma de contratación",
+        "externalId": "Referencia de la solicitud en la empresa",
+        "saved": "Guardado.",
+        "failed": "No se pudo guardar. Recarga antes de volver a corregir.",
+        "kinds": {
+          "receipt": "Acuse automático de recibo",
+          "reply": "Respuesta del reclutador",
+          "invitation": "Invitación a entrevista",
+          "rejection": "Rechazo confirmado"
+        }
+      },
       "title": "Flujo de solicitudes",
       "needsReview": "Requiere revisión",
       "active": "Activas",
@@ -1275,6 +1309,16 @@
           "title": "Envía las postulaciones aprobadas",
           "hint": "Ya las aprobaste. Envíalas en el sitio de la empresa.",
           "cta": "Abrir postulaciones"
+        },
+        "replyInvitation": {
+          "title": "Responder a invitaciones",
+          "hint": "Abre la solicitud para ver la invitación y el plazo.",
+          "cta": "Abrir solicitudes"
+        },
+        "replyReminder": {
+          "title": "Revisar recordatorios de respuesta",
+          "hint": "Ha llegado la fecha de un recordatorio o de una respuesta acordada.",
+          "cta": "Abrir solicitudes"
         },
         "prepareInterview": {
           "title": "Prepárate para entrevistas",

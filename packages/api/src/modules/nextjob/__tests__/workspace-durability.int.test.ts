@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 
+import { saveApplicationReply } from "../application-replies";
 import {
   createOrPrepareApplication,
   listApplicationsForUser,
@@ -222,7 +223,7 @@ describe.skipIf(!TEST_DATABASE_URL)(
       ).toEqual([userId]);
     });
 
-    it("attributes and persists a webhook for an Arabic company and title", async () => {
+    it("leaves a single Arabic company and title match unassigned", async () => {
       resetWebhookDedupForTesting();
       const userId = await createTestUser();
       // Webhooks only change the workspace of an owner who consented.
@@ -250,7 +251,7 @@ describe.skipIf(!TEST_DATABASE_URL)(
         event: "candidateRejected",
         data: { company, position: title },
       });
-      expect(result.handled).toBe(true);
+      expect(result.handled).toBe(false);
 
       simulateColdInstance();
       const status = await runWithWorkspace(
@@ -259,7 +260,7 @@ describe.skipIf(!TEST_DATABASE_URL)(
           listApplicationsForUser(userId).find((app) => app.jobId === jobId)
             ?.uiStatus,
       );
-      expect(status).toBe("Rejected");
+      expect(status).toBe("Needs Approval");
     });
 
     it("records a delivery once even when another instance replays it", async () => {
@@ -270,24 +271,45 @@ describe.skipIf(!TEST_DATABASE_URL)(
       const company = `Replay Robotics ${randomUUID().slice(0, 8)}`;
       const title = "Staff Platform Engineer";
       const jobId = await createTestJob(company, title);
-      await runWithWorkspace(userId, async () => {
-        createOrPrepareApplication(userId, { jobId, language: "en" });
+      const applicationId = await runWithWorkspace(userId, async () => {
+        const { application } = createOrPrepareApplication(userId, {
+          jobId,
+          language: "en",
+        });
+        saveApplicationReply(userId, {
+          action: "associate",
+          applicationId: application.id,
+          association: {
+            provider: "lever",
+            externalId: "synthetic-opportunity",
+          },
+        });
         await requireDurableSync(userId);
+        return application.id;
       });
       const delivery = {
         event: "candidateStageChange",
-        data: { company, position: title },
+        applicationId,
+        data: {
+          opportunityId: "synthetic-opportunity",
+          company,
+          position: title,
+        },
       };
 
       simulateColdInstance();
       expect(
-        (await processAtsWebhookEventDurably("lever", delivery)).handled,
+        (await processAtsWebhookEventDurably("lever", delivery, true)).handled,
       ).toBe(true);
 
       // Another instance (or a restart): no in-memory dedup survives.
       resetWebhookDedupForTesting();
       simulateColdInstance();
-      const replay = await processAtsWebhookEventDurably("lever", delivery);
+      const replay = await processAtsWebhookEventDurably(
+        "lever",
+        delivery,
+        true,
+      );
       expect(replay.handled).toBe(false);
       expect(replay.details?.resolution).toBe("duplicate_suppressed");
 
