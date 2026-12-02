@@ -3,7 +3,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useRouter } from "next/navigation";
 import { parseAsBoolean, parseAsString, useQueryStates } from "nuqs";
-import { useEffect, useState } from "react";
+import { useEffect, useId, useState } from "react";
 
 import { track } from "@workspace/analytics-web";
 import { useTranslation } from "@workspace/i18n";
@@ -70,10 +70,12 @@ import { TrustBadge, TrustScoreCard } from "~/modules/nextjob/trust-badge";
 
 import { InlineNotice } from "./inline-notice";
 import { OnboardingChecklist } from "./onboarding-checklist";
+import { getPrepareApplicationFailure } from "./prepare-application";
 import { ReceiptEmpty } from "./receipt-empty";
 import { getSafeExternalUrl } from "./safe-url";
 import { SalaryInsightsCard } from "./salary-insights-card";
 
+import type { PrepareApplicationFailure } from "./prepare-application";
 import type { jobWithFitSchema } from "@workspace/api/schema";
 import type { TFunction } from "i18next";
 import type * as z from "zod";
@@ -201,16 +203,19 @@ const getWorkModeLabel = (
 interface FindJobsWorkspaceProps {
   readonly initialJobs: JobWithFit[];
   readonly unverifiedClaimsCount?: number;
+  readonly jobsAllowedWithoutVerifiedFacts: readonly string[] | null;
   readonly locale: string;
 }
 
 export const FindJobsWorkspace = ({
   initialJobs,
   unverifiedClaimsCount = 0,
+  jobsAllowedWithoutVerifiedFacts,
   locale,
 }: FindJobsWorkspaceProps) => {
   const router = useRouter();
   const { t } = useTranslation("dashboard");
+  const { t: tCommon } = useTranslation("common");
   const [filters, setFilters] = useQueryStates(jobQueryParsers, {
     shallow: true,
     clearOnDefault: true,
@@ -224,7 +229,9 @@ export const FindJobsWorkspace = ({
   const [mutationErrorMessage, setMutationErrorMessage] = useState<
     string | null
   >(null);
-  const [showUpgradeCta, setShowUpgradeCta] = useState(false);
+  const [prepareFailure, setPrepareFailure] = useState<
+    PrepareApplicationFailure | { readonly kind: "network" } | null
+  >(null);
 
   const resolvedLocale = resolveLocale(locale);
   const isArabic = resolvedLocale === "ar";
@@ -422,12 +429,24 @@ export const FindJobsWorkspace = ({
     !jobsQuery.isPlaceholderData;
   const isSyncing = syncMutation.isPending;
 
+  const needsVerifiedFacts = (jobId: string) =>
+    jobsAllowedWithoutVerifiedFacts !== null &&
+    !jobsAllowedWithoutVerifiedFacts.includes(jobId);
+  const getPrepareDisabledReason = (job: JobWithFit) => {
+    if (job.status === "expired") {
+      return t("nextjob.findJobs.workspace.prepareExpired");
+    }
+    return needsVerifiedFacts(job.id)
+      ? t("nextjob.findJobs.workspace.prepareVerifiedFacts")
+      : undefined;
+  };
+
   const handlePrepareApplication = async (jobId: string) => {
-    if (preparingJobId !== null) return;
+    if (preparingJobId !== null || needsVerifiedFacts(jobId)) return;
     setPreparingJobId(jobId);
     setBannerMessage(null);
     setMutationErrorMessage(null);
-    setShowUpgradeCta(false);
+    setPrepareFailure(null);
     try {
       const res = await fetch("/api/nextjob/applications/prepare", {
         method: "POST",
@@ -449,18 +468,13 @@ export const FindJobsWorkspace = ({
             ? `${pathsConfig.dashboard.user.applications}?id=${encodeURIComponent(appId)}`
             : pathsConfig.dashboard.user.applications,
         );
-      } else if (res.status === 402) {
-        setShowUpgradeCta(true);
-        setMutationErrorMessage(
-          t("nextjob.findJobs.workspace.prepareQuotaError"),
-        );
       } else {
-        setMutationErrorMessage(t("nextjob.findJobs.workspace.prepareError"));
+        const failure = await getPrepareApplicationFailure(res);
+        setPrepareFailure(failure);
+        if (failure.kind === "verifiedFactsRequired") router.refresh();
       }
     } catch {
-      setMutationErrorMessage(
-        t("nextjob.findJobs.workspace.prepareNetworkError"),
-      );
+      setPrepareFailure({ kind: "network" });
     } finally {
       setPreparingJobId(null);
     }
@@ -484,28 +498,76 @@ export const FindJobsWorkspace = ({
     filters.savedOnly ||
     filters.sponsorshipOnly;
 
+  const careerAction = (
+    <Button
+      size="sm"
+      variant="outline"
+      nativeButton={false}
+      render={<TurboLink href={pathsConfig.dashboard.user.career} />}
+    >
+      {tCommon("myCareer")}
+    </Button>
+  );
+  const prepareNotice = prepareFailure && (
+    <InlineNotice
+      tone="error"
+      message={getPrepareFailureMessage(prepareFailure, t, resolvedLocale)}
+      actions={
+        prepareFailure.kind === "verifiedFactsRequired"
+          ? careerAction
+          : prepareFailure.kind === "quota" && (
+              <Button
+                size="sm"
+                variant="outline"
+                nativeButton={false}
+                render={
+                  <TurboLink
+                    href={pathsConfig.dashboard.user.settings.billing}
+                  />
+                }
+              >
+                {t("nextjob.findJobs.workspace.upgradeCta")}
+              </Button>
+            )
+      }
+      onDismiss={() => setPrepareFailure(null)}
+      dismissLabel={t("nextjob.findJobs.workspace.dismissError")}
+    />
+  );
+
   return (
     <div className="flex w-full flex-col gap-6">
-      {unverifiedClaimsCount > 0 && (
+      {(unverifiedClaimsCount > 0 ||
+        jobsAllowedWithoutVerifiedFacts !== null) && (
         <Alert variant="primary">
           <Icons.AlertCircle />
           <AlertTitle>
-            {t("nextjob.findJobs.workspace.updatesTitle")}
+            {t(
+              jobsAllowedWithoutVerifiedFacts !== null
+                ? "nextjob.findJobs.workspace.prepareVerifiedFacts"
+                : "nextjob.findJobs.workspace.updatesTitle",
+            )}
           </AlertTitle>
           <AlertDescription className="flex w-full flex-wrap items-center justify-between gap-3">
-            <span>
-              {t("nextjob.findJobs.workspace.updatesDesc", {
-                count: unverifiedClaimsCount,
-              })}
-            </span>
-            <Button
-              size="sm"
-              variant="outline"
-              nativeButton={false}
-              render={<TurboLink href={pathsConfig.dashboard.user.career} />}
-            >
-              {t("nextjob.findJobs.workspace.reviewProfile")}
-            </Button>
+            {unverifiedClaimsCount > 0 && (
+              <span>
+                {t("nextjob.findJobs.workspace.updatesDesc", {
+                  count: unverifiedClaimsCount,
+                })}
+              </span>
+            )}
+            {jobsAllowedWithoutVerifiedFacts !== null ? (
+              careerAction
+            ) : (
+              <Button
+                size="sm"
+                variant="outline"
+                nativeButton={false}
+                render={<TurboLink href={pathsConfig.dashboard.user.career} />}
+              >
+                {t("nextjob.findJobs.workspace.reviewProfile")}
+              </Button>
+            )}
           </AlertDescription>
         </Alert>
       )}
@@ -544,34 +606,16 @@ export const FindJobsWorkspace = ({
 
       <SalaryInsightsCard />
 
+      {!inspectJob && prepareNotice}
       {errorMessage && (
         <InlineNotice
           tone="error"
           message={errorMessage}
-          actions={
-            showUpgradeCta ? (
-              <Button
-                size="sm"
-                variant="outline"
-                nativeButton={false}
-                render={
-                  <TurboLink
-                    href={pathsConfig.dashboard.user.settings.billing}
-                  />
-                }
-              >
-                {t("nextjob.findJobs.workspace.upgradeCta")}
-              </Button>
-            ) : null
-          }
           // Derived query errors self-clear on the next successful fetch;
           // only mutation errors are dismissible.
           onDismiss={
             mutationErrorMessage
-              ? () => {
-                  setMutationErrorMessage(null);
-                  setShowUpgradeCta(false);
-                }
+              ? () => setMutationErrorMessage(null)
               : undefined
           }
           dismissLabel={t("nextjob.findJobs.workspace.dismissError")}
@@ -860,30 +904,15 @@ export const FindJobsWorkspace = ({
 
                     {/* One primary action per page: a repeated row action
                         is outlined, never the indigo default (DESIGN.md). */}
-                    <Button
-                      size="sm"
+                    <PrepareApplicationButton
                       variant="outline"
+                      disabledReason={getPrepareDisabledReason(job)}
                       disabled={
-                        preparingJobId !== null ||
-                        isLoading ||
-                        isSyncing ||
-                        job.status === "expired"
+                        preparingJobId !== null || isLoading || isSyncing
                       }
+                      isPreparing={isPreparing}
                       onClick={() => void handlePrepareApplication(job.id)}
-                    >
-                      {isPreparing && <Spinner data-icon="inline-start" />}
-                      <span>
-                        {isPreparing
-                          ? t("nextjob.findJobs.workspace.preparing")
-                          : t("nextjob.findJobs.workspace.tailorAndApply")}
-                      </span>
-                      {!isPreparing && (
-                        <Icons.ArrowRight
-                          data-icon="inline-end"
-                          className="rtl:rotate-180"
-                        />
-                      )}
-                    </Button>
+                    />
                   </CardFooter>
                 </Card>
               </BlurFade>
@@ -1158,28 +1187,19 @@ export const FindJobsWorkspace = ({
                 </Card>
               </div>
 
-              <SheetFooter className="flex-row gap-2 border-t">
-                <Button
-                  className="flex-1"
-                  disabled={
-                    preparingJobId !== null ||
-                    isLoading ||
-                    isSyncing ||
-                    inspectJob.status === "expired"
-                  }
-                  onClick={() => {
-                    void handlePrepareApplication(inspectJob.id);
-                  }}
-                >
-                  {preparingJobId === inspectJob.id && (
-                    <Spinner data-icon="inline-start" />
-                  )}
-                  <span>
-                    {preparingJobId === inspectJob.id
-                      ? t("nextjob.findJobs.workspace.preparing")
-                      : t("nextjob.findJobs.workspace.tailorAndApply")}
-                  </span>
-                </Button>
+              {prepareNotice && <div className="px-4">{prepareNotice}</div>}
+
+              <SheetFooter className="flex-row flex-wrap items-start gap-2 border-t">
+                <PrepareApplicationButton
+                  variant="default"
+                  disabledReason={getPrepareDisabledReason(inspectJob)}
+                  disabled={preparingJobId !== null || isLoading || isSyncing}
+                  isPreparing={preparingJobId === inspectJob.id}
+                  onClick={() => void handlePrepareApplication(inspectJob.id)}
+                />
+                {inspectJob.status !== "expired" &&
+                  needsVerifiedFacts(inspectJob.id) &&
+                  careerAction}
                 <Button
                   variant="outline"
                   aria-pressed={inspectJob.isSaved}
@@ -1204,6 +1224,78 @@ export const FindJobsWorkspace = ({
       </Sheet>
     </div>
   );
+};
+
+interface PrepareApplicationButtonProps {
+  readonly variant: "outline" | "default";
+  readonly disabledReason?: string;
+  readonly disabled: boolean;
+  readonly isPreparing: boolean;
+  readonly onClick: () => void;
+}
+
+const PrepareApplicationButton = ({
+  variant,
+  disabledReason,
+  disabled,
+  isPreparing,
+  onClick,
+}: PrepareApplicationButtonProps) => {
+  const { t } = useTranslation("dashboard");
+  const reasonId = useId();
+  const isPrimary = variant === "default";
+
+  return (
+    <div
+      className={cn("flex flex-col gap-1", isPrimary ? "flex-1" : "items-end")}
+    >
+      <Button
+        size={isPrimary ? "default" : "sm"}
+        variant={variant}
+        disabled={disabled || Boolean(disabledReason)}
+        focusableWhenDisabled={Boolean(disabledReason)}
+        className={disabledReason ? "cursor-not-allowed opacity-50" : undefined}
+        aria-describedby={disabledReason ? reasonId : undefined}
+        onClick={onClick}
+      >
+        {isPreparing && <Spinner data-icon="inline-start" />}
+        <span>
+          {isPreparing
+            ? t("nextjob.findJobs.workspace.preparing")
+            : t("nextjob.findJobs.workspace.tailorAndApply")}
+        </span>
+        {!isPrimary && !isPreparing && (
+          <Icons.ArrowRight data-icon="inline-end" className="rtl:rotate-180" />
+        )}
+      </Button>
+      {disabledReason && (
+        <p id={reasonId} className="text-muted-foreground text-xs">
+          {disabledReason}
+        </p>
+      )}
+    </div>
+  );
+};
+
+const getPrepareFailureMessage = (
+  failure: PrepareApplicationFailure | { readonly kind: "network" },
+  t: TFunction<"dashboard">,
+  locale: SupportedLocale,
+) => {
+  switch (failure.kind) {
+    case "verifiedFactsRequired":
+      return t("nextjob.findJobs.workspace.prepareVerifiedFacts");
+    case "quota":
+      return failure.remaining === null
+        ? t("nextjob.findJobs.workspace.prepareQuotaUnavailable")
+        : t("nextjob.findJobs.workspace.prepareQuotaError", {
+            remaining: new Intl.NumberFormat(locale).format(failure.remaining),
+          });
+    case "network":
+      return t("nextjob.findJobs.workspace.prepareNetworkError");
+    case "unexpected":
+      return t("nextjob.findJobs.workspace.prepareError");
+  }
 };
 
 export const FindJobsWorkspaceSkeleton = () => {
