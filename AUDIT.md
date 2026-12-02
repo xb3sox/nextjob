@@ -1,5 +1,7 @@
 # NextJob System & Architecture Audit
 
+The [December roadmap](tasks/plan.md) carries forward the exact-role link, trust evidence, review focus and submission-copy findings on baseline `456e26b0`. The [research synthesis](docs/research/candidate-journey.md) explains the later-stage priorities. The audit rounds below retain their original dates and scope.
+
 ## 1. Multi-Perspective Review & Gaps Analysis
 
 ### A. Design & UX/UI

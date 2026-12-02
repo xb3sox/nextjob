@@ -6,6 +6,10 @@ Order that works well: **1 database, 2 secrets, 3 Sentry**, then deploy; the res
 
 ---
 
+## Employer response research
+
+The owner coordinates the [employer response pilot](https://github.com/xb3sox/nextjob/issues/571). Agree the role, review deadline, data shared and candidate opt-in before an introduction. Track substantive replies and denominators privately, honor withdrawal, and publish aggregate results. The [outcome study](https://github.com/xb3sox/nextjob/issues/570) measures interviews and offers separately.
+
 ## 1. Run the production database migration
 
 **What:** applies the pending Drizzle migrations (`packages/db/migrations`, newest `0026_dizzy_jasper_sitwell.sql`) to the production Postgres.

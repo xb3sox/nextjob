@@ -30,10 +30,6 @@ Set your job target parameters:
 - **Work Mode & Location:** Select remote, hybrid, or on-site preferences along with target locations.
 - **Compensation & Logistics:** Define salary expectations, currency, relocation willingness, and notice period.
 
-## 5. Automation Policy Configuration
+## 5. Review and submission
 
-Select your preferred application automation mode:
-
-- **Manual Mode:** Receive recommendations and tailored assets, but perform all form fills manually.
-- **Copilot Mode:** NextJob autofills forms up to Medium risk, but prompts for approval on High-risk or custom fields.
-- **Autopilot Mode:** NextJob automatically submits applications when fit, eligibility, and evidence coverage thresholds (≥80%) are met, while still pausing for any Sensitive fields.
+Choose the automation assistance available in your workspace. Confirm reusable answers and review the exact document for each application. On supported forms the extension helps fill approved fields. You review the employer form and submit it yourself. [Applying guide](applying.md)

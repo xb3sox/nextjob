@@ -6,7 +6,9 @@ product
 
 ## Positioning
 
-**Apply to every job that fits, in minutes, with only true facts and your OK on each one.**
+**Find jobs you want, show why you fit, and know what to do next through the offer.**
+
+The product goal is interviews for roles the candidate wants and offers they can evaluate. The [delivery plan](tasks/plan.md) names the work still to ship. The four steps below describe the existing application workflow.
 
 NextJob runs a job search as four steps, **Find → Prep → Apply → Track**:
 
@@ -28,19 +30,23 @@ One career profile of verified facts drives every application. NextJob checks ha
 
 - **Tone:** calm, clear, practical.
 - **Voice:** plain language, short sentences, honest. Say what happens and what the person needs to do. No hype, no "AI-powered" filler, no promises NextJob cannot keep (it does not guarantee interviews or offers).
-- **Visual feel:** Pipeline (DECISIONS.md D-06, `DESIGN.md`): neutral surfaces, one indigo action colour, the four steps always visible.
+- **Visual feel:** Pipeline neutrals, Geist and one indigo action. The successor shell in [DESIGN.md](DESIGN.md) is being tested for findability in #565.
 
 ## Anti-References
 
 - **Teal / Jobscan:** dashboards full of decorative charts and progress rings, keyword stuffing behind paywalls.
-- **Simplify / LazyApply:** spraying applications without review, invented answers to employer questions, no record of what was sent.
+- **Unreviewed bulk submissions:** keep candidate control and a record of the documents approved for each application.
 - **Generic AI SaaS templates:** neon and purple gradients, gradient text, glassmorphism, floating cards, meaningless animation, placeholder testimonials.
 
 ## Strategic Design Principles
 
-1. **The four steps first:** every screen says which step it serves and offers one primary action.
+1. **One next action:** show the action that advances this candidate’s search. Put workflow steps on the relevant role. Prioritize an upcoming interview or expiring offer.
 2. **Actions over analytics:** show what needs the person now; history and charts come after, or on demand.
 3. **Only true facts:** NextJob never generates skills, dates, employers or credentials the candidate has not verified; any edits the candidate makes are theirs and are shown before approval.
 4. **Your OK on each one:** NextJob records a submission only against documents the candidate approved (bound to their hash); any change to them needs a new approval. The candidate submits each form themselves and stays in control of what goes to the employer.
 5. **Progressive disclosure:** keep views simple; evidence, hashes and full questionnaires open on demand.
 6. **Bilingual parity:** English and Arabic (RTL) are equal citizens, with logical layout properties and mirrored icons.
+
+## Outcome measures
+
+Measure candidates receiving an invitation for a previously wanted role within 30 days and candidates receiving a genuine offer within 90 days. Capture results across channels and distinguish self-report from employer evidence. The [measurement issue](https://github.com/xb3sox/nextjob/issues/570) defines the comparison. Employer participation is an [opt-in pilot](https://github.com/xb3sox/nextjob/issues/571).

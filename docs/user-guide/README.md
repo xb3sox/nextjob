@@ -1,16 +1,12 @@
-# NextJob User Guide
+# NextJob user guide
 
-Welcome to the NextJob User Guide. This documentation covers all user flows to help you navigate onboarding, job applications, application tracking, and privacy controls.
+Use the same career facts across applications. You choose what to approve, submit the employer’s form yourself, and record what happens.
 
-## Table of Contents
+| I want to…                                                 | Open                                    |
+| ---------------------------------------------------------- | --------------------------------------- |
+| Set my target roles and confirm facts from my CV           | [Onboarding](onboarding.md)             |
+| Check fit, review a tailored CV and use supported autofill | [Applying](applying.md)                 |
+| Check submission evidence or record an interview or offer  | [Tracking](tracking.md)                 |
+| Change consent, export my data or request erasure          | [Privacy controls](privacy-controls.md) |
 
-- [Onboarding Guide](onboarding.md) — Account creation, profile import, claim verification, preferences, and automation policy configuration.
-- [Applying Guide](applying.md) — Job discovery, capability model job cards, AI tailoring with evidence provenance, risk classifications, field approvals, and browser extension submissions.
-- [Tracking Guide](tracking.md) — Application state lifecycle, views and filters, cryptographic submission receipts, and manual outcome updates.
-- [Privacy Controls Guide](privacy-controls.md) — Inspection, correction, data export with SHA-256 checksums, cascading deletion, model training opt-outs, and integration disconnection.
-
-## Core Principles
-
-- **Proof over Promises:** Every generated factual statement in tailored materials traces directly to a verified career claim.
-- **Privacy & Safety:** Sensitive fields (demographics, disability, health) are strictly user-only and never auto-filled or shared without explicit real-time consent.
-- **Transparency:** All automated actions and submissions provide verifiable cryptographic submission receipts.
+The [delivery plan](../../tasks/plan.md) describes upcoming features. It includes employer-reply tracking, offer comparison and an opt-in research pilot.

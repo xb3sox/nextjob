@@ -1,6 +1,6 @@
 ---
 name: NextJob Design System
-description: Pipeline — the four steps of a job search, always on screen
+description: Pipeline workspace for the candidate’s next action
 # Light mode of the `pipeline` theme (D-06). Dark values are in the Colors
 # section; the theme file lands in packages/ui/shared/src/styles/themes (#482).
 colors:
@@ -64,9 +64,12 @@ components:
 
 ## Overview
 
-NextJob's look is **Pipeline** (DECISIONS.md D-06; mockups in `docs/design/directions/c-pipeline.html`). A job search is four steps, **Find → Prep → Apply → Track**, and those steps are the product's navigation: the sidebar groups them with live counts, the landing page shows them on a real product card, and every page says which step it serves. Someone new should be able to name the four steps within five seconds of any screen.
+Pipeline supplies the visual system. The shipped shell is recorded in [D-06](DECISIONS.md). The [successor brief](tasks/plan.md) replaces visible TurboStarter layouts while keeping localized routes, access controls and underlying services. The prototype in [#565](https://github.com/xb3sox/nextjob/issues/565) tests whether users can find Interview and Network before navigation is finalized.
 
-It sits on TurboStarter's defaults on purpose: Base UI primitives through the shadcn `base-vega` style, Geist, OKLCH tokens, a 0.65rem radius, the kit's Sidebar shell. NextJob changes the tokens, not the system.
+- **Today, Jobs, Applications, My Career** are the proposed primary destinations. Put Interview and Network under labeled Tools and on relevant records. Put settings and billing under Account. Preserve deep links and restore filters and focus on Back.
+- **One role, one next action.** Open on the role title and evidence. Focus the document before approval. Identify the source of timeline events. An invite opens preparation for that round. An offer opens its terms and deadline.
+- **Web and phone.** Keep shared shadcn Base UI/base-vega controls, Geist and semantic tokens. Prototype official sidebar-07 and login-01 as compositions, Efferd Hero 3 for landing, and the existing Timeline or optional Shadcnblocks Timeline 9 for history. Verify the free license for the intended distribution before copying. Use native controls on mobile and a compact extension flow.
+- **Accessibility.** Test focus, text status, primary action, recovery and responsive reading order in both themes and directions. Preserve Spanish coverage alongside English and Arabic.
 
 ## Colors
 
@@ -109,7 +112,7 @@ Each colour means one thing:
 | success-, warning-, destructive-foreground (text on a solid status fill) | 0.99 0 0                                                                      | 0.16 0.02 265                                                                |
 | chart-1 … chart-5 (one slate ramp, each ≥ 3:1 on page and card)          | 0.28 0.03 265 · 0.38 0.03 265 · 0.48 0.03 265 · 0.56 0.03 265 · 0.62 0.03 265 | 0.88 0.03 265 · 0.8 0.03 265 · 0.72 0.03 265 · 0.64 0.03 265 · 0.58 0.03 265 |
 
-The active step in the sidebar is the one place indigo marks navigation: its row uses `sidebar-accent` (a light indigo tint) with `sidebar-accent-foreground` (indigo) text and icon, and its count badge stays neutral. Hover uses `muted`. `sidebar-accent-foreground` on `sidebar-accent` must reach 4.5:1 in both modes. Implementation note for #484: the vendored `SidebarMenuButton` paints `sidebar-accent` on hover and its built-in count inherits `sidebar-accent-foreground`, so #484 overrides hover on inactive rows to `muted` and renders counts as a neutral `Badge`.
+Indigo marks the active navigation destination. Use `sidebar-accent` for its background, `sidebar-accent-foreground` for label and icon, and a neutral badge for counts. Hover uses `muted`. Test at least 4.5:1 text contrast in both themes.
 
 Charts: a series that _is_ a status (claims by verification state, applications by outcome) uses that status colour, or neutral for states with none; several states may share a colour when their labels tell them apart, and every named status keeps its own label and value. Any other series uses the slate ramp: indigo stays reserved for the primary action and the current step (D-06), and brass is gone. Every mark reaches 3:1 against the card, and colour never carries a category alone: each slice or bar has a direct label or a legend entry with its name and value. Only a chart of non-status categories with more categories than the ramp groups the rest as "Other".
 
@@ -162,7 +165,7 @@ One component per job. The left column is the job; the right column is the only 
 
 | Job                                                      | Component                                                                                                                                                                 | Source                               |
 | -------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------ |
-| App shell and navigation                                 | Sidebar (grouped by step, counts as Badge)                                                                                                                                | shadcn core                          |
+| App shell and navigation                                 | Sidebar (candidate destinations, counts as Badge)                                                                                                                         | shadcn core                          |
 | Marketing navigation                                     | NavigationMenu                                                                                                                                                            | shadcn core                          |
 | Page header (title, one action)                          | project `PageHeader` over Button                                                                                                                                          | project composite (#484)             |
 | The four steps                                           | Stepper                                                                                                                                                                   | project composite (D-05)             |
@@ -196,13 +199,13 @@ One component per job. The left column is the job; the right column is the only 
 | Pricing                                                  | Home: `PricingTeaser`, an ordered list of plans with inline labels and an outline Button link. `/pricing`: plan cards of Card, Badge, Button (`modules/billing/pricing/`) | project composites (exception below) |
 | Charts (only where they answer a question)               | Chart (recharts)                                                                                                                                                          | shadcn core                          |
 
-**Exception (#481): hero and pricing have no registry item.** Checked on 2026-11-29: Magic UI offers only `hero-video-dialog`; coss has no hero or pricing item; Beautiful UI's `plan-compare` and `seat-pricing` need its own `notchset-foundation` theme and its `cta` needs a Pro item; the shadcn studio blocks are not published for the `base-vega` style; Aceternity and Tailark are rejected in D-05. Vendoring any of them would bring a second styling dialect, so both stay project composites of the core items above, at the entry points named in the table. Domain composites (receipt inspector, statement review row, evidence badge) are built the same way, never from new primitives.
+**Historical sourcing decision for the shipped hero and pricing (#481).** Checked on 2026-11-29: Magic UI offers only `hero-video-dialog`; coss has no hero or pricing item; Beautiful UI's `plan-compare` and `seat-pricing` need its own `notchset-foundation` theme and its `cta` needs a Pro item; the shadcn studio blocks are not published for the `base-vega` style; Aceternity and Tailark are rejected in D-05. Vendoring any of them would bring a second styling dialect, so both stay project composites of the core items above, at the entry points named in the table. Domain composites (receipt inspector, statement review row, evidence badge) are built the same way, never from new primitives.
 
 ## Do's and Don'ts
 
 ### Do
 
-- Name the step a screen serves, and keep **one primary action** per screen in indigo.
+- Give each screen one contextual primary action. Show application steps where they orient the candidate.
 - Show what needs the person first; history and analytics come after, or on demand.
 - Show the exact reason when a job is ineligible or a fact blocks an application.
 - Keep verified facts and proposed changes visibly distinct.

@@ -1,33 +1,15 @@
-# Application Tracking User Guide
+# Track an application
 
-Track all your job applications, inspect cryptographic submission receipts, and manage application outcomes.
+Open **Applications** and select the role. Its status describes what NextJob has recorded.
 
-## 1. Application Tracker UI & Views
+| Status                                | What it means                                                                                                                                                |
+| ------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Needs Approval                        | Read the documents and check the underlying facts.                                                                                                           |
+| Ready                                 | You approved this version. Complete and submit the employer’s form.                                                                                          |
+| Submission Uncertain                  | You recorded submission without employer evidence, or the extension observed a submit action. Add the employer’s confirmation code or message if it arrives. |
+| Confirmed                             | Employer confirmation evidence was recorded. A recruiter reply or interview is a separate event.                                                             |
+| Interview, Offer, Rejected, Withdrawn | An outcome was recorded for this application. Silence leaves the outcome unknown.                                                                            |
 
-The Application Tracker organizes your active job search into clear status views:
+**Check a receipt.** A receipt records the submission details held by NextJob. The integrity check reports what can be verified about that record. To know whether the employer acknowledged the application, inspect the confirmation evidence.
 
-- **Planned:** Jobs saved or staged for future application.
-- **Needs Approval:** Applications awaiting your review on high-risk or sensitive field approvals.
-- **Applying:** Applications currently in progress or executing through an ATS connector.
-- **Applied:** Applications submitted and pending recruiter feedback.
-- **Interview:** Applications progressed to screening or interview rounds.
-- **Offer / Rejected / Withdrawn:** Final application outcome states.
-
-Use the search bar and filter controls to narrow applications by company name, job title, status, or date range.
-
-## 2. Submission Receipts
-
-NextJob generates an immutable submission receipt for every completed application:
-
-- **Cryptographic Hashes:** The receipt stores SHA-256 hashes of submitted fields and answers, preserving proof of submission without storing unencrypted sensitive values in receipt logs.
-- **Job Version & Provenance:** Stores the exact job snapshot version, connector ID, timestamp, and confirmation evidence.
-- **Verification Status:** Receipts carry a verification status (`unverified` vs. `verified`).
-- **Integrity Validation:** Receipts are content-hashed. Any manual alteration invalidates the receipt check.
-
-## 3. Manual Outcome Updates
-
-Keep your tracker accurate by recording updates:
-
-- **Update Status:** Change an application's state to _Interview_, _Offer_, _Rejected_, _Withdrawn_, or _Hired_.
-- **Add Notes:** Record interview dates, recruiter contacts, or feedback notes.
-- **Withdrawal:** Mark applications as withdrawn if you accept another offer or choose to opt out.
+**Record an outcome.** Update the application when you hear back. The current flow supports an interview date and offer details. The planned per-reply history, round-by-round preparation and offer-decision comparison are described in the [roadmap](../../tasks/plan.md).

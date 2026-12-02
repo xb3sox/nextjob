@@ -3,7 +3,7 @@
   "info": {
     "title": "NextJob REST API",
     "version": "1.0.0",
-    "description": "API documentation for NextJob — candidate career profile management, AI job eligibility assessment, evidence-constrained tailoring, application execution, and organization management per TECH.md §API Domains."
+    "description": "Draft endpoint inventory. Verify paths and payloads against the mounted router before use. Current application and approval operations are documented in docs/api/applications.md and approvals.md. Contract reconciliation: https://github.com/xb3sox/nextjob/issues/573."
   },
   "servers": [
     {

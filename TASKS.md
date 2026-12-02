@@ -1,5 +1,7 @@
 # NextJob — Implementation Tasks & Traceability Matrix (TASKS.md)
 
+Current work is ordered in the [app delivery plan](tasks/plan.md). [Project #11](https://github.com/users/xb3sox/projects/11) holds live status, prerequisites and acceptance tests. The matrices below record earlier work.
+
 **Mission:** One Profile. Every Opportunity. Less Work.
 **Architecture:** TurboStarter Next.js 16.4 (`apps/web`) + Hono RPC (`@workspace/api`) + Better Auth (`@workspace/auth`) + Drizzle PostgreSQL (`@workspace/db`) + NextJob Career Engines.
 

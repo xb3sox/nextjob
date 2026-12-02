@@ -1,5 +1,7 @@
 # NextJob — Progress & Verification Log (PROGRESS.md)
 
+**2 December 2026 · Planning update.** The [successor roadmap](tasks/plan.md) records the baseline and open issues for design, replies, interviews, offers, employer research and measurement. The milestones below describe earlier work. Release evidence for the redesign belongs in [#494](https://github.com/xb3sox/nextjob/issues/494).
+
 **Mission:** One Profile. Every Opportunity. Less Work.
 **Status (2026-11-23):** Planned features built and QA-polished, not yet launch-ready: paid checkout works only for the Starter plan until the owner supplies live price ids. The remaining launch steps are owner-only (production migration, secrets, live Stripe price ids, device test, legal text; see [`docs/runbooks/owner-actions.md`](./docs/runbooks/owner-actions.md) and §14). The latest QA, polish and billing work is in §14. Test counts in the older sections are historical snapshots; CI (`verify`, `secrets-history`) is the source of truth for the current number. Eligibility benchmark: `114/114` cases, `0.0%` false-positive rate.
 
