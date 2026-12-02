@@ -41,6 +41,16 @@ const ACTION_LINKS: Record<
     item: (item) =>
       `${pathsConfig.dashboard.user.applications}?id=${encodeURIComponent(item.id)}`,
   },
+  replyInvitation: {
+    area: pathsConfig.dashboard.user.applications,
+    item: (item) =>
+      `${pathsConfig.dashboard.user.applications}?id=${encodeURIComponent(item.id)}`,
+  },
+  replyReminder: {
+    area: pathsConfig.dashboard.user.applications,
+    item: (item) =>
+      `${pathsConfig.dashboard.user.applications}?id=${encodeURIComponent(item.id)}`,
+  },
   prepareInterview: {
     area: pathsConfig.dashboard.user.interview,
     item: () => pathsConfig.dashboard.user.interview,
@@ -67,6 +77,8 @@ const ITEM_DATE_LABEL: Record<TodayActionKind, ItemDateLabel | null> = {
   verifySubmission: "submitted",
   approveApplication: null,
   submitApplication: "approved",
+  replyInvitation: "due",
+  replyReminder: "due",
   prepareInterview: "scheduled",
   followUp: "due",
   reviewClaim: null,

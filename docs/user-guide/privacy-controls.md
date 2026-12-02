@@ -21,3 +21,5 @@ NextJob provides privacy controls that give you complete ownership and transpare
 
 - **Disable Learning:** Opt out of having your anonymized profile or application interactions used for model quality improvements or evaluation datasets.
 - **Disconnect Integrations:** Instantly revoke connected ATS credentials, session tokens, or browser extension permissions. Disconnecting immediately terminates active background workers and automated sync operations.
+
+Your export includes each application’s response history, message source, received time, deadline and time zone, reminder, confirmed employer reference and pilot display choice. Verified messages awaiting your choice appear in `pendingEmployerReplies`. The service retains the normalized event, role and reference for these messages. Raw webhook bodies and applicant email addresses used for matching are not copied into the response history. Career-data erasure removes both assigned and pending messages. You can clear a reminder, unlink the platform or correct your manual entry in Applications.

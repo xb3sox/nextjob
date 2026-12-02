@@ -1,5 +1,6 @@
 "use client";
 
+import { useQueryClient } from "@tanstack/react-query";
 import { useTable } from "@tanstack/react-table";
 import dynamic from "next/dynamic";
 import { useRouter } from "next/navigation";
@@ -73,6 +74,8 @@ import {
 } from "~/modules/common/layout/dashboard/header";
 import { TurboLink } from "~/modules/common/turbo-link";
 
+import { applicationAnalyticsQueryKey } from "./application-analytics-query";
+import { ApplicationReplies } from "./application-replies";
 import { InlineNotice } from "./inline-notice";
 import { ReceiptEmpty } from "./receipt-empty";
 import { ReceiptHashCopy } from "./receipt-hash-copy";
@@ -113,6 +116,7 @@ const VisualDiffViewer = dynamic(
 import type { ColumnDef } from "@tanstack/react-table";
 import type {
   applicationItemSchema,
+  pendingReplySchema,
   applicationUiStatusSchema,
   tailoredDocumentItemSchema,
 } from "@workspace/api/schema";
@@ -264,6 +268,7 @@ interface ReceiptVerificationResult {
 type ReceiptIntegrity = "keyed" | "legacy_unkeyed" | "tampered" | "unknown_key";
 
 interface ApplicationsWorkspaceProps {
+  readonly initialPendingReplies: z.infer<typeof pendingReplySchema>[];
   readonly initialApplications: ApplicationItem[];
   readonly initialDocuments: TailoredDocumentItem[];
 }
@@ -296,10 +301,13 @@ const printHtmlDocument = (html: string): Promise<void> =>
 
 export const ApplicationsWorkspace = ({
   initialApplications,
+  initialPendingReplies,
   initialDocuments,
 }: ApplicationsWorkspaceProps) => {
   const router = useRouter();
+  const queryClient = useQueryClient();
   const { t } = useTranslation("dashboard");
+  const [pendingReplies, setPendingReplies] = useState(initialPendingReplies);
   const [applications, setApplications] =
     useState<ApplicationItem[]>(initialApplications);
   const [documents, setDocuments] =
@@ -361,6 +369,9 @@ export const ApplicationsWorkspace = ({
   );
 
   const refreshApplications = async () => {
+    void queryClient.invalidateQueries({
+      queryKey: applicationAnalyticsQueryKey,
+    });
     try {
       const res = await fetch("/api/nextjob/applications", {
         cache: "no-store",
@@ -368,9 +379,11 @@ export const ApplicationsWorkspace = ({
       if (res.ok) {
         const payload = (await res.json()) as {
           applications: ApplicationItem[];
+          pendingEmployerReplies: z.infer<typeof pendingReplySchema>[];
           documents: TailoredDocumentItem[];
         };
         setApplications(payload.applications);
+        setPendingReplies(payload.pendingEmployerReplies);
         setDocuments(payload.documents);
         if (!selectedAppId && payload.applications[0]) {
           void setSelectedAppId(payload.applications[0].id);
@@ -1042,6 +1055,25 @@ export const ApplicationsWorkspace = ({
               })}
             </ToggleGroup>
           </div>
+
+          <ApplicationReplies
+            key={selectedApp.id}
+            application={selectedApp}
+            pending={pendingReplies}
+            onSaved={(updated, claimedId) => {
+              if (claimedId)
+                setPendingReplies((items) =>
+                  items.filter((item) => item.id !== claimedId),
+                );
+              setApplications((existing) =>
+                existing.map((app) => (app.id === updated.id ? updated : app)),
+              );
+              void queryClient.invalidateQueries({
+                queryKey: applicationAnalyticsQueryKey,
+              });
+              router.refresh();
+            }}
+          />
 
           {selectedApp.uiStatus === "Submission Uncertain" &&
             selectedApp.uncertaintyReason && (

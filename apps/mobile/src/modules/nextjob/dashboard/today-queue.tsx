@@ -19,7 +19,17 @@ import {
 import type { TodayDestination } from "./today-links";
 import type { TodayAction } from "@workspace/api/nextjob";
 
-const openDestination = (destination: TodayDestination) => {
+const openDestination = (
+  destination: TodayDestination,
+  applicationId?: string,
+) => {
+  if (destination === "applications" && applicationId) {
+    router.push({
+      pathname: pathsConfig.dashboard.user.applications,
+      params: { id: applicationId },
+    });
+    return;
+  }
   if (destination === "claims") {
     router.navigate({
       pathname: pathsConfig.dashboard.user.ai,
@@ -183,7 +193,15 @@ function TodaySection({
               role="link"
               aria-label={label}
               className="active:bg-muted rounded-md"
-              onPress={() => openDestination(destination)}
+              onPress={() =>
+                openDestination(
+                  destination,
+                  action.kind === "replyInvitation" ||
+                    action.kind === "replyReminder"
+                    ? item.id
+                    : undefined,
+                )
+              }
             >
               {content}
             </Pressable>

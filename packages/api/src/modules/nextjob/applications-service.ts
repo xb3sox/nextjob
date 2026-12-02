@@ -4,6 +4,7 @@ import { HttpStatusCode } from "@workspace/shared/constants";
 import { logger } from "@workspace/shared/logger";
 import { HttpException } from "@workspace/shared/utils";
 
+import { getPilotReply } from "./application-replies";
 import { listJobsWithFitForUser } from "./jobs-service";
 import {
   assertResourceOwnership,
@@ -219,7 +220,10 @@ export const verifySubmissionReceiptIntegrity = (
 
 export const listApplicationsForUser = (userId: string): ApplicationItem[] => {
   const store = getUserStore(userId);
-  return store.applications;
+  return store.applications.map((app) => ({
+    ...app,
+    pilotReply: getPilotReply(app),
+  }));
 };
 
 /**
@@ -1078,6 +1082,12 @@ const SUBSTANTIVE_REPLY_STATES = new Set([
   "REJECTED",
   "ASSESSMENT",
 ]);
+const LINKED_REPLY_STATES = {
+  receipt: "RECEIPT",
+  reply: "REPLY",
+  invitation: "INTERVIEW",
+  rejection: "REJECTED",
+};
 
 export const getApplicationAnalytics = (userId: string) => {
   const { applications } = getUserStore(userId);
@@ -1111,8 +1121,9 @@ export const getApplicationAnalytics = (userId: string) => {
     }
     if (!evidence) continue;
 
-    const { submittedAt, acknowledged } = evidence;
+    const { submittedAt } = evidence;
     const reply = getRecordedReplies(app, submittedAt, now);
+    const acknowledged = evidence.acknowledged || reply.acknowledged;
     const hasReply = acknowledged || reply.substantive;
     totalSubmitted++;
     if (acknowledged) replyCounts.acknowledgement++;
@@ -1214,32 +1225,49 @@ const getSubmissionEvidence = (
   };
 };
 
-/** Normalize legacy replies before rolling them up per application. */
+/** Normalize linked and legacy replies before rolling them up per application. */
 const getRecordedReplies = (
   app: ApplicationItem,
   submittedAt: number | null,
   now: number,
 ) => {
+  const linked = app.replyTracking?.entries ?? [];
+  const linkedIds = new Set(linked.map(({ id }) => id));
+  // Structured replies carry the occurrence date. A matching legacy event
+  // is the same delivery recorded at ingestion time.
+  const legacy = app.events.filter(
+    (event) =>
+      SUBSTANTIVE_REPLY_STATES.has(event.toState) &&
+      event.toState !== event.fromState &&
+      !(event.idempotencyKey && linkedIds.has(event.idempotencyKey)),
+  );
+  const replies = [
+    ...linked.map((entry) => ({
+      state: LINKED_REPLY_STATES[entry.kind],
+      time: Date.parse(entry.occurredAt),
+    })),
+    ...legacy.map((event) => ({
+      state: event.toState,
+      time: Date.parse(event.createdAt),
+    })),
+  ];
   const states = new Set<string>();
   let respondedAt: number | null = null;
-  for (const event of app.events) {
-    // Legacy webhook deliveries that did not change anything recorded a
-    // same-state event, which carries no evidence of another response.
-    if (
-      !SUBSTANTIVE_REPLY_STATES.has(event.toState) ||
-      event.toState === event.fromState
-    ) {
-      continue;
-    }
-    const time = Date.parse(event.createdAt);
+  for (const { state, time } of replies) {
     if (time > now || (submittedAt !== null && time < submittedAt)) continue;
-    states.add(event.toState);
-    if (Number.isFinite(time) && (respondedAt === null || time < respondedAt)) {
+    states.add(state);
+    if (
+      state !== "RECEIPT" &&
+      Number.isFinite(time) &&
+      (respondedAt === null || time < respondedAt)
+    ) {
       respondedAt = time;
     }
   }
+  const acknowledged = states.delete("RECEIPT");
   return {
     respondedAt,
+    acknowledged,
     substantive: states.size > 0,
     interview: states.has("INTERVIEW"),
     offer: states.has("OFFER"),

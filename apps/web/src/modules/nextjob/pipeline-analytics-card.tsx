@@ -19,6 +19,8 @@ import {
 } from "@workspace/ui-web/chart";
 import { Skeleton } from "@workspace/ui-web/skeleton";
 
+import { applicationAnalyticsQueryKey } from "./application-analytics-query";
+
 import type { applicationAnalyticsResponseSchema } from "@workspace/api/schema";
 import type { ChartConfig } from "@workspace/ui-web/chart";
 import type * as z from "zod";
@@ -63,7 +65,7 @@ export const PipelineAnalyticsCard = ({
 }) => {
   const { t, i18n } = useTranslation("dashboard");
   const analyticsQuery = useQuery({
-    queryKey: ["nextjob", "applications", "analytics"],
+    queryKey: applicationAnalyticsQueryKey,
     queryFn: async () => {
       const res = await fetch("/api/nextjob/applications/analytics", {
         cache: "no-store",

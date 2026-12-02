@@ -21,7 +21,7 @@ The submitted stage counts each application once using its receipt, recorded sub
 
 “No reply recorded after 14 days” divides the number of applications without a recorded acknowledgement or reply by all recorded submissions sent at least 14 full days ago. A late reply updates this figure when recorded. Younger submissions without a recorded reply appear separately. Submissions without a usable send date remain in the funnel and are excluded from the rate.
 
-Acknowledgements and substantive replies count applications, so repeated events do not increase the totals. Recorded interviews and rejections also count toward substantive replies. The average uses the first dated substantive reply after submission for each application.
+Acknowledgements and substantive replies count applications, so repeated events do not increase the totals. Recorded interviews and rejections also count toward substantive replies. The average uses the first dated substantive reply after submission for each application. A corrected reply uses the latest recorded details and its actual occurrence date. Unmatched deliveries have no effect until linked to an application.
 
 ## 2. Submission Receipts
 
@@ -39,3 +39,13 @@ Keep your tracker accurate by recording updates:
 - **Update Status:** Change an application's state to _Interview_, _Offer_, _Rejected_, _Withdrawn_, or _Hired_.
 - **Add Notes:** Record interview dates, recruiter contacts, or feedback notes.
 - **Withdrawal:** Mark applications as withdrawn if you accept another offer or choose to opt out.
+
+## Employer responses
+
+Open **Applications** and select the exact role. Under **Employer responses**, choose **Add response**, choose the message type, enter its source and time, and save. A deadline is optional. Enter the received time in your local time. For a deadline, enter the time the employer gave, then select their time zone. It defaults to yours. If the clock repeats that minute, choose the UTC offset shown by the employer. Use **Correct entry** to fix a message you entered. Keep distinct interview rounds as separate entries. Submission receipts and their verification evidence stay available on the same role.
+
+An automated acknowledgement records delivery. A substantive reply, interview invitation or confirmed rejection records the employer’s response. An overdue date alone leaves the response unknown. **Today** links an invitation or due reminder to that application.
+
+Use **Personal reminder** on any role. If the owner has recorded an employer commitment for an eligible pilot role, you can opt in to display its agreed date and source. Clear the checkbox to hide it. Sharing a CV or arranging an introduction follows the owner-led pilot process.
+
+An employer message awaiting your choice appears separately from recorded responses. Check the source, role and reference before choosing **Link to** on the correct application. If identity cannot be verified, use **Add response** on the role you recognize. You can enter responses without connecting a mailbox.

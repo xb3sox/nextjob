@@ -660,12 +660,141 @@
                   "properties": {
                     "applications": {
                       "type": "array",
-                      "items": { "$ref": "#/components/schemas/Application" }
+                      "items": {
+                        "$ref": "#/components/schemas/Application"
+                      }
+                    },
+                    "documents": {
+                      "type": "array",
+                      "items": {
+                        "type": "object"
+                      },
+                      "description": "Owner-scoped tailored documents."
+                    },
+                    "pendingEmployerReplies": {
+                      "type": "array",
+                      "items": {
+                        "allOf": [
+                          {
+                            "$ref": "#/components/schemas/ReplyEntry"
+                          },
+                          {
+                            "type": "object",
+                            "required": ["externalId", "role"],
+                            "properties": {
+                              "externalId": {
+                                "type": "string"
+                              },
+                              "role": {
+                                "type": "string",
+                                "nullable": true
+                              },
+                              "organizationId": {
+                                "type": "string"
+                              }
+                            }
+                          }
+                        ]
+                      }
                     }
-                  }
+                  },
+                  "required": [
+                    "applications",
+                    "documents",
+                    "pendingEmployerReplies"
+                  ]
                 }
               }
             }
+          }
+        },
+        "security": [
+          {
+            "CandidateSession": []
+          }
+        ]
+      },
+      "servers": [
+        {
+          "url": "/api/nextjob"
+        }
+      ]
+    },
+    "/applications/replies": {
+      "servers": [
+        {
+          "url": "/api/nextjob"
+        }
+      ],
+      "post": {
+        "tags": ["Applications"],
+        "operationId": "saveApplicationReply",
+        "security": [{ "CandidateSession": [] }],
+        "summary": "Record or correct an application response, confirm an association, or manage a reminder.",
+        "description": "Requires an authenticated candidate session and data-processing consent. A correction supplies the current revision. Retried adds reuse the same client UUID.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ApplicationReplyChange"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The updated owned application, including its original submission receipt and response history.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    },
+                    "userId": {
+                      "type": "string"
+                    },
+                    "jobId": {
+                      "type": "string"
+                    },
+                    "uiStatus": {
+                      "type": "string"
+                    },
+                    "internalState": {
+                      "type": "string"
+                    },
+                    "replyTracking": {
+                      "$ref": "#/components/schemas/ReplyTracking"
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "userId",
+                    "jobId",
+                    "uiStatus",
+                    "internalState",
+                    "replyTracking"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid input, time zone or missing pilot role commitment."
+          },
+          "401": {
+            "description": "Sign in required."
+          },
+          "403": {
+            "description": "Data-processing consent required."
+          },
+          "404": {
+            "description": "Owned application, candidate entry or pending message not found."
+          },
+          "409": {
+            "description": "A concurrent edit changed the record. Reload before correcting."
           }
         }
       }
@@ -1102,6 +1231,12 @@
   },
   "components": {
     "securitySchemes": {
+      "CandidateSession": {
+        "type": "apiKey",
+        "in": "cookie",
+        "name": "nextjob.session_token",
+        "description": "Better Auth session cookie, with the secure prefix on HTTPS."
+      },
       "BearerAuth": {
         "type": "http",
         "scheme": "bearer",
@@ -1234,10 +1369,304 @@
       "Application": {
         "type": "object",
         "properties": {
-          "id": { "type": "string", "example": "app_554102" },
-          "jobId": { "type": "string", "example": "job_77218" },
-          "state": { "type": "string", "example": "SUBMITTED_VERIFIED" },
-          "automationMode": { "type": "string", "example": "copilot" }
+          "id": {
+            "type": "string",
+            "example": "app_554102"
+          },
+          "jobId": {
+            "type": "string",
+            "example": "job_77218"
+          },
+          "roleTitle": {
+            "type": "string"
+          },
+          "company": {
+            "type": "string"
+          },
+          "uiStatus": {
+            "type": "string"
+          },
+          "internalState": {
+            "type": "string"
+          },
+          "replyTracking": {
+            "$ref": "#/components/schemas/ReplyTracking"
+          },
+          "pilotReply": {
+            "type": "object",
+            "description": "Present only on configured pilot roles. Until candidate opt-in, commitment is null.",
+            "properties": {
+              "commitment": {
+                "type": "object",
+                "nullable": true,
+                "properties": {
+                  "at": {
+                    "type": "string",
+                    "format": "date-time"
+                  },
+                  "timeZone": {
+                    "type": "string"
+                  },
+                  "source": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "ReplyDeadline": {
+        "type": "object",
+        "properties": {
+          "at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "timeZone": {
+            "type": "string",
+            "description": "IANA time zone.",
+            "maxLength": 100
+          }
+        },
+        "required": ["at", "timeZone"],
+        "nullable": true
+      },
+      "ReplyAssociation": {
+        "type": "object",
+        "properties": {
+          "provider": {
+            "type": "string",
+            "enum": ["greenhouse", "lever"]
+          },
+          "externalId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 160
+          }
+        },
+        "required": ["provider", "externalId"],
+        "nullable": true
+      },
+      "ReplyEntry": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "origin": {
+            "type": "string",
+            "enum": ["candidate", "greenhouse", "lever"]
+          },
+          "revision": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "kind": {
+            "type": "string",
+            "enum": ["receipt", "reply", "invitation", "rejection"]
+          },
+          "source": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 160
+          },
+          "occurredAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "deadline": {
+            "$ref": "#/components/schemas/ReplyDeadline"
+          }
+        },
+        "required": [
+          "id",
+          "origin",
+          "revision",
+          "kind",
+          "source",
+          "occurredAt",
+          "deadline"
+        ]
+      },
+      "ReplyTracking": {
+        "type": "object",
+        "properties": {
+          "entries": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ReplyEntry"
+            }
+          },
+          "personalReminder": {
+            "$ref": "#/components/schemas/ReplyDeadline"
+          },
+          "association": {
+            "$ref": "#/components/schemas/ReplyAssociation"
+          },
+          "pilotOptIn": {
+            "type": "boolean"
+          }
+        },
+        "required": ["entries", "personalReminder", "association", "pilotOptIn"]
+      },
+      "ApplicationReplyChange": {
+        "oneOf": [
+          {
+            "type": "object",
+            "properties": {
+              "action": {
+                "type": "string",
+                "enum": ["add"]
+              },
+              "applicationId": {
+                "type": "string"
+              },
+              "id": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "kind": {
+                "type": "string",
+                "enum": ["receipt", "reply", "invitation", "rejection"]
+              },
+              "source": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 160
+              },
+              "occurredAt": {
+                "type": "string",
+                "format": "date-time"
+              },
+              "deadline": {
+                "$ref": "#/components/schemas/ReplyDeadline"
+              }
+            },
+            "required": [
+              "action",
+              "applicationId",
+              "id",
+              "kind",
+              "source",
+              "occurredAt",
+              "deadline"
+            ]
+          },
+          {
+            "type": "object",
+            "properties": {
+              "action": {
+                "type": "string",
+                "enum": ["correct"]
+              },
+              "applicationId": {
+                "type": "string"
+              },
+              "id": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "revision": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "kind": {
+                "type": "string",
+                "enum": ["receipt", "reply", "invitation", "rejection"]
+              },
+              "source": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 160
+              },
+              "occurredAt": {
+                "type": "string",
+                "format": "date-time"
+              },
+              "deadline": {
+                "$ref": "#/components/schemas/ReplyDeadline"
+              }
+            },
+            "required": [
+              "action",
+              "applicationId",
+              "id",
+              "revision",
+              "kind",
+              "source",
+              "occurredAt",
+              "deadline"
+            ]
+          },
+          {
+            "type": "object",
+            "properties": {
+              "action": {
+                "type": "string",
+                "enum": ["remind"]
+              },
+              "applicationId": {
+                "type": "string"
+              },
+              "reminder": {
+                "$ref": "#/components/schemas/ReplyDeadline"
+              }
+            },
+            "required": ["action", "applicationId", "reminder"]
+          },
+          {
+            "type": "object",
+            "properties": {
+              "action": {
+                "type": "string",
+                "enum": ["associate"]
+              },
+              "applicationId": {
+                "type": "string"
+              },
+              "association": {
+                "$ref": "#/components/schemas/ReplyAssociation"
+              }
+            },
+            "required": ["action", "applicationId", "association"]
+          },
+          {
+            "type": "object",
+            "properties": {
+              "action": {
+                "type": "string",
+                "enum": ["claim"]
+              },
+              "applicationId": {
+                "type": "string"
+              },
+              "deliveryId": {
+                "type": "string",
+                "maxLength": 64
+              }
+            },
+            "required": ["action", "applicationId", "deliveryId"]
+          },
+          {
+            "type": "object",
+            "properties": {
+              "action": {
+                "type": "string",
+                "enum": ["pilotConsent"]
+              },
+              "applicationId": {
+                "type": "string"
+              },
+              "optedIn": {
+                "type": "boolean"
+              }
+            },
+            "required": ["action", "applicationId", "optedIn"]
+          }
+        ],
+        "discriminator": {
+          "propertyName": "action"
         }
       },
       "SubmissionReceipt": {

@@ -1,6 +1,10 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import {
+  recordImportedReply,
+  saveApplicationReply,
+} from "../application-replies";
+import {
   NO_REPLY_WINDOW_DAYS,
   approveApplicationForSubmission,
   createOrPrepareApplication,
@@ -326,5 +330,101 @@ describe("Application pipeline analytics", () => {
     expect(analytics.replyCounts.confirmedRejection).toBe(1);
     expect(analytics.replyCounts.interview).toBe(0);
     expect(analytics.avgResponseDays).toBe(20);
+  });
+
+  it("updates a linked reply after correction and ignores pending delivery and add retries", () => {
+    const app = createOrPrepareApplication(userA, {
+      jobId: "job-remotive-101",
+      language: "en",
+    }).application;
+    approveApplicationForSubmission(userA, { applicationId: app.id });
+    recordApplicationSubmission(userA, {
+      applicationId: app.id,
+      hasConfirmationSignal: false,
+    });
+    backdateSubmission(userA, app.id, 20);
+
+    getUserStore(userA).pendingEmployerReplies.push({
+      id: "unmatched-delivery",
+      origin: "greenhouse",
+      source: "greenhouse",
+      kind: "rejection",
+      occurredAt: daysAgoIso(8),
+      deadline: null,
+      revision: 1,
+      externalId: "external-id",
+      role: null,
+    });
+    expect(getApplicationAnalytics(userA).noReply.count).toBe(1);
+
+    const acknowledgement = {
+      action: "add",
+      applicationId: app.id,
+      id: "e63d3315-e5e9-4477-b482-cfddc1ff3720",
+      source: "Candidate report",
+      kind: "receipt",
+      occurredAt: daysAgoIso(3),
+      deadline: null,
+    } as const;
+    saveApplicationReply(userA, acknowledgement);
+    const acknowledged = getApplicationAnalytics(userA);
+    expect(acknowledged.noReply.count).toBe(0);
+    expect(acknowledged.replyCounts.acknowledgement).toBe(1);
+    expect(acknowledged.avgResponseDays).toBeNull();
+
+    saveApplicationReply(userA, {
+      ...acknowledgement,
+      action: "correct",
+      kind: "invitation",
+      occurredAt: daysAgoIso(4),
+      revision: 1,
+    });
+    saveApplicationReply(userA, acknowledgement);
+    const corrected = getApplicationAnalytics(userA);
+    expect(corrected.noReply.count).toBe(0);
+    expect(corrected.replyCounts).toEqual({
+      acknowledgement: 0,
+      substantive: 1,
+      interview: 1,
+      confirmedRejection: 0,
+    });
+    expect(corrected.avgResponseDays).toBe(16);
+  });
+
+  it("uses the linked occurrence date when a webhook also wrote a legacy event", () => {
+    const app = createOrPrepareApplication(userA, {
+      jobId: "job-remotive-101",
+      language: "en",
+    }).application;
+    approveApplicationForSubmission(userA, { applicationId: app.id });
+    recordApplicationSubmission(userA, {
+      applicationId: app.id,
+      hasConfirmationSignal: false,
+    });
+    backdateSubmission(userA, app.id, 20);
+    const entry = {
+      id: "linked-delivery",
+      origin: "greenhouse",
+      source: "greenhouse",
+      kind: "rejection",
+      occurredAt: daysAgoIso(21),
+      deadline: null,
+      revision: 1,
+    } as const;
+    recordImportedReply(app, entry);
+    recordImportedReply(app, entry);
+    transitionApplicationStatus(userA, {
+      applicationId: app.id,
+      targetUiStatus: "Rejected",
+      reason: "Delivery received today about a previous application.",
+    });
+    const mirror = app.events[0];
+    if (!mirror) throw new Error("test delivery event missing");
+    mirror.idempotencyKey = entry.id;
+
+    const analytics = getApplicationAnalytics(userA);
+    expect(analytics.noReply.count).toBe(1);
+    expect(analytics.replyCounts.confirmedRejection).toBe(0);
+    expect(analytics.responseCount).toBe(0);
   });
 });

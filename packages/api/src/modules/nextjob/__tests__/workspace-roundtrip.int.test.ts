@@ -10,6 +10,7 @@ import {
   vi,
 } from "vitest";
 
+import { saveApplicationReply } from "../application-replies";
 import {
   approveApplicationForSubmission,
   confirmSubmissionWithEvidence,
@@ -27,7 +28,17 @@ import {
   registerPushDevice,
   updateNotificationPreferences,
 } from "../network-service";
+import {
+  eraseCandidateData,
+  exportCandidateData,
+  updateCandidateConsent,
+} from "../privacy-service";
 import { getUserStore, resetStoreForTesting } from "../store";
+import { getTodayActionQueue } from "../today-service";
+import {
+  processAtsWebhookEventDurably,
+  resetWebhookDedupForTesting,
+} from "../webhook-service";
 import { commitWorkspaceChange, runWithWorkspace } from "../workspace-context";
 
 /**
@@ -285,6 +296,165 @@ describe.skipIf(!TEST_DATABASE_URL)(
       );
       // Same events, same newest-first order.
       expect(coldEvents).toEqual(events);
+    });
+
+    it("isolates an unassigned signed delivery, then persists the candidate's choice, retries, export and erasure", async () => {
+      const userId = await createTestUser();
+      const stranger = await createTestUser();
+      await updateCandidateConsent(userId, { dataProcessingConsent: true });
+      const appId = await runWithWorkspace(userId, () =>
+        commitWorkspaceChange(
+          userId,
+          () =>
+            createOrPrepareApplication(userId, {
+              jobId: "job-remotive-101",
+              language: "ar",
+            }).application.id,
+        ),
+      );
+      const delivery = {
+        id: randomUUID(),
+        organization_id: 400,
+        action: "reject_candidate",
+        payload: {
+          application: {
+            id: 75002,
+            rejected_at: "2026-11-21T08:00:00Z",
+            jobs: [{ name: "Synthetic role" }],
+            candidate: {
+              email_addresses: [{ value: `${userId}@example.test` }],
+            },
+          },
+        },
+      };
+      expect(
+        (await processAtsWebhookEventDurably("greenhouse", delivery)).handled,
+      ).toBe(false);
+      resetWebhookDedupForTesting();
+      await processAtsWebhookEventDurably("greenhouse", delivery);
+      const pending = await readCold(
+        userId,
+        () => getUserStore(userId).pendingEmployerReplies,
+      );
+      expect(pending).toHaveLength(1);
+      expect(
+        await readCold(userId, () =>
+          getTodayActionQueue(userId).some(
+            (item) => item.kind === "replyInvitation",
+          ),
+        ),
+      ).toBe(false);
+      expect(
+        await readCold(
+          stranger,
+          () => getUserStore(stranger).pendingEmployerReplies,
+        ),
+      ).toEqual([]);
+      const choice = {
+        action: "claim" as const,
+        applicationId: appId,
+        deliveryId: pending[0]!.id,
+      };
+      await runWithWorkspace(userId, () =>
+        commitWorkspaceChange(userId, () =>
+          saveApplicationReply(userId, choice),
+        ),
+      );
+      resetWebhookDedupForTesting();
+      expect(
+        (await processAtsWebhookEventDurably("greenhouse", delivery)).handled,
+      ).toBe(false);
+      const secondRound = {
+        action: "interview_scheduled",
+        organization_id: 400,
+        payload: {
+          interview: {
+            id: 315,
+            application_id: 75002,
+            status: "scheduled",
+            starts_at: "2026-12-25T10:00:00Z",
+            scheduled_at: "2026-12-02T16:00:00Z",
+          },
+        },
+      };
+      expect(
+        (
+          await processAtsWebhookEventDurably("greenhouse", {
+            ...secondRound,
+            organization_id: 401,
+          })
+        ).handled,
+      ).toBe(false);
+      expect(
+        (await processAtsWebhookEventDurably("greenhouse", secondRound))
+          .handled,
+      ).toBe(true);
+      resetWebhookDedupForTesting();
+      expect(
+        (await processAtsWebhookEventDurably("greenhouse", secondRound))
+          .handled,
+      ).toBe(false);
+      const exported = await readCold(userId, () =>
+        exportCandidateData(userId),
+      );
+      expect(exported.pendingEmployerReplies).toEqual([]);
+      expect(
+        exported.applications.find((app) => app.id === appId)?.replyTracking
+          ?.entries,
+      ).toHaveLength(2);
+      expect(
+        await readCold(
+          userId,
+          () =>
+            getTodayActionQueue(userId).find(
+              (item) => item.kind === "replyInvitation",
+            )?.items[0]?.id,
+        ),
+      ).toBe(appId);
+      const unconfirmed = {
+        ...delivery,
+        id: randomUUID(),
+        payload: {
+          application: { ...delivery.payload.application, id: 12999 },
+        },
+      };
+      expect(
+        (await processAtsWebhookEventDurably("greenhouse", unconfirmed))
+          .handled,
+      ).toBe(false);
+      expect(
+        await readCold(
+          userId,
+          () => exportCandidateData(userId).pendingEmployerReplies,
+        ),
+      ).toHaveLength(1);
+      const addressedElsewhere = {
+        ...unconfirmed,
+        id: randomUUID(),
+        applicationId: appId,
+        payload: {
+          application: {
+            ...delivery.payload.application,
+            candidate: {
+              email_addresses: [{ value: `${stranger}@example.test` }],
+            },
+          },
+        },
+      };
+      expect(
+        (await processAtsWebhookEventDurably("greenhouse", addressedElsewhere))
+          .handled,
+      ).toBe(false);
+      expect(
+        await readCold(
+          stranger,
+          () => exportCandidateData(stranger).pendingEmployerReplies,
+        ),
+      ).toEqual([]);
+      await eraseCandidateData(userId);
+      const erased = await readCold(userId, () => exportCandidateData(userId));
+      expect(erased.applications.some((app) => app.id === appId)).toBe(false);
+      expect(erased.pendingEmployerReplies).toEqual([]);
     });
 
     it("keeps a keyed receipt verifiable across a cold instance", async () => {

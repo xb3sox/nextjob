@@ -12,7 +12,11 @@ import { Text } from "@workspace/ui-mobile/text";
 
 import { api } from "~/lib/api";
 
-import type { applicationUiStatusSchema } from "@workspace/api/schema";
+import type {
+  applicationUiStatusSchema,
+  replyTrackingSchema,
+} from "@workspace/api/schema";
+import type * as z from "zod";
 
 type ApplicationUiStatus =
   (typeof applicationUiStatusSchema)["options"][number];
@@ -23,6 +27,7 @@ interface ApplicationItem {
   title: string;
   status: ApplicationUiStatus;
   updatedAt: string;
+  replies: z.infer<typeof replyTrackingSchema>["entries"];
 }
 
 // Same keys as the web workspace, in the shared dashboard namespace.
@@ -79,7 +84,7 @@ function getStatusClasses(status: ApplicationUiStatus): {
   }
 }
 
-export function ApplicationsList() {
+export function ApplicationsList({ selectedId }: { selectedId?: string }) {
   const { t, i18n } = useTranslation("dashboard");
   const queryClient = useQueryClient();
 
@@ -102,6 +107,7 @@ export function ApplicationsList() {
         title: app.roleTitle,
         status: app.uiStatus,
         updatedAt: app.updatedAt,
+        replies: app.replyTracking?.entries ?? [],
       }));
     },
   });
@@ -158,7 +164,11 @@ export function ApplicationsList() {
 
   return (
     <FlatList
-      data={applications}
+      data={
+        selectedId
+          ? applications?.filter((app) => app.id === selectedId)
+          : applications
+      }
       keyExtractor={(item) => item.id}
       showsVerticalScrollIndicator={false}
       contentContainerClassName="gap-3.5 py-4 pb-10"
@@ -245,6 +255,30 @@ export function ApplicationsList() {
                   </Text>
                 </View>
 
+                {selectedId &&
+                  app.replies.map((entry) => (
+                    <View key={entry.id}>
+                      <Text>
+                        {t(`nextjob.applications.replies.kinds.${entry.kind}`)}
+                      </Text>
+                      <Text>
+                        {entry.source} ·{" "}
+                        {new Date(entry.occurredAt).toLocaleString(
+                          i18n.language,
+                        )}
+                      </Text>
+                      {entry.deadline && (
+                        <Text>
+                          {t("nextjob.applications.replies.deadline")} ·{" "}
+                          {new Date(entry.deadline.at).toLocaleString(
+                            i18n.language,
+                            { timeZone: entry.deadline.timeZone },
+                          )}{" "}
+                          ({entry.deadline.timeZone})
+                        </Text>
+                      )}
+                    </View>
+                  ))}
                 {app.status === "Needs Approval" ? (
                   <Button
                     size="sm"

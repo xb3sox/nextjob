@@ -1,3 +1,7 @@
+import {
+  activeReplyInvitation,
+  outstandingReminder,
+} from "./application-replies";
 import { listFollowUpsAndInterviews } from "./digest-service";
 import { listJobsWithFitForUser } from "./jobs-service";
 import { getUserStore } from "./store";
@@ -17,6 +21,8 @@ export const TODAY_ACTION_KINDS = [
   "approveApplication",
   // Approved applications wait for the candidate to submit them.
   "submitApplication",
+  "replyInvitation",
+  "replyReminder",
   "prepareInterview",
   "followUp",
   "reviewClaim",
@@ -120,6 +126,35 @@ export const getTodayActionQueue = (userId: string): TodayAction[] => {
           at: application.approvedAt,
         }))
         // Oldest approval first.
+        .sort(byTime),
+    ),
+    action(
+      "replyInvitation",
+      store.applications
+        .flatMap((app) => {
+          const invite = activeReplyInvitation(app);
+          return invite
+            ? [
+                {
+                  id: app.id,
+                  title: app.roleTitle,
+                  subtitle: app.company,
+                  at: invite.deadline?.at ?? null,
+                },
+              ]
+            : [];
+        })
+        .sort(byTime),
+    ),
+    action(
+      "replyReminder",
+      store.applications
+        .flatMap((app) => {
+          const at = outstandingReminder(app);
+          return at
+            ? [{ id: app.id, title: app.roleTitle, subtitle: app.company, at }]
+            : [];
+        })
         .sort(byTime),
     ),
     action(

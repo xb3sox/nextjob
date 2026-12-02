@@ -8,6 +8,7 @@ import { HttpException } from "@workspace/shared/utils";
 
 import type {
   applicationItemSchema,
+  pendingReplySchema,
   careerClaimItemSchema,
   careerEvidenceItemSchema,
   careerPreferencesSchema,
@@ -94,6 +95,7 @@ export const EMPTY_CONTACT: Readonly<CandidateContact> = {
 };
 
 export interface UserCareerStore {
+  pendingEmployerReplies: z.infer<typeof pendingReplySchema>[];
   userId: string;
   profile: {
     id: string;
@@ -981,6 +983,7 @@ const createSeedStoreForUser = (userId: string): UserCareerStore => {
     referrals: [],
     pushDevices: [],
     notificationState: createDefaultNotificationState(userId),
+    pendingEmployerReplies: [],
     automationPaused: false,
   };
 };
@@ -1035,6 +1038,7 @@ const createEmptyStoreForUser = (userId: string): UserCareerStore => {
     referrals: [],
     pushDevices: [],
     notificationState: createDefaultNotificationState(userId),
+    pendingEmployerReplies: [],
     automationPaused: false,
   };
 };

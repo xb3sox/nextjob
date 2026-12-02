@@ -210,6 +210,40 @@
       }
     },
     "applications": {
+      "replies": {
+        "title": "Employer responses",
+        "unknown": "No substantive employer response recorded.",
+        "unassigned": "Unassigned employer message",
+        "claim": "Link to {{role}} at {{company}}",
+        "kind": "Message type",
+        "source": "Source (for example, recruiter email)",
+        "time": "Received at",
+        "deadlineZone": "Deadline time zone",
+        "skippedMinute": "This time does not exist in this time zone. Choose a different time.",
+        "repeatedMinute": "This time occurs twice. Which one did the employer mean?",
+        "chooseOffset": "Select a UTC offset",
+        "deadline": "Reply deadline (optional)",
+        "add": "Add response",
+        "correct": "Correct entry",
+        "save": "Save",
+        "cancel": "Cancel",
+        "reminder": "Personal reminder",
+        "clear": "Remove",
+        "pilot": "Show the pilot reply date for this role",
+        "promise": "Employer’s agreed reply date",
+        "associate": "Confirm application link",
+        "associationHelp": "Only link an employer reference you received for your own application to {{role}} at {{company}}.",
+        "provider": "Hiring platform",
+        "externalId": "Employer application reference",
+        "saved": "Saved.",
+        "failed": "Could not save. Reload before retrying a correction.",
+        "kinds": {
+          "receipt": "Automated acknowledgement",
+          "reply": "Recruiter reply",
+          "invitation": "Interview invitation",
+          "rejection": "Confirmed rejection"
+        }
+      },
       "title": "Applications Pipeline",
       "needsReview": "Needs Review",
       "active": "Active",
@@ -1269,6 +1303,16 @@
         "submitApplication": {
           "title": "Submit approved applications",
           "hint": "You approved these. Submit them on the employer's site.",
+          "cta": "Open applications"
+        },
+        "replyInvitation": {
+          "title": "Respond to interview invitations",
+          "hint": "Open the application to see the invitation and its deadline.",
+          "cta": "Open applications"
+        },
+        "replyReminder": {
+          "title": "Check reply reminders",
+          "hint": "A reminder or an agreed response date is due.",
           "cta": "Open applications"
         },
         "prepareInterview": {
