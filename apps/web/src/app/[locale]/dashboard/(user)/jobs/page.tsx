@@ -3,6 +3,7 @@ import { Suspense } from "react";
 
 import {
   getTodayDashboardForUser,
+  hasVerifiedFactsForTailoring,
   listJobsWithFitForUser,
 } from "@workspace/api/nextjob";
 
@@ -48,9 +49,13 @@ async function FindJobsWorkspaceStream({
   const salaryMax = parseOptionalNumber(params.salaryMax);
   const maxExperienceYears = parseOptionalNumber(params.maxExperienceYears);
 
-  const { initialJobs, unverifiedClaimsCount } = await withRequestWorkspace(
-    userId,
-    () => ({
+  const {
+    initialJobs,
+    unverifiedClaimsCount,
+    jobsAllowedWithoutVerifiedFacts,
+  } = await withRequestWorkspace(userId, () => {
+    const dashboard = getTodayDashboardForUser(userId);
+    return {
       initialJobs: listJobsWithFitForUser(userId, {
         search: parseSingleString(params.search),
         workMode: parseSingleString(params.workMode),
@@ -62,15 +67,18 @@ async function FindJobsWorkspaceStream({
         eligibility: parseSingleString(params.eligibility),
         savedOnly: parseSingleString(params.savedOnly) === "true",
       }),
-      unverifiedClaimsCount:
-        getTodayDashboardForUser(userId).metrics.claimsNeedingVerificationCount,
-    }),
-  );
+      unverifiedClaimsCount: dashboard.metrics.claimsNeedingVerificationCount,
+      jobsAllowedWithoutVerifiedFacts: hasVerifiedFactsForTailoring(userId)
+        ? null
+        : dashboard.applications.map(({ jobId }) => jobId),
+    };
+  });
 
   return (
     <FindJobsWorkspace
       initialJobs={initialJobs}
       unverifiedClaimsCount={unverifiedClaimsCount}
+      jobsAllowedWithoutVerifiedFacts={jobsAllowedWithoutVerifiedFacts}
       locale={locale}
     />
   );

@@ -15,6 +15,7 @@ import type { Preset } from "envin/types";
 export const preset = {
   id: "api",
   server: {
+    NEXTJOB_PUBLIC_JOB_BOARDS: z.string().optional(),
     OPENAI_API_KEY: z.string().optional(), // change it to your provider API key (e.g. ANTHROPIC_API_KEY if you use Anthropic)
     // Inbound ATS webhook HMAC secrets (packages/api/src/modules/nextjob/webhook-router.ts).
     // Optional: the webhook routes fail closed (401) when a secret is missing.

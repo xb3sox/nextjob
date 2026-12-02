@@ -73,6 +73,12 @@ export const verifyStatementAgainstClaims = (
   };
 };
 
+const isVerifiedFactForTailoring = (claim: CareerClaimItem): boolean =>
+  claim.verificationStatus === "verified" && claim.confidence >= 0.8;
+
+export const hasVerifiedFactsForTailoring = (userId: string): boolean =>
+  getUserStore(userId).claims.some(isVerifiedFactForTailoring);
+
 /**
  * Section 9 P0-07 & Section 10 Acceptance Scenario #3:
  * Generates an evidence-constrained tailored resume & cover letter for a target job.
@@ -93,14 +99,11 @@ export const generateTailoredDocumentForJob = (
   }
 
   // Strictly filter to verified claims with confidence >= 0.8
-  const verifiedClaims = store.claims.filter(
-    (claim) =>
-      claim.verificationStatus === "verified" && claim.confidence >= 0.8,
-  );
+  const verifiedClaims = store.claims.filter(isVerifiedFactForTailoring);
 
   if (verifiedClaims.length === 0) {
     throw new HttpException(HttpStatusCode.UNPROCESSABLE_ENTITY, {
-      code: "error.invalid",
+      code: "error.verifiedFactsRequired",
       message:
         "At least one verified career claim is required before tailoring a resume.",
     });

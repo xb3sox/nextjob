@@ -39,7 +39,7 @@ vi.mock("@workspace/billing/server", () => ({
 const createTestApp = () =>
   new Hono()
     .onError((err, c) => {
-      const status = getStatusCode(err) as 402 | 500;
+      const status = getStatusCode(err) as 422 | 500;
       if (err instanceof HttpException) {
         return c.json({ code: err.code, message: err.message }, status);
       }
@@ -114,6 +114,21 @@ describe("NextJob Quota Enforcement Unit Tests", () => {
     });
   });
 
+  it("returns a specific refusal when the user has no verified facts usable for tailoring", async () => {
+    const userId = "user-quota-test";
+    getUserStore(userId).claims.splice(0);
+    const res = await createTestApp().request("/applications/prepare", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ jobId: "job-remotive-101", language: "en" }),
+    });
+
+    expect(res.status).toBe(HttpStatusCode.UNPROCESSABLE_ENTITY);
+    await expect(res.json()).resolves.toMatchObject({
+      code: "error.verifiedFactsRequired",
+    });
+  });
+
   it("allows up to 25 applications, duplicates, tailoring, and submission, then blocks the 26th distinct prepare with 402", async () => {
     const userId = "user-quota-test";
     seedDummyApplications(userId, 24);
@@ -174,5 +189,9 @@ describe("NextJob Quota Enforcement Unit Tests", () => {
       body: JSON.stringify({ jobId: "job-remotive-304", language: "en" }),
     });
     expect(prepare26Res.status).toBe(HttpStatusCode.PAYMENT_REQUIRED);
+    await expect(prepare26Res.json()).resolves.toMatchObject({
+      code: "error.paymentRequired",
+      remaining: 0,
+    });
   });
 });
