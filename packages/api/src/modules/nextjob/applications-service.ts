@@ -422,6 +422,8 @@ export const isApplicationPageFor = (
 
 const EXTENSION_SUBMISSION_REASON =
   "The browser extension saw the application form submitted. The employer's confirmation has not been captured yet.";
+const UNVERIFIED_SUBMISSION_EVENT =
+  "Submission attempt lacked confirmation evidence:";
 
 export type ExtensionSubmissionOutcome =
   | { outcome: "recorded"; applicationId: string }
@@ -608,7 +610,7 @@ export const recordApplicationSubmission = (
       fromState: previousState,
       toState: "SUBMITTED_UNVERIFIED",
       actor: userId,
-      reason: `Submission attempt lacked confirmation evidence: ${app.uncertaintyReason}`,
+      reason: `${UNVERIFIED_SUBMISSION_EVENT} ${app.uncertaintyReason}`,
       createdAt: now,
     });
   }
@@ -1066,158 +1068,209 @@ export const buildFollowUpDraft = (
   };
 };
 
-const RESPONSE_EVENT_STATES: ReadonlySet<string> = new Set([
+export const NO_REPLY_WINDOW_DAYS = 14;
+
+const DAY_MS = 86_400_000;
+const PREPARED_STATES = new Set([
+  "READY_FOR_REVIEW",
+  "APPROVED_TO_SUBMIT",
+  "SUBMITTING",
+]);
+const SUBSTANTIVE_REPLY_STATES = new Set([
   "INTERVIEW",
   "OFFER",
   "REJECTED",
+  "ASSESSMENT",
 ]);
-
-/** A silent submitted application older than this is counted as ghosted. */
-export const GHOST_WINDOW_DAYS = 14;
-
-const DAY_MS = 86_400_000;
-
-const getFirstSubmittedAt = (app: ApplicationItem): string | null => {
-  if (app.submittedAt) return app.submittedAt;
-  const submissionEvent = [...app.events]
-    .filter((event) =>
-      ["SUBMITTED_VERIFIED", "SUBMITTED_UNVERIFIED"].includes(event.toState),
-    )
-    .sort((a, b) => a.createdAt.localeCompare(b.createdAt))[0];
-  return submissionEvent?.createdAt ?? null;
+const LINKED_REPLY_STATES = {
+  receipt: "RECEIPT",
+  reply: "REPLY",
+  invitation: "INTERVIEW",
+  rejection: "REJECTED",
 };
 
-const getFirstResponseAt = (app: ApplicationItem): string | null => {
-  const responseEvent = [...app.events]
-    .filter((event) => RESPONSE_EVENT_STATES.has(event.toState))
-    .sort((a, b) => a.createdAt.localeCompare(b.createdAt))[0];
-  const times = [
-    ...(responseEvent ? [responseEvent.createdAt] : []),
-    ...(app.replyTracking?.entries ?? [])
-      .filter((entry) => entry.kind !== "receipt")
-      .map((entry) => entry.occurredAt),
-  ];
-  return times.sort((a, b) => Date.parse(a) - Date.parse(b))[0] ?? null;
-};
-
-const reachedInternalState = (app: ApplicationItem, state: string): boolean =>
-  app.internalState === state ||
-  app.events.some((event) => event.toState === state);
-
-/**
- * §3 P2 pipeline analytics: funnel counts (cumulative "reached stage"
- * semantics), average employer response time over answered submissions,
- * and the ghost rate — submitted applications silent past the 14-day
- * window. Deterministic store reads; no AI, no persistence.
- */
 export const getApplicationAnalytics = (userId: string) => {
-  const store = getUserStore(userId);
-  const applications = store.applications;
+  const { applications } = getUserStore(userId);
+  const now = Date.now();
+  const replyCounts = {
+    acknowledgement: 0,
+    substantive: 0,
+    interview: 0,
+    confirmedRejection: 0,
+  };
+  const noReplyStats = {
+    count: 0,
+    eligibleCount: 0,
+    pendingCount: 0,
+    missingDateCount: 0,
+    windowDays: NO_REPLY_WINDOW_DAYS,
+  };
+  let prepared = 0;
+  let totalSubmitted = 0;
+  let offers = 0;
+  const responseDays: number[] = [];
 
-  const funnel = [
-    {
-      id: "captured" as const,
-      count: applications.length,
-    },
-    {
-      id: "prepared" as const,
-      count: applications.filter((app) =>
-        [
-          "READY_FOR_REVIEW",
-          "APPROVED_TO_SUBMIT",
-          "SUBMITTING",
-          "SUBMITTED_UNVERIFIED",
-          "SUBMITTED_VERIFIED",
-          "INTERVIEW",
-          "OFFER",
-          "REJECTED",
-          "WITHDRAWN",
-          "FAILED",
-        ].includes(app.internalState),
-      ).length,
-    },
-    {
-      id: "submitted" as const,
-      count: applications.filter((app) =>
-        [
-          "SUBMITTED_UNVERIFIED",
-          "SUBMITTED_VERIFIED",
-          "INTERVIEW",
-          "OFFER",
-          "REJECTED",
-          "WITHDRAWN",
-          "FAILED",
-        ].includes(app.internalState),
-      ).length,
-    },
-    {
-      id: "interview" as const,
-      count: applications.filter((app) =>
-        reachedInternalState(app, "INTERVIEW"),
-      ).length,
-    },
-    {
-      id: "offer" as const,
-      count: applications.filter((app) => reachedInternalState(app, "OFFER"))
-        .length,
-    },
-  ];
-
-  const submittedApps = applications
-    .map((app) => ({
-      app,
-      submittedAt: getFirstSubmittedAt(app),
-      respondedAt: getFirstResponseAt(app),
-    }))
-    .filter(
-      (
-        entry,
-      ): entry is {
-        app: ApplicationItem;
-        submittedAt: string;
-        respondedAt: string | null;
-      } => entry.submittedAt !== null,
-    );
-
-  // Responses recorded on never-submitted applications (webhook replays,
-  // early transitions) would produce negative durations — ignore the skew.
-  const answered = submittedApps.filter(
-    (entry) =>
-      entry.respondedAt !== null &&
-      new Date(entry.respondedAt).getTime() >=
-        new Date(entry.submittedAt).getTime(),
-  );
-  const responseDays = answered.map(
-    (entry) =>
-      (new Date(entry.respondedAt!).getTime() -
-        new Date(entry.submittedAt).getTime()) /
-      DAY_MS,
-  );
-  const avgResponseDays =
-    responseDays.length > 0
-      ? responseDays.reduce((sum, days) => sum + days, 0) / responseDays.length
-      : null;
-
-  const ghostCutoffMs = Date.now() - GHOST_WINDOW_DAYS * DAY_MS;
-  const ghostCount = submittedApps.filter((entry) => {
-    if (entry.respondedAt) return false;
-    // The candidate's own withdrawal or a client-side failure is not the
-    // employer ghosting them; only silent submitted states count.
-    if (entry.app.uiStatus === "Withdrawn" || entry.app.uiStatus === "Failed") {
-      return false;
+  for (const app of applications) {
+    const evidence = getSubmissionEvidence(app, now);
+    if (
+      evidence ||
+      PREPARED_STATES.has(app.internalState) ||
+      app.events.some((event) => PREPARED_STATES.has(event.toState))
+    ) {
+      prepared++;
     }
-    return new Date(entry.submittedAt).getTime() < ghostCutoffMs;
-  }).length;
+    if (!evidence) continue;
 
-  const totalSubmitted = submittedApps.length;
+    const { submittedAt } = evidence;
+    const reply = getRecordedReplies(app, submittedAt, now);
+    const acknowledged = evidence.acknowledged || reply.acknowledged;
+    const hasReply = acknowledged || reply.substantive;
+    totalSubmitted++;
+    if (acknowledged) replyCounts.acknowledgement++;
+    if (reply.substantive) replyCounts.substantive++;
+    if (reply.interview) replyCounts.interview++;
+    if (reply.rejected) replyCounts.confirmedRejection++;
+    if (reply.offer) offers++;
 
+    if (submittedAt === null) {
+      noReplyStats.missingDateCount++;
+      continue;
+    }
+    if (reply.respondedAt !== null) {
+      responseDays.push((reply.respondedAt - submittedAt) / DAY_MS);
+    }
+    if (now - submittedAt >= noReplyStats.windowDays * DAY_MS) {
+      noReplyStats.eligibleCount++;
+      if (!hasReply) noReplyStats.count++;
+    } else if (!hasReply) {
+      noReplyStats.pendingCount++;
+    }
+  }
+
+  const { count, eligibleCount } = noReplyStats;
   return {
-    funnel,
-    avgResponseDays,
-    responseCount: answered.length,
-    ghostCount,
-    ghostRatePct:
-      totalSubmitted > 0 ? Math.round((ghostCount / totalSubmitted) * 100) : 0,
+    funnel: [
+      { id: "captured" as const, count: applications.length },
+      { id: "prepared" as const, count: prepared },
+      { id: "submitted" as const, count: totalSubmitted },
+      { id: "interview" as const, count: replyCounts.interview },
+      { id: "offer" as const, count: offers },
+    ],
+    avgResponseDays: responseDays.length
+      ? responseDays.reduce((sum, days) => sum + days, 0) / responseDays.length
+      : null,
+    responseCount: replyCounts.substantive,
+    replyCounts,
+    noReply: {
+      ...noReplyStats,
+      ratePct: eligibleCount ? Math.round((count / eligibleCount) * 100) : null,
+    },
     totalSubmitted,
+  };
+};
+
+interface SubmissionEvidence {
+  submittedAt: number | null;
+  acknowledged: boolean;
+}
+
+const getSubmissionEvidence = (
+  app: ApplicationItem,
+  now: number,
+): SubmissionEvidence | null => {
+  const verifiedEvents = app.events.filter(
+    (event) => event.toState === "SUBMITTED_VERIFIED",
+  );
+  const unverifiedAttempts = app.events.filter(
+    (event) =>
+      event.toState === "SUBMITTED_UNVERIFIED" &&
+      event.fromState === "APPROVED_TO_SUBMIT" &&
+      event.reason.startsWith(UNVERIFIED_SUBMISSION_EVENT),
+  );
+  // Candidate reports and observed form submissions write a receipt and
+  // submittedAt before confirmation. An uncertain status alone is not proof.
+  if (
+    !app.receipt &&
+    !app.submittedAt &&
+    !verifiedEvents.length &&
+    !unverifiedAttempts.length
+  ) {
+    return null;
+  }
+
+  const dates = [
+    app.submittedAt,
+    app.receipt?.submittedAt,
+    ...unverifiedAttempts.map((event) => event.createdAt),
+    ...verifiedEvents
+      .filter(
+        (event) =>
+          event.fromState === "APPROVED_TO_SUBMIT" ||
+          event.fromState === "SUBMITTING",
+      )
+      .map((event) => event.createdAt),
+  ];
+  let submittedAt: number | null = null;
+  for (const date of dates) {
+    const time = Date.parse(date ?? "");
+    if (time <= now && (submittedAt === null || time < submittedAt)) {
+      submittedAt = time;
+    }
+  }
+  return {
+    submittedAt,
+    acknowledged:
+      app.receipt?.verificationStatus === "SUBMITTED_VERIFIED" ||
+      verifiedEvents.length > 0,
+  };
+};
+
+/** Normalize linked and legacy replies before rolling them up per application. */
+const getRecordedReplies = (
+  app: ApplicationItem,
+  submittedAt: number | null,
+  now: number,
+) => {
+  const linked = app.replyTracking?.entries ?? [];
+  const linkedIds = new Set(linked.map(({ id }) => id));
+  // Structured replies carry the occurrence date. A matching legacy event
+  // is the same delivery recorded at ingestion time.
+  const legacy = app.events.filter(
+    (event) =>
+      SUBSTANTIVE_REPLY_STATES.has(event.toState) &&
+      event.toState !== event.fromState &&
+      !(event.idempotencyKey && linkedIds.has(event.idempotencyKey)),
+  );
+  const replies = [
+    ...linked.map((entry) => ({
+      state: LINKED_REPLY_STATES[entry.kind],
+      time: Date.parse(entry.occurredAt),
+    })),
+    ...legacy.map((event) => ({
+      state: event.toState,
+      time: Date.parse(event.createdAt),
+    })),
+  ];
+  const states = new Set<string>();
+  let respondedAt: number | null = null;
+  for (const { state, time } of replies) {
+    if (time > now || (submittedAt !== null && time < submittedAt)) continue;
+    states.add(state);
+    if (
+      state !== "RECEIPT" &&
+      Number.isFinite(time) &&
+      (respondedAt === null || time < respondedAt)
+    ) {
+      respondedAt = time;
+    }
+  }
+  const acknowledged = states.delete("RECEIPT");
+  return {
+    respondedAt,
+    acknowledged,
+    substantive: states.size > 0,
+    interview: states.has("INTERVIEW"),
+    offer: states.has("OFFER"),
+    rejected: states.has("REJECTED"),
   };
 };

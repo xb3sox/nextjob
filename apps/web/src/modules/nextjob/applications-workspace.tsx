@@ -1,5 +1,6 @@
 "use client";
 
+import { useQueryClient } from "@tanstack/react-query";
 import { useTable } from "@tanstack/react-table";
 import dynamic from "next/dynamic";
 import { useRouter } from "next/navigation";
@@ -73,6 +74,7 @@ import {
 } from "~/modules/common/layout/dashboard/header";
 import { TurboLink } from "~/modules/common/turbo-link";
 
+import { applicationAnalyticsQueryKey } from "./application-analytics-query";
 import { ApplicationReplies } from "./application-replies";
 import { InlineNotice } from "./inline-notice";
 import { ReceiptEmpty } from "./receipt-empty";
@@ -303,6 +305,7 @@ export const ApplicationsWorkspace = ({
   initialDocuments,
 }: ApplicationsWorkspaceProps) => {
   const router = useRouter();
+  const queryClient = useQueryClient();
   const { t } = useTranslation("dashboard");
   const [pendingReplies, setPendingReplies] = useState(initialPendingReplies);
   const [applications, setApplications] =
@@ -366,6 +369,9 @@ export const ApplicationsWorkspace = ({
   );
 
   const refreshApplications = async () => {
+    void queryClient.invalidateQueries({
+      queryKey: applicationAnalyticsQueryKey,
+    });
     try {
       const res = await fetch("/api/nextjob/applications", {
         cache: "no-store",
@@ -1062,6 +1068,9 @@ export const ApplicationsWorkspace = ({
               setApplications((existing) =>
                 existing.map((app) => (app.id === updated.id ? updated : app)),
               );
+              void queryClient.invalidateQueries({
+                queryKey: applicationAnalyticsQueryKey,
+              });
               router.refresh();
             }}
           />

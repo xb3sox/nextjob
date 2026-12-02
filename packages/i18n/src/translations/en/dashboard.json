@@ -373,7 +373,7 @@
       },
       "analytics": {
         "analyticsTitle": "Pipeline analytics",
-        "analyticsAria": "Application funnel, employer response time, and ghost rate",
+        "analyticsAria": "Application funnel and recorded replies",
         "stages": {
           "captured": "Captured",
           "prepared": "Prepared",
@@ -381,13 +381,22 @@
           "interview": "Interview",
           "offer": "Offer"
         },
-        "avgResponse": "Avg. employer response",
-        "days": "{{count}} days",
-        "noResponses": "No replies yet",
-        "ghostRate": "Ghost rate",
-        "ghosted": "{{count}} silent",
-        "replies": "Employer replies",
-        "ofSubmitted": "{{count}} submitted",
+        "avgResponse": "Average time to first substantive reply",
+        "days": "{{days}} days",
+        "noResponses": "No dated substantive replies yet",
+        "acknowledgements": "Receipt acknowledgements",
+        "replies": "Substantive replies",
+        "interviews": "Recorded interviews",
+        "rejections": "Recorded rejections",
+        "noReply": "No reply recorded after {{days}} days",
+        "noReplyDenominator_one": "{{unanswered}} of {{eligible}} submission at least {{days}} days old.",
+        "noReplyDenominator_other": "{{unanswered}} of {{eligible}} submissions at least {{days}} days old.",
+        "noReplyEmpty": "No dated submissions have reached {{days}} days yet.",
+        "noReplyPending_one": "No reply recorded for {{pending}} submission sent less than {{days}} days ago.",
+        "noReplyPending_other": "No reply recorded for {{pending}} submissions sent less than {{days}} days ago.",
+        "noReplyUndated_one": "{{undated}} submission without a usable date, excluded from the rate.",
+        "noReplyUndated_other": "{{undated}} submissions without a usable date, excluded from the rate.",
+        "ofSubmitted": "{{submitted}} submitted",
         "analyticsError": "Analytics unavailable right now."
       }
     },
