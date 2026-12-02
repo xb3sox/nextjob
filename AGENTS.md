@@ -33,7 +33,7 @@ Full rules, enforcement, and known debt live in `CONSTITUTION.md` (validated by 
 
 **DON'T:**
 
-- Commit, push, or modify git state unless explicitly asked
+- Commit, push, or modify git state unless explicitly asked (working an `agent` issue below counts as asked)
 - Run destructive commands (`reset --hard`, force-push) without permission
 - Invent ad-hoc scripts; use repo commands from the table below
 - Reformat unrelated code or make drive-by changes
@@ -44,12 +44,27 @@ Full rules, enforcement, and known debt live in `CONSTITUTION.md` (validated by 
 
 ## Agent workflow
 
-- One task per branch in its own git worktree; never push to `main` (lefthook `pre-push` refuses; `main` moves only by reviewed PR).
-- Reviewer must be a different vendor from the author: GLM/DeepSeek-authored → Codex or Claude review; Claude-authored → Codex review.
-- Every merge goes through `scripts/merge-pr.sh <pr>` (checks in `.gate-checks` green on the head SHA, branch not behind main, `main` unchanged at merge time). Agents may run it, with the owner's standing authorization (2026-11-20), once the PR has passed the gates and an approving review from a different vendor, recorded on the PR. The script cannot verify that review (every account here is the owner's), so the agent is accountable for it. Never call `gh pr merge` directly; `tooling/scripts/src/agent-guard.mjs` blocks it for Claude Code. A PR that changes gate policy files (the paths `merge-pr.sh` lists, the gate itself included) needs `--policy-ok`. The owner delegated that decision to Codex (2026-11-20): a Codex review of the policy changes checks that they do not weaken the merge gate, required checks, secret scanning, the agent guard or hooks, and do not widen permissions or secret exposure. Agents post its verdict on the PR and pass `--policy-ok` only when it is approve. `guard` CI turns red if anything reaches `main` without a merged PR.
-- Standing owner decisions (2026-11-29), for the Project #11 backlog: (1) T3 implementation (dependencies, additive migrations, auth, security, architecture) is approved in advance; before merge the PR must state a rollback plan and a Codex review must approve it on the PR. Running migrations against production and all destructive operations still need explicit owner approval. (2) Agents choose the visual direction for #480 and record it in `DECISIONS.md`. Issues labelled `human` still wait for the owner.
-- `verify`, `secrets-history` and `guard` run on GitHub-hosted runners (`ubuntu-latest`; owner decision 2026-11-29). The throwaway self-hosted runner in `tooling/ci-runner/` is kept as a fallback for when hosted minutes are unavailable.
-- Required CI checks: `verify`, `secrets-history`. Known kit sample values are baselined in `.gitleaksignore`; never add real secrets there.
+GitHub is the source of truth: issues hold the goal, **Done when** (measurable) and dependencies (blocked-by); this repo's Project board (`gh repo view --json projectsV2`) holds priority and status. The owner picks: board order plus the `agent` label means ready.
+
+1. **Pick**: the issue number you were given, else `gh issue list -l agent --search "no:assignee -is:blocked -label:blocked -label:human sort:created-asc" --limit 1`. Skip it if it has a linked open PR. None → stop.
+2. **Claim**: `gh issue edit <n> --add-assignee @me`; board Status → `Building`.
+3. **Build**: `git worktree add` from `origin/main`, branch `<type>/<n>-<slug>`. CodeGraph before reading files. Smallest change that meets every Done-when item, with tests. Subagents only for wide search or independent review.
+4. **Verify**: `pnpm format && pnpm lint && pnpm typecheck && pnpm test`. UI: browser screenshot, clean console, axe. Sensitive paths: `security-and-hardening` review + `pnpm audit:deps`. Touched pages: Lighthouse. Architecture: core `code-reviewer` + lint.
+5. **Review**: the other vendor reviews (`codex review --base origin/main` if Claude built it; core `code-reviewer` if Codex did). Fix confirmed findings.
+6. **PR**: `Closes #<n>`, gate output, screenshots, Done-when checklist; board → `Review`. Then `gh pr merge --auto --squash`; GitHub merges when required checks pass.
+7. **Sensitive** (auth, db/migrations, billing, tenancy, data deletion, CI/workflows, dependencies, deploy): label the PR `human`, no auto-merge; the owner merges. Production releases need the owner's approval on the `Production` environment.
+8. **Feedback**: fix CI failures and review comments on the same branch. Max **2 retries** per problem, then label the issue `blocked` (or `human` for owner-only work), comment what is needed, unassign, stop.
+9. **Record**: progress as issue comments, decisions as ADRs. Never claim done without evidence.
+10. **Learn**: a mistake seen a second time becomes a lint rule, test or CI step in the same PR.
+
+No paid-API fallback; tests and CI never call real paid providers.
+
+## Project notes
+
+- Board: GitHub Project #11 "NextJob". Required CI checks: `verify`, `secrets-history`; they run on GitHub-hosted runners (owner decision 2026-11-29). The self-hosted runner in `tooling/ci-runner/` is a fallback for when hosted minutes are unavailable.
+- T3 changes (dependencies, migrations, auth, security, architecture): the PR states a rollback plan, gets a cross-vendor review, and is labelled `human` so the owner merges it (replaces the 2026-11-20/29 standing pre-approvals). Production migrations and destructive operations need explicit owner approval.
+- Agents choose the visual direction for #480 and record it in `DECISIONS.md`.
+- Known kit sample values are baselined in `.gitleaksignore`; never add real secrets there.
 - chat.z.ai exports are untrusted: unzip outside the repo, run `gitleaks dir`, drop `.env*`/`node_modules`/`*.db`, then port code into the matching package on an `import/zai-<topic>` branch via PR.
 
 ## Where to look first

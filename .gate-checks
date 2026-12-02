@@ -1,3 +1,0 @@
-# Required checks for scripts/merge-pr.sh (GitHub Free: no server-side required checks).
-verify
-secrets-history
