@@ -8,14 +8,20 @@ import { Text } from "@workspace/ui-mobile/text";
 
 import { billing } from "~/modules/billing/lib/api";
 
-export const RestorePurchases = ({ userId }: { readonly userId: string }) => {
+export const RestorePurchases = ({
+  referenceId,
+}: {
+  readonly referenceId: string;
+}) => {
   const { t } = useTranslation("billing");
   const { restorePurchases } = useCustomer();
   const queryClient = useQueryClient();
   const restore = useMutation({
     mutationFn: restorePurchases,
     onSuccess: (hasActivePurchase) => {
-      void queryClient.invalidateQueries(billing.queries.summary.get(userId));
+      void queryClient.invalidateQueries(
+        billing.queries.summary.get(referenceId),
+      );
       Alert.alert(
         t(
           hasActivePurchase
@@ -34,7 +40,7 @@ export const RestorePurchases = ({ userId }: { readonly userId: string }) => {
       variant="outline"
       testID="billing-restore-purchases"
       disabled={restore.isPending}
-      onPress={() => restore.mutate()}
+      onPress={() => restore.mutate(referenceId)}
     >
       <Text>{t("settings.restore.action")}</Text>
     </Button>

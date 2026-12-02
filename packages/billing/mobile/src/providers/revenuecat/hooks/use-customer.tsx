@@ -9,16 +9,27 @@ import { MOBILE_STORE_LINKS, MobileStore } from "@workspace/billing";
 import { BillingProvider } from "../../types";
 import { isRevenueCatEnabled } from "../config";
 
+// Keep identity changes and store mutations in order on the singleton SDK.
+let customerWork = Promise.resolve();
+
+const queueCustomerWork = <Result,>(work: () => Promise<Result>) => {
+  const operation = customerWork.then(work);
+  customerWork = operation.then(
+    () => undefined,
+    () => undefined,
+  );
+  return operation;
+};
+
 const identify = (userId: string, traits?: Record<string, string | null>) => {
   if (!isRevenueCatEnabled) {
     return;
   }
 
-  void Purchases.logIn(userId);
-
-  if (traits) {
-    void Purchases.setAttributes(traits);
-  }
+  void queueCustomerWork(async () => {
+    await Purchases.logIn(userId);
+    if (traits) await Purchases.setAttributes(traits);
+  }).catch(() => undefined);
 };
 
 const reset = () => {
@@ -26,14 +37,9 @@ const reset = () => {
     return;
   }
 
-  void (async () => {
-    const isAnonymous = await Purchases.isAnonymous();
-    if (isAnonymous) {
-      return;
-    }
-
-    await Purchases.logOut();
-  })();
+  void queueCustomerWork(async () => {
+    if (!(await Purchases.isAnonymous())) await Purchases.logOut();
+  }).catch(() => undefined);
 };
 
 const linkToPortal = async ({
@@ -90,11 +96,17 @@ export const useCustomer = () => {
     );
   }, [customer.data]);
 
-  const restorePurchases = async (): Promise<boolean> => {
-    const info = await Purchases.restorePurchases();
-    queryClient.setQueryData(customerQueryKey, info);
-    return Object.keys(info.entitlements.active).length > 0;
-  };
+  const restorePurchases = (referenceId: string) =>
+    queueCustomerWork(async () => {
+      if ((await Purchases.getAppUserID()) !== referenceId) {
+        throw new Error(
+          "The store account does not match this billing account.",
+        );
+      }
+      const info = await Purchases.restorePurchases();
+      queryClient.setQueryData(customerQueryKey, info);
+      return Object.keys(info.entitlements.active).length > 0;
+    });
 
   return {
     identify,

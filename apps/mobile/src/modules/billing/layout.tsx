@@ -46,8 +46,10 @@ export const BillingLoading = () => {
  */
 export const BillingEmpty = ({
   referenceType,
+  showUpgrade = true,
 }: {
   referenceType?: BillingReference;
+  showUpgrade?: boolean;
 }) => {
   const { t } = useTranslation(["common", "billing"]);
   const activeMember = authClient.useActiveMember();
@@ -100,19 +102,21 @@ export const BillingEmpty = ({
           <FeaturesList planId={BillingPlan.FREE} />
         </CardContent>
 
-        <CardFooter>
-          <Button
-            className="w-full"
-            disabled={!canUpgrade}
-            onPress={() =>
-              present({
-                trigger: "billing",
-              })
-            }
-          >
-            <Text>{t("upgrade")}</Text>
-          </Button>
-        </CardFooter>
+        {showUpgrade && (
+          <CardFooter>
+            <Button
+              className="w-full"
+              disabled={!canUpgrade}
+              onPress={() =>
+                present({
+                  trigger: "billing",
+                })
+              }
+            >
+              <Text>{t("upgrade")}</Text>
+            </Button>
+          </CardFooter>
+        )}
       </Card>
     </View>
   );

@@ -6,6 +6,7 @@
     "disclaimer": "ابدأ مجاناً بدون بطاقة ائتمان. <reference>تواصل مع فريقنا لخطط الفرق والمؤسسات.</reference>"
   },
   "settings": {
+    "legacySubscription": "الاشتراك الحالي",
     "restore": {
       "action": "استعادة المشتريات",
       "restored": "تمت استعادة المشتريات",

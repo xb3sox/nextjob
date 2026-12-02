@@ -6,6 +6,7 @@
     "disclaimer": "Start free with zero credit card required. <reference>Contact our team for custom or enterprise plans.</reference>"
   },
   "settings": {
+    "legacySubscription": "Existing subscription",
     "restore": {
       "action": "Restore purchases",
       "restored": "Purchases restored",

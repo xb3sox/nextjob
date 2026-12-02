@@ -22,7 +22,7 @@ export interface BillingProviderClientStrategy {
     entitlements: Entitlement[];
     identify: (userId: string, traits?: Record<string, string | null>) => void;
     reset: () => void;
-    restorePurchases?: () => Promise<boolean>;
+    restorePurchases?: (referenceId: string) => Promise<boolean>;
     linkToPortal: ({
       store,
       variantId,

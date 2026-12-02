@@ -6,6 +6,7 @@
     "disclaimer": "Comienza gratis sin tarjeta de crédito. <reference>Contacta con nuestro equipo para planes personalizados o empresariales.</reference>"
   },
   "settings": {
+    "legacySubscription": "Suscripción existente",
     "restore": {
       "action": "Restaurar compras",
       "restored": "Compras restauradas",
