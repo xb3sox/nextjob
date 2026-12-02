@@ -175,25 +175,18 @@ const handleGenerateTailoredDocument = async (
   return result;
 };
 
-const assertApplicationQuota = async (userId: string) => {
+const getApplicationQuota = async (userId: string) => {
   const store = getUserStore(userId);
   const customers = await getCustomersWithPurchasesByReferenceId(userId);
   const activePlanId = getActivePlan(customers);
   const currentUsage = store.applications.length;
 
-  const limitCheck = checkPlanLimit({
+  return checkPlanLimit({
     id: activePlanId,
     key: "applications",
     currentUsage,
     increment: 1,
   });
-
-  if (!limitCheck.allowed) {
-    throw new HttpException(HttpStatusCode.PAYMENT_REQUIRED, {
-      code: "error.paymentRequired",
-      message: "Application quota exceeded. Please upgrade your billing plan.",
-    });
-  }
 };
 
 const parseOptionalNum = (raw?: string): number | undefined => {
@@ -664,7 +657,20 @@ export const nextjobRouter = new Hono()
         (app) => app.jobId === payload.jobId,
       );
       if (!exists) {
-        await assertApplicationQuota(userId);
+        const quota = await getApplicationQuota(userId);
+        if (!quota.allowed) {
+          return c.json(
+            {
+              code: "error.paymentRequired",
+              message:
+                "Application quota exceeded. Please upgrade your billing plan.",
+              status: HttpStatusCode.PAYMENT_REQUIRED,
+              remaining:
+                quota.remaining === null ? null : Math.max(0, quota.remaining),
+            },
+            HttpStatusCode.PAYMENT_REQUIRED,
+          );
+        }
       }
       const result = await commitWorkspaceChange(userId, () =>
         createOrPrepareApplication(userId, payload),
