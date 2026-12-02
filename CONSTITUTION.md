@@ -32,7 +32,7 @@ When instructions conflict, higher wins. Never silently weaken security, user re
 | T2   | Feature code, UI, API routes, bug fixes                                          | T1 + typecheck + tests covering the change + code-reviewer agent  |
 | T3   | Security, auth, DB migrations, dependency changes, architecture, destructive ops | T2 + explicit user approval BEFORE implementation + rollback plan |
 
-Standing T3 approval (owner, 2026-11-29): for the Project #11 backlog, the owner approves T3 implementation in advance. Before merge, the PR must state a rollback plan and a Codex review must approve it on the PR. Running migrations against production and all destructive operations are excluded and still need explicit owner approval.
+Sensitive (T3) PRs (owner, 2026-12-02; replaces the 2026-11-29 standing approval): agents may implement T3 work from an `agent` issue, but the PR states a rollback plan, gets a cross-vendor review, is labelled `human` and is merged by the owner. Running migrations against production and all destructive operations still need explicit owner approval.
 
 ## 3. Code standards (Tan: deterministic engineering; Beck: TDD)
 
@@ -97,7 +97,7 @@ DORA metrics are tracked **only when measurable** (workflow run history, PR lead
 ## 10. Agent evaluation & human approval boundaries
 
 - **MUST** dispatch the `code-reviewer` agent (`.agents/agents/code-reviewer.md`) on T2+ diffs before delivery.
-- **MUST** get explicit user approval before: `git commit`/`push` unless asked, destructive git ops, dependency additions, schema-breaking migrations, security-posture changes, architecture changes.
+- **MUST** get explicit user approval before: `git commit`/`push` unless asked (working an `agent` issue per `AGENTS.md` counts as asked), destructive git ops, dependency additions, schema-breaking migrations, security-posture changes, architecture changes.
 - **MUST NOT** bypass hooks (`--no-verify`) without user approval; a bypass is an explicit, logged exception.
 - **MUST** report honestly: commands actually run vs. not run; documented policy vs. implemented control.
 
