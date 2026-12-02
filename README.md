@@ -1,8 +1,8 @@
 # NextJob
 
-> **One Profile. Every Opportunity. Less Work.**
+> **Find jobs you want, show why you fit, and know what to do next through the offer.**
 >
-> NextJob is a proprietary, evidence-backed AI career and job application platform. It merges verified domain intelligence engines with the enterprise-grade **TurboStarter** monorepo architecture.
+> NextJob reuses verified career facts, keeps the candidate in control of submission and tracks what happens to each application.
 
 ---
 
@@ -46,16 +46,16 @@ Instead of generic LLM text generation, NextJob implements:
 
 - **Zero-Fabrication Tailoring**: Output statements strictly derive from user-verified career claims (`confidence >= 0.8`).
 - **Deterministic 10-Dimension Eligibility**: Evaluates candidate eligibility _before_ match scoring, maintaining a **0.0% false-positive rate** on benchmark test sets.
-- **Cryptographic Submission Receipts**: SHA-256 payload hashes bind every application document and submission state, preventing silent overwrites and unauthorized updates.
+- **Approval and submission records:** approval is bound to the document hash. A receipt records a submission and its available evidence.
 - **Privacy-First Data Architecture**: Full PII redaction on ingest, explicit approval gates for sensitive attributes, and GDPR Article 17/20 data portability and erasure compliance.
 
-**Status (2026-11-23):** the planned features are built and QA-polished. Not yet launch-ready: the remaining launch steps are owner-only (production migration, secrets, live Stripe price ids; paid checkout works only for the Starter plan until then; device test, legal text). Two smaller known gaps are listed in [`PROGRESS.md`](./PROGRESS.md) §14 and [`docs/runbooks/owner-actions.md`](./docs/runbooks/owner-actions.md).
+**Status, 2 December 2026.** The app supports job fit, CV review and approval, candidate-recorded submission, interview practice and manual outcomes. The replacement shell, richer reply history, offer decisions and outcome evaluation are planned in [the app roadmap](tasks/plan.md) and [GitHub Project #11](https://github.com/users/xb3sox/projects/11). Production prerequisites remain in the [owner runbook](docs/runbooks/owner-actions.md).
 
 ---
 
 ## Core Capabilities
 
-NextJob centers on three focused dashboard workspaces (while `/dashboard` redirects to `/dashboard/jobs` and `/dashboard/ai` redirects to `/dashboard/career`):
+The signed-in dashboard opens Today. Jobs, Applications and My Career provide the core workspaces below. Interview and Network also have dedicated routes.
 
 ### 1. Find Jobs & Fit Analysis (`/dashboard/jobs`)
 
@@ -70,7 +70,7 @@ _Discovery, deduplication, and explainable match evaluation (`find-jobs-workspac
 _Two-step approval-gated submission pipeline and evidence-constrained resume diffing (`applications-workspace.tsx`, `visual-diff-viewer.tsx`)._
 
 - **12-State Pipeline DataTable**: Filters across review/active/closed stages (`Saved`, `Preparing`, `Needs Approval`, `Ready`, `Submitting`, `Submission Uncertain`, `Confirmed`, `Interview`, `Offer`, `Rejected`, `Withdrawn`, `Failed`).
-- **Two-Step Approve & Confirm Gate**: `Needs Approval` transitions via **Approve & Open** to `Ready` while opening the external posting; once submitted externally, **Confirm Submitted** opens a confirmation dialog to record a verified submission (`Confirmed`) and receipt (`POST /api/nextjob/applications/submit`). Unapproved transitions into `Ready` or unsubmitted transitions into `Confirmed` are blocked server-side.
+- **Approve and record submission:** Approving the current documents leaves the application **Ready**. After submitting on the employer site, the candidate can record employer evidence for **Confirmed** or save without it as **Submission Uncertain**. The receipt records that distinction.
 - **Interactive `VisualDiffViewer`**: Inspects original-vs-tailored diffs via `CodeBlock` with copy controls and `Trace` provenance reasons, supporting bullet-level edit and reject actions that recompute SHA-256 document payload hashes in real time, alongside DOCX, Print-ready PDF/HTML, and JSON Resume exports.
 
 ### 3. My Career Profile (`/dashboard/career`)
@@ -260,7 +260,7 @@ Comprehensive guides and architectural specifications are located in the reposit
   - [`docs/runbooks/owner-actions.md`](./docs/runbooks/owner-actions.md) — Step-by-step runbooks for the owner-only production and device steps.
 - **REST API Specifications**:
   - [`docs/api/README.md`](./docs/api/README.md) — API architecture overview, headers, rate limits, and error handling.
-  - [`docs/api/openapi.json`](./docs/api/openapi.json) — Full OpenAPI 3.0 specification.
+  - [`docs/api/openapi.json`](./docs/api/openapi.json) — Draft inventory under [API parity review](https://github.com/xb3sox/nextjob/issues/573).
   - Domain endpoints: [`profile.md`](./docs/api/profile.md), [`jobs.md`](./docs/api/jobs.md), [`eligibility.md`](./docs/api/eligibility.md), [`matches.md`](./docs/api/matches.md), [`applications.md`](./docs/api/applications.md), [`approvals.md`](./docs/api/approvals.md), [`privacy.md`](./docs/api/privacy.md), [`auth.md`](./docs/api/auth.md).
 - **User Guides**:
   - [`docs/user-guide/README.md`](./docs/user-guide/README.md) — Overview of candidate workflows.

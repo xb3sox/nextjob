@@ -1,5 +1,7 @@
 # NextJob API Documentation
 
+**Contract status, December 2026.** The [mounted candidate router](../../packages/api/src/modules/nextjob/router.ts) defines available operations. The [application lifecycle](applications.md) and [document approval](approvals.md) pages list current routes. Older domain examples and OpenAPI are under [parity review #573](https://github.com/xb3sox/nextjob/issues/573). Proposed [journey work](../../tasks/plan.md) documents new endpoints when they ship.
+
 Welcome to the NextJob REST API reference documentation. NextJob provides an API for candidate career profile management, AI-driven job eligibility assessment, match ranking, evidence-constrained tailoring, application lifecycle tracking, and organization management.
 
 ---
@@ -136,7 +138,7 @@ The NextJob API is organized into 13 core domains as defined in `TECH.md §API D
 5. [Eligibility Assessment (`/eligibility`)](./eligibility.md) — Deterministic eligibility check engine
 6. [Job Matching & Ranking (`/matches`)](./matches.md) — Fit scoring, ranking, explainability
 7. [Applications (`/applications`)](./applications.md) — Application state machine, apply workflow, receipts
-8. [Approvals (`/approvals`)](./approvals.md) — High-risk field and tailoring approval workflow
+8. [Document approval and reusable answers](./approvals.md) — Per-version approval, reusable answers and policy evaluation.
 9. [Organizations & Cohorts (`/organizations`)](./organizations.md) — B2B cohorts, licensing, aggregate reporting
 10. [Billing & Subscriptions (`/billing`)](./billing.md) — Stripe plans, subscriptions, entitlement tracking
 11. [Notifications (`/notifications`)](./notifications.md) — In-app notifications and preferences

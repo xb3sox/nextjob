@@ -1,42 +1,6 @@
-# Applying User Guide
+# Apply for a job
 
-Learn how to discover jobs, evaluate fit, tailor application materials with evidence constraints, and complete submissions.
-
-## 1. Job Discovery & Capability Cards
-
-- **Deterministic Eligibility Evaluation:** NextJob checks mandatory requirements (work authorization, location, licensure, clearance) before ranking.
-- **Capability Model Job Cards:** Each job card highlights key capability dimensions:
-  - **Fit:** Match score based on role alignment and skill overlap.
-  - **Eligibility:** Verified status (ELIGIBLE, INELIGIBLE, or UNKNOWN).
-  - **Freshness:** Posting recency score.
-  - **Automation & Execution:** Connector readiness and mode.
-
-## 2. AI Tailoring with Evidence Constraints
-
-When tailoring a resume variant or cover letter for a job:
-
-- **Evidence Mapping:** Every generated statement maps directly to a verified claim in your Career Graph.
-- **Review UI:** The tailoring interface displays a side-by-side view:
-  - **Original Claim:** Your verified source experience.
-  - **Proposed Wording:** The tailored statement formatted for the job requirements.
-  - **Evidence Provenance:** Attached evidence chip linking to the source record.
-- **Decision Controls:** You can Accept, Edit, or Reject each proposed statement before finalizing materials.
-
-## 3. Risk Classifications & Approvals
-
-Application fields are evaluated by the risk and policy engine:
-
-- **Low / Medium Risk:** Basic contact info and standard work history.
-- **High Risk:** Custom questions or open-ended responses.
-- **Sensitive Risk:** Demographic, disability, health, or legal fields.
-- **Approval Dialog:** When an application contains High or Sensitive fields, an interactive approval dialog presents the question, proposed answer, risk level, and payload version hash. You can choose:
-  - _Approve Once:_ Approve for this single application.
-  - _Always Approve:_ Store approval preference for identical future questions.
-  - _Edit Answer:_ Provide a custom answer.
-  - _Reject / Block:_ Decline answering or block the field.
-
-## 4. Extension & ATS Connector Submissions
-
-- **Browser Extension:** The NextJob WXT extension detects forms on ATS platforms (e.g., Greenhouse, Lever, Workday).
-- **Autofill & Execution:** Approved answers are populated into form fields with client-side verification.
-- **Duplicate Prevention:** Form state is checked prior to submission to prevent accidental duplicate applications.
+1. **Check whether the role is worth pursuing.** Open the job and review its source, location, fit reasons and eligibility. If a condition such as sponsorship is unclear, check the employer's listing. A fit score cannot tell you the probability of an interview.
+2. **Review the application.** Confirm the underlying facts in My Career. Open the tailored document and check every claim, edit or omission before approving it. If you change the approved content, review and approve its new version.
+3. **Complete the employer form.** Where available, open the employer page from the approved application. The browser extension can fill supported fields from your profile and approved reusable answers. Read the form, complete any missing or private answers yourself, and press the employer’s submit button.
+4. **Record what happened.** Use **Confirm Submitted** after you submit. Add the employer’s confirmation code or message if you received one. On supported forms the extension can record an observed submit as uncertain. Check the status in Applications and add evidence later if needed. [Tracking guide](tracking.md)
