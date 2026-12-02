@@ -129,9 +129,12 @@ export function SwipeDeck() {
         id: job.id,
         company: job.company,
         title: job.title,
-        salary:
-          formatSalary(job.salaryMin, job.salaryMax, job.salaryCurrency) ??
-          t("nextjob.dashboard.compensationListed"),
+        salary: formatSalary(job.salaryMin, job.salaryMax, job.salaryCurrency),
+        sourceUrl:
+          job.lastVerifiedAt && job.sourceUrl.startsWith("https://")
+            ? job.sourceUrl
+            : undefined,
+        sourceName: job.sourceName,
         location: job.location,
         workMode: job.workMode,
         matchScore: job.overallScore,

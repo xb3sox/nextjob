@@ -262,12 +262,22 @@ export const jobSource = pgTable("job_source", {
   id: text().primaryKey().$defaultFn(generateId),
   name: text().notNull(),
   adapterType: text("adapter_type")
-    .$type<"remotive" | "greenhouse" | "lever" | "curated">()
+    .$type<"remotive" | "greenhouse" | "lever" | "ashby" | "curated">()
     .notNull(),
   baseUrl: text("base_url").notNull(),
   enabled: boolean().notNull().default(true),
   lastSyncedAt: timestamp("last_synced_at"),
   createdAt: timestamp("created_at").notNull().defaultNow(),
+});
+
+// One durable refresh per authorized board per UTC day. A lease permits recovery
+// after worker termination without overlapping a newer worker's writes.
+export const jobBoardRefresh = pgTable("job_board_refresh", {
+  id: text().primaryKey(),
+  boardKey: text("board_key").notNull(),
+  day: text().notNull(),
+  leaseUntil: timestamp("lease_until"),
+  completedAt: timestamp("completed_at"),
 });
 
 export const jobListing = pgTable(
@@ -291,15 +301,12 @@ export const jobListing = pgTable(
       .$type<"remote" | "hybrid" | "on-site" | "any">()
       .notNull()
       .default("remote"),
-    seniorityLevel: text("seniority_level")
-      .$type<"entry" | "mid" | "senior" | "lead" | "executive">()
-      .notNull()
-      .default("senior"),
+    seniorityLevel: text("seniority_level"),
     employmentType: text("employment_type").notNull().default("full-time"),
-    roleFamily: text("role_family").notNull().default("Engineering"),
+    roleFamily: text("role_family"),
     salaryMin: integer("salary_min"),
     salaryMax: integer("salary_max"),
-    salaryCurrency: text("salary_currency").notNull().default("USD"),
+    salaryCurrency: text("salary_currency"),
     description: text().notNull(),
     requiredSkills: jsonb("required_skills")
       .$type<string[]>()
@@ -311,14 +318,21 @@ export const jobListing = pgTable(
       .default([]),
     minimumYearsExperience: integer("minimum_years_experience"),
     minimumDegree: text("minimum_degree"),
-    visaSponsorship: boolean("visa_sponsorship").notNull().default(false),
+    visaSponsorship: boolean("visa_sponsorship"),
+    allowedCountries: jsonb("allowed_countries").$type<string[]>(),
+    feedBoard: text("feed_board"),
+    lastVerifiedAt: timestamp("last_verified_at"),
+    postingFlags:
+      jsonb("posting_flags").$type<
+        { kind: string; excerpt: string; severity: "info" | "warning" }[]
+      >(),
     sourceUrl: text("source_url").notNull(),
     status: text()
-      .$type<"active" | "expired" | "unknown">()
+      .$type<"active" | "expired" | "unlisted" | "unknown">()
       .notNull()
       .default("active"),
     freshnessScore: real("freshness_score").notNull().default(1.0),
-    postedAt: timestamp("posted_at").notNull().defaultNow(),
+    postedAt: timestamp("posted_at"),
     expiresAt: timestamp("expires_at"),
     // Set for a listing a user captured from a job page: private to that
     // user. Null for public catalog listings.

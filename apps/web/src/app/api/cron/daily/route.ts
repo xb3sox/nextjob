@@ -3,7 +3,9 @@ import { createHash, timingSafeEqual } from "node:crypto";
 import {
   backfillLegacyWebhookMatchKeys,
   purgeExpiredSharedCounters,
+  repairLegacyJobBoardFacts,
   runDailyDigest,
+  runJobBoardRefresh,
 } from "@workspace/api/nextjob";
 import { HttpStatusCode } from "@workspace/shared/constants";
 import { logger } from "@workspace/shared/logger";
@@ -48,6 +50,14 @@ export async function GET(request: Request) {
     );
   }
 
+  let boardRefresh: Awaited<ReturnType<typeof runJobBoardRefresh>> | null =
+    null;
+  try {
+    await repairLegacyJobBoardFacts();
+    boardRefresh = await runJobBoardRefresh();
+  } catch (error) {
+    logger.error("Public job board refresh unavailable", { error });
+  }
   const result = await runDailyDigest();
 
   // Housekeeping, bounded per run: keys application rows written before the
@@ -70,6 +80,7 @@ export async function GET(request: Request) {
   return Response.json({
     ok: true,
     ...result,
+    boardRefresh,
     webhookKeyBackfill,
     purgedCounterWindows,
   });

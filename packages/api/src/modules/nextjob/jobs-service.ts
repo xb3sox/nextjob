@@ -7,8 +7,10 @@ import { logger } from "@workspace/shared/logger";
 import { HttpException } from "@workspace/shared/utils";
 
 import { boundedAiCall, describeAiFailure } from "../../lib/ai-call";
+import { importedBoardKey } from "./job-board-permissions";
 import { inspectJobPostingForInjection } from "./posting-guard";
 import { canUseAiAnalysis } from "./privacy-service";
+import { matchBoardLocation } from "./public-job-boards";
 import {
   computeJobFingerprint,
   consumeCaptureBudget,
@@ -321,10 +323,10 @@ export const evaluateHardEligibility = (
 };
 
 const computeFreshnessScore = (
-  postedAtIso: string,
-  status: "active" | "expired",
+  postedAtIso: string | null,
+  status: "active" | "expired" | "unlisted",
 ): number => {
-  if (status === "expired") {
+  if (!postedAtIso || status !== "active") {
     return 0;
   }
   const ageDays = Math.max(
@@ -413,10 +415,10 @@ export const computeTrustScore = (
     reasons.push("Listing is expired and closed to new submissions");
   }
 
-  const ageDays = Math.max(
-    0,
-    (Date.now() - new Date(job.postedAt).getTime()) / DAY_MS,
-  );
+  const ageDays = job.postedAt
+    ? Math.max(0, (Date.now() - Date.parse(job.postedAt)) / DAY_MS)
+    : 0;
+  if (!job.postedAt) reasons.push("Posting date not supplied");
   if (ageDays > 30) {
     score -= 25;
     reasons.push(`Posting is ${Math.round(ageDays)} days old`);
@@ -459,6 +461,7 @@ export const evaluateJobFitForUser = (
   duplicateOfIds: string[],
   // Optimization: Allow passing precomputed fingerprint to avoid redundant SHA-256 calculation
   precomputedFingerprint?: string,
+  candidateLocation = "",
 ): JobWithFitItem => {
   const verifiedSkills = Array.from(
     new Set(verifiedClaims.flatMap((c) => c.skills.map((s) => s.trim()))),
@@ -476,14 +479,17 @@ export const evaluateJobFitForUser = (
   );
 
   // Build structured eligibility checks
-  const eligibilityReqs: EligibilityEvalRequirement[] = [
-    {
-      type: "work_authorization",
-      label: `Work authorization in ${job.allowedCountries.join(", ")}`,
-      required: true,
-      value: job.allowedCountries,
-    },
-  ];
+  const eligibilityReqs: EligibilityEvalRequirement[] = job.allowedCountries
+    .length
+    ? [
+        {
+          type: "work_authorization",
+          label: `Work authorization in ${job.allowedCountries.join(", ")}`,
+          required: true,
+          value: job.allowedCountries,
+        },
+      ]
+    : [];
 
   if (job.sponsorshipAvailable === false) {
     eligibilityReqs.push({
@@ -512,6 +518,23 @@ export const evaluateJobFitForUser = (
     skills: verifiedSkills,
   });
 
+  const feed = Boolean(importedBoardKey(job));
+  const sourceLocation = feed
+    ? matchBoardLocation(job.location, candidateLocation)
+    : null;
+  if (sourceLocation === false) {
+    eligibilityResult.status = "ineligible";
+    eligibilityResult.blockingReasons.push(
+      `Employer location restriction: ${job.location}`,
+    );
+  }
+  if (feed && !job.allowedCountries.length) {
+    eligibilityResult.unknownReasons.push(
+      "Work authorization requirements were not supplied by the employer.",
+    );
+    if (eligibilityResult.status === "eligible")
+      eligibilityResult.status = "unknown";
+  }
   const matchedRequiredSkills = job.requiredSkills.filter((skill) =>
     verifiedSkillsLower.has(skill.toLowerCase()),
   );
@@ -540,8 +563,9 @@ export const evaluateJobFitForUser = (
       normalizeToken(target).includes(normalizeToken(job.title)),
   );
   const workModeAligned =
-    preferences.workModes.includes("any") ||
-    preferences.workModes.includes(job.workMode);
+    job.workMode !== "any" &&
+    (preferences.workModes.includes("any") ||
+      preferences.workModes.includes(job.workMode));
   // Null salary bands (unknown compensation) count as aligned — they are
   // never penalized and never crash; the `whyMatches` compensation line
   // below only renders when a real band exists.
@@ -562,6 +586,18 @@ export const evaluateJobFitForUser = (
       (workModeAligned ? 10 : 0) +
       (salaryAligned ? 10 : 3),
   );
+
+  if (feed) {
+    // Score only observed alignment. A sparse posting earns no skill, salary, or eligibility credit.
+    rawScore =
+      (roleAligned ? 50 : 0) +
+      (workModeAligned ? 15 : 0) +
+      (sourceLocation === true ? 20 : 0) +
+      (job.requiredSkills.length ? reqSkillRatio * 20 : 0) +
+      (job.salaryMax !== null && preferences.minSalary && salaryAligned
+        ? 10
+        : 0);
+  }
 
   if (
     eligibilityResult.status === "ineligible" ||
@@ -594,6 +630,11 @@ export const evaluateJobFitForUser = (
       `Your verified profile proves ${matchedRequiredSkills.length} of ${job.requiredSkills.length} core technical skills (${matchedRequiredSkills.join(", ")}).`,
     );
   }
+  if (sourceLocation === true) {
+    whyMatches.push(
+      `Your location matches the employer's listed work location (${job.location}).`,
+    );
+  }
   if (workModeAligned) {
     whyMatches.push(
       `Work mode (${job.workMode}) aligns with your preferred work arrangement.`,
@@ -605,9 +646,7 @@ export const evaluateJobFitForUser = (
     );
   }
   if (whyMatches.length === 0) {
-    whyMatches.push(
-      "Listed in public technical job feed for manual discovery.",
-    );
+    whyMatches.push("Listing available for manual review.");
   }
 
   // 2. What requirements do I meet?
@@ -686,6 +725,9 @@ export const evaluateJobFitForUser = (
     status: job.status,
     freshnessScore,
     postedAt: job.postedAt,
+    lastVerifiedAt: job.lastVerifiedAt,
+    firstSeenAt: job.firstSeenAt,
+    sourceLocationMatched: sourceLocation ?? undefined,
     isSaved,
     overallScore,
     recommendation,
@@ -744,7 +786,9 @@ const normalizeEmploymentToken = (value: string): string => {
 // to avoid redundant cryptographic hashing in the second pass and inside evaluateJobFitForUser.
 /** Newest posting first; equal dates by id. */
 const byNewestListing = (a: RawJobListing, b: RawJobListing): number =>
-  b.postedAt.localeCompare(a.postedAt) || a.id.localeCompare(b.id);
+  Number(a.status !== "active") - Number(b.status !== "active") ||
+  (b.postedAt ?? "").localeCompare(a.postedAt ?? "") ||
+  a.id.localeCompare(b.id);
 
 const buildFingerprintContext = (
   catalog: RawJobListing[],
@@ -782,7 +826,7 @@ export const evaluateCatalogJobForUser = (
   rawJob: RawJobListing,
 ): JobWithFitItem => {
   const store = getUserStore(userId);
-  const catalog = getVisibleJobCatalog(userId);
+  const catalog = getVisibleJobCatalog(userId, true);
   const { fingerprintGroups, jobFingerprints } =
     buildFingerprintContext(catalog);
 
@@ -809,6 +853,7 @@ export const evaluateCatalogJobForUser = (
     isDuplicate ? canonical.id : null,
     duplicateOfIds,
     fp,
+    store.profile.location,
   );
 };
 
@@ -817,7 +862,7 @@ export const listJobsWithFitForUser = (
   filter: ListJobsFilter = {},
 ): JobWithFitItem[] => {
   const store = getUserStore(userId);
-  const catalog = getVisibleJobCatalog(userId);
+  const catalog = getVisibleJobCatalog(userId, filter.savedOnly);
   const verifiedClaims = store.claims.filter(
     (c) => c.verificationStatus === "verified",
   );
@@ -833,11 +878,16 @@ export const listJobsWithFitForUser = (
     const canonical = group[0] ?? rawJob;
     const isDuplicate = canonical.id !== rawJob.id;
 
-    if (isDuplicate && !filter.includeDuplicates) {
+    if (isDuplicate && !filter.includeDuplicates && !filter.savedOnly) {
       continue;
     }
 
-    if (rawJob.status === "expired" && !filter.includeExpired) {
+    if (rawJob.status === "unlisted" && !filter.savedOnly) continue;
+    if (
+      rawJob.status === "expired" &&
+      !filter.includeExpired &&
+      !filter.savedOnly
+    ) {
       continue;
     }
 
@@ -886,7 +936,8 @@ export const listJobsWithFitForUser = (
 
     if (
       filter.maxExperienceYears !== undefined &&
-      (rawJob.requiredExperienceYears ?? 0) > filter.maxExperienceYears
+      (rawJob.requiredExperienceYears === null ||
+        rawJob.requiredExperienceYears > filter.maxExperienceYears)
     ) {
       continue;
     }
@@ -908,7 +959,20 @@ export const listJobsWithFitForUser = (
       isDuplicate ? canonical.id : null,
       duplicateOfIds,
       fp,
+      store.profile.location,
     );
+
+    if (evaluated.firstSeenAt) {
+      // Switching the canonical copy must not send yesterday's opening again.
+      for (const sibling of group) {
+        if (
+          sibling.firstSeenAt &&
+          sibling.firstSeenAt < evaluated.firstSeenAt
+        ) {
+          evaluated.firstSeenAt = sibling.firstSeenAt;
+        }
+      }
+    }
 
     if (
       filter.eligibility &&
@@ -970,268 +1034,7 @@ export const toggleSavedJob = (
 ): { jobId: string; isSaved: boolean } =>
   setSavedJob(userId, jobId, !getUserStore(userId).savedJobIds.has(jobId));
 
-const asStr = (val: unknown, fallback: string): string =>
-  typeof val === "string" || typeof val === "number" ? String(val) : fallback;
-
-export const fetchRemotiveJobs = async (
-  limit = 5,
-): Promise<RawJobListing[]> => {
-  const controller = new AbortController();
-  const timeout = setTimeout(() => controller.abort(), 3500);
-  try {
-    const response = await fetch(
-      `https://remotive.com/api/remote-jobs?category=software-dev&limit=${limit}`,
-      {
-        signal: controller.signal,
-        headers: { Accept: "application/json" },
-      },
-    );
-    clearTimeout(timeout);
-    if (!response.ok) return [];
-    const data = (await response.json()) as {
-      jobs?: Array<Record<string, unknown>>;
-    };
-    const jobs = Array.isArray(data.jobs) ? data.jobs.slice(0, limit) : [];
-    return jobs.map((item) => ({
-      id: `job-remotive-live-${asStr(item.id, String(Date.now()))}`,
-      externalId: `remotive-${asStr(item.id, String(Date.now()))}`,
-      sourceName: "Remotive Public API",
-      sourceUrl: asStr(item.url, "https://remotive.com"),
-      title: asStr(item.title, "Software Engineer"),
-      company: asStr(item.company_name, "Remote Employer"),
-      location: asStr(item.candidate_required_location, "Remote"),
-      workMode: "remote",
-      employmentType: "full-time",
-      seniorityLevel: "Senior",
-      // The Remotive feed does not expose a structured salary range; never
-      // fabricate compensation bands on real listings.
-      salaryMin: null,
-      salaryMax: null,
-      salaryCurrency: null,
-      description: asStr(item.description, "")
-        .replace(/<[^>]+>/g, " ")
-        .replace(/\s+/g, " ")
-        .trim()
-        .slice(0, 500),
-      requiredSkills: ["TypeScript", "React", "Node.js"],
-      preferredSkills: ["Next.js", "PostgreSQL"],
-      requiredExperienceYears: 4,
-      requiredEducation: null,
-      sponsorshipAvailable: true,
-      allowedCountries: ["Global"],
-      status: "active",
-      postedAt:
-        typeof item.publication_date === "string"
-          ? new Date(item.publication_date).toISOString()
-          : new Date().toISOString(),
-    }));
-  } catch {
-    clearTimeout(timeout);
-    return [];
-  }
-};
-
-export const fetchGreenhouseBoardJobs = async (
-  boardToken = "vercel",
-  limit = 3,
-): Promise<RawJobListing[]> => {
-  const controller = new AbortController();
-  const timeout = setTimeout(() => controller.abort(), 3500);
-  try {
-    const response = await fetch(
-      `https://boards-api.greenhouse.io/v1/boards/${encodeURIComponent(boardToken)}/jobs?content=true`,
-      {
-        signal: controller.signal,
-        headers: { Accept: "application/json" },
-      },
-    );
-    clearTimeout(timeout);
-    if (!response.ok) return [];
-    const data = (await response.json()) as {
-      jobs?: Array<Record<string, unknown>>;
-    };
-    const jobs = Array.isArray(data.jobs) ? data.jobs.slice(0, limit) : [];
-    return jobs.map((item) => {
-      const locObj =
-        typeof item.location === "object" && item.location !== null
-          ? (item.location as Record<string, unknown>)
-          : {};
-      const locName = asStr(locObj.name, "Remote");
-      return {
-        id: `job-greenhouse-live-${asStr(item.id, String(Date.now()))}`,
-        externalId: `greenhouse-${asStr(item.id, String(Date.now()))}`,
-        sourceName: `Greenhouse Public Board (${boardToken})`,
-        sourceUrl: asStr(
-          item.absolute_url,
-          `https://boards.greenhouse.io/${boardToken}`,
-        ),
-        title: asStr(item.title, "Software Engineer"),
-        company: boardToken.charAt(0).toUpperCase() + boardToken.slice(1),
-        location: locName,
-        workMode: locName.toLowerCase().includes("remote")
-          ? "remote"
-          : "hybrid",
-        employmentType: "full-time",
-        seniorityLevel: "Senior",
-        // The Greenhouse jobs list endpoint does not return structured salary
-        // data; never fabricate compensation bands on real listings.
-        salaryMin: null,
-        salaryMax: null,
-        salaryCurrency: null,
-        description: asStr(item.content, "")
-          .replace(/<[^>]+>/g, " ")
-          .replace(/\s+/g, " ")
-          .trim()
-          .slice(0, 500),
-        requiredSkills: ["TypeScript", "Next.js", "React"],
-        preferredSkills: ["Distributed Systems", "PostgreSQL"],
-        requiredExperienceYears: 4,
-        requiredEducation: null,
-        sponsorshipAvailable: true,
-        allowedCountries: ["Global"],
-        status: "active",
-        postedAt:
-          typeof item.updated_at === "string"
-            ? new Date(item.updated_at).toISOString()
-            : new Date().toISOString(),
-      };
-    });
-  } catch {
-    clearTimeout(timeout);
-    return [];
-  }
-};
-
-export const fetchLeverBoardJobs = async (
-  company = "palantir",
-  limit = 3,
-): Promise<RawJobListing[]> => {
-  const controller = new AbortController();
-  const timeout = setTimeout(() => controller.abort(), 3500);
-  try {
-    const response = await fetch(
-      `https://api.lever.co/v0/postings/${encodeURIComponent(company)}?mode=json`,
-      {
-        signal: controller.signal,
-        headers: { Accept: "application/json" },
-      },
-    );
-    clearTimeout(timeout);
-    if (!response.ok) return [];
-    const data = await response.json();
-    const jobs = Array.isArray(data)
-      ? (data as Array<Record<string, unknown>>).slice(0, limit)
-      : [];
-    return jobs.map((item) => {
-      const categories =
-        typeof item.categories === "object" && item.categories !== null
-          ? (item.categories as Record<string, unknown>)
-          : {};
-      const locName = asStr(categories.location, "Remote");
-      return {
-        id: `job-lever-live-${asStr(item.id, String(Date.now()))}`,
-        externalId: `lever-${asStr(item.id, String(Date.now()))}`,
-        sourceName: `Lever Public Feed (${company})`,
-        sourceUrl: asStr(item.hostedUrl, `https://jobs.lever.co/${company}`),
-        title: asStr(item.text, "Software Engineer"),
-        company: company.charAt(0).toUpperCase() + company.slice(1),
-        location: locName,
-        workMode: locName.toLowerCase().includes("remote")
-          ? "remote"
-          : "hybrid",
-        employmentType: "full-time",
-        seniorityLevel: "Senior",
-        // The Lever postings feed does not return structured salary data;
-        // never fabricate compensation bands on real listings.
-        salaryMin: null,
-        salaryMax: null,
-        salaryCurrency: null,
-        description: asStr(item.descriptionPlain, "Engineering role")
-          .replace(/\s+/g, " ")
-          .trim()
-          .slice(0, 500),
-        requiredSkills: ["TypeScript", "React", "PostgreSQL"],
-        preferredSkills: ["Docker", "Cloud Architecture"],
-        requiredExperienceYears: 4,
-        requiredEducation: null,
-        sponsorshipAvailable: true,
-        allowedCountries: ["Global"],
-        status: "active",
-        postedAt:
-          typeof item.createdAt === "number"
-            ? new Date(item.createdAt).toISOString()
-            : new Date().toISOString(),
-      };
-    });
-  } catch {
-    clearTimeout(timeout);
-    return [];
-  }
-};
-
-/**
- * Permitted Public Job Source Connector (Section 9 P0-05 & Section 13).
- * Connects in parallel to Remotive, Greenhouse Boards API, and Lever Postings API,
- * normalizes and deduplicates listings via SHA-256 fingerprint, and falls back gracefully offline.
- */
-export const syncPermittedPublicJobSources = async (
-  userId: string,
-  options: { greenhouseBoard?: string; leverCompany?: string } = {},
-): Promise<{
-  syncedSource: string;
-  addedCount: number;
-  totalCatalogCount: number;
-  mode:
-    | "live_multi_board_api"
-    | "live_remotive_api"
-    | "curated_permitted_snapshot";
-}> => {
-  getUserStore(userId);
-
-  const [remotiveJobs, greenhouseJobs, leverJobs] = await Promise.all([
-    fetchRemotiveJobs(5),
-    fetchGreenhouseBoardJobs(options.greenhouseBoard ?? "vercel", 3),
-    fetchLeverBoardJobs(options.leverCompany ?? "palantir", 3),
-  ]);
-
-  const combined = [...remotiveJobs, ...greenhouseJobs, ...leverJobs];
-  if (combined.length > 0) {
-    // Posting guard on every synced description: remote feeds are untrusted
-    // third-party data. Flags are stored on the listing for the human reviewer.
-    const inspected = combined.map((listing) => ({
-      ...listing,
-      postingFlags: inspectJobPostingForInjection({
-        title: listing.title,
-        text: listing.description,
-        sourceUrl: listing.sourceUrl,
-      }).flags,
-    }));
-    const addedCount = upsertGlobalJobListings(inspected);
-    const activeSources: string[] = [];
-    if (remotiveJobs.length > 0) activeSources.push("Remotive API");
-    if (greenhouseJobs.length > 0) activeSources.push("Greenhouse Boards API");
-    if (leverJobs.length > 0) activeSources.push("Lever Postings API");
-
-    return {
-      syncedSource: activeSources.join(" + "),
-      addedCount,
-      // Counted as this user sees it: other users' private captures share
-      // the process catalog, and even their number must not leak.
-      totalCatalogCount: getVisibleJobCatalog(userId).length,
-      mode:
-        activeSources.length > 1 ? "live_multi_board_api" : "live_remotive_api",
-    };
-  }
-
-  return {
-    syncedSource: "Permitted Public Feeds (Remotive, Greenhouse, Lever)",
-    addedCount: 0,
-    // Counted as this user sees it: other users' private captures share
-    // the process catalog, and even their number must not leak.
-    totalCatalogCount: getVisibleJobCatalog(userId).length,
-    mode: "curated_permitted_snapshot",
-  };
-};
+export { syncPermittedPublicJobSources } from "./job-board-refresh";
 
 // ---------------------------------------------------------------------------
 // Job capture from any page (browser extension "capture this job" flow)

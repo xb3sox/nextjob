@@ -74,6 +74,7 @@
     "CSP_REPORT_ONLY",
     "CSP_LOCAL_HTTP",
     "NEXTJOB_FULL_HYDRATION",
+    "NEXTJOB_PUBLIC_JOB_BOARDS",
     "NEXT_PHASE"
   ],
   "globalPassThroughEnv": [

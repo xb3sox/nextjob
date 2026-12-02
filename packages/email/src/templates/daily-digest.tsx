@@ -1,5 +1,5 @@
 import * as React from "react";
-import { Heading, Preview, Text } from "react-email";
+import { Heading, Link, Preview, Text } from "react-email";
 
 import { getTranslation } from "@workspace/i18n/server";
 import { getOrigin } from "@workspace/shared/utils";
@@ -55,7 +55,15 @@ export const DailyDigest = async ({
                 score: match.overallScore,
               })}
               <br />
-              {match.sourceUrl}
+              {match.eligibilityUnverified && (
+                <>
+                  {t("nextjob.findJobs.workspace.needsReview")}
+                  <br />
+                </>
+              )}
+              <Link href={match.sourceUrl}>
+                {match.sourceName ?? match.sourceUrl}
+              </Link>
             </Text>
           ))}
         </>
