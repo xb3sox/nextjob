@@ -227,3 +227,31 @@ test("Today and Applications show the candidate's queue", async ({ page }) => {
     page.getByRole("heading", { level: 1, name: "Applications" }),
   ).toBeVisible();
 });
+
+test("switching to Arabic preserves the selected application", async ({
+  page,
+}) => {
+  const prepared = await page.request.post(
+    "/api/nextjob/applications/prepare",
+    { data: { jobId: "job-e2e-fixture", language: "en" } },
+  );
+  expect(prepared.ok()).toBe(true);
+  const { application } = (await prepared.json()) as {
+    application: { id: string; roleTitle: string };
+  };
+  const applications = pathsConfig.dashboard.user.applications;
+  await page.goto(`${applications}?id=${encodeURIComponent(application.id)}`);
+  await page
+    .getByRole("combobox", { name: /change language/i })
+    .first()
+    .click();
+  await page.getByRole("option", { name: "العربية" }).click();
+  await expect(page).toHaveURL(
+    (url) =>
+      url.pathname === `/ar${applications}` &&
+      url.searchParams.get("id") === application.id,
+  );
+  await expect(
+    page.getByRole("region", { name: "ردود جهة التوظيف" }),
+  ).toBeVisible();
+});

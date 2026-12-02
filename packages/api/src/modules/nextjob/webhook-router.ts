@@ -4,6 +4,7 @@ import { atsProviderSchema } from "../../schema/nextjob";
 import {
   processAtsWebhookEventDurably,
   verifyAtsWebhookSignature,
+  verifyHmacSha256,
   type AtsProvider,
 } from "./webhook-service";
 
@@ -82,7 +83,16 @@ const handleAtsWebhookRequest = async (c: Context, provider: AtsProvider) => {
 
   // Applies the event to the persisted workspace that owns the matching
   // application (see processAtsWebhookEventDurably).
-  const result = await processAtsWebhookEventDurably(provider, parsedBody);
+  const bodyAuthenticated =
+    provider === "greenhouse" ||
+    Boolean(
+      signatureHeader && verifyHmacSha256(rawBody, signatureHeader, secret),
+    );
+  const result = await processAtsWebhookEventDurably(
+    provider,
+    parsedBody,
+    bodyAuthenticated,
+  );
   return c.json(
     {
       success: true,

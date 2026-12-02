@@ -18,13 +18,15 @@ export const I18nControls = () => {
 
   const onChange = useCallback(
     async (locale: Locale) => {
+      // The current query may have been changed by a client-side role selection.
+      const suffix = window.location.search + window.location.hash;
       await setLocaleCookie(locale);
       router.push(
         getPathname({
           locale,
           path,
           defaultLocale: appConfig.locale,
-        }),
+        }) + suffix,
       );
       router.refresh();
     },

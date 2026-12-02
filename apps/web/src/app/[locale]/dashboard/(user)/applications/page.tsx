@@ -23,18 +23,18 @@ async function ApplicationsWorkspaceStream({
 }: {
   readonly userId: string;
 }) {
-  const { initialApplications, initialDocuments } = await withRequestWorkspace(
-    userId,
-    () => ({
+  const { initialApplications, initialDocuments, pendingEmployerReplies } =
+    await withRequestWorkspace(userId, () => ({
       initialApplications: listApplicationsForUser(userId),
       initialDocuments: getUserStore(userId).tailoredDocuments,
-    }),
-  );
+      pendingEmployerReplies: getUserStore(userId).pendingEmployerReplies,
+    }));
 
   return (
     <ApplicationsWorkspace
       initialApplications={initialApplications}
       initialDocuments={initialDocuments}
+      initialPendingReplies={pendingEmployerReplies}
     />
   );
 }

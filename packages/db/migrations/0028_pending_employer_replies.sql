@@ -1,0 +1,1 @@
+ALTER TABLE "career_profile" ADD COLUMN "pending_employer_replies" jsonb DEFAULT '[]'::jsonb NOT NULL;

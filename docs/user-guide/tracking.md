@@ -31,3 +31,13 @@ Keep your tracker accurate by recording updates:
 - **Update Status:** Change an application's state to _Interview_, _Offer_, _Rejected_, _Withdrawn_, or _Hired_.
 - **Add Notes:** Record interview dates, recruiter contacts, or feedback notes.
 - **Withdrawal:** Mark applications as withdrawn if you accept another offer or choose to opt out.
+
+## Employer responses
+
+Open **Applications** and select the exact role. Under **Employer responses**, choose **Add response**, choose the message type, enter its source and time, and save. A deadline is optional. Enter local times in the time zone shown beside the inputs. Use **Correct entry** to fix a message you entered. Keep distinct interview rounds as separate entries. Submission receipts and their verification evidence stay available on the same role.
+
+An automated acknowledgement records delivery. A substantive reply, interview invitation or confirmed rejection records the employer’s response. An overdue date alone leaves the response unknown. **Today** links an invitation or due reminder to that application.
+
+Use **Personal reminder** on any role. If the owner has recorded an employer commitment for an eligible pilot role, you can opt in to display its agreed date and source. Clear the checkbox to hide it. Sharing a CV or arranging an introduction follows the owner-led pilot process.
+
+An employer message awaiting your choice appears separately from recorded responses. Check the source, role and reference before choosing **Link to** on the correct application. If identity cannot be verified, use **Add response** on the role you recognize. You can enter responses without connecting a mailbox.

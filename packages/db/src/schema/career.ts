@@ -59,6 +59,10 @@ export const careerProfile = pgTable(
     locationCity: text("location_city"),
     locationState: text("location_state"),
     willingToRelocate: boolean("willing_to_relocate").notNull().default(false),
+    pendingEmployerReplies: jsonb("pending_employer_replies")
+      .$type<unknown[]>()
+      .notNull()
+      .default([]),
     workAuthorizations: jsonb("work_authorizations")
       .$type<string[]>()
       .notNull()
@@ -473,6 +477,7 @@ export const jobApplication = pgTable(
     // Webhook match words for the company and role title (`toMatchTokens`
     // in the API). Null until a sync or the backfill writes them; such rows
     // take the bounded legacy lookup path.
+    replyTracking: jsonb("reply_tracking").$type<Record<string, unknown>>(),
     companyTokens: text("company_tokens").array(),
     roleTitleTokens: text("role_title_tokens").array(),
     answers: jsonb().$type<Record<string, string>>().notNull().default({}),
@@ -489,6 +494,14 @@ export const jobApplication = pgTable(
     index("job_application_userId_idx").on(t.userId),
     index("job_application_status_idx").on(t.status),
     index("job_application_jobId_idx").on(t.jobId),
+    index("job_application_verified_greenhouse_idx")
+      .on(
+        sql`(${t.replyTracking}->'association'->>'verifiedOrganizationId')`,
+        sql`(${t.replyTracking}->'association'->>'externalId')`,
+      )
+      .where(
+        sql`${t.replyTracking}->'association'->>'provider' = 'greenhouse'`,
+      ),
     index("job_application_company_tokens_idx").using("gin", t.companyTokens),
     index("job_application_role_title_tokens_idx").using(
       "gin",
