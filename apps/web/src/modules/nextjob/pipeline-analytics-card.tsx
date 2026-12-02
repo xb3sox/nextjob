@@ -215,6 +215,7 @@ export const PipelineAnalyticsCard = ({
                   <p className="text-muted-foreground text-xs">
                     {analytics.noReply.eligibleCount > 0
                       ? t("nextjob.applications.analytics.noReplyDenominator", {
+                          count: analytics.noReply.eligibleCount,
                           unanswered: numberFormat.format(
                             analytics.noReply.count,
                           ),
@@ -234,6 +235,7 @@ export const PipelineAnalyticsCard = ({
                   {analytics.noReply.pendingCount > 0 && (
                     <p className="text-muted-foreground text-xs">
                       {t("nextjob.applications.analytics.noReplyPending", {
+                        count: analytics.noReply.pendingCount,
                         pending: numberFormat.format(
                           analytics.noReply.pendingCount,
                         ),
@@ -244,6 +246,7 @@ export const PipelineAnalyticsCard = ({
                   {analytics.noReply.missingDateCount > 0 && (
                     <p className="text-muted-foreground text-xs">
                       {t("nextjob.applications.analytics.noReplyUndated", {
+                        count: analytics.noReply.missingDateCount,
                         undated: numberFormat.format(
                           analytics.noReply.missingDateCount,
                         ),

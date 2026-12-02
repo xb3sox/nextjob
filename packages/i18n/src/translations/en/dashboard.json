@@ -386,10 +386,13 @@
         "interviews": "Recorded interviews",
         "rejections": "Recorded rejections",
         "noReply": "No reply recorded after {{days}} days",
-        "noReplyDenominator": "{{unanswered}} of {{eligible}} submissions at least {{days}} days old.",
+        "noReplyDenominator_one": "{{unanswered}} of {{eligible}} submission at least {{days}} days old.",
+        "noReplyDenominator_other": "{{unanswered}} of {{eligible}} submissions at least {{days}} days old.",
         "noReplyEmpty": "No dated submissions have reached {{days}} days yet.",
-        "noReplyPending": "No reply recorded for {{pending}} submissions sent less than {{days}} days ago.",
-        "noReplyUndated": "{{undated}} submissions without a usable date, excluded from the rate.",
+        "noReplyPending_one": "No reply recorded for {{pending}} submission sent less than {{days}} days ago.",
+        "noReplyPending_other": "No reply recorded for {{pending}} submissions sent less than {{days}} days ago.",
+        "noReplyUndated_one": "{{undated}} submission without a usable date, excluded from the rate.",
+        "noReplyUndated_other": "{{undated}} submissions without a usable date, excluded from the rate.",
         "ofSubmitted": "{{submitted}} submitted",
         "analyticsError": "Analytics unavailable right now."
       }
