@@ -41,8 +41,8 @@ import {
   workModeSchema,
 } from "../../schema/nextjob";
 import { evidenceFromRow, evidenceToRow } from "./evidence-persistence";
+import { toJobListingRow, toRawJobListing } from "./job-listing-row";
 import {
-  computeJobFingerprint,
   getGlobalJobCatalog,
   getUserStore,
   isJobCatalogFresh,
@@ -67,7 +67,6 @@ import type {
   CandidateContact,
   CareerClaimItem,
   CareerPreferences,
-  RawJobListing,
   TailoredDocumentItem,
   UserCareerStore,
   WorkspaceSlice,
@@ -434,36 +433,7 @@ export const syncUserWorkspaceWithPostgres = async (
       if (unpersistedJobs.length > 0) {
         await tx
           .insert(jobListing)
-          .values(
-            unpersistedJobs.map((job) => ({
-              id: job.id,
-              sourceName: job.sourceName,
-              externalId: job.externalId,
-              fingerprint: computeJobFingerprint(
-                job.company,
-                job.title,
-                job.location,
-              ),
-              title: job.title,
-              companyName: job.company,
-              locationCountry: job.location,
-              remote: job.workMode === "remote",
-              workMode: job.workMode,
-              employmentType: job.employmentType,
-              salaryMin: job.salaryMin ?? undefined,
-              salaryMax: job.salaryMax ?? undefined,
-              salaryCurrency: job.salaryCurrency ?? "USD",
-              description: job.description,
-              requiredSkills: job.requiredSkills,
-              preferredSkills: job.preferredSkills,
-              minimumYearsExperience: job.requiredExperienceYears ?? undefined,
-              minimumDegree: job.requiredEducation ?? undefined,
-              visaSponsorship: job.sponsorshipAvailable ?? false,
-              sourceUrl: job.sourceUrl,
-              status: job.status,
-              capturedByUserId: job.capturedByUserId ?? null,
-            })),
-          )
+          .values(unpersistedJobs.map(toJobListingRow))
           .onConflictDoNothing();
       }
 
@@ -1061,39 +1031,6 @@ const sameStrings = (a: readonly string[], b: readonly string[]): boolean => {
   const right = new Set(b);
   return left.size === right.size && [...left].every((item) => right.has(item));
 };
-
-type JobListingRow = typeof jobListing.$inferSelect;
-
-const toRawJobListing = (j: JobListingRow): RawJobListing => ({
-  id: j.id,
-  externalId: j.externalId ?? j.id,
-  sourceName: j.sourceName,
-  sourceUrl: j.sourceUrl,
-  title: j.title,
-  company: j.companyName,
-  location: j.locationCountry,
-  workMode:
-    j.workMode === "remote" ||
-    j.workMode === "hybrid" ||
-    j.workMode === "on-site"
-      ? j.workMode
-      : "remote",
-  employmentType: "full-time",
-  seniorityLevel: "Senior",
-  salaryMin: j.salaryMin ?? null,
-  salaryMax: j.salaryMax ?? null,
-  salaryCurrency: j.salaryCurrency,
-  description: j.description,
-  requiredSkills: j.requiredSkills,
-  preferredSkills: j.preferredSkills,
-  requiredExperienceYears: j.minimumYearsExperience ?? null,
-  requiredEducation: j.minimumDegree ?? null,
-  sponsorshipAvailable: j.visaSponsorship,
-  allowedCountries: ["Global"],
-  status: j.status === "expired" ? "expired" : "active",
-  postedAt: j.postedAt.toISOString(),
-  capturedByUserId: j.capturedByUserId,
-});
 
 export interface HydrateWorkspaceOptions {
   /** Slices to read; all of them when omitted. */

@@ -728,6 +728,9 @@ export const FindJobsWorkspace = ({
             );
             const primaryReason = job.fitAnalysis.whyMatches[0];
             const isPreparing = preparingJobId === job.id;
+            const sourceUrl = job.lastVerifiedAt
+              ? getSafeExternalUrl(job.sourceUrl)
+              : null;
 
             return (
               <BlurFade key={job.id} delay={Math.min(index * 0.04, 0.24)}>
@@ -743,8 +746,21 @@ export const FindJobsWorkspace = ({
                         {job.title}
                       </CardTitle>
                       <CardDescription>
-                        {job.company} · {job.location}
+                        {job.company}
+                        {job.location && ` · ${job.location}`}
                       </CardDescription>
+                      {sourceUrl && (
+                        <a
+                          className="text-muted-foreground w-fit text-xs underline"
+                          href={sourceUrl}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                        >
+                          {t("nextjob.findJobs.workspace.originalPosting", {
+                            source: job.sourceName,
+                          })}
+                        </a>
+                      )}
                     </div>
 
                     <div className="flex shrink-0 flex-wrap items-center gap-2.5">
@@ -784,15 +800,19 @@ export const FindJobsWorkspace = ({
 
                   <CardContent className="flex flex-col gap-3">
                     <div className="flex flex-wrap items-center gap-1.5">
-                      <Badge variant="outline">
-                        {getWorkModeLabel(job.workMode, t)}
-                      </Badge>
-                      <Badge variant="outline" className="capitalize">
-                        {formatEmploymentType(
-                          job.employmentType,
-                          employmentTypeLabels,
-                        )}
-                      </Badge>
+                      {job.workMode !== "any" && (
+                        <Badge variant="outline">
+                          {getWorkModeLabel(job.workMode, t)}
+                        </Badge>
+                      )}
+                      {job.employmentType !== "unknown" && (
+                        <Badge variant="outline" className="capitalize">
+                          {formatEmploymentType(
+                            job.employmentType,
+                            employmentTypeLabels,
+                          )}
+                        </Badge>
+                      )}
                       {salary && (
                         <Badge
                           variant="outline"
@@ -910,8 +930,15 @@ export const FindJobsWorkspace = ({
                   <div className="flex flex-col gap-1">
                     <SheetTitle>{inspectJob.title}</SheetTitle>
                     <SheetDescription>
-                      {inspectJob.company} · {inspectJob.location} ·{" "}
-                      {getWorkModeLabel(inspectJob.workMode, t)}
+                      {[
+                        inspectJob.company,
+                        inspectJob.location,
+                        inspectJob.workMode === "any"
+                          ? ""
+                          : getWorkModeLabel(inspectJob.workMode, t),
+                      ]
+                        .filter(Boolean)
+                        .join(" · ")}
                     </SheetDescription>
                   </div>
                   <CircularProgress

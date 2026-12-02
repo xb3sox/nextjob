@@ -56,6 +56,8 @@ interface DigestNewMatchVariable {
   company: string;
   overallScore: number;
   sourceUrl: string;
+  sourceName?: string;
+  eligibilityUnverified?: boolean;
 }
 
 interface DigestFollowUpVariable {

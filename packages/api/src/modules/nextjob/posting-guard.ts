@@ -103,10 +103,9 @@ const NAMED_ENTITIES: Record<string, string> = {
 
 /**
  * Decodes the HTML entities an attacker can use to hide CSS declarations from
- * naive filters, plus strips CSS comments used to split keywords (for example,
- * `display:none` obfuscated with an inline CSS comment between "dis" and "play").
+ * naive filters. Catalog excerpts use the same decoding before stripping markup.
  */
-const decodeEntitiesAndStripCssComments = (text: string): string => {
+export const decodePostingHtmlEntities = (text: string): string => {
   const numericDecoded = text.replace(
     /&#x([0-9a-f]+);|&#(\d+);/gi,
     (_, hex?: string, dec?: string) => {
@@ -120,11 +119,10 @@ const decodeEntitiesAndStripCssComments = (text: string): string => {
         : "";
     },
   );
-  const namedDecoded = numericDecoded.replace(
+  return numericDecoded.replace(
     /&(?:lt|gt|amp|quot|apos|#39|nbsp);/gi,
     (entity) => NAMED_ENTITIES[entity.toLowerCase()] ?? entity,
   );
-  return namedDecoded.replace(/\/\*[\s\S]*?\*\//g, "");
 };
 
 /**
@@ -196,7 +194,10 @@ export const inspectJobPostingForInjection = (
 
   // 1. Hidden-text HTML: entity-decode, strip CSS comments, detect hiding CSS.
   if (HTML_PRESENCE.test(input.text)) {
-    const decoded = decodeEntitiesAndStripCssComments(input.text);
+    const decoded = decodePostingHtmlEntities(input.text).replace(
+      /\/\*[\s\S]*?\*\//g,
+      "",
+    );
     for (const pattern of HIDDEN_HTML_PATTERNS) {
       const match = decoded.match(pattern);
       if (match) {
