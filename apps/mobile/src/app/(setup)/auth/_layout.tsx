@@ -19,6 +19,11 @@ export default function AuthLayout() {
         animation: "fade",
         animationDuration: 200,
       }}
-    />
+    >
+      <Stack.Screen name="login" />
+      <Stack.Protected guard={false}>
+        <Stack.Screen name="join" />
+      </Stack.Protected>
+    </Stack>
   );
 }

@@ -7,7 +7,7 @@ import { Spinner } from "~/modules/common/spinner";
 
 export default function Index() {
   const { data, isPending } = authClient.useSession();
-  const { step } = useSetupSteps();
+  const { step, isHydrated } = useSetupSteps();
 
   if (isPending) {
     return <Spinner modal={false} />;
@@ -17,12 +17,12 @@ export default function Index() {
     return <Redirect href={pathsConfig.setup.welcome} />;
   }
 
-  if (step) {
-    return <Redirect href={step} />;
+  if (!isHydrated) {
+    return <Spinner modal={false} />;
   }
 
-  if (data.session.activeOrganizationId) {
-    return <Redirect href={pathsConfig.dashboard.organization.index} />;
+  if (step) {
+    return <Redirect href={step} />;
   }
 
   return <Redirect href={pathsConfig.dashboard.user.index} />;

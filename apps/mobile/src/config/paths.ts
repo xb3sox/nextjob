@@ -23,7 +23,6 @@ const pathsConfig = {
     steps: {
       start: `${STEPS_PREFIX}/start`,
       required: `${STEPS_PREFIX}/required`,
-      paywall: `${STEPS_PREFIX}/paywall`,
     },
   },
   dashboard: {

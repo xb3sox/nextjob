@@ -6,6 +6,12 @@
     "disclaimer": "Comienza gratis sin tarjeta de crédito. <reference>Contacta con nuestro equipo para planes personalizados o empresariales.</reference>"
   },
   "settings": {
+    "restore": {
+      "action": "Restaurar compras",
+      "restored": "Compras restauradas",
+      "noActivePurchases": "No hay compras activas para esta cuenta de la tienda",
+      "error": "No se pudieron restaurar las compras. Inténtalo de nuevo."
+    },
     "subscriptions": {
       "description": "Tus planes activos y acceso."
     },

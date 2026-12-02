@@ -12,55 +12,58 @@ import { Icons } from "@workspace/ui-mobile/icons";
 import { pathsConfig } from "~/config/paths";
 import { useIsRTL } from "~/lib/providers/i18n";
 import { SafeAreaView } from "~/modules/common/styled";
-
-const steps = [
-  pathsConfig.setup.steps.start,
-  pathsConfig.setup.steps.required,
-  pathsConfig.setup.steps.paywall,
-] as const;
+import { getSetupStep, setupSteps } from "~/modules/setup/setup-progress";
 
 const useSetupStepsStore = create<{
   current: number;
+  isHydrated: boolean;
   setCurrent: (current: number) => void;
+  markHydrated: () => void;
 }>()(
   persist(
     (set) => ({
       current: 0,
+      isHydrated: false,
       setCurrent: (current) => set({ current }),
+      markHydrated: () => set({ isHydrated: true }),
     }),
     {
       name: "setup-steps",
       storage: createJSONStorage(() => AsyncStorage),
+      partialize: ({ current }) => ({ current }),
+      onRehydrateStorage: (state) => () => state.markHydrated(),
     },
   ),
 );
 
 export const useSetupSteps = () => {
   const pathname = usePathname();
-  const { current, setCurrent } = useSetupStepsStore();
-
-  const step = steps[current];
+  const current = useSetupStepsStore((state) => state.current);
+  const isHydrated = useSetupStepsStore((state) => state.isHydrated);
+  const setCurrent = useSetupStepsStore((state) => state.setCurrent);
+  const step = getSetupStep(current);
+  const activeIndex = setupSteps.findIndex((step) => pathname === step);
+  const visibleIndex = activeIndex === -1 ? current : activeIndex;
 
   useEffect(() => {
-    const index = steps.findIndex((step) => pathname.startsWith(step));
-
-    if (index != -1) {
-      setCurrent(index);
+    if (isHydrated && activeIndex !== -1) {
+      setCurrent(activeIndex);
     }
-  }, [pathname, setCurrent]);
+  }, [activeIndex, isHydrated, setCurrent]);
 
   const goNext = () => {
-    const next = steps[current + 1];
-
-    if (!next) {
-      setCurrent(-1);
+    const next = getSetupStep(visibleIndex + 1);
+    if (next) {
+      router.navigate(next);
       return;
     }
-    router.navigate(next);
+
+    setCurrent(-1);
+    router.replace(pathsConfig.index);
   };
 
   const goBack = () => {
-    const previous = steps[current - 1];
+    const previous = getSetupStep(visibleIndex - 1);
 
     if (!previous) {
       setCurrent(-1);
@@ -75,9 +78,9 @@ export const useSetupSteps = () => {
   };
 
   return {
-    current,
-    steps,
+    current: visibleIndex,
     step,
+    isHydrated,
     goNext,
     goBack,
     setCurrent,
@@ -117,7 +120,7 @@ export default function StepsLayout() {
           </Button>
 
           <View className="flex-row gap-1.5">
-            {steps.map((_, index) => (
+            {setupSteps.map((_, index) => (
               <View
                 key={index}
                 className={cn("bg-muted h-2 w-7 rounded-full", {

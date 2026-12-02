@@ -9,8 +9,6 @@ import { useI18nConfig } from "~/lib/providers/i18n";
 const Identity = () => {
   const { identify, reset } = useCustomer();
   const session = authClient.useSession();
-  const activeOrganization = authClient.useActiveOrganization();
-
   useEffect(() => {
     if (session.isPending) {
       return;
@@ -21,25 +19,10 @@ const Identity = () => {
       return;
     }
 
-    if (activeOrganization.isPending) {
-      return;
-    }
-
-    const organizationId = activeOrganization.data?.id;
-    const { referenceType, referenceId } = organizationId
-      ? {
-          referenceType: BillingReference.ORGANIZATION,
-          referenceId: organizationId,
-        }
-      : {
-          referenceType: BillingReference.USER,
-          referenceId: session.data.user.id,
-        };
-
-    identify(referenceId, {
-      referenceType,
+    identify(session.data.user.id, {
+      referenceType: BillingReference.USER,
     });
-  }, [session, activeOrganization, identify, reset]);
+  }, [session, identify, reset]);
 
   return null;
 };

@@ -1,4 +1,4 @@
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import * as Linking from "expo-linking";
 import { useMemo } from "react";
 import { Platform } from "react-native";
@@ -47,7 +47,11 @@ const linkToPortal = async ({
     throw new Error(`Invalid store: ${store}`);
   }
 
-  if (store === MobileStore.APP_STORE && Platform.OS === "ios") {
+  if (
+    isRevenueCatEnabled &&
+    store === MobileStore.APP_STORE &&
+    Platform.OS === "ios"
+  ) {
     return Purchases.showManageSubscriptions();
   }
 
@@ -61,9 +65,12 @@ const linkToPortal = async ({
   await Linking.openURL(url);
 };
 
+const customerQueryKey = [BillingProvider.REVENUECAT, "customer"] as const;
+
 export const useCustomer = () => {
+  const queryClient = useQueryClient();
   const customer = useQuery({
-    queryKey: [BillingProvider.REVENUECAT, "customer"],
+    queryKey: customerQueryKey,
     // `enabled` stops automatic fetches, but refetch() still runs queryFn,
     // so the guard lives here too: no SDK call while billing is off.
     queryFn: () =>
@@ -83,8 +90,15 @@ export const useCustomer = () => {
     );
   }, [customer.data]);
 
+  const restorePurchases = async (): Promise<boolean> => {
+    const info = await Purchases.restorePurchases();
+    queryClient.setQueryData(customerQueryKey, info);
+    return Object.keys(info.entitlements.active).length > 0;
+  };
+
   return {
     identify,
+    restorePurchases: isRevenueCatEnabled ? restorePurchases : undefined,
     reset,
     customer: customer.data,
     entitlements,

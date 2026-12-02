@@ -45,18 +45,7 @@ const RootNavigator = () => {
 
 const useSetupAuth = () => {
   const session = authClient.useSession();
-  const activeOrganization = authClient.useActiveOrganization();
-  const activeMember = authClient.useActiveMember();
-
-  if (session.isPending) {
-    return false;
-  }
-
-  if (!session.data) {
-    return true;
-  }
-
-  return !activeOrganization.isPending && !activeMember.isPending;
+  return !session.isPending;
 };
 
 const RootLayout = () => {
