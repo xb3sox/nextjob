@@ -62,6 +62,7 @@ export interface GdprExportBundle {
   reusableAnswers: UserCareerStore["reusableAnswers"];
   tailoredDocuments: UserCareerStore["tailoredDocuments"];
   applications: UserCareerStore["applications"];
+  pendingEmployerReplies: UserCareerStore["pendingEmployerReplies"];
   receipts: UserCareerStore["receipts"];
   interviewStories: UserCareerStore["interviewStories"];
   interviewSessions: UserCareerStore["interviewSessions"];
@@ -112,6 +113,7 @@ export const exportCandidateData = (userId: string): GdprExportBundle => {
     store.reusableAnswers.length +
     store.tailoredDocuments.length +
     store.applications.length +
+    store.pendingEmployerReplies.length +
     store.receipts.length +
     store.interviewStories.length +
     store.interviewSessions.length +
@@ -127,6 +129,7 @@ export const exportCandidateData = (userId: string): GdprExportBundle => {
     reusableAnswers: store.reusableAnswers,
     tailoredDocuments: store.tailoredDocuments,
     applications: store.applications,
+    pendingEmployerReplies: store.pendingEmployerReplies,
     receipts: store.receipts,
     interviewStories: store.interviewStories,
     interviewSessions: store.interviewSessions,
@@ -154,6 +157,7 @@ export const exportCandidateData = (userId: string): GdprExportBundle => {
     reusableAnswers: store.reusableAnswers,
     tailoredDocuments: store.tailoredDocuments,
     applications: store.applications,
+    pendingEmployerReplies: store.pendingEmployerReplies,
     receipts: store.receipts,
     interviewStories: store.interviewStories,
     interviewSessions: store.interviewSessions,
@@ -304,6 +308,7 @@ export const eraseCandidateData = async (
       "matchEvaluations",
       "submissionReceipts",
       "applicationEvents",
+      "pendingEmployerReplies",
       "jobApplications",
       "approvalCheckpoints",
       "auditEvents",

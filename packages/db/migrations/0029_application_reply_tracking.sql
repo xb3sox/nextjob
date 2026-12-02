@@ -1,0 +1,2 @@
+ALTER TABLE "job_application" ADD COLUMN "reply_tracking" jsonb;--> statement-breakpoint
+CREATE INDEX "job_application_verified_greenhouse_idx" ON "job_application" USING btree (("reply_tracking"->'association'->>'verifiedOrganizationId'),("reply_tracking"->'association'->>'externalId')) WHERE "job_application"."reply_tracking"->'association'->>'provider' = 'greenhouse';

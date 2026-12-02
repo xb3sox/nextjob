@@ -13,6 +13,10 @@ describe("Today links on mobile", () => {
   });
 
   it("shows the same dates as the web queue", () => {
+    expect(TODAY_DESTINATION.replyInvitation).toBe("applications");
+    expect(TODAY_DESTINATION.replyReminder).toBe("applications");
+    expect(TODAY_DATE_LABEL.replyInvitation).toBe("due");
+    expect(TODAY_DATE_LABEL.replyReminder).toBe("due");
     expect(TODAY_DATE_LABEL.followUp).toBe("due");
     expect(TODAY_DATE_LABEL.approveApplication).toBeNull();
   });

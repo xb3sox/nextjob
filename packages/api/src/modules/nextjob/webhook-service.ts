@@ -1,10 +1,13 @@
 import { createHmac, timingSafeEqual } from "node:crypto";
+import * as z from "zod";
 
 import { atsWebhookPayloadSchema } from "../../schema/nextjob";
+import { recordImportedReply } from "./application-replies";
 import { transitionApplicationStatus } from "./applications-service";
 import {
   findWebhookCandidateOwnersInPostgres,
-  MAX_WEBHOOK_CANDIDATE_OWNERS,
+  findVerifiedWebhookRecipient,
+  findMappedGreenhouseApplication,
   requireDurableSync,
 } from "./db-persistence";
 import { getCandidateConsent } from "./privacy-service";
@@ -14,8 +17,6 @@ import {
   createId,
   getUserStore,
   listAllUserStores,
-  matchTokenSetsOverlapFully,
-  toMatchTokens,
 } from "./store";
 import { runWithWorkspace } from "./workspace-context";
 
@@ -237,6 +238,7 @@ const computeWebhookDedupKey = (
   provider: AtsProvider,
   payload: Record<string, unknown>,
   explicitApplicationId: string | undefined,
+  bodyAuthenticated: boolean,
 ): string => {
   const providerEventId =
     typeof payload.id === "string" && payload.id.trim().length > 0
@@ -251,12 +253,19 @@ const computeWebhookDedupKey = (
     payload.token.length > 0
       ? payload.token
       : undefined;
-  if (leverToken) {
+  if (leverToken && (!bodyAuthenticated || !providerEventId)) {
     return computeSha256(canonicalJson({ provider, leverToken }));
   }
+  const refs = deliveryReferences(provider, payload);
   return computeSha256(
     providerEventId
-      ? canonicalJson({ provider, providerEventId })
+      ? canonicalJson({
+          provider,
+          providerEventId,
+          externalId: refs?.externalId,
+          organizationId: refs?.organizationId,
+          applicationId: explicitApplicationId,
+        })
       : canonicalJson({
           provider,
           eventType: deriveWebhookEventType(provider, payload),
@@ -431,139 +440,156 @@ export const createAtsWebhookSignature = (
 
 const WEBHOOK_EVENT_ACTOR = "ats_webhook";
 
-const COMPANY_HINT_KEYS = new Set([
-  "company",
-  "company_name",
-  "companyname",
-  "employer",
-  "organization",
-  "org",
+// Only employer-authenticated references can be paired with a candidate's
+// explicit association. Never search workspaces using applicant names or job hints.
+type ReplyKind = NonNullable<
+  ApplicationItem["replyTracking"]
+>["entries"][number]["kind"];
+const replyKinds = new Map<string, ReplyKind>([
+  ["interview_scheduled", "invitation"],
+  ["candidate_interview_scheduled", "invitation"],
+  ["interviewscheduled", "invitation"],
+  ["interviewcreated", "invitation"],
+  ["reject_candidate", "rejection"],
+  ["candidate_rejected", "rejection"],
+  ["candidaterejected", "rejection"],
+  ["application_received", "receipt"],
+  ["recruiter_reply", "reply"],
 ]);
 
-const TITLE_HINT_KEYS = new Set([
-  "title",
-  "job_title",
-  "jobtitle",
-  "job_name",
-  "position",
-  "role",
-  "role_title",
+const externalId = z.union([
+  z.string().min(1).max(160),
+  z.number().int().positive().transform(String),
 ]);
+const greenhouseInterview = z.object({
+  organization_id: externalId,
+  action: z.literal("interview_scheduled"),
+  payload: z.object({
+    interview: z.object({
+      id: externalId,
+      application_id: externalId,
+      status: z.literal("scheduled"),
+      scheduled_at: z.iso.datetime({ offset: true }).nullish(),
+      starts_at: z.iso.datetime({ offset: true }).nullish(),
+    }),
+  }),
+});
+const greenhouseRefs = z.object({
+  organization_id: externalId.optional(),
+  applicationId: z.string().optional(),
+  payload: z.object({
+    application: z.object({
+      id: externalId,
+      candidate: z
+        .object({
+          email_addresses: z
+            .array(z.object({ value: z.email() }))
+            .max(20)
+            .optional(),
+        })
+        .optional(),
+      jobs: z.array(z.object({ name: z.string().max(300) })).optional(),
+      rejected_at: z.iso.datetime({ offset: true }).nullish(),
+      last_activity_at: z.iso.datetime({ offset: true }).nullish(),
+      custom_fields: z
+        .object({
+          nextjob_application_id: z.object({ value: z.string() }).optional(),
+        })
+        .optional(),
+    }),
+  }),
+});
+const leverRefs = z.object({
+  applicationId: z.string(),
+  data: z.object({ opportunityId: externalId }),
+});
 
-const collectWebhookHintValues = (
+function deliveryReferences(
+  provider: AtsProvider,
   payload: Record<string, unknown>,
-): { companies: string[]; titles: string[] } => {
-  const companies: string[] = [];
-  const titles: string[] = [];
-
-  const visit = (value: unknown, depth: number): void => {
+) {
+  if (provider === "greenhouse") {
+    const parsed = greenhouseRefs.safeParse(payload);
+    if (!parsed.success) {
+      const scheduled = greenhouseInterview.safeParse(payload);
+      if (!scheduled.success) return undefined;
+      const interview = scheduled.data.payload.interview;
+      return {
+        applicationId: undefined,
+        externalId: interview.application_id,
+        organizationId: scheduled.data.organization_id,
+        emails: [],
+        role: null,
+        occurredAt: interview.scheduled_at ?? undefined,
+        scheduledAt: interview.starts_at ?? undefined,
+      };
+    }
+    const native = parsed.data.payload.application;
+    const employerRef = native.custom_fields?.nextjob_application_id?.value;
     if (
-      depth > 3 ||
-      typeof value !== "object" ||
-      value === null ||
-      Array.isArray(value)
-    ) {
-      return;
-    }
-    for (const [key, nested] of Object.entries(
-      value as Record<string, unknown>,
-    )) {
-      const normalizedKey = key.toLowerCase();
-      if (typeof nested === "string" && nested.trim().length > 0) {
-        if (COMPANY_HINT_KEYS.has(normalizedKey)) companies.push(nested);
-        if (TITLE_HINT_KEYS.has(normalizedKey)) titles.push(nested);
-      } else {
-        visit(nested, depth + 1);
+      employerRef &&
+      parsed.data.applicationId &&
+      employerRef !== parsed.data.applicationId
+    )
+      return undefined;
+    const applicationId = employerRef ?? parsed.data.applicationId;
+    return {
+      applicationId,
+      externalId: native.id,
+      organizationId: parsed.data.organization_id,
+      scheduledAt: undefined,
+      emails:
+        native.candidate?.email_addresses?.map((email) =>
+          email.value.toLowerCase(),
+        ) ?? [],
+      role:
+        native.jobs
+          ?.map((job) => job.name)
+          .join(", ")
+          .slice(0, 300) || null,
+      occurredAt: native.rejected_at ?? native.last_activity_at ?? undefined,
+    };
+  }
+  const parsed = leverRefs.safeParse(payload);
+  return parsed.success
+    ? {
+        applicationId: parsed.data.applicationId,
+        externalId: parsed.data.data.opportunityId,
+        organizationId: undefined,
+        scheduledAt: undefined,
+        emails: [],
+        role: null,
+        occurredAt: undefined,
       }
-    }
-  };
-
-  visit(payload, 0);
-  return { companies, titles };
-};
-
-/**
- * Whole words, not substrings: "Acme" matches "Acme Cloud Systems" and
- * "Full Stack Engineer" matches "Senior Full-Stack Engineer", but "Eng" no
- * longer matches "Engineer". The PostgreSQL lookup applies the same rule
- * through an index (`findWebhookCandidateOwnersInPostgres`).
- */
-const hintMatchesApplicationField = (field: string, hint: string): boolean =>
-  matchTokenSetsOverlapFully(toMatchTokens(field), toMatchTokens(hint));
-
-interface ResolvedWebhookApplication {
-  userId: string;
-  application: ApplicationItem;
+    : undefined;
 }
 
-/**
- * Every application an inbound webhook could target, across `stores`: an
- * explicit `applicationId` matches directly, otherwise both a company and a
- * title hint must match. Hint-incomplete payloads match nothing.
- */
-const findWebhookApplicationMatches = (
+function resolveApplicationForWebhookEvent(
+  provider: AtsProvider,
   payload: Record<string, unknown>,
-  explicitApplicationId: string | undefined,
   stores: UserCareerStore[],
-): ResolvedWebhookApplication[] => {
-  if (explicitApplicationId) {
-    for (const store of stores) {
-      const application = store.applications.find(
-        (candidate) => candidate.id === explicitApplicationId,
-      );
-      if (application) {
-        assertResourceOwnership(
-          application.userId,
-          store.userId,
-          "application",
-        );
-        return [{ userId: store.userId, application }];
-      }
-    }
-    return [];
-  }
-
-  const hints = collectWebhookHintValues(payload);
-  // Hint matching requires BOTH a company and a title hint: a title-only or
-  // company-only payload is too weak to attribute an application conservatively.
-  if (hints.companies.length === 0 || hints.titles.length === 0) {
-    return [];
-  }
-
-  const matches: ResolvedWebhookApplication[] = [];
+  confirmedId?: string,
+) {
+  const refs = deliveryReferences(provider, payload);
+  if (!refs) return undefined;
   for (const store of stores) {
-    for (const application of store.applications) {
-      const companyMatches = hints.companies.some((hint) =>
-        hintMatchesApplicationField(application.company, hint),
-      );
-      const titleMatches = hints.titles.some((hint) =>
-        hintMatchesApplicationField(application.roleTitle, hint),
-      );
-      if (companyMatches && titleMatches) {
-        matches.push({ userId: store.userId, application });
-      }
+    const application = store.applications.find(
+      (item) => item.id === (confirmedId ?? refs.applicationId),
+    );
+    const association = application?.replyTracking?.association;
+    if (
+      application &&
+      association?.provider === provider &&
+      association.externalId === refs.externalId &&
+      (!association.verifiedOrganizationId ||
+        association.verifiedOrganizationId === refs.organizationId)
+    ) {
+      assertResourceOwnership(store.userId, application.userId, "application");
+      return { userId: store.userId, application };
     }
   }
-  return matches;
-};
-
-/**
- * Resolves the application targeted by an inbound webhook without an
- * authenticated session. Conservative: ambiguous, hint-incomplete, or
- * unmatched payloads resolve to `null` and are acknowledged without mutation.
- */
-const resolveApplicationForWebhookEvent = (
-  payload: Record<string, unknown>,
-  explicitApplicationId: string | undefined,
-  stores: UserCareerStore[],
-): ResolvedWebhookApplication | null => {
-  const matches = findWebhookApplicationMatches(
-    payload,
-    explicitApplicationId,
-    stores,
-  );
-  return matches.length === 1 ? matches[0]! : null;
-};
+  return undefined;
+}
 
 /** Marks the event a delivery just added with that delivery's identity. */
 const tagNewestEvent = (application: ApplicationItem, key: string): void => {
@@ -611,8 +637,9 @@ const appendWebhookOnlyEvent = (
 export const processAtsWebhookEvent = (
   provider: AtsProvider,
   payload: Record<string, unknown> | null,
-  applicationId?: string,
+  bodyAuthenticated = provider === "greenhouse",
   stores?: UserCareerStore[],
+  confirmedId?: string,
 ): AtsWebhookProcessResult => {
   if (!payload) {
     return {
@@ -633,9 +660,10 @@ export const processAtsWebhookEvent = (
   }
 
   const parsedPayload = atsWebhookPayloadSchema.safeParse(payload);
-  const explicitApplicationId =
-    applicationId ??
-    (parsedPayload.success ? parsedPayload.data.applicationId : undefined);
+  const explicitApplicationId = deliveryReferences(
+    provider,
+    payload,
+  )?.applicationId;
 
   const eventType = deriveWebhookEventType(provider, payload);
 
@@ -645,6 +673,7 @@ export const processAtsWebhookEvent = (
     provider,
     payload,
     explicitApplicationId,
+    bodyAuthenticated,
   );
   if (isDuplicateWebhookEvent(dedupKey)) {
     return {
@@ -655,7 +684,6 @@ export const processAtsWebhookEvent = (
       details: { resolution: "duplicate_suppressed" },
     };
   }
-  markWebhookEventSeen(dedupKey);
 
   const leverData = parsedPayload.success ? parsedPayload.data.data : undefined;
   const candidateId =
@@ -678,13 +706,17 @@ export const processAtsWebhookEvent = (
           hasData: Boolean(payload.data),
         };
 
-  const resolved = resolveApplicationForWebhookEvent(
-    payload,
-    explicitApplicationId,
-    stores ?? listAllUserStores(),
-  );
+  const resolved =
+    bodyAuthenticated &&
+    resolveApplicationForWebhookEvent(
+      provider,
+      payload,
+      stores ?? listAllUserStores(),
+      confirmedId,
+    );
 
   if (!resolved) {
+    if (!bodyAuthenticated) markWebhookEventSeen(dedupKey);
     return {
       success: true,
       provider,
@@ -704,6 +736,9 @@ export const processAtsWebhookEvent = (
   // its key and hydrated back with the workspace on every instance, so a
   // provider retry after a lost write race (or any replay) is a no-op.
   if (
+    resolved.application.replyTracking?.entries.some(
+      (entry) => entry.id === dedupKey,
+    ) ||
     resolved.application.events.some(
       (event) => event.idempotencyKey === dedupKey,
     )
@@ -717,14 +752,32 @@ export const processAtsWebhookEvent = (
     };
   }
 
+  markWebhookEventSeen(dedupKey);
   const normalizedEventType = eventType.toLowerCase();
   const reason = `ATS webhook event (${provider}): ${eventType}`;
   const previousState = resolved.application.internalState;
 
-  if (normalizedEventType.includes("interview")) {
+  const kind = replyKinds.get(normalizedEventType);
+  if (kind) {
+    const occurredAt =
+      deliveryReferences(provider, payload)?.occurredAt ??
+      new Date().toISOString();
+    recordImportedReply(resolved.application, {
+      id: dedupKey,
+      origin: provider,
+      source: provider,
+      kind,
+      occurredAt,
+      deadline: null,
+      revision: 1,
+    });
+  }
+
+  if (kind === "invitation") {
     const updated = transitionApplicationStatus(resolved.userId, {
       applicationId: resolved.application.id,
       targetUiStatus: "Interview",
+      interviewScheduledAt: deliveryReferences(provider, payload)?.scheduledAt,
       reason,
     });
     tagNewestEvent(resolved.application, dedupKey);
@@ -743,7 +796,7 @@ export const processAtsWebhookEvent = (
     };
   }
 
-  if (normalizedEventType.includes("reject")) {
+  if (kind === "rejection") {
     const updated = transitionApplicationStatus(resolved.userId, {
       applicationId: resolved.application.id,
       targetUiStatus: "Rejected",
@@ -803,68 +856,144 @@ export const processAtsWebhookEvent = (
 };
 
 /**
- * Processes a verified ATS webhook against persisted data. Without a
- * database (tests, offline dev) this is `processAtsWebhookEvent` over the
- * process stores. With one, the candidate owners come from PostgreSQL, each
- * owner's workspace is loaded and searched, and the event is applied and
- * persisted only when exactly one application matches across all of them.
- * Anything else is acknowledged without touching any workspace.
+ * Prefer a confirmed application mapping. A signed Greenhouse applicant email
+ * can identify an inbox for a candidate choice but cannot select a role.
+ * A delivery without either stays outside candidate workspaces.
  */
 export const processAtsWebhookEventDurably = async (
   provider: AtsProvider,
   payload: Record<string, unknown> | null,
+  bodyAuthenticated = provider === "greenhouse",
 ): Promise<AtsWebhookProcessResult> => {
-  if (!process.env.DATABASE_URL || !payload) {
-    return processAtsWebhookEvent(provider, payload);
+  if (!payload || !bodyAuthenticated) {
+    return processAtsWebhookEvent(provider, payload, bodyAuthenticated, []);
   }
-
-  const parsedPayload = atsWebhookPayloadSchema.safeParse(payload);
-  const explicitApplicationId = parsedPayload.success
-    ? parsedPayload.data.applicationId
+  const refs = deliveryReferences(provider, payload);
+  const unassigned = () =>
+    processAtsWebhookEvent(provider, payload, bodyAuthenticated, []);
+  if (!refs) return unassigned();
+  if (!process.env.DATABASE_URL) {
+    const resolved = resolveApplicationForWebhookEvent(
+      provider,
+      payload,
+      listAllUserStores(),
+    );
+    if (
+      refs.emails.length ||
+      !resolved ||
+      !(await getCandidateConsent(resolved.userId)).dataProcessingConsent
+    )
+      return unassigned();
+    return processAtsWebhookEvent(provider, payload, bodyAuthenticated, [
+      getUserStore(resolved.userId),
+    ]);
+  }
+  const explicitApplicationId = refs.applicationId;
+  const owners = explicitApplicationId
+    ? await findWebhookCandidateOwnersInPostgres({
+        applicationId: explicitApplicationId,
+        companies: [],
+        titles: [],
+      })
+    : [];
+  const recipient = refs.emails.length
+    ? await findVerifiedWebhookRecipient(refs.emails)
     : undefined;
-  const owners = await findWebhookCandidateOwnersInPostgres({
-    applicationId: explicitApplicationId,
-    ...collectWebhookHintValues(payload),
-  });
-
-  // Count matching applications per owner; attribution needs exactly one in
-  // total, never "one owner with a match" (that owner's match may be one of
-  // several across owners).
-  const matchingOwners: string[] = [];
-  let totalMatches = 0;
-  // An owner without data-processing consent is never loaded or changed
-  // (#326). Dropping them from the count could make another owner's match
-  // look unique, so any such candidate leaves the delivery unapplied.
-  let hasNonConsentingCandidate = false;
-  if (owners.length <= MAX_WEBHOOK_CANDIDATE_OWNERS) {
-    for (const ownerId of owners) {
-      if (!(await getCandidateConsent(ownerId)).dataProcessingConsent) {
-        hasNonConsentingCandidate = true;
-        continue;
-      }
-      const matches = await runWithWorkspace(ownerId, async () =>
-        findWebhookApplicationMatches(payload, explicitApplicationId, [
-          getUserStore(ownerId),
-        ]),
-      );
-      if (matches.length > 0) {
-        matchingOwners.push(ownerId);
-        totalMatches += matches.length;
-      }
-    }
-  }
-
-  const ownerId = matchingOwners[0];
-  if (hasNonConsentingCandidate || totalMatches !== 1 || !ownerId) {
-    // Ambiguous or unmatched: acknowledge, search nothing, mutate nothing.
-    return processAtsWebhookEvent(provider, payload, undefined, []);
-  }
-
+  // A conflicting/unverified recipient in the signed employer record defeats an explicit reference.
+  if (
+    owners.length > 1 ||
+    (refs.emails.length &&
+      (!recipient || (owners[0] && recipient !== owners[0])))
+  )
+    return unassigned();
+  const mapped =
+    provider === "greenhouse" &&
+    refs.organizationId &&
+    !explicitApplicationId &&
+    !recipient
+      ? await findMappedGreenhouseApplication(
+          refs.organizationId,
+          refs.externalId,
+        )
+      : undefined;
+  const ownerId = recipient ?? owners[0] ?? mapped?.ownerId;
+  if (!ownerId || !(await getCandidateConsent(ownerId)).dataProcessingConsent)
+    return unassigned();
   return runWithWorkspace(ownerId, async () => {
-    const result = processAtsWebhookEvent(provider, payload);
+    const store = getUserStore(ownerId);
+    const sameReference = store.applications.filter(
+      (app) =>
+        app.replyTracking?.association?.provider === provider &&
+        app.replyTracking.association.externalId === refs.externalId &&
+        (!app.replyTracking.association.verifiedOrganizationId ||
+          app.replyTracking.association.verifiedOrganizationId ===
+            refs.organizationId),
+    );
+    const candidateChoice =
+      !explicitApplicationId && recipient && sameReference.length === 1
+        ? sameReference[0]?.id
+        : undefined;
+    const verifiedMap =
+      mapped &&
+      sameReference.find(
+        (app) =>
+          app.id === mapped.id &&
+          app.replyTracking?.association?.verifiedOrganizationId ===
+            refs.organizationId,
+      );
+    const result = processAtsWebhookEvent(
+      provider,
+      payload,
+      bodyAuthenticated,
+      [store],
+      candidateChoice || verifiedMap?.id,
+    );
     if (!result.handled) {
+      if (
+        provider !== "greenhouse" ||
+        !recipient ||
+        result.details?.resolution === "duplicate_suppressed"
+      )
+        return result;
+      const kind = replyKinds.get(result.eventType.toLowerCase());
+      const id = computeWebhookDedupKey(
+        provider,
+        payload,
+        explicitApplicationId,
+        bodyAuthenticated,
+      );
+      if (
+        !kind ||
+        store.pendingEmployerReplies.some((entry) => entry.id === id) ||
+        store.applications.some((app) =>
+          app.replyTracking?.entries.some((entry) => entry.id === id),
+        )
+      )
+        return result;
+      store.pendingEmployerReplies.push({
+        id,
+        kind,
+        source: provider,
+        origin: provider,
+        occurredAt: refs.occurredAt ?? new Date().toISOString(),
+        deadline: null,
+        revision: 1,
+        externalId: refs.externalId,
+        organizationId: refs.organizationId,
+        role: refs.role,
+      });
+      await requireDurableSync(ownerId);
       return result;
     }
+    const handledId = computeWebhookDedupKey(
+      provider,
+      payload,
+      explicitApplicationId,
+      bodyAuthenticated,
+    );
+    store.pendingEmployerReplies = store.pendingEmployerReplies.filter(
+      (item) => item.id !== handledId,
+    );
     try {
       await requireDurableSync(ownerId);
     } catch (error) {
@@ -872,7 +1001,12 @@ export const processAtsWebhookEventDurably = async (
       // instead of being suppressed as a duplicate of a write that never
       // landed.
       webhookDedupWindow.delete(
-        computeWebhookDedupKey(provider, payload, explicitApplicationId),
+        computeWebhookDedupKey(
+          provider,
+          payload,
+          explicitApplicationId,
+          bodyAuthenticated,
+        ),
       );
       throw error;
     }
