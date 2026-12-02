@@ -114,8 +114,8 @@
       },
       "receipts": {
         "title": "Recibos de envío",
-        "mechanism": "Cada envío aprobado genera un recibo con el hash SHA-256 del contenido exacto, con un endpoint para volver a verificarlo.",
-        "where": "Postulaciones · Verificar recibo"
+        "mechanism": "El recibo vincula el envío registrado con los documentos que aprobaste e indica si añadiste una prueba de confirmación.",
+        "where": "Postulaciones · Verificar comprobante"
       },
       "gates": {
         "title": "Puertas de aprobación humana",
@@ -197,15 +197,15 @@
       },
       "uncertainSubmissions": {
         "question": "¿Qué ocurre cuando un envío no tiene confirmación?",
-        "answer": "NextJob nunca marca una postulación como confirmada sin evidencia de confirmación. Los intentos inciertos pasan a un estado de envío incierto que bloquea los reintentos automáticos."
+        "answer": "Puedes registrar el envío sin confirmación. Queda sin verificar hasta que añadas una prueba, como un código del sitio de la empresa."
       },
       "importExport": {
         "question": "¿Qué formatos de importación y exportación admite?",
         "answer": "Puedes importar PDF, DOCX, texto plano y JSON Resume, y exportar documentos adaptados a DOCX, PDF/HTML listo para imprimir y JSON Resume. Las exportaciones admiten diseños en árabe de derecha a izquierda."
       },
       "verifySubmissions": {
-        "question": "¿Puedo verificar exactamente qué se envió?",
-        "answer": "Sí. Cada envío aprobado genera un recibo con el hash SHA-256 del contenido exacto. Puedes volver a verificarlo en cualquier momento desde Postulaciones, con la acción de verificar recibo."
+        "question": "¿Qué puedo verificar con el recibo?",
+        "answer": "En Postulaciones, selecciona «Verificar comprobante» para comprobar el registro guardado, incluido el hash de los documentos que aprobaste. Si la firma de recibos está habilitada, NextJob comprueba la firma. La confirmación de la empresa te indica si recibió tu postulación."
       },
       "conversationalUpdates": {
         "question": "¿Cómo funcionan las actualizaciones conversacionales?",
@@ -385,7 +385,7 @@
       "beat2": "Verificar: el logro «Reduje las reversiones de despliegue un 38% al mover las migraciones de staging a AWS» aparece con su fuente, una evaluación de desempeño de 2024 confirmada por ti, y se marca como Verificado.",
       "beat3": "Adaptar: una línea genérica («Responsable de gestionar migraciones a AWS y mejorar la disponibilidad.») aparece tachada y la sustituye la línea verificada, con 38% y AWS subrayados, y la nota «Cada línea remite a un logro verificado».",
       "beat4": "Aprobar: el CV adaptado, las respuestas a 4 preguntas de selección y una carta de presentación esperan tu aprobación. Al pulsar «Aprobar y enviar», el estado cambia a «Aprobado por ti».",
-      "beat5": "Recibo: la solicitud (Northwind, Senior Platform), la hora de envío y el SHA-256 de lo enviado se guardan como un recibo que se puede verificar de nuevo.",
+      "beat5": "El recibo de Northwind muestra cuándo se registró el envío y el hash SHA-256 de los documentos aprobados.",
       "beat6": "Cierre: «Apruebas cada solicitud.» Todos los datos del vídeo son de ejemplo y no se envía nada sin ti."
     },
     "languages": "Funciona en inglés, árabe y español, con exportaciones en árabe de derecha a izquierda.",
@@ -404,7 +404,7 @@
       },
       "receipt": {
         "title": "Guarda un recibo",
-        "body": "Cada envío aprobado recibe una huella SHA-256 de lo enviado, con un endpoint de verificación que puedes usar cuando quieras."
+        "body": "Después de postularte en el sitio de la empresa, registra el envío en NextJob. El recibo muestra el hash de los documentos que aprobaste e indica si hay una prueba de confirmación."
       }
     },
     "visual": {
@@ -430,10 +430,10 @@
       "receipt": {
         "applicationLabel": "POSTULACIÓN",
         "applicationValue": "Northwind, Platform Senior",
-        "sentLabel": "ENVIADA",
+        "sentLabel": "REGISTRADO",
         "sentValue": "2026-11-14 09:32",
-        "payloadLabel": "PAYLOAD SHA-256",
-        "verify": "REVERIFICADO 2026-11-15"
+        "payloadLabel": "HASH DE LOS DOCUMENTOS APROBADOS",
+        "verify": "RECIBO VERIFICADO 2026-11-15"
       }
     }
   },
