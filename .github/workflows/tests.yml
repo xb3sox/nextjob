@@ -23,7 +23,7 @@ env:
 
 jobs:
   verify:
-    name: verify
+    name: 📝 Checks
     runs-on: ubuntu-latest
 
     # Disposable database for the PostgreSQL integration suite
