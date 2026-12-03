@@ -1,4 +1,5 @@
 import { redirect } from "next/navigation";
+import { Suspense } from "react";
 
 import { pathsConfig } from "~/config/paths";
 import { getSession } from "~/lib/auth/server";
@@ -9,6 +10,7 @@ import {
   DashboardHeaderDescription,
   DashboardHeaderTitle,
 } from "~/modules/common/layout/dashboard/header";
+import { AutomationCard } from "~/modules/nextjob/automation-card";
 import { NotificationsCard } from "~/modules/nextjob/notifications-card";
 import { PrivacyDataCard } from "~/modules/nextjob/privacy-data-card";
 import { DeleteAccount } from "~/modules/user/settings/general/delete-account";
@@ -47,6 +49,9 @@ export default async function SettingsPage() {
       <EditAvatar user={user} />
       <EditName user={user} />
       <LanguageSwitcher />
+      <Suspense>
+        <AutomationCard userId={user.id} />
+      </Suspense>
       <NotificationsCard />
       <PrivacyDataCard />
       <DeleteAccount user={user} />

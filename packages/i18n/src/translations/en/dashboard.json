@@ -1033,6 +1033,20 @@
       "flagInfo": "Info",
       "flagWarning": "Warning"
     },
+    "automation": {
+      "title": "Application automation",
+      "pause": "Pause automation",
+      "mode": "Preparation mode",
+      "manual": "Prepare applications manually",
+      "auto": "Automatically prepare matches",
+      "modeHint": "Automatic preparation requires your consent. You still review each application before submission.",
+      "cap": "Daily application limit",
+      "capHint": "Set the limit to 0 to stop automatic preparation.",
+      "saved": "Automation settings saved.",
+      "saveFailed": "Couldn’t save your settings. Try again.",
+      "pauseFailed": "Couldn’t change the pause setting. Try again.",
+      "loadFailed": "Couldn’t load automation settings."
+    },
     "notifications": {
       "cardTitle": "Notifications",
       "cardDesc": "Choose how NextJob keeps you updated.",
