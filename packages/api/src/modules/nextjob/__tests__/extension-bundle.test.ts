@@ -48,6 +48,34 @@ describe("Extension autofill bundle & pause semantics", () => {
     delete process.env.OPENAI_API_KEY;
   });
 
+  it("saves automation without replacing career preferences and keeps a zero cap separate from pause", async () => {
+    const app = createTestApp();
+    const previous = { ...getUserStore(userId).preferences };
+    const changes = { automationMode: "auto_apply", dailyApplicationCap: 0 };
+    const save = (dailyApplicationCap: number) =>
+      app.request("/career/preferences", {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ ...changes, dailyApplicationCap }),
+      });
+    expect((await save(0)).status).toBe(200);
+    expect(getUserStore(userId).preferences).toEqual({
+      ...previous,
+      ...changes,
+    });
+    expect((await save(-1)).status).toBe(400);
+    const settings = await app.request("/career/preferences");
+    expect(await settings.json()).toEqual({
+      ...changes,
+      automationPaused: false,
+    });
+    const extension = await app.request("/extension/autofill-bundle");
+    expect(await extension.json()).toMatchObject({
+      automationMode: "auto_apply",
+      automationPaused: true,
+    });
+  });
+
   it("pause toggles a real flag without rewriting the daily application cap", async () => {
     const app = createTestApp();
     const configuredCap = getUserStore(userId).preferences.dailyApplicationCap;

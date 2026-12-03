@@ -16,6 +16,7 @@ import {
 } from "../../middleware";
 import {
   applicationReplyPayloadSchema,
+  automationPreferencesInputSchema,
   approveApplicationPayloadSchema,
   captureJobPayloadSchema,
   careerPreferencesInputSchema,
@@ -258,6 +259,7 @@ export const READ_ROUTE_SLICES: Readonly<
   ],
   "/today/actions": ["claims", "applications", "savedJobs", "catalog"],
   "/career": ["claims", "answers"],
+  "/career/preferences": [],
   "/jobs": ["claims", "savedJobs", "catalog"],
   "/applications": ["applications", "receipts", "documents"],
   "/interview/stories": ["interview"],
@@ -394,12 +396,28 @@ export const nextjobRouter = new Hono()
       return c.json(result);
     },
   )
+  .get("/career/preferences", (c) => {
+    c.header("Cache-Control", "private, no-store");
+    const { preferences, automationPaused } = getUserStore(c.var.user.id);
+    return c.json({
+      automationMode: preferences.automationMode,
+      dailyApplicationCap: preferences.dailyApplicationCap,
+      automationPaused,
+    });
+  })
   .put(
     "/career/preferences",
-    validate("json", careerPreferencesInputSchema),
+    validate(
+      "json",
+      z.union([careerPreferencesInputSchema, automationPreferencesInputSchema]),
+    ),
     async (c) => {
+      const input = c.req.valid("json");
       const result = await commitWorkspaceChange(c.var.user.id, () =>
-        updateCareerPreferences(c.var.user.id, c.req.valid("json")),
+        updateCareerPreferences(c.var.user.id, {
+          ...getUserStore(c.var.user.id).preferences,
+          ...input,
+        }),
       );
       return c.json(result);
     },

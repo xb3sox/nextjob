@@ -157,6 +157,15 @@ export const careerPreferencesSchema = z.object({
   autoApplyKeywords: z.array(z.string()).default([]),
 });
 
+export const automationSettingsSchema = careerPreferencesSchema
+  .pick({ automationMode: true, dailyApplicationCap: true })
+  .extend({ automationPaused: z.boolean() });
+
+export const automationPreferencesInputSchema = z.strictObject({
+  automationMode: z.enum(["review_first", "auto_apply"]),
+  dailyApplicationCap: z.int32().nonnegative(),
+});
+
 /** The web form caps tags at 30 of 80 characters; the server enforces the same. */
 export const MAX_PREFERENCE_ITEMS = 30;
 export const MAX_PREFERENCE_ITEM_LENGTH = 80;
