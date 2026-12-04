@@ -1,4 +1,4 @@
-appId: com.turbostarter.core
+appId: com.nextjob.app
 ---
 - launchApp:
     clearState: true

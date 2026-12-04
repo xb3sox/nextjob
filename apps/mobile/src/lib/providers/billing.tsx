@@ -1,45 +1,55 @@
 import { useEffect } from "react";
 
-import { BillingReference } from "@workspace/billing";
+import { toMemberRole } from "@workspace/auth";
 import { Provider, useCustomer } from "@workspace/billing-mobile";
 
 import { authClient } from "~/lib/auth";
 import { useI18nConfig } from "~/lib/providers/i18n";
+import { resolveBillingReferences } from "~/modules/billing/lib/reference";
+
+export const useBillingReferences = () => {
+  const session = authClient.useSession();
+  const member = authClient.useActiveMember();
+  const userId = session.data?.user.id ?? "";
+  const activeOrganizationId = session.data?.session.activeOrganizationId;
+  const role = toMemberRole(member.data?.role);
+
+  return {
+    isPending:
+      session.isPending || (Boolean(activeOrganizationId) && member.isPending),
+    ...resolveBillingReferences({
+      userId,
+      activeOrganizationId,
+      memberOrganizationId:
+        member.data?.userId === userId ? member.data.organizationId : undefined,
+      canReadOrganizationBilling: authClient.organization.checkRolePermission({
+        permissions: { billing: ["read"] },
+        role,
+      }),
+      canManageOrganizationBilling: authClient.organization.checkRolePermission(
+        {
+          permissions: { billing: ["update"] },
+          role,
+        },
+      ),
+    }),
+  };
+};
 
 const Identity = () => {
   const { identify, reset } = useCustomer();
-  const session = authClient.useSession();
-  const activeOrganization = authClient.useActiveOrganization();
+  const { personal, store, isPending } = useBillingReferences();
+  const referenceId = store?.id;
+  const referenceType = store?.type;
 
   useEffect(() => {
-    if (session.isPending) {
-      return;
-    }
-
-    if (!session.data?.user) {
+    if (isPending) return;
+    if (!personal.id) {
       reset();
-      return;
+    } else if (referenceId && referenceType) {
+      identify(referenceId, { referenceType });
     }
-
-    if (activeOrganization.isPending) {
-      return;
-    }
-
-    const organizationId = activeOrganization.data?.id;
-    const { referenceType, referenceId } = organizationId
-      ? {
-          referenceType: BillingReference.ORGANIZATION,
-          referenceId: organizationId,
-        }
-      : {
-          referenceType: BillingReference.USER,
-          referenceId: session.data.user.id,
-        };
-
-    identify(referenceId, {
-      referenceType,
-    });
-  }, [session, activeOrganization, identify, reset]);
+  }, [identify, isPending, personal.id, referenceId, referenceType, reset]);
 
   return null;
 };

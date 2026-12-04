@@ -1,4 +1,4 @@
-appId: com.turbostarter.core
+appId: com.nextjob.app
 ---
 - tapOn:
     id: setup-step-continue
@@ -10,5 +10,5 @@ appId: com.turbostarter.core
     retryTapIfNoChange: false
 - tapOn:
     id: setup-step-continue
-- tapOn:
+- assertNotVisible:
     id: setup-step-skip
