@@ -95,7 +95,7 @@ export const FlowDemo = ({ text }: { text: FlowDemoText }) => {
       <div className="flex items-center justify-between gap-4 border-b px-5 py-3.5">
         <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
           <p className="min-w-0 text-sm font-medium">{text.role}</p>
-          <span className="bg-muted text-muted-foreground shrink-0 rounded px-1.5 py-0.5 text-[11px] font-medium">
+          <span className="bg-muted text-muted-foreground shrink-0 rounded px-1.5 py-0.5 text-xs font-medium">
             {text.sample}
           </span>
         </div>
@@ -151,7 +151,7 @@ export const FlowDemo = ({ text }: { text: FlowDemoText }) => {
                     : "text-muted-foreground hover:text-foreground",
                 )}
               >
-                <span className="text-2xs font-mono tabular-nums">
+                <span className="font-mono text-xs tabular-nums">
                   {String(index + 1).padStart(2, "0")}
                 </span>
                 <span className="max-w-full text-xs leading-tight font-medium break-words sm:text-[13px]">

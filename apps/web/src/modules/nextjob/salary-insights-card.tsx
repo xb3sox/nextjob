@@ -121,7 +121,7 @@ export const SalaryInsightsCard = ({ className }: { className?: string }) => {
         ) : analysis ? (
           <div className="flex flex-col gap-4">
             {analysis.overall ? (
-              <div className="grid grid-cols-3 gap-2">
+              <dl className="divide-border grid grid-cols-3 divide-x border-y">
                 {(
                   [
                     ["min", analysis.overall.min],
@@ -129,19 +129,16 @@ export const SalaryInsightsCard = ({ className }: { className?: string }) => {
                     ["max", analysis.overall.max],
                   ] as const
                 ).map(([key, value]) => (
-                  <div
-                    key={key}
-                    className="border-border rounded-lg border px-3 py-2"
-                  >
-                    <p className="text-muted-foreground text-2xs tracking-wide uppercase">
+                  <div key={key} className="px-3 py-2 first:ps-0">
+                    <dt className="text-muted-foreground text-xs tracking-wide uppercase">
                       {t(`nextjob.findJobs.salaryInsights.${key}` as const)}
-                    </p>
-                    <p className="mt-0.5 text-sm font-semibold tabular-nums">
+                    </dt>
+                    <dd className="mt-0.5 text-sm font-semibold tabular-nums">
                       {formatBand(value, analysis.currency, i18n.language)}
-                    </p>
+                    </dd>
                   </div>
                 ))}
-              </div>
+              </dl>
             ) : null}
 
             {analysis.byRole.length > 0 ? (

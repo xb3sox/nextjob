@@ -42,7 +42,8 @@
 }
 
 @theme inline {
-  /* Captions, meta and dense labels: one size instead of 10/10.5/11px. */
+  /* 11px: aria-hidden marketing illustrations only. Readable text floors at
+     text-xs (12px, DESIGN.md); type-floor.test.ts enforces it. */
   --text-2xs: 0.6875rem;
   --text-2xs--line-height: 1rem;
   --color-background: var(--background);

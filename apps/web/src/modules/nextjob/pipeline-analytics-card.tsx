@@ -167,7 +167,8 @@ export const PipelineAnalyticsCard = ({
               </ChartContainer>
             </div>
 
-            <dl className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+            {/* Stats as ledger rows, not boxes: no cards inside a card. */}
+            <dl className="divide-border flex flex-col divide-y">
               {(
                 [
                   ["acknowledgements", analytics.replyCounts.acknowledgement],
@@ -178,21 +179,21 @@ export const PipelineAnalyticsCard = ({
               ).map(([label, count]) => (
                 <div
                   key={label}
-                  className="border-border rounded-lg border px-3 py-2.5"
+                  className="flex items-baseline justify-between gap-3 py-2"
                 >
                   <dt className="text-muted-foreground text-xs">
                     {t(`nextjob.applications.analytics.${label}`)}
                   </dt>
-                  <dd className="mt-1 text-lg font-semibold tabular-nums">
+                  <dd className="text-base font-semibold tabular-nums">
                     {numberFormat.format(count)}
                   </dd>
                 </div>
               ))}
-              <div className="border-border rounded-lg border px-3 py-2.5">
+              <div className="flex items-baseline justify-between gap-3 py-2">
                 <dt className="text-muted-foreground text-xs">
                   {t("nextjob.applications.analytics.avgResponse")}
                 </dt>
-                <dd className="mt-1 text-lg font-semibold tabular-nums">
+                <dd className="text-base font-semibold tabular-nums">
                   {analytics.avgResponseDays === null
                     ? t("nextjob.applications.analytics.noResponses")
                     : t("nextjob.applications.analytics.days", {
@@ -200,15 +201,15 @@ export const PipelineAnalyticsCard = ({
                       })}
                 </dd>
               </div>
-              <div className="border-border rounded-lg border px-3 py-2.5">
+              <div className="flex flex-col gap-1 py-2">
                 <dt className="text-muted-foreground text-xs">
                   {t("nextjob.applications.analytics.noReply", {
                     days: numberFormat.format(analytics.noReply.windowDays),
                   })}
                 </dt>
-                <dd className="mt-1 space-y-1">
+                <dd className="space-y-1">
                   {analytics.noReply.ratePct !== null && (
-                    <p className="text-lg font-semibold tabular-nums">
+                    <p className="text-base font-semibold tabular-nums">
                       {percentFormat.format(analytics.noReply.ratePct / 100)}
                     </p>
                   )}
