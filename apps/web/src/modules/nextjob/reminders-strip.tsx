@@ -158,11 +158,11 @@ export const RemindersStrip = () => {
           {roleTitle}
         </span>
         {badge && (
-          <Badge variant="secondary" className="text-2xs tabular-nums">
+          <Badge variant="secondary" className="text-xs tabular-nums">
             {badge}
           </Badge>
         )}
-        <span className="text-muted-foreground text-2xs shrink-0 tabular-nums">
+        <span className="text-muted-foreground shrink-0 text-xs tabular-nums">
           {meta}
         </span>
         <Icons.ChevronRight className="text-muted-foreground size-3.5 shrink-0 rtl:rotate-180" />
@@ -182,7 +182,7 @@ export const RemindersStrip = () => {
         <div className="flex flex-col gap-1">
           {reminders.followUpsDue.length > 0 ? (
             <>
-              <CardDescription className="text-2xs pb-1 font-medium">
+              <CardDescription className="pb-1 text-xs font-medium">
                 {t("nextjob.reminders.followUpsTitle")}
               </CardDescription>
               {reminders.followUpsDue.map((item) => (
@@ -219,7 +219,7 @@ export const RemindersStrip = () => {
               ))}
             </>
           ) : (
-            <p className="text-muted-foreground text-2xs px-2">
+            <p className="text-muted-foreground px-2 text-xs">
               {t("nextjob.reminders.emptyHint")}
             </p>
           )}
@@ -228,7 +228,7 @@ export const RemindersStrip = () => {
         <div className="flex flex-col gap-1">
           {reminders.upcomingInterviews.length > 0 ? (
             <>
-              <CardDescription className="text-2xs pb-1 font-medium">
+              <CardDescription className="pb-1 text-xs font-medium">
                 {t("nextjob.reminders.interviewsTitle")}
               </CardDescription>
               {reminders.upcomingInterviews.map((item) => (
@@ -247,7 +247,7 @@ export const RemindersStrip = () => {
               ))}
             </>
           ) : (
-            <p className="text-muted-foreground text-2xs px-2">
+            <p className="text-muted-foreground px-2 text-xs">
               {t("nextjob.reminders.emptyHint")}
             </p>
           )}

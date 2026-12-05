@@ -40,12 +40,10 @@ const STATUS_ORDER: readonly ClaimVerificationStatus[] = [
 ];
 
 // Verification truth is semantic, never theme-palette: moss = verified,
-// destructive = conflict/rejected, secondary carries the pending amber under
-// the ink brand theme (a dedicated --warning token is the proper fix for
-// stock themes; tracked in DECISIONS.md).
+// warning = waiting on the candidate, destructive = conflict/rejected.
 const STATUS_COLORS: Record<ClaimVerificationStatus, string> = {
   verified: "var(--color-success)",
-  pending_review: "var(--color-secondary)",
+  pending_review: "var(--color-warning)",
   unverified: "var(--color-muted-foreground)",
   disputed: "var(--color-destructive)",
   rejected: "var(--color-destructive)",
