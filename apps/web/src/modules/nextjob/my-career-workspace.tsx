@@ -27,6 +27,7 @@ import { ContactDetailsCard } from "./career/contact-details-card";
 import { ReusableAnswersCard } from "./career/reusable-answers-card";
 import { WorkPreferencesForm } from "./career/work-preferences-form";
 import { InlineNotice } from "./inline-notice";
+import { InsightsDisclosure } from "./insights-disclosure";
 
 import type {
   CareerClaimItem,
@@ -458,30 +459,35 @@ export function MyCareerWorkspace({ initialData }: MyCareerWorkspaceProps) {
             onVerifyAction={handleVerifyAction}
             onCreateManualClaim={handleCreateManualClaim}
           />
-          {/* Summary only: below the claims, which are the work. */}
-          <ClaimsChart
-            counts={{
-              verified: data.claims.filter(
-                (c) => c.verificationStatus === "verified",
-              ).length,
-              pending_review: data.claims.filter(
-                (c) => c.verificationStatus === "pending_review",
-              ).length,
-              unverified: data.claims.filter(
-                (c) => c.verificationStatus === "unverified",
-              ).length,
-              disputed: data.claims.filter(
-                (c) => c.verificationStatus === "disputed",
-              ).length,
-              rejected: data.claims.filter(
-                (c) => c.verificationStatus === "rejected",
-              ).length,
-              archived: data.claims.filter(
-                (c) => c.verificationStatus === "archived",
-              ).length,
-            }}
-            completeness={data.profile.completenessScore}
-          />
+          {/* Summary only: collapsed below the claims, which are the work. */}
+          <InsightsDisclosure
+            showLabel={t("nextjob.insights.show")}
+            hideLabel={t("nextjob.insights.hide")}
+          >
+            <ClaimsChart
+              counts={{
+                verified: data.claims.filter(
+                  (c) => c.verificationStatus === "verified",
+                ).length,
+                pending_review: data.claims.filter(
+                  (c) => c.verificationStatus === "pending_review",
+                ).length,
+                unverified: data.claims.filter(
+                  (c) => c.verificationStatus === "unverified",
+                ).length,
+                disputed: data.claims.filter(
+                  (c) => c.verificationStatus === "disputed",
+                ).length,
+                rejected: data.claims.filter(
+                  (c) => c.verificationStatus === "rejected",
+                ).length,
+                archived: data.claims.filter(
+                  (c) => c.verificationStatus === "archived",
+                ).length,
+              }}
+              completeness={data.profile.completenessScore}
+            />
+          </InsightsDisclosure>
         </div>
 
         <aside className="flex flex-col gap-6 lg:col-span-4">
