@@ -14,13 +14,13 @@
   "dependencies": {
     "@openpanel/nextjs": "1.5.4",
     "@vemetric/node": "0.3.0",
-    "@vemetric/react": "0.7.0",
+    "@vemetric/react": "0.7.1",
     "@vercel/analytics": "2.0.1",
     "@workspace/analytics": "workspace:*",
     "@workspace/shared": "workspace:*",
-    "mixpanel": "0.24.0",
-    "mixpanel-browser": "2.86.0",
-    "posthog-js": "1.451.2",
+    "mixpanel": "0.25.0",
+    "mixpanel-browser": "2.87.0",
+    "posthog-js": "1.456.6",
     "posthog-node": "5.48.1",
     "zod": "catalog:"
   },

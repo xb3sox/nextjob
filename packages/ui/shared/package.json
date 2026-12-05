@@ -15,7 +15,7 @@
   "dependencies": {
     "class-variance-authority": "0.7.1",
     "cn": "0.5.2",
-    "postcss": "8.5.33",
+    "postcss": "8.5.34",
     "tailwindcss": "catalog:"
   },
   "devDependencies": {
