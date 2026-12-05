@@ -18,7 +18,7 @@
     "@workspace/flags": "workspace:*",
     "@workspace/shared": "workspace:*",
     "envin": "catalog:",
-    "posthog-react-native": "4.87.0",
+    "posthog-react-native": "4.90.0",
     "zod": "catalog:"
   },
   "devDependencies": {
