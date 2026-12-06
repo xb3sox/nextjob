@@ -74,6 +74,52 @@ const byTime = (a: TodayActionItem, b: TodayActionItem): number => {
   return first === second ? 0 : first < second ? -1 : 1;
 };
 
+/** First-run steps, in the order the candidate does them. */
+export const TODAY_SETUP_STEPS = [
+  "import",
+  "review",
+  "preferences",
+  "application",
+] as const;
+
+export type TodaySetupStepId = (typeof TODAY_SETUP_STEPS)[number];
+
+export interface TodaySetupStep {
+  id: TodaySetupStepId;
+  isDone: boolean;
+}
+
+export interface TodaySetup {
+  kind: "setup";
+  steps: TodaySetupStep[];
+}
+
+/**
+ * First-run setup for Today, computed on the server. Shown until the
+ * candidate has at least one verified claim; null after that.
+ */
+export const getTodaySetup = (userId: string): TodaySetup | null => {
+  const store = getUserStore(userId);
+  const hasVerifiedClaim = store.claims.some(
+    (claim) => claim.verificationStatus === "verified",
+  );
+  if (hasVerifiedClaim) return null;
+
+  // Career evidence is only created by a career-history import.
+  const isDone: Record<TodaySetupStepId, boolean> = {
+    import: store.evidence.length > 0,
+    // Needs a verified claim, which ends setup.
+    review: false,
+    preferences: store.preferences.targetRoles.length > 0,
+    application: store.applications.length > 0,
+  };
+
+  return {
+    kind: "setup",
+    steps: TODAY_SETUP_STEPS.map((id) => ({ id, isDone: isDone[id] })),
+  };
+};
+
 /**
  * The candidate's Today queue: only actions with something in them, in
  * TODAY_ACTION_KINDS order. Reads the request workspace; no side effects.
