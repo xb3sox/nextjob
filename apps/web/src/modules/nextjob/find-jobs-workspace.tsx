@@ -1302,10 +1302,16 @@ const PrepareApplicationButton = ({
           <Icons.ArrowRight data-icon="inline-end" className="rtl:rotate-180" />
         )}
       </Button>
-      {disabledReason && (
+      {disabledReason ? (
         <p id={reasonId} className="text-muted-foreground text-xs">
           {disabledReason}
         </p>
+      ) : (
+        isPrimary && (
+          <p className="text-muted-foreground text-xs">
+            {t("nextjob.findJobs.workspace.prepareDraftHint")}
+          </p>
+        )
       )}
     </div>
   );

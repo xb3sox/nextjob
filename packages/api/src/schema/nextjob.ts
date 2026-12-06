@@ -663,6 +663,13 @@ export const submitApplicationPayloadSchema = z.object({
 });
 
 /**
+ * The reason stored when the extension, not the user, recorded a
+ * submission. Clients compare against it to pick the translated copy.
+ */
+export const EXTENSION_SUBMISSION_REASON =
+  "The browser extension saw the application form submitted. The employer's confirmation has not been captured yet.";
+
+/**
  * The browser extension saw the candidate submit an application form on
  * `pageUrl`. Only the URL is sent; the extension cannot see whether the
  * employer accepted the application.
