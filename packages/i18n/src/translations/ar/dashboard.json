@@ -103,7 +103,7 @@
       "pass": "تخطي",
       "stageDraft": "إنشاء مسودة",
       "fitBreakdown": "تحليل ملاءمة الوظيفة",
-      "verifiedSource": "مصدر موثق",
+      "verifiedSource": "مصدر غير مسمّى",
       "whyYouMatch": "لماذا تناسبك هذه الوظيفة",
       "requirementsMet": "المتطلبات المستوفاة",
       "missingRequirements": "المتطلبات الناقصة",
@@ -174,7 +174,7 @@
         "save": "حفظ",
         "saveJobAria": "حفظ {{title}}",
         "preparing": "جارٍ التحضير...",
-        "tailorAndApply": "تخصيص وتقديم",
+        "tailorAndApply": "تحضير الطلب",
         "eligibilityHeading": "الأهلية",
         "eligibilityFallback": "حالة الأهلية: {{label}}",
         "whyMatchesHeading": "لماذا تناسب ملفك",
@@ -200,7 +200,8 @@
         },
         "sponsorshipFilter": "كفالة/رعاية تأشيرة",
         "sponsorshipBadge": "رعاية تأشيرة متاحة",
-        "workModeAria": "نمط العمل"
+        "workModeAria": "نمط العمل",
+        "prepareDraftHint": "يُنشئ مسودة لتراجعها. لا يُرسَل شيء."
       },
       "salaryInsights": {
         "title": "مؤشرات الرواتب",
@@ -322,14 +323,14 @@
         "matchedKeywordsLabel": "مهارات موثقة مطابقة",
         "missingKeywordsLabel": "مهارات ناقصة (لم تُضف)",
         "verifiedClaimsBadge": "{{count}} خبرات موثقة",
-        "receiptTooltipLabel": "بصمة التحقق الكاملة SHA-256",
-        "copyReceiptHash": "نسخ البصمة",
-        "receiptHashCopied": "تم نسخ البصمة",
+        "receiptTooltipLabel": "رمز السجل الكامل",
+        "copyReceiptHash": "نسخ الرمز",
+        "receiptHashCopied": "تم نسخ الرمز",
         "verifyReceipt": "التحقق من الإيصال",
         "verifyingReceipt": "جارٍ التحقق...",
         "receiptValid": "صالح",
         "receiptInvalid": "غير صالح",
-        "receiptHashLabel": "بصمة الإيصال",
+        "receiptHashLabel": "رمز السجل",
         "receiptVerifyFailed": "تعذر التحقق من الإيصال.",
         "deepLinkHidden": "الطلب المرتبط غير موجود في التصفية الحالية.",
         "deepLinkShowAll": "عرض كل الطلبات",
@@ -366,10 +367,13 @@
         "receiptLegacyUnproven": "إيصال قديم من قبل توقيع الإيصالات، ولا يمكن إثبات صحته.",
         "confirmEvidenceLabel": "التأكيد من جهة العمل (اختياري)",
         "confirmEvidenceHint": "الصق رمز التأكيد أو الرسالة التي وصلتك. بدونه يُسجَّل الطلب على أنه مُرسل لكن غير مؤكَّد.",
-        "submittedUnverifiedBanner": "سُجّل الطلب على أنه مُرسل وغير مؤكَّد. أضف تأكيد جهة العمل حين يصلك.",
+        "submittedUnverifiedBanner": "حدّدت هذا الطلب كمُرسل. لم تُضف تأكيدًا من جهة العمل بعد؛ أضفه حين يصلك.",
         "confirmEvidenceRequiredHint": "سُجّل هذا الطلب على أنه مُرسل لكن غير مؤكَّد. الصق رمز التأكيد أو رسالة جهة العمل لتمييزه كطلب مؤكَّد.",
         "filterGroupAria": "تصفية الطلبات",
-        "layoutAria": "طريقة العرض"
+        "layoutAria": "طريقة العرض",
+        "selfReportedTitle": "حدّدت هذا الطلب كمُرسل.",
+        "extensionRecordedTitle": "رصدت إضافة NextJob إرسال هذا النموذج.",
+        "selfReportedNoEvidence": "لم تُضف تأكيدًا من جهة العمل. حفظ NextJob ما وافقت عليه، لكن ذلك لا يثبت أن جهة العمل استلمته. أضف تأكيدها حين يصلك."
       },
       "charts": {
         "pipelineTitle": "المسار",
@@ -423,7 +427,7 @@
         "yrsExperience": "{{years}} سنوات خبرة",
         "verifiedItems": "{{count}} خبرات معتمدة",
         "importResume": "استيراد سيرة ذاتية",
-        "exportJsonResume": "تصدير JSON Resume",
+        "exportJsonResume": "تصدير بصيغة JSON Resume",
         "addExperience": "إضافة خبرة",
         "exportFailed": "تعذر تصدير السيرة بصيغة JSON Resume.",
         "dismissError": "إغلاق الخطأ",
@@ -439,7 +443,8 @@
         "prefsNetworkError": "حدث خطأ في الشبكة أثناء حفظ تفضيلات العمل.",
         "prefsSaved": "تم حفظ تفضيلات العمل.",
         "prefsReset": "تمت استعادة تفضيلات العمل الافتراضية.",
-        "prefsResetFailed": "تعذر إعادة تعيين تفضيلات العمل."
+        "prefsResetFailed": "تعذر إعادة تعيين تفضيلات العمل.",
+        "moreActionsAria": "إجراءات أخرى"
       },
       "import": {
         "formatLabels": {
@@ -649,7 +654,7 @@
         "preferences": "التفضيلات"
       },
       "charts": {
-        "claimsTitle": "تركيب السجل",
+        "claimsTitle": "سجلّك المهني",
         "claimsDescription": "البيانات حسب حالة التحقق.",
         "claimsAria": "البيانات حسب حالة التحقق واكتمال الملف",
         "claimsEmpty": "لا توجد بيانات بعد.",
@@ -860,9 +865,9 @@
         "resultPlaceholder": "ما النتيجة القابلة للقياس التي حققتها؟",
         "save": "حفظ القصة",
         "saving": "جارٍ الحفظ...",
-        "suggest": "اقتراح من سجلّي الموثّق",
+        "suggest": "اقتراح من خبراتي",
         "suggesting": "جارٍ البحث عن اقتراحات...",
-        "suggestTitle": "مقترح من سجلك الموثّق",
+        "suggestTitle": "مقترح من خبراتك المؤكَّدة",
         "suggestEmpty": "لا توجد إنجازات موثّقة بنتائج قابلة للقياس بعد. أكّد العناصر في «مسيرتي» أولًا.",
         "useSuggestion": "استخدام"
       },
@@ -953,7 +958,7 @@
     "network": {
       "workspace": {
         "pageTitle": "شبكة العلاقات",
-        "pageSubtitle": "تابع جهات اتصالك، واطلب الترشيحات، واكتشف من يستطيع توثيق كفاءتك.",
+        "pageSubtitle": "تابع جهات اتصالك، واطلب الترشيحات، واكتشف من يعرف عملك.",
         "loadFailed": "تعذّر تحميل بيانات شبكة علاقاتك.",
         "saveFailed": "تعذّر حفظ جهة الاتصال هذه. تحقق من الحقول وحاول مجددًا.",
         "deleteFailed": "تعذّرت إزالة جهة الاتصال هذه.",
@@ -963,7 +968,7 @@
       },
       "contacts": {
         "title": "جهات الاتصال",
-        "subtitle": "أشخاص يمكنهم ترشيحك أو توثيق جودة عملك.",
+        "subtitle": "أشخاص يمكنهم ترشيحك أو التحدث عن عملك.",
         "add": "إضافة جهة اتصال",
         "emptyTitle": "لا توجد جهات اتصال بعد",
         "emptyDesc": "أضف الزملاء والمديرين الذين يمكنهم دعم بحثك عن وظيفة.",
@@ -997,7 +1002,7 @@
         "save": "حفظ جهة الاتصال",
         "saving": "جارٍ الحفظ...",
         "referralsCount": "{{count}} ترشيح",
-        "vouchCount": "{{count}} توثيقًا مطابقًا",
+        "vouchCount": "{{count}} عنصر عمل مشترك",
         "searchAria": "البحث في جهات الاتصال",
         "searchPlaceholder": "ابحث بالاسم أو الشركة أو الدور",
         "referralsCount_zero": "لا طلبات إحالة",
@@ -1010,10 +1015,10 @@
       "detail": {
         "referralsHeading": "الجدول الزمني للترشيحات",
         "noReferrals": "لا توجد ترشيحات لهذه الجهة بعد. اطلب واحدًا أدناه.",
-        "vouchHeading": "التوثيقات المطابقة",
+        "vouchHeading": "خبرة عمل مشتركة",
         "vouchDesc": "إثباتك الموثّق الذي يطابق جهة عمل هذا الشخص.",
         "noVouch": "لا توجد عناصر موثّقة تطابق شركة جهة الاتصال هذه بعد.",
-        "loadVouchFailed": "تعذّر تحميل التوثيقات المطابقة.",
+        "loadVouchFailed": "تعذّر تحميل خبرة العمل المشتركة.",
         "createReferral": "طلب ترشيح",
         "creating": "جارٍ الإنشاء...",
         "createFailed": "تعذّر إنشاء طلب الترشيح.",
@@ -1061,7 +1066,7 @@
       }
     },
     "trust": {
-      "trusted": "إعلان موثّق",
+      "trusted": "إعلان منخفض المخاطر",
       "review": "بحاجة إلى مراجعة",
       "flagged": "إعلان مُعلَّم",
       "badgeAria": "موثوقية الإعلان: {{label}}",

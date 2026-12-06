@@ -4,6 +4,7 @@ import { HttpStatusCode } from "@workspace/shared/constants";
 import { logger } from "@workspace/shared/logger";
 import { HttpException } from "@workspace/shared/utils";
 
+import { EXTENSION_SUBMISSION_REASON } from "../../schema/nextjob";
 import { getPilotReply } from "./application-replies";
 import { listJobsWithFitForUser } from "./jobs-service";
 import {
@@ -420,8 +421,6 @@ export const isApplicationPageFor = (
   return true;
 };
 
-const EXTENSION_SUBMISSION_REASON =
-  "The browser extension saw the application form submitted. The employer's confirmation has not been captured yet.";
 const UNVERIFIED_SUBMISSION_EVENT =
   "Submission attempt lacked confirmation evidence:";
 

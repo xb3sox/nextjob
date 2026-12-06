@@ -103,7 +103,7 @@
       "pass": "Descartar",
       "stageDraft": "Guardar borrador",
       "fitBreakdown": "Desglose de afinidad del puesto",
-      "verifiedSource": "Fuente verificada",
+      "verifiedSource": "Fuente sin nombre",
       "whyYouMatch": "Por qué coincides",
       "requirementsMet": "Requisitos cumplidos",
       "missingRequirements": "Requisitos faltantes",
@@ -174,7 +174,7 @@
         "save": "Guardar",
         "saveJobAria": "Guardar {{title}}",
         "preparing": "Preparando...",
-        "tailorAndApply": "Adaptar y postular",
+        "tailorAndApply": "Preparar solicitud",
         "eligibilityHeading": "Elegibilidad",
         "eligibilityFallback": "Estado de elegibilidad: {{label}}",
         "whyMatchesHeading": "Por qué coincide con tu perfil",
@@ -200,7 +200,8 @@
         },
         "sponsorshipFilter": "Patrocinio",
         "sponsorshipBadge": "Patrocinio de visa",
-        "workModeAria": "Modalidad de trabajo"
+        "workModeAria": "Modalidad de trabajo",
+        "prepareDraftHint": "Crea un borrador para que lo revises. No se envía nada."
       },
       "salaryInsights": {
         "title": "Perspectivas salariales",
@@ -322,12 +323,12 @@
         "matchedKeywordsLabel": "Habilidades verificadas",
         "missingKeywordsLabel": "Brechas (sin inventar)",
         "verifiedClaimsBadge": "{{count}} evidencias verificadas",
-        "receiptTooltipLabel": "Hash completo SHA-256 del comprobante",
+        "receiptTooltipLabel": "Código completo del registro",
         "verifyReceipt": "Verificar comprobante",
         "verifyingReceipt": "Verificando...",
         "receiptValid": "Válido",
         "receiptInvalid": "No válido",
-        "receiptHashLabel": "Hash del comprobante",
+        "receiptHashLabel": "Código del registro",
         "receiptVerifyFailed": "No se pudo verificar el comprobante.",
         "deepLinkHidden": "La postulación vinculada no está en la vista de filtro actual.",
         "deepLinkShowAll": "Mostrar todas las postulaciones",
@@ -364,12 +365,15 @@
         "receiptLegacyUnproven": "Recibo antiguo, anterior a la firma de recibos. No se puede comprobar su autenticidad.",
         "confirmEvidenceLabel": "Confirmación del empleador (opcional)",
         "confirmEvidenceHint": "Pega el código o el mensaje de confirmación que recibiste. Sin él, la candidatura se registra como enviada pero sin verificar.",
-        "submittedUnverifiedBanner": "Registrada como enviada, sin verificar. Añade la confirmación del empleador cuando la recibas.",
+        "submittedUnverifiedBanner": "La marcaste como enviada. Aún sin confirmación del empleador; añádela cuando la recibas.",
         "confirmEvidenceRequiredHint": "Esta candidatura se registró como enviada pero sin verificar. Pega el código o el mensaje de confirmación del empleador para marcarla como confirmada.",
         "filterGroupAria": "Filtrar postulaciones",
         "layoutAria": "Diseño",
-        "copyReceiptHash": "Copiar hash",
-        "receiptHashCopied": "Hash copiado"
+        "copyReceiptHash": "Copiar código",
+        "receiptHashCopied": "Código copiado",
+        "selfReportedTitle": "La marcaste como enviada.",
+        "extensionRecordedTitle": "La extensión de NextJob vio el envío de este formulario.",
+        "selfReportedNoEvidence": "Sin confirmación del empleador. NextJob guardó lo que aprobaste, pero eso no demuestra que el empleador la recibiera. Añade su confirmación cuando llegue."
       },
       "charts": {
         "pipelineTitle": "Flujo",
@@ -414,7 +418,7 @@
         "yrsExperience": "{{years}} años de experiencia",
         "verifiedItems": "{{count}} elementos verificados",
         "importResume": "Importar CV",
-        "exportJsonResume": "JSON Resume",
+        "exportJsonResume": "Exportar como JSON Resume",
         "addExperience": "Agregar experiencia",
         "exportFailed": "No se pudo exportar el JSON Resume.",
         "dismissError": "Cerrar error",
@@ -430,7 +434,8 @@
         "prefsNetworkError": "Error de red al guardar las preferencias.",
         "prefsSaved": "Preferencias guardadas.",
         "prefsReset": "Preferencias laborales restablecidas.",
-        "prefsResetFailed": "No se pudieron restablecer las preferencias."
+        "prefsResetFailed": "No se pudieron restablecer las preferencias.",
+        "moreActionsAria": "Más acciones"
       },
       "import": {
         "formatLabels": {
@@ -631,7 +636,7 @@
         "preferences": "Preferencias"
       },
       "charts": {
-        "claimsTitle": "Mezcla del registro",
+        "claimsTitle": "Historial profesional",
         "claimsDescription": "Logros por estado de verificación.",
         "claimsAria": "Logros por estado de verificación y completitud del perfil",
         "claimsEmpty": "Aún no hay logros.",
@@ -842,9 +847,9 @@
         "resultPlaceholder": "¿Qué resultado medible lograste?",
         "save": "Guardar historia",
         "saving": "Guardando...",
-        "suggest": "Sugerir desde mi registro",
+        "suggest": "Sugerir desde mi experiencia",
         "suggesting": "Buscando sugerencias...",
-        "suggestTitle": "Sugerido desde tu registro verificado",
+        "suggestTitle": "Sugerido desde tu experiencia confirmada",
         "suggestEmpty": "Aún no hay logros verificados con resultados medibles. Confirma elementos en Mi carrera primero.",
         "useSuggestion": "Usar"
       },
@@ -929,7 +934,7 @@
     "network": {
       "workspace": {
         "pageTitle": "Red de contactos",
-        "pageSubtitle": "Sigue a tus contactos, solicita referencias y descubre quién puede respaldar tu trabajo.",
+        "pageSubtitle": "Sigue a tus contactos, solicita referencias y descubre quién conoce tu trabajo.",
         "loadFailed": "No se pudieron cargar los datos de tu red.",
         "saveFailed": "No se pudo guardar este contacto. Revisa los campos e inténtalo de nuevo.",
         "deleteFailed": "No se pudo eliminar este contacto.",
@@ -939,7 +944,7 @@
       },
       "contacts": {
         "title": "Contactos",
-        "subtitle": "Personas que pueden referirte o respaldar tu trabajo.",
+        "subtitle": "Personas que pueden referirte o hablar de tu trabajo.",
         "add": "Añadir contacto",
         "emptyTitle": "Aún no hay contactos",
         "emptyDesc": "Añade a los colegas y responsables que pueden apoyar tu búsqueda.",
@@ -973,7 +978,7 @@
         "save": "Guardar contacto",
         "saving": "Guardando...",
         "referralsCount": "{{count}} referencias",
-        "vouchCount": "{{count}} respaldos coincidentes",
+        "vouchCount": "{{count}} elementos de trabajo en común",
         "searchAria": "Buscar contactos",
         "searchPlaceholder": "Buscar por nombre, empresa o rol",
         "referralsCount_one": "{{count}} recomendación",
@@ -983,10 +988,10 @@
       "detail": {
         "referralsHeading": "Cronología de referencias",
         "noReferrals": "Aún no hay referencias para este contacto. Solicita una abajo.",
-        "vouchHeading": "Respaldos coincidentes",
+        "vouchHeading": "Trayectoria en común",
         "vouchDesc": "Tu prueba verificada que coincide con el empleador de este contacto.",
         "noVouch": "Aún no hay elementos verificados que coincidan con la empresa de este contacto.",
-        "loadVouchFailed": "No se pudieron cargar los respaldos coincidentes.",
+        "loadVouchFailed": "No se pudo cargar la trayectoria en común.",
         "createReferral": "Solicitar referencia",
         "creating": "Creando...",
         "createFailed": "No se pudo crear la solicitud de referencia.",
@@ -1034,7 +1039,7 @@
       }
     },
     "trust": {
-      "trusted": "Oferta verificada",
+      "trusted": "Oferta de bajo riesgo",
       "review": "Necesita revisión",
       "flagged": "Oferta señalizada",
       "badgeAria": "Confianza de la oferta: {{label}}",

@@ -10,7 +10,7 @@ import { useCallback, useMemo, useState } from "react";
 import { track } from "@workspace/analytics-web";
 import { useTranslation } from "@workspace/i18n";
 import { cn } from "@workspace/ui";
-import { Alert, AlertDescription } from "@workspace/ui-web/alert";
+import { Alert, AlertDescription, AlertTitle } from "@workspace/ui-web/alert";
 import { Badge } from "@workspace/ui-web/badge";
 import { Button } from "@workspace/ui-web/button";
 import {
@@ -113,6 +113,8 @@ const VisualDiffViewer = dynamic(
     ),
   },
 );
+
+import { EXTENSION_SUBMISSION_REASON } from "@workspace/api/schema";
 
 import type { ColumnDef } from "@tanstack/react-table";
 import type {
@@ -1076,15 +1078,19 @@ export const ApplicationsWorkspace = ({
             }}
           />
 
-          {selectedApp.uiStatus === "Submission Uncertain" &&
-            selectedApp.uncertaintyReason && (
-              <Alert variant="destructive" role="alert">
-                <Icons.AlertTriangle />
-                <AlertDescription>
-                  {selectedApp.uncertaintyReason}
-                </AlertDescription>
-              </Alert>
-            )}
+          {selectedApp.uiStatus === "Submission Uncertain" && (
+            <Alert>
+              <Icons.AlertTriangle />
+              <AlertTitle>
+                {selectedApp.uncertaintyReason === EXTENSION_SUBMISSION_REASON
+                  ? t("nextjob.applications.workspace.extensionRecordedTitle")
+                  : t("nextjob.applications.workspace.selfReportedTitle")}
+              </AlertTitle>
+              <AlertDescription>
+                {t("nextjob.applications.workspace.selfReportedNoEvidence")}
+              </AlertDescription>
+            </Alert>
+          )}
 
           {selectedApp.receipt && (
             <div className="flex flex-wrap items-center gap-2">
@@ -1093,12 +1099,14 @@ export const ApplicationsWorkspace = ({
                   render={
                     <Badge
                       variant="outline"
-                      dir="ltr"
                       className="cursor-help font-mono text-xs"
                     />
                   }
                 >
-                  SHA-256: {selectedApp.receipt.receiptHash.slice(0, 16)}…
+                  {t("nextjob.applications.workspace.receiptHashLabel")}:{" "}
+                  <span dir="ltr">
+                    {selectedApp.receipt.receiptHash.slice(0, 16)}…
+                  </span>
                 </TooltipTrigger>
                 <TooltipContent className="max-w-xs font-mono text-xs break-all">
                   {t("nextjob.applications.workspace.receiptTooltipLabel")}:{" "}

@@ -8,6 +8,12 @@ import { useState } from "react";
 import { useTranslation } from "@workspace/i18n";
 import { Badge } from "@workspace/ui-web/badge";
 import { Button } from "@workspace/ui-web/button";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@workspace/ui-web/dropdown-menu";
 import { Icons } from "@workspace/ui-web/icons";
 import { Skeleton } from "@workspace/ui-web/skeleton";
 import { toast } from "@workspace/ui-web/toast";
@@ -391,16 +397,6 @@ export function MyCareerWorkspace({ initialData }: MyCareerWorkspaceProps) {
             type="button"
             variant="outline"
             size="sm"
-            disabled={isExporting}
-            onClick={handleExportJsonResume}
-          >
-            <Icons.Download data-icon="inline-start" />
-            {t("nextjob.career.workspace.exportJsonResume")}
-          </Button>
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
             onClick={() => setIsImportOpen(true)}
           >
             <Icons.FileText data-icon="inline-start" />
@@ -414,6 +410,29 @@ export function MyCareerWorkspace({ initialData }: MyCareerWorkspaceProps) {
             <Icons.Plus data-icon="inline-start" />
             {t("nextjob.career.workspace.addExperience")}
           </Button>
+          <DropdownMenu>
+            <DropdownMenuTrigger
+              render={
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon-sm"
+                  aria-label={t("nextjob.career.workspace.moreActionsAria")}
+                >
+                  <Icons.Ellipsis />
+                </Button>
+              }
+            />
+            <DropdownMenuContent align="end" className="min-w-max">
+              <DropdownMenuItem
+                disabled={isExporting}
+                onClick={() => void handleExportJsonResume()}
+              >
+                <Icons.Download />
+                {t("nextjob.career.workspace.exportJsonResume")}
+              </DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
         </div>
       </DashboardHeader>
 

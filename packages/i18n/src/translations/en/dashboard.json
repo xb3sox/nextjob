@@ -103,7 +103,7 @@
       "pass": "Pass",
       "stageDraft": "Stage Draft",
       "fitBreakdown": "Role Fit Breakdown",
-      "verifiedSource": "Verified Source",
+      "verifiedSource": "Source not named",
       "whyYouMatch": "Why You Match",
       "requirementsMet": "Requirements Met",
       "missingRequirements": "Missing Requirements",
@@ -174,7 +174,7 @@
         "save": "Save",
         "saveJobAria": "Save {{title}}",
         "preparing": "Preparing...",
-        "tailorAndApply": "Tailor & Apply",
+        "tailorAndApply": "Prepare application",
         "eligibilityHeading": "Eligibility",
         "eligibilityFallback": "Eligibility status: {{label}}",
         "whyMatchesHeading": "Why this matches your profile",
@@ -200,7 +200,8 @@
         },
         "sponsorshipFilter": "Sponsorship",
         "sponsorshipBadge": "Visa sponsorship",
-        "workModeAria": "Work mode"
+        "workModeAria": "Work mode",
+        "prepareDraftHint": "Creates a draft for you to review. Nothing is sent."
       },
       "salaryInsights": {
         "title": "Salary insights",
@@ -322,14 +323,14 @@
         "matchedKeywordsLabel": "Matched verified skills",
         "missingKeywordsLabel": "Gaps (not added)",
         "verifiedClaimsBadge": "{{count}} verified claims",
-        "receiptTooltipLabel": "Full SHA-256 receipt digest",
-        "copyReceiptHash": "Copy hash",
-        "receiptHashCopied": "Hash copied",
+        "receiptTooltipLabel": "Full record code",
+        "copyReceiptHash": "Copy code",
+        "receiptHashCopied": "Code copied",
         "verifyReceipt": "Verify receipt",
         "verifyingReceipt": "Verifying...",
         "receiptValid": "Valid",
         "receiptInvalid": "Invalid",
-        "receiptHashLabel": "Receipt hash",
+        "receiptHashLabel": "Record code",
         "receiptVerifyFailed": "Could not verify receipt.",
         "deepLinkHidden": "The linked application isn't in the current filter view.",
         "deepLinkShowAll": "Show all applications",
@@ -366,10 +367,13 @@
         "receiptLegacyUnproven": "Legacy receipt from before receipts were signed. It cannot be proven authentic.",
         "confirmEvidenceLabel": "Confirmation from the employer (optional)",
         "confirmEvidenceHint": "Paste the confirmation code or message you received. Without it, the application is recorded as submitted but unverified.",
-        "submittedUnverifiedBanner": "Recorded as submitted, unverified. Add the employer's confirmation when you get it.",
+        "submittedUnverifiedBanner": "You marked this as submitted. No employer confirmation added yet; add it when you get it.",
         "confirmEvidenceRequiredHint": "This application was recorded as submitted but unverified. Paste the confirmation code or message from the employer to mark it as confirmed.",
         "filterGroupAria": "Filter applications",
-        "layoutAria": "Layout"
+        "layoutAria": "Layout",
+        "selfReportedTitle": "You marked this as submitted.",
+        "extensionRecordedTitle": "The NextJob extension saw this form submitted.",
+        "selfReportedNoEvidence": "No employer confirmation added. NextJob saved what you approved, but that does not show the employer received it. Add their confirmation when it arrives."
       },
       "charts": {
         "pipelineTitle": "Pipeline",
@@ -411,7 +415,7 @@
         "yrsExperience": "{{years}} yrs experience",
         "verifiedItems": "{{count}} verified items",
         "importResume": "Import Resume",
-        "exportJsonResume": "JSON Resume",
+        "exportJsonResume": "Export as JSON Resume",
         "addExperience": "Add Experience",
         "exportFailed": "Could not export JSON Resume.",
         "dismissError": "Dismiss error",
@@ -427,7 +431,8 @@
         "prefsNetworkError": "Network error while saving job preferences.",
         "prefsSaved": "Saved job preferences.",
         "prefsReset": "Job preferences reset to defaults.",
-        "prefsResetFailed": "Could not reset job preferences."
+        "prefsResetFailed": "Could not reset job preferences.",
+        "moreActionsAria": "More actions"
       },
       "import": {
         "formatLabels": {
@@ -625,7 +630,7 @@
         "preferences": "Preferences"
       },
       "charts": {
-        "claimsTitle": "Ledger mix",
+        "claimsTitle": "Career record",
         "claimsDescription": "Claims by verification status.",
         "claimsAria": "Claims by verification status and profile completeness",
         "claimsEmpty": "No claims yet.",
@@ -836,9 +841,9 @@
         "resultPlaceholder": "What measurable outcome did you deliver?",
         "save": "Save Story",
         "saving": "Saving...",
-        "suggest": "Suggest from my ledger",
+        "suggest": "Suggest from my experience",
         "suggesting": "Finding suggestions...",
-        "suggestTitle": "Suggested from your verified ledger",
+        "suggestTitle": "Suggested from your confirmed experience",
         "suggestEmpty": "No verified achievements with measurable results yet. Confirm items in My Career first.",
         "useSuggestion": "Use"
       },
@@ -921,7 +926,7 @@
     "network": {
       "workspace": {
         "pageTitle": "Network",
-        "pageSubtitle": "Track contacts, request referrals, and see who can vouch for you.",
+        "pageSubtitle": "Track contacts, request referrals, and see who knows your work.",
         "loadFailed": "Could not load your network data.",
         "saveFailed": "Could not save this contact. Check the fields and try again.",
         "deleteFailed": "Could not remove this contact.",
@@ -931,7 +936,7 @@
       },
       "contacts": {
         "title": "Contacts",
-        "subtitle": "People who can refer you or vouch for your work.",
+        "subtitle": "People who can refer you or speak to your work.",
         "add": "Add Contact",
         "emptyTitle": "No contacts yet",
         "emptyDesc": "Add the colleagues and managers who can support your search.",
@@ -965,7 +970,7 @@
         "save": "Save Contact",
         "saving": "Saving...",
         "referralsCount": "{{count}} referrals",
-        "vouchCount": "{{count}} vouch matches",
+        "vouchCount": "{{count}} shared work items",
         "searchAria": "Search contacts",
         "searchPlaceholder": "Search by name, company, or role",
         "referralsCount_one": "{{count}} referral",
@@ -974,10 +979,10 @@
       "detail": {
         "referralsHeading": "Referral timeline",
         "noReferrals": "No referrals for this contact yet. Request one below.",
-        "vouchHeading": "Vouch matches",
+        "vouchHeading": "Shared work history",
         "vouchDesc": "Your verified proof that matches this contact's employer.",
         "noVouch": "No verified items match this contact's company yet.",
-        "loadVouchFailed": "Could not load vouch matches.",
+        "loadVouchFailed": "Could not load shared work history.",
         "createReferral": "Request referral",
         "creating": "Creating...",
         "createFailed": "Could not create the referral request.",
@@ -1025,7 +1030,7 @@
       }
     },
     "trust": {
-      "trusted": "Verified posting",
+      "trusted": "Low-risk posting",
       "review": "Needs review",
       "flagged": "Flagged posting",
       "badgeAria": "Posting trust: {{label}}",
@@ -1117,7 +1122,7 @@
         "preferences": "Preferences"
       },
       "claims": {
-        "title": "Claim ledger",
+        "title": "Your experience",
         "description": "Verify imported career claims so tailored applications can cite them.",
         "emptyTitle": "No claims to review",
         "emptyDesc": "Import your resume from the Import tab to create claims.",
