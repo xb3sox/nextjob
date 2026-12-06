@@ -120,6 +120,10 @@
         "flexible": "Flexible"
       }
     },
+    "insights": {
+      "show": "Show insights",
+      "hide": "Hide insights"
+    },
     "findJobs": {
       "title": "Find Jobs",
       "searchPlaceholder": "Search roles, companies, or keywords...",
