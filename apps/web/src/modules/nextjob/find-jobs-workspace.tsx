@@ -69,6 +69,7 @@ import { TurboLink } from "~/modules/common/turbo-link";
 import { TrustBadge, TrustScoreCard } from "~/modules/nextjob/trust-badge";
 
 import { InlineNotice } from "./inline-notice";
+import { InsightsDisclosure } from "./insights-disclosure";
 import { OnboardingChecklist } from "./onboarding-checklist";
 import { getPrepareApplicationFailure } from "./prepare-application";
 import { ReceiptEmpty } from "./receipt-empty";
@@ -604,8 +605,6 @@ export const FindJobsWorkspace = ({
 
       <OnboardingChecklist />
 
-      <SalaryInsightsCard />
-
       {!inspectJob && prepareNotice}
       {errorMessage && (
         <InlineNotice
@@ -940,6 +939,14 @@ export const FindJobsWorkspace = ({
           })}
         </div>
       )}
+
+      {/* Market context is secondary: collapsed after the job list. */}
+      <InsightsDisclosure
+        showLabel={t("nextjob.insights.show")}
+        hideLabel={t("nextjob.insights.hide")}
+      >
+        <SalaryInsightsCard />
+      </InsightsDisclosure>
 
       {/* Fit Breakdown Sheet */}
       <Sheet

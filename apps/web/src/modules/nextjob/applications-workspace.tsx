@@ -77,6 +77,7 @@ import { TurboLink } from "~/modules/common/turbo-link";
 import { applicationAnalyticsQueryKey } from "./application-analytics-query";
 import { ApplicationReplies } from "./application-replies";
 import { InlineNotice } from "./inline-notice";
+import { InsightsDisclosure } from "./insights-disclosure";
 import { ReceiptEmpty } from "./receipt-empty";
 import { ReceiptHashCopy } from "./receipt-hash-copy";
 import { RemindersStrip } from "./reminders-strip";
@@ -1509,14 +1510,6 @@ export const ApplicationsWorkspace = ({
         </Alert>
       )}
 
-      {applications.length > 0 ? (
-        // Below lg the list comes first; the charts follow it.
-        <div className="grid grid-cols-1 gap-6 max-lg:order-last lg:grid-cols-2">
-          <PipelineChart data={pipelineData} />
-          <PipelineAnalyticsCard />
-        </div>
-      ) : null}
-
       {applications.length === 0 ? (
         <Empty className="py-16">
           <EmptyHeader>
@@ -1666,6 +1659,19 @@ export const ApplicationsWorkspace = ({
           )}
         </div>
       )}
+
+      {applications.length > 0 ? (
+        // Analytics follow the list in visual, DOM and reading order.
+        <InsightsDisclosure
+          showLabel={t("nextjob.insights.show")}
+          hideLabel={t("nextjob.insights.hide")}
+        >
+          <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
+            <PipelineChart data={pipelineData} />
+            <PipelineAnalyticsCard />
+          </div>
+        </InsightsDisclosure>
+      ) : null}
 
       <Sheet
         open={isDetailSheetOpen}
