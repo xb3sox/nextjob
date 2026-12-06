@@ -195,7 +195,7 @@ export const PrivacyDataCard = () => {
             CONSENT_KEYS.map((key) => (
               <div
                 key={key}
-                className="flex flex-wrap items-center justify-between gap-3 rounded-lg border p-3"
+                className="flex flex-wrap items-center justify-between gap-3 border-t pt-3"
               >
                 <div className="flex max-w-md flex-col gap-0.5">
                   <label

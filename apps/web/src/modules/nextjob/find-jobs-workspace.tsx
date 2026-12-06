@@ -1145,7 +1145,7 @@ export const FindJobsWorkspace = ({
                     <CardContent className="flex flex-col gap-2 text-xs">
                       {inspectKeywordGap.matched.length > 0 && (
                         <div className="flex flex-wrap items-center gap-1.5">
-                          <span className="text-muted-foreground text-2xs">
+                          <span className="text-muted-foreground text-xs">
                             {t("nextjob.findJobs.workspace.matchedSkillsLabel")}
                             :
                           </span>
@@ -1153,7 +1153,7 @@ export const FindJobsWorkspace = ({
                             <Badge
                               key={`${skill}-${sIdx}`}
                               variant="success"
-                              className="text-2xs"
+                              className="text-xs"
                             >
                               {skill}
                             </Badge>
@@ -1162,7 +1162,7 @@ export const FindJobsWorkspace = ({
                       )}
                       {inspectKeywordGap.missing.length > 0 && (
                         <div className="flex flex-wrap items-center gap-1.5">
-                          <span className="text-muted-foreground text-2xs">
+                          <span className="text-muted-foreground text-xs">
                             {t("nextjob.findJobs.workspace.missingSkillsLabel")}
                             :
                           </span>
@@ -1170,7 +1170,7 @@ export const FindJobsWorkspace = ({
                             <Badge
                               key={`${skill}-${sIdx}`}
                               variant="destructive"
-                              className="text-2xs"
+                              className="text-xs"
                             >
                               {skill}
                             </Badge>

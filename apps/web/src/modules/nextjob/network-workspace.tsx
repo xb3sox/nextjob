@@ -591,7 +591,7 @@ export const NetworkWorkspace = ({
                         <Badge variant="outline">{contact.relationship}</Badge>
                       </div>
 
-                      <div className="text-muted-foreground text-2xs flex flex-wrap gap-2">
+                      <div className="text-muted-foreground flex flex-wrap gap-2 text-xs">
                         {contactReferrals.length > 0 && (
                           <span className="tabular-nums">
                             {t("nextjob.network.contacts.referralsCount", {
@@ -667,7 +667,10 @@ export const NetworkWorkspace = ({
                 referral.status === "accepted" ||
                 referral.status === "declined";
               return (
-                <div key={referral.id} className="rounded-lg border p-4">
+                <div
+                  key={referral.id}
+                  className="border-b pb-4 last:border-b-0 last:pb-0"
+                >
                   <div className="mb-3 flex flex-wrap items-center gap-2">
                     <p className="text-foreground text-sm font-medium">
                       {contact?.name ??
@@ -1201,7 +1204,7 @@ export const NetworkWorkspace = ({
                     }}
                   />
                   <div className="mt-2 flex items-center justify-between gap-2">
-                    <span className="text-muted-foreground text-2xs flex items-center gap-1">
+                    <span className="text-muted-foreground flex items-center gap-1 text-xs">
                       {t("nextjob.network.detail.submitHintCombo")}
                     </span>
                     <Button

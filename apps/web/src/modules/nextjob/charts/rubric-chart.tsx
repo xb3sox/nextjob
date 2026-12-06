@@ -92,7 +92,7 @@ export const RubricChart = ({
                 tickLine={false}
                 axisLine={false}
                 width={104}
-                tick={{ fontSize: 11, fill: "var(--color-muted-foreground)" }}
+                tick={{ fontSize: 12, fill: "var(--color-muted-foreground)" }}
               />
               <ChartTooltip
                 cursor={false}

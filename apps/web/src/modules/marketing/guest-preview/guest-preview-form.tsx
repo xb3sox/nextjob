@@ -222,7 +222,7 @@ export const GuestPreviewForm = () => {
                     </li>
                   ))}
                 </ul>
-                <p className="text-muted-foreground text-2xs mt-3 font-mono">
+                <p className="text-muted-foreground mt-3 font-mono text-xs">
                   {t(`${PREFIX}.bulletsNote`)}
                 </p>
               </div>
