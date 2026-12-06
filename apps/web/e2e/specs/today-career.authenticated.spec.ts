@@ -89,12 +89,22 @@ for (const { locale, prefix, dir, text } of LOCALES) {
           }),
         ).toBeVisible();
 
-        // Either the queue or its empty state, never the loading rows.
+        // First-run setup, the queue or its empty state; never the loading
+        // rows.
+        const setup = main.getByRole("region", {
+          name: text.nextjob.onboarding.checklist.title,
+        });
         const empty = main.getByRole("heading", {
           name: text.nextjob.today.empty,
         });
         const queue = main.locator("ol").filter({ has: page.locator("li h2") });
-        await expect(empty.or(queue)).toBeVisible();
+        await expect(setup.or(empty).or(queue).first()).toBeVisible();
+        if (await setup.isVisible()) {
+          // Setup names one next step and links to where it is done.
+          await expect(setup.getByRole("link")).toHaveCount(1);
+          // A new candidate is never told they are caught up.
+          await expect(empty).toHaveCount(0);
+        }
         await expect(main.locator('[aria-busy="true"]')).toHaveCount(0);
         // Each action heading has one count, in the warning tone: it is
         // waiting on the candidate.

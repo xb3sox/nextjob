@@ -707,7 +707,6 @@
     "onboarding": {
       "checklist": {
         "title": "Set up your job search",
-        "dismissAria": "Dismiss onboarding checklist",
         "progressAria": "Onboarding progress",
         "progressCount": "{{done}} of {{total}}",
         "stepDone": "done",

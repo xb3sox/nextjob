@@ -70,7 +70,6 @@ import { TrustBadge, TrustScoreCard } from "~/modules/nextjob/trust-badge";
 
 import { InlineNotice } from "./inline-notice";
 import { InsightsDisclosure } from "./insights-disclosure";
-import { OnboardingChecklist } from "./onboarding-checklist";
 import { getPrepareApplicationFailure } from "./prepare-application";
 import { ReceiptEmpty } from "./receipt-empty";
 import { getSafeExternalUrl } from "./safe-url";
@@ -602,8 +601,6 @@ export const FindJobsWorkspace = ({
           <span>{t("nextjob.findJobs.workspace.refresh")}</span>
         </Button>
       </DashboardHeader>
-
-      <OnboardingChecklist />
 
       {!inspectJob && prepareNotice}
       {errorMessage && (

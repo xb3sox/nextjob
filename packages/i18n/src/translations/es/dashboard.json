@@ -713,7 +713,6 @@
     "onboarding": {
       "checklist": {
         "title": "Configura tu búsqueda de empleo",
-        "dismissAria": "Descartar la lista de inicio",
         "progressAria": "Progreso de configuración",
         "progressCount": "{{done}} de {{total}}",
         "stepDone": "hecho",
