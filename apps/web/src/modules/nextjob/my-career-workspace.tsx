@@ -24,6 +24,7 @@ import {
 import { CareerImportPanel } from "./career/career-import-panel";
 import { ClaimsLedger } from "./career/claims-ledger";
 import { ContactDetailsCard } from "./career/contact-details-card";
+import { GuestHandoffCard, useGuestHandoff } from "./career/guest-handoff-card";
 import { ReusableAnswersCard } from "./career/reusable-answers-card";
 import { WorkPreferencesForm } from "./career/work-preferences-form";
 import { InlineNotice } from "./inline-notice";
@@ -59,6 +60,25 @@ export function MyCareerWorkspace({ initialData }: MyCareerWorkspaceProps) {
   const [isImportOpen, setIsImportOpen] = useState(false);
   const [isAddClaimOpen, setIsAddClaimOpen] = useState(false);
   const [isExporting, setIsExporting] = useState(false);
+  const guestHandoff = useGuestHandoff({
+    onOpenImport: () => setIsImportOpen(true),
+    onJobSaved: (title, isDuplicate) => {
+      setErrorMessage(null);
+      toast.add({
+        title: t(
+          isDuplicate
+            ? "nextjob.career.guestHandoff.jobAlreadySaved"
+            : "nextjob.career.guestHandoff.jobSaved",
+          { title },
+        ),
+        type: "success",
+      });
+    },
+    onError: (message) => {
+      setStatusMessage(null);
+      setErrorMessage(message);
+    },
+  });
 
   const careerQuery = useQuery({
     queryKey: CAREER_QUERY_KEY,
@@ -437,7 +457,19 @@ export function MyCareerWorkspace({ initialData }: MyCareerWorkspaceProps) {
 
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
         <div className="flex flex-col gap-6 lg:col-span-8">
+          {guestHandoff.draft ? (
+            <GuestHandoffCard
+              draft={guestHandoff.draft}
+              jobTitle={guestHandoff.jobTitle}
+              isSavingJob={guestHandoff.isSavingJob}
+              onStartImport={guestHandoff.startImport}
+              onRetrySaveJob={() => void guestHandoff.retrySaveJob()}
+              onDiscard={guestHandoff.discard}
+            />
+          ) : null}
           <CareerImportPanel
+            importPrefill={guestHandoff.prefill}
+            onImported={guestHandoff.handleImported}
             isImportOpen={isImportOpen}
             onImportOpenChange={setIsImportOpen}
             onSuccessMessage={(message) => {

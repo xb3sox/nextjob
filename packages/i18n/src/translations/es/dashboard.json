@@ -432,6 +432,22 @@
         "prefsReset": "Preferencias laborales restablecidas.",
         "prefsResetFailed": "No se pudieron restablecer las preferencias."
       },
+      "guestHandoff": {
+        "title": "Continúa desde tu vista previa",
+        "description": "Guardaste esta oferta y tu CV en este dispositivo. Aún no hay nada en tu cuenta: revisa el CV, impórtalo y guardaremos la oferta con él.",
+        "descriptionJobPending": "Tu CV ya está importado. Guarda la oferta que previsualizaste para terminar.",
+        "jobLabel": "Oferta que previsualizaste",
+        "cvLabel": "CV que pegaste",
+        "review": "Revisar e importar",
+        "saveJob": "Guardar esta oferta",
+        "discard": "Descartar",
+        "untitledJob": "Oferta de tu vista previa",
+        "fileName": "cv-vista-previa.txt",
+        "jobSaved": "Guardamos «{{title}}» en tus ofertas.",
+        "jobAlreadySaved": "Tu CV ya está importado. Una oferta que coincide con «{{title}}» ya estaba en tus ofertas, así que no se añadió otra.",
+        "saveJobFailed": "No se pudo guardar la oferta. Tu CV ya está importado; vuelve a guardar la oferta.",
+        "rateLimited": "Demasiados guardados en poco tiempo. Espera un minuto y vuelve a guardar la oferta."
+      },
       "import": {
         "formatLabels": {
           "text": "Texto plano",
@@ -473,6 +489,7 @@
         "cancel": "Cancelar",
         "importing": "Importando...",
         "importSubmit": "Importar CV",
+        "guestPrefillNotice": "Este es el CV de tu vista previa. Revísalo, corrige lo que no sea cierto y luego impórtalo.",
         "importedHint": "Tus elementos importados esperan revisión en Mi Carrera.",
         "useAiLabel": "Extraer datos con IA",
         "useAiHint": "Funciona mejor con formatos poco habituales. Solo usa IA si permitiste el análisis con IA; cada dato sigue esperando tu revisión.",

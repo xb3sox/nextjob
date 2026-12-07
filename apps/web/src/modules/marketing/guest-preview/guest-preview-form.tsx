@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 
 import { useTranslation } from "@workspace/i18n";
 import { cn } from "@workspace/ui";
@@ -14,12 +14,19 @@ import {
   CardHeader,
   CardTitle,
 } from "@workspace/ui-web/card";
+import { Checkbox } from "@workspace/ui-web/checkbox";
 import { Icons } from "@workspace/ui-web/icons";
 import { Label } from "@workspace/ui-web/label";
 import { Spinner } from "@workspace/ui-web/spinner";
 import { Textarea } from "@workspace/ui-web/textarea";
 
 import { pathsConfig } from "~/config/paths";
+import {
+  clearGuestHandoff,
+  getHandoffStorage,
+  readGuestHandoff,
+  saveGuestHandoff,
+} from "~/lib/guest-handoff";
 import { TurboLink } from "~/modules/common/turbo-link";
 import { Section } from "~/modules/marketing/layout/section";
 
@@ -34,6 +41,17 @@ interface GuestPreviewResponse {
 
 type PreviewError = "error" | "rateLimited";
 
+interface PreviewedPair {
+  readonly jobDescription: string;
+  readonly resumeText: string;
+}
+
+// Signup lands on the career page, where the kept draft is offered. Only a
+// path is in the URL; the draft itself stays in this browser's storage.
+const REGISTER_WITH_HANDOFF = `${pathsConfig.auth.register}?${new URLSearchParams(
+  { redirectTo: pathsConfig.dashboard.user.career },
+).toString()}`;
+
 export const GuestPreviewForm = () => {
   const { t } = useTranslation("marketing");
   const [jobDescription, setJobDescription] = useState("");
@@ -41,6 +59,16 @@ export const GuestPreviewForm = () => {
   const [result, setResult] = useState<GuestPreviewResponse | null>(null);
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<PreviewError | null>(null);
+  // The exact pair the shown result was computed from; later edits to the
+  // fields do not change what is carried through signup.
+  const [previewed, setPreviewed] = useState<PreviewedPair | null>(null);
+  const [keepForSignup, setKeepForSignup] = useState(false);
+
+  // Reading purges a draft older than 24 hours from this device.
+  useEffect(() => {
+    const storage = getHandoffStorage();
+    if (storage) readGuestHandoff(storage);
+  }, []);
 
   const bothFilled =
     jobDescription.trim().length >= 50 && resumeText.trim().length >= 50;
@@ -50,14 +78,15 @@ export const GuestPreviewForm = () => {
     if (!bothFilled || isLoading) return;
     setIsLoading(true);
     setError(null);
+    const pair: PreviewedPair = {
+      jobDescription: jobDescription.trim(),
+      resumeText: resumeText.trim(),
+    };
     try {
       const response = await fetch("/api/nextjob/guest/preview", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          jobDescription: jobDescription.trim(),
-          resumeText: resumeText.trim(),
-        }),
+        body: JSON.stringify(pair),
       });
       if (response.status === 429) {
         setError("rateLimited");
@@ -68,6 +97,7 @@ export const GuestPreviewForm = () => {
         return;
       }
       setResult((await response.json()) as GuestPreviewResponse);
+      setPreviewed(pair);
     } catch {
       setError("error");
     } finally {
@@ -77,9 +107,30 @@ export const GuestPreviewForm = () => {
 
   function handleReset() {
     setResult(null);
+    setPreviewed(null);
     setError(null);
     setJobDescription("");
     setResumeText("");
+  }
+
+  // Withdrawing the opt-in removes a kept draft at once, whatever route the
+  // guest then takes to sign up.
+  function handleKeepChange(checked: boolean) {
+    setKeepForSignup(checked);
+    const storage = getHandoffStorage();
+    if (!checked && storage) clearGuestHandoff(storage);
+  }
+
+  // Opt-in only: without it any earlier draft is removed, so nothing
+  // personal is carried into the account by default.
+  function handleStartSignup() {
+    const storage = getHandoffStorage();
+    if (!storage) return;
+    if (keepForSignup && previewed) {
+      saveGuestHandoff(storage, previewed);
+    } else {
+      clearGuestHandoff(storage);
+    }
   }
 
   return (
@@ -235,10 +286,39 @@ export const GuestPreviewForm = () => {
               <p className="text-muted-foreground mt-1 max-w-[52ch] text-sm">
                 {t(`${PREFIX}.ctaDescription`)}
               </p>
+              <div className="mt-4 flex items-start gap-2.5">
+                <Checkbox
+                  id="guest-preview-keep"
+                  checked={keepForSignup}
+                  onCheckedChange={handleKeepChange}
+                  aria-describedby="guest-preview-keep-hint"
+                />
+                <div className="flex flex-col gap-1">
+                  <Label htmlFor="guest-preview-keep">
+                    {t(`${PREFIX}.keepLabel`)}
+                  </Label>
+                  <p
+                    id="guest-preview-keep-hint"
+                    className="text-muted-foreground text-xs"
+                  >
+                    {t(`${PREFIX}.keepHint`)}
+                  </p>
+                </div>
+              </div>
               <Button
                 size="sm"
                 className="mt-4"
-                render={<TurboLink href={pathsConfig.auth.register} />}
+                onClick={handleStartSignup}
+                nativeButton={false}
+                render={
+                  <TurboLink
+                    href={
+                      keepForSignup
+                        ? REGISTER_WITH_HANDOFF
+                        : pathsConfig.auth.register
+                    }
+                  />
+                }
               >
                 {t(`${PREFIX}.ctaButton`)}
               </Button>

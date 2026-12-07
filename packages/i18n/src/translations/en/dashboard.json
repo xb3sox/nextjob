@@ -429,6 +429,22 @@
         "prefsReset": "Job preferences reset to defaults.",
         "prefsResetFailed": "Could not reset job preferences."
       },
+      "guestHandoff": {
+        "title": "Continue from your preview",
+        "description": "You kept this job and CV on this device. Nothing is in your account yet: review the CV, import it, and we save the job with it.",
+        "descriptionJobPending": "Your CV is imported. Save the job you previewed to finish.",
+        "jobLabel": "Job you previewed",
+        "cvLabel": "CV you pasted",
+        "review": "Review and import",
+        "saveJob": "Save this job",
+        "discard": "Discard",
+        "untitledJob": "Job from your preview",
+        "fileName": "preview-cv.txt",
+        "jobSaved": "Saved “{{title}}” to your jobs.",
+        "jobAlreadySaved": "Your CV is imported. A job matching “{{title}}” was already in your jobs, so no new one was added.",
+        "saveJobFailed": "Could not save the job. Your CV is imported; try saving the job again.",
+        "rateLimited": "Too many saves in a short time. Wait a minute, then save the job again."
+      },
       "import": {
         "formatLabels": {
           "text": "Plain Text",
@@ -478,6 +494,7 @@
         "cancel": "Cancel",
         "importing": "Importing...",
         "importSubmit": "Import Resume",
+        "guestPrefillNotice": "This is the CV from your preview. Check it, edit anything that is wrong, then import it.",
         "importedHint": "Your imported items are waiting for review in My Career.",
         "useAiLabel": "Extract facts with AI",
         "useAiHint": "Better at unusual layouts. Uses AI only if you allowed AI analysis; every fact still waits for your review.",

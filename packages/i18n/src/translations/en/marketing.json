@@ -369,7 +369,9 @@
     "ctaTitle": "Keep this ledger. Verify every claim.",
     "ctaDescription": "Create a free account to import this resume as verified claims, tailor applications on top of them, and send with receipts.",
     "ctaButton": "Start free",
-    "another": "Try another job"
+    "another": "Try another job",
+    "keepLabel": "Continue with this job and CV after I sign up",
+    "keepHint": "Kept only in this browser for 24 hours. Nothing is saved to your account until you review and confirm it."
   },
   "flow": {
     "title": "From your resume to a receipt, in four steps",
