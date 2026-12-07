@@ -15,6 +15,8 @@ import {
 } from "@workspace/ui-web/input-group";
 import { Spinner } from "@workspace/ui-web/spinner";
 
+import type { CareerImportPrefill } from "./career-import-dialog";
+
 const CareerImportDialog = dynamic(
   () => import("./career-import-dialog").then((m) => m.CareerImportDialog),
   {
@@ -34,6 +36,8 @@ interface CareerImportPanelProps {
   readonly onSuccessMessage: (message: string) => void;
   readonly onErrorMessage: (message: string) => void;
   readonly onRefresh: () => Promise<void>;
+  readonly importPrefill?: CareerImportPrefill | null;
+  readonly onImported?: (prefillId: string | null) => void;
 }
 
 export function CareerImportPanel({
@@ -42,6 +46,8 @@ export function CareerImportPanel({
   onSuccessMessage,
   onErrorMessage,
   onRefresh,
+  importPrefill = null,
+  onImported,
 }: CareerImportPanelProps) {
   const { t } = useTranslation("dashboard");
   const [prompt, setPrompt] = useState("");
@@ -159,6 +165,8 @@ export function CareerImportPanel({
           onImportOpenChange={onImportOpenChange}
           onSuccessMessage={onSuccessMessage}
           onRefresh={onRefresh}
+          prefill={importPrefill}
+          onImported={onImported}
         />
       ) : null}
     </>

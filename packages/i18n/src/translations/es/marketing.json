@@ -369,7 +369,9 @@
     "ctaTitle": "Conserva este libro mayor. Verifica cada afirmación.",
     "ctaDescription": "Crea una cuenta gratis para importar este CV como afirmaciones verificadas, adaptar solicitudes sobre ellas y enviar con recibos.",
     "ctaButton": "Empieza gratis",
-    "another": "Prueba otra oferta"
+    "another": "Prueba otra oferta",
+    "keepLabel": "Continuar con esta oferta y este CV al registrarme",
+    "keepHint": "Se guarda solo en este navegador durante 24 horas. Nada se guarda en tu cuenta hasta que lo revises y confirmes."
   },
   "flow": {
     "title": "De tu CV a un recibo, en cuatro pasos",

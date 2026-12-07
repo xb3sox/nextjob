@@ -66,11 +66,21 @@ const handleDragOver = (event: React.DragEvent) => {
   if (hasFiles(event)) event.preventDefault();
 };
 
+/** Text to load into the form for review, e.g. the CV from the guest preview. */
+export interface CareerImportPrefill {
+  readonly id: string;
+  readonly content: string;
+  readonly fileName: string;
+}
+
 interface CareerImportDialogProps {
   readonly isImportOpen: boolean;
   readonly onImportOpenChange: (open: boolean) => void;
   readonly onSuccessMessage: (message: string) => void;
   readonly onRefresh: () => Promise<void>;
+  readonly prefill?: CareerImportPrefill | null;
+  /** Called after a confirmed import, with the prefill it came from (if any). */
+  readonly onImported?: (prefillId: string | null) => void;
 }
 
 /**
@@ -83,6 +93,8 @@ export function CareerImportDialog({
   onImportOpenChange,
   onSuccessMessage,
   onRefresh,
+  prefill = null,
+  onImported,
 }: CareerImportDialogProps) {
   const { t } = useTranslation("dashboard");
   const [format, setFormat] = useState<ImportFormat>("text");
@@ -91,6 +103,26 @@ export function CareerImportDialog({
     null,
   );
   const [content, setContent] = useState("");
+  // The prefill whose text is in the form: loaded once per prefill (derived
+  // during render). Edits keep it (the candidate is reviewing it); loading a
+  // file or clearing the form drops it.
+  const [loadedPrefillId, setLoadedPrefillId] = useState<string | null>(null);
+  const [seenPrefillId, setSeenPrefillId] = useState<string | null>(null);
+  // A withdrawn prefill (the draft was discarded) takes its text with it.
+  if (!prefill && loadedPrefillId !== null) {
+    setLoadedPrefillId(null);
+    setSeenPrefillId(null);
+    setFileName("resume-import.txt");
+    setContent("");
+  }
+  if (prefill && prefill.id !== seenPrefillId) {
+    setSeenPrefillId(prefill.id);
+    setLoadedPrefillId(prefill.id);
+    setFormat("text");
+    setFileName(prefill.fileName);
+    setSelectedFileSizeKb(null);
+    setContent(prefill.content);
+  }
   const [isImporting, setIsImporting] = useState(false);
   // AI extraction applies to free text; a JSON Resume is already structured.
   const [useAi, setUseAi] = useState(false);
@@ -187,6 +219,8 @@ export function CareerImportDialog({
 
       await onRefresh();
       onImportOpenChange(false);
+      const importedPrefillId = loadedPrefillId;
+      setLoadedPrefillId(null);
       setContent("");
       setSelectedFileSizeKb(null);
       setDialogError(null);
@@ -207,6 +241,7 @@ export function CareerImportDialog({
             }`
           : summary,
       );
+      onImported?.(importedPrefillId);
     } catch (error) {
       const message =
         error instanceof Error
@@ -267,6 +302,7 @@ export function CareerImportDialog({
         text = await file.text();
         if (token !== loadTokenRef.current) return;
       }
+      setLoadedPrefillId(null);
       setFileName(file.name);
       setSelectedFileSizeKb(Math.max(1, Math.round(file.size / 1024)));
       setFormat(check.format);
@@ -314,6 +350,7 @@ export function CareerImportDialog({
   function handleClearAttachment() {
     loadTokenRef.current += 1;
     setIsReadingDocument(false);
+    setLoadedPrefillId(null);
     setFileName("resume-import.txt");
     setSelectedFileSizeKb(null);
     setContent("");
@@ -331,6 +368,15 @@ export function CareerImportDialog({
             {t(`${IMPORT_PREFIX}.dialogDesc`)}
           </DialogDescription>
         </DialogHeader>
+
+        {loadedPrefillId ? (
+          <Alert>
+            <Icons.Info />
+            <AlertDescription>
+              {t(`${IMPORT_PREFIX}.guestPrefillNotice`)}
+            </AlertDescription>
+          </Alert>
+        ) : null}
 
         {dialogError ? (
           <Alert variant="destructive" role="alert">
