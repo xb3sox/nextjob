@@ -454,6 +454,7 @@ export function MyCareerWorkspace({ initialData }: MyCareerWorkspaceProps) {
 
           <ClaimsLedger
             claims={data.claims}
+            isRefreshing={careerQuery.isFetching}
             isAddClaimOpen={isAddClaimOpen}
             onAddClaimOpenChange={setIsAddClaimOpen}
             onVerifyAction={handleVerifyAction}
