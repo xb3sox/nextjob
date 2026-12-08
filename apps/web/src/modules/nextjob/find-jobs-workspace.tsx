@@ -2,7 +2,12 @@
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useRouter } from "next/navigation";
-import { parseAsBoolean, parseAsString, useQueryStates } from "nuqs";
+import {
+  parseAsBoolean,
+  parseAsString,
+  useQueryState,
+  useQueryStates,
+} from "nuqs";
 import { useEffect, useId, useState } from "react";
 
 import { track } from "@workspace/analytics-web";
@@ -75,6 +80,7 @@ import { getPrepareApplicationFailure } from "./prepare-application";
 import { ReceiptEmpty } from "./receipt-empty";
 import { getSafeExternalUrl } from "./safe-url";
 import { SalaryInsightsCard } from "./salary-insights-card";
+import { DEEP_LINK_PARAM } from "./today-links";
 
 import type { PrepareApplicationFailure } from "./prepare-application";
 import type { jobWithFitSchema } from "@workspace/api/schema";
@@ -224,7 +230,13 @@ export const FindJobsWorkspace = ({
 
   const [searchInput, setSearchInput] = useState(filters.search);
   const [prevFilterSearch, setPrevFilterSearch] = useState(filters.search);
-  const [inspectJob, setInspectJob] = useState<JobWithFit | null>(null);
+  // The job whose fit breakdown is open lives in ?id, so a Today link, a
+  // direct link or back/forward opens that exact job.
+  const [inspectJobId, setInspectJobId] = useQueryState(
+    DEEP_LINK_PARAM,
+    parseAsString,
+  );
+  const [lastInspectJob, setLastInspectJob] = useState<JobWithFit | null>(null);
   const [preparingJobId, setPreparingJobId] = useState<string | null>(null);
   const [bannerMessage, setBannerMessage] = useState<string | null>(null);
   const [mutationErrorMessage, setMutationErrorMessage] = useState<
@@ -249,14 +261,6 @@ export const FindJobsWorkspace = ({
   const filterError = t("nextjob.findJobs.workspace.filterError");
   const queryClient = useQueryClient();
   const queryParams = buildJobsQueryParams(filters);
-  const safeInspectSourceUrl = inspectJob
-    ? getSafeExternalUrl(inspectJob.sourceUrl)
-    : null;
-  const inspectKeywordGap = inspectJob?.fitAnalysis.keywordGap ?? null;
-  const hasKeywordGapData =
-    inspectKeywordGap !== null &&
-    (inspectKeywordGap.matched.length > 0 ||
-      inspectKeywordGap.missing.length > 0);
 
   if (filters.search !== prevFilterSearch) {
     setPrevFilterSearch(filters.search);
@@ -388,9 +392,6 @@ export const FindJobsWorkspace = ({
     },
     onSuccess: (result) => {
       track("job_saved", { jobId: result.jobId });
-      setInspectJob((prev) =>
-        prev?.id === result.jobId ? { ...prev, isSaved: result.isSaved } : prev,
-      );
       for (const [key, data] of queryClient.getQueriesData<JobWithFit[]>({
         queryKey: ["nextjob", "jobs", "list"],
       })) {
@@ -421,6 +422,31 @@ export const FindJobsWorkspace = ({
   };
 
   const jobs = jobsQuery.data ?? initialJobs;
+  const listedInspectJob = inspectJobId
+    ? (jobs.find((job) => job.id === inspectJobId) ?? null)
+    : null;
+  // Once open, the breakdown stays open if a refetch drops the job from the
+  // list (unsaving it under "Saved only", a sync): it is still that job.
+  if (listedInspectJob && listedInspectJob !== lastInspectJob) {
+    setLastInspectJob(listedInspectJob);
+  }
+  const inspectJob =
+    listedInspectJob ??
+    (lastInspectJob && lastInspectJob.id === inspectJobId
+      ? lastInspectJob
+      : null);
+  // A link to a job that is gone (removed, filtered out, or never existed)
+  // says so instead of silently showing the general list.
+  const isInspectJobMissing =
+    inspectJobId !== null && inspectJob === null && !jobsQuery.isFetching;
+  const safeInspectSourceUrl = inspectJob
+    ? getSafeExternalUrl(inspectJob.sourceUrl)
+    : null;
+  const inspectKeywordGap = inspectJob?.fitAnalysis.keywordGap ?? null;
+  const hasKeywordGapData =
+    inspectKeywordGap !== null &&
+    (inspectKeywordGap.matched.length > 0 ||
+      inspectKeywordGap.missing.length > 0);
   // Loading chrome only on the genuine cold start (initialData shown, no
   // server data yet) — never on mount/filter background refetches, which
   // kept the old list dimmed and the Tailor CTAs disabled.
@@ -606,6 +632,14 @@ export const FindJobsWorkspace = ({
       <OnboardingChecklist />
 
       {!inspectJob && prepareNotice}
+      {isInspectJobMissing ? (
+        <InlineNotice
+          tone="info"
+          message={t("nextjob.findJobs.workspace.linkedJobMissing")}
+          onDismiss={() => void setInspectJobId(null)}
+          dismissLabel={t("nextjob.findJobs.workspace.dismiss")}
+        />
+      ) : null}
       {errorMessage && (
         <InlineNotice
           tone="error"
@@ -890,7 +924,7 @@ export const FindJobsWorkspace = ({
                       <Button
                         size="sm"
                         variant="ghost"
-                        onClick={() => setInspectJob(job)}
+                        onClick={() => void setInspectJobId(job.id)}
                       >
                         {t("nextjob.findJobs.workspace.whyThisFits")}
                       </Button>
@@ -952,7 +986,7 @@ export const FindJobsWorkspace = ({
       <Sheet
         open={Boolean(inspectJob)}
         onOpenChange={(open) => {
-          if (!open) setInspectJob(null);
+          if (!open) void setInspectJobId(null);
         }}
       >
         <SheetContent

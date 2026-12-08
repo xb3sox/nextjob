@@ -1,6 +1,7 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { parseAsString, useQueryState } from "nuqs";
+import { useEffect, useMemo, useState } from "react";
 
 import { useTranslation } from "@workspace/i18n";
 import { Alert, AlertDescription, AlertTitle } from "@workspace/ui-web/alert";
@@ -44,12 +45,16 @@ import {
   TraceTitle,
 } from "@workspace/ui-web/trace";
 
+import { InlineNotice } from "../inline-notice";
 import { ReceiptEmpty } from "../receipt-empty";
+import { DEEP_LINK_PARAM } from "../today-links";
 
 import type { CareerClaimItem, ClaimActionPayload } from "./types";
 
 interface ClaimsLedgerProps {
   readonly claims: CareerClaimItem[];
+  /** The claims are being refetched; a linked claim may still arrive. */
+  readonly isRefreshing?: boolean;
   readonly isAddClaimOpen: boolean;
   readonly onAddClaimOpenChange: (open: boolean) => void;
   readonly onVerifyAction: (payload: ClaimActionPayload) => Promise<boolean>;
@@ -79,6 +84,9 @@ const SELECTABLE_CATEGORIES: readonly CareerClaimItem["category"][] = [
 ];
 
 const CLAIMS_PREFIX = "nextjob.career.claims";
+
+/** The DOM id of a claim's title, the target of a deep link. */
+const claimTitleId = (claimId: string): string => `claim-${claimId}`;
 
 function getStatusBadgeVariant(status: CareerClaimItem["verificationStatus"]) {
   switch (status) {
@@ -120,6 +128,7 @@ const formatYearMonth = (value: string, locale: string): string => {
 
 export function ClaimsLedger({
   claims,
+  isRefreshing = false,
   isAddClaimOpen,
   onAddClaimOpenChange,
   onVerifyAction,
@@ -202,6 +211,28 @@ export function ClaimsLedger({
       (claim) => claim.category === selectedCategory,
     );
   }, [activeLedgerClaims, selectedCategory]);
+
+  // ?id names one claim (a Today link or a direct link): scroll to it and
+  // move focus to its title so keyboard and screen reader users land there.
+  const [linkedClaimId, setLinkedClaimId] = useQueryState(
+    DEEP_LINK_PARAM,
+    parseAsString,
+  );
+  // Only claims shown on the page count: a rejected one has no row to open.
+  const hasLinkedClaim =
+    linkedClaimId !== null &&
+    [...pendingClaims, ...ledgerClaims].some(
+      (claim) => claim.id === linkedClaimId,
+    );
+  const isLinkedClaimMissing =
+    linkedClaimId !== null && !hasLinkedClaim && !isRefreshing;
+  useEffect(() => {
+    if (!linkedClaimId || !hasLinkedClaim) return;
+    const title = document.getElementById(claimTitleId(linkedClaimId));
+    if (!title) return;
+    title.scrollIntoView({ block: "center" });
+    title.focus({ preventScroll: true });
+  }, [linkedClaimId, hasLinkedClaim]);
 
   async function runAction(payload: ClaimActionPayload): Promise<boolean> {
     setBusyClaimId(payload.claimId);
@@ -334,6 +365,14 @@ export function ClaimsLedger({
 
   return (
     <div className="flex flex-col gap-6">
+      {isLinkedClaimMissing ? (
+        <InlineNotice
+          tone="info"
+          message={t(`${CLAIMS_PREFIX}.linkedClaimMissing`)}
+          onDismiss={() => void setLinkedClaimId(null)}
+          dismissLabel={t("nextjob.career.workspace.dismissNotice")}
+        />
+      ) : null}
       {pendingClaims.length > 0 ? (
         <section
           aria-label={t(`${CLAIMS_PREFIX}.needsReviewAria`)}
@@ -379,7 +418,14 @@ export function ClaimsLedger({
                     </Badge>
                   </div>
                   <div className="flex flex-col gap-0.5">
-                    <h3 className="text-base font-medium">{claim.title}</h3>
+                    <h3
+                      id={claimTitleId(claim.id)}
+                      tabIndex={-1}
+                      // Focused only by a deep link; the ring shows where.
+                      className="focus:ring-ring rounded-sm text-base font-medium outline-none focus:ring-2"
+                    >
+                      {claim.title}
+                    </h3>
                     {claim.organization ? (
                       <p className="text-muted-foreground text-sm">
                         {claim.organization}
@@ -604,7 +650,14 @@ export function ClaimsLedger({
                     ) : null}
                   </div>
                   <div className="flex flex-col gap-0.5">
-                    <h3 className="text-base font-medium">{claim.title}</h3>
+                    <h3
+                      id={claimTitleId(claim.id)}
+                      tabIndex={-1}
+                      // Focused only by a deep link; the ring shows where.
+                      className="focus:ring-ring rounded-sm text-base font-medium outline-none focus:ring-2"
+                    >
+                      {claim.title}
+                    </h3>
                     {claim.organization ? (
                       <p className="text-muted-foreground text-sm">
                         {claim.organization}

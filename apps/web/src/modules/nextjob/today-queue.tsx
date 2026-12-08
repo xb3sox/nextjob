@@ -15,60 +15,9 @@ import { pathsConfig } from "~/config/paths";
 import { getTranslation } from "~/lib/i18n";
 import { TurboLink } from "~/modules/common/turbo-link";
 
-import type {
-  TodayAction,
-  TodayActionItem,
-  TodayActionKind,
-} from "@workspace/api/nextjob";
+import { todayAreaHref, todayItemHref } from "./today-links";
 
-/** Where each kind of action is done, and how its items are reached. */
-const ACTION_LINKS: Record<
-  TodayActionKind,
-  { area: string; item: (item: TodayActionItem) => string }
-> = {
-  verifySubmission: {
-    area: pathsConfig.dashboard.user.applications,
-    item: (item) =>
-      `${pathsConfig.dashboard.user.applications}?id=${encodeURIComponent(item.id)}`,
-  },
-  approveApplication: {
-    area: pathsConfig.dashboard.user.applications,
-    item: (item) =>
-      `${pathsConfig.dashboard.user.applications}?id=${encodeURIComponent(item.id)}`,
-  },
-  submitApplication: {
-    area: pathsConfig.dashboard.user.applications,
-    item: (item) =>
-      `${pathsConfig.dashboard.user.applications}?id=${encodeURIComponent(item.id)}`,
-  },
-  replyInvitation: {
-    area: pathsConfig.dashboard.user.applications,
-    item: (item) =>
-      `${pathsConfig.dashboard.user.applications}?id=${encodeURIComponent(item.id)}`,
-  },
-  replyReminder: {
-    area: pathsConfig.dashboard.user.applications,
-    item: (item) =>
-      `${pathsConfig.dashboard.user.applications}?id=${encodeURIComponent(item.id)}`,
-  },
-  prepareInterview: {
-    area: pathsConfig.dashboard.user.interview,
-    item: () => pathsConfig.dashboard.user.interview,
-  },
-  followUp: {
-    area: pathsConfig.dashboard.user.applications,
-    item: (item) =>
-      `${pathsConfig.dashboard.user.applications}?id=${encodeURIComponent(item.id)}`,
-  },
-  reviewClaim: {
-    area: pathsConfig.dashboard.user.career,
-    item: () => pathsConfig.dashboard.user.career,
-  },
-  newMatches: {
-    area: pathsConfig.dashboard.user.jobs,
-    item: () => pathsConfig.dashboard.user.jobs,
-  },
-};
+import type { TodayAction, TodayActionKind } from "@workspace/api/nextjob";
 
 type ItemDateLabel = "submitted" | "approved" | "scheduled" | "due" | "posted";
 
@@ -146,7 +95,6 @@ export const TodayQueue = async ({
   return (
     <ol className="divide-border border-border divide-y rounded-xl border">
       {actions.map((action) => {
-        const links = ACTION_LINKS[action.kind];
         const dateLabel = ITEM_DATE_LABEL[action.kind];
         const headingId = `today-${action.kind}`;
         const more = action.count - action.items.length;
@@ -169,7 +117,7 @@ export const TodayQueue = async ({
                 </p>
               </div>
               <TurboLink
-                href={links.area}
+                href={todayAreaHref(action.kind)}
                 className={buttonVariants({ variant: "outline", size: "sm" })}
                 aria-describedby={headingId}
               >
@@ -190,7 +138,7 @@ export const TodayQueue = async ({
                 return (
                   <li key={item.id}>
                     <TurboLink
-                      href={links.item(item)}
+                      href={todayItemHref(action.kind, item.id)}
                       className="hover:bg-muted focus-visible:ring-ring flex flex-wrap items-baseline justify-between gap-x-3 gap-y-0.5 rounded-md px-2 py-1.5 text-sm outline-none focus-visible:ring-2"
                     >
                       <span className="min-w-0">
