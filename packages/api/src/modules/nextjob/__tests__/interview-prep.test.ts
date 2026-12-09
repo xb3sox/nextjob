@@ -7,6 +7,7 @@ import {
   deleteInterviewStory,
   generateQuestionBank,
   listInterviewStories,
+  listUpcomingInterviews,
   listMockSessions,
   startMockSession,
   submitMockAnswer,
@@ -382,5 +383,128 @@ describe("Interview prep: mock session guards", () => {
     ).rejects.toThrowError(
       expect.objectContaining({ status: HttpStatusCode.BAD_REQUEST }),
     );
+  });
+});
+
+const seedApplication = (
+  userId: string,
+  overrides: Partial<{
+    id: string;
+    uiStatus: "Ready" | "Interview" | "Offer";
+    interviewScheduledAt: string | null;
+    tailoredDocumentId: string | null;
+    roleTitle: string;
+  }> = {},
+): void => {
+  const job = getGlobalJobCatalog().find((item) => item.status === "active");
+  if (!job) {
+    throw new Error("Catalog should not be empty after reset");
+  }
+  getUserStore(userId).applications.push({
+    id: overrides.id ?? "app-1",
+    userId,
+    jobId: job.id,
+    tailoredDocumentId: overrides.tailoredDocumentId ?? null,
+    company: job.company,
+    roleTitle: overrides.roleTitle ?? job.title,
+    sourceUrl: job.sourceUrl,
+    uiStatus: overrides.uiStatus ?? "Interview",
+    internalState: "INTERVIEW",
+    approvedPayloadHash: null,
+    approvedAt: null,
+    approvedByUserId: null,
+    submittedAt: null,
+    uncertaintyReason: null,
+    followUpDueAt: null,
+    interviewScheduledAt: overrides.interviewScheduledAt ?? null,
+    offerDetails: null,
+    notes: null,
+    receipt: null,
+    events: [],
+    updatedAt: new Date().toISOString(),
+  });
+};
+
+const seedTailoredDocument = (
+  userId: string,
+  id: string,
+  status: "draft" | "approved",
+): void => {
+  const now = new Date().toISOString();
+  getUserStore(userId).tailoredDocuments.push({
+    id,
+    userId,
+    jobId: "job-1",
+    title: "Platform Engineer CV",
+    language: "en",
+    targetRole: "Platform Engineer",
+    targetCompany: "Acme",
+    summary: "",
+    statements: [],
+    coverLetter: null,
+    sourceClaimIds: [],
+    unsupportedClaimCount: 0,
+    validationPassed: true,
+    payloadHash: "hash",
+    status,
+    approvedAt: status === "approved" ? now : null,
+    updatedAt: now,
+  });
+};
+
+describe("Interview prep: upcoming interviews", () => {
+  it("lists only interview-stage applications, soonest first, undated last", () => {
+    seedApplication(USER_A, { id: "app-ready", uiStatus: "Ready" });
+    seedApplication(USER_A, { id: "app-undated" });
+    seedApplication(USER_A, {
+      id: "app-later",
+      interviewScheduledAt: "2026-12-20T15:00:00.000Z",
+    });
+    seedApplication(USER_A, {
+      id: "app-sooner",
+      interviewScheduledAt: "2026-12-12T09:30:00.000Z",
+    });
+    seedApplication(USER_B, { id: "app-other-user" });
+
+    expect(
+      listUpcomingInterviews(USER_A).map((item) => item.applicationId),
+    ).toEqual(["app-sooner", "app-later", "app-undated"]);
+  });
+
+  it("labels an approved CV as approved, and omits CVs that are not approved", () => {
+    seedApplication(USER_A, { id: "app-no-cv" });
+    seedApplication(USER_A, { id: "app-cv", tailoredDocumentId: "doc-1" });
+    seedApplication(USER_A, { id: "app-draft", tailoredDocumentId: "doc-2" });
+    seedTailoredDocument(USER_A, "doc-1", "approved");
+    seedTailoredDocument(USER_A, "doc-2", "draft");
+
+    const byId = new Map(
+      listUpcomingInterviews(USER_A).map((item) => [item.applicationId, item]),
+    );
+
+    expect(byId.get("app-cv")?.cv).toEqual({
+      documentId: "doc-1",
+      title: "Platform Engineer CV",
+      source: "approved",
+    });
+    expect(byId.get("app-draft")?.cv).toBeNull();
+    expect(byId.get("app-no-cv")?.cv).toBeNull();
+  });
+
+  it("keeps an interview without a CV or date usable for questions and mock sessions", async () => {
+    seedApplication(USER_A, { id: "app-bare", roleTitle: "Data Engineer" });
+
+    const { questions } = await generateQuestionBank(USER_A, {
+      applicationId: "app-bare",
+    });
+    const session = startMockSession(USER_A, {
+      applicationId: "app-bare",
+      jobTitle: "Data Engineer",
+      questions: questions.slice(0, 1).map((question) => question.text),
+    });
+
+    expect(questions.some((q) => q.category !== "behavioral")).toBe(true);
+    expect(session.applicationId).toBe("app-bare");
+    expect(session.jobTitle).toBe("Data Engineer");
   });
 });
