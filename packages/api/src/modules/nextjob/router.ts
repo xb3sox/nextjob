@@ -95,6 +95,7 @@ import {
   generateQuestionBank,
   listInterviewStories,
   listMockSessions,
+  listUpcomingInterviews,
   startMockSession,
   submitMockAnswer,
   suggestStoriesFromClaims,
@@ -264,6 +265,7 @@ export const READ_ROUTE_SLICES: Readonly<
   "/applications": ["applications", "receipts", "documents"],
   "/interview/stories": ["interview"],
   "/interview/sessions": ["interview"],
+  "/interview/upcoming": ["applications", "documents"],
   "/network/contacts": ["network"],
   "/network/referrals": ["network"],
   "/notifications/preferences": ["notifications", "devices"],
@@ -1027,6 +1029,9 @@ export const nextjobRouter = new Hono()
   )
   .get("/interview/sessions", async (c) => {
     return c.json({ sessions: listMockSessions(c.var.user.id) });
+  })
+  .get("/interview/upcoming", async (c) => {
+    return c.json({ interviews: listUpcomingInterviews(c.var.user.id) });
   })
   // -------------------------------------------------------------------------
   // Networking CRM (P1 wave)

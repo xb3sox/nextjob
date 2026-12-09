@@ -813,6 +813,15 @@
         "dismiss": "Descartar",
         "storySaved": "Historia guardada."
       },
+      "upcoming": {
+        "title": "Tus próximas entrevistas",
+        "empty": "Todavía no hay postulaciones en etapa de entrevista. Practica preguntas generales abajo.",
+        "roleAtCompany": "{{role}} en {{company}}",
+        "noDate": "Fecha sin definir",
+        "approvedCv": "CV aprobado: {{title}}",
+        "noCv": "Sin CV aprobado registrado",
+        "general": "Práctica general"
+      },
       "stories": {
         "title": "Historias STAR",
         "subtitle": "Tus mejores respuestas, una por situación, respaldadas con prueba verificada.",

@@ -807,6 +807,15 @@
         "dismiss": "Dismiss",
         "storySaved": "Story saved."
       },
+      "upcoming": {
+        "title": "Your upcoming interviews",
+        "empty": "No applications are at the interview stage yet. Practice general questions below.",
+        "roleAtCompany": "{{role}} at {{company}}",
+        "noDate": "Date not set",
+        "approvedCv": "Approved CV: {{title}}",
+        "noCv": "No approved CV recorded",
+        "general": "General practice"
+      },
       "stories": {
         "title": "STAR Stories",
         "subtitle": "Your strongest answers, one per situation, grounded in verified proof.",

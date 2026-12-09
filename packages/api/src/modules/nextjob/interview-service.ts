@@ -222,6 +222,75 @@ const findOwnedSession = (
 };
 
 // ---------------------------------------------------------------------------
+// Upcoming interviews (applications in the interview stage)
+// ---------------------------------------------------------------------------
+
+export interface UpcomingInterviewCv {
+  documentId: string;
+  title: string;
+  /**
+   * "approved": the candidate approved this version for the application.
+   * It does not claim the employer received or opened it.
+   */
+  source: "approved";
+}
+
+export interface UpcomingInterview {
+  applicationId: string;
+  roleTitle: string;
+  company: string;
+  interviewScheduledAt: string | null;
+  cv: UpcomingInterviewCv | null;
+}
+
+const scheduledTime = (iso: string | null): number => {
+  if (!iso) return Number.POSITIVE_INFINITY;
+  const time = Date.parse(iso);
+  return Number.isNaN(time) ? Number.POSITIVE_INFINITY : time;
+};
+
+/**
+ * Applications in the interview stage, soonest scheduled first; undated
+ * interviews stay listed (last) so older records remain usable.
+ */
+export const listUpcomingInterviews = (userId: string): UpcomingInterview[] => {
+  const store = getUserStore(userId);
+  return store.applications
+    .filter(
+      (application) =>
+        application.userId === userId && application.uiStatus === "Interview",
+    )
+    .map((application) => {
+      const document = application.tailoredDocumentId
+        ? store.tailoredDocuments.find(
+            (doc) =>
+              doc.id === application.tailoredDocumentId &&
+              (doc.status === "approved" || doc.status === "exported"),
+          )
+        : undefined;
+      return {
+        applicationId: application.id,
+        roleTitle: application.roleTitle,
+        company: application.company,
+        interviewScheduledAt: application.interviewScheduledAt,
+        cv: document
+          ? {
+              documentId: document.id,
+              title: document.title,
+              source: "approved" as const,
+            }
+          : null,
+      };
+    })
+    .sort(
+      (a, b) =>
+        scheduledTime(a.interviewScheduledAt) -
+          scheduledTime(b.interviewScheduledAt) ||
+        a.applicationId.localeCompare(b.applicationId),
+    );
+};
+
+// ---------------------------------------------------------------------------
 // Interview stories (STAR bank)
 // ---------------------------------------------------------------------------
 

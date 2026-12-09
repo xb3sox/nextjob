@@ -1,7 +1,11 @@
 import { redirect } from "next/navigation";
 import { Suspense } from "react";
 
-import { listInterviewStories, listMockSessions } from "@workspace/api/nextjob";
+import {
+  listInterviewStories,
+  listMockSessions,
+  listUpcomingInterviews,
+} from "@workspace/api/nextjob";
 
 import { pathsConfig } from "~/config/paths";
 import { getSession } from "~/lib/auth/server";
@@ -24,18 +28,21 @@ async function InterviewPrepWorkspaceStream({
 }: {
   readonly userId: string;
 }) {
-  const [locale, { initialStories, initialSessions }] = await Promise.all([
-    getLocale(),
-    withRequestWorkspace(userId, () => ({
-      initialStories: listInterviewStories(userId),
-      initialSessions: listMockSessions(userId),
-    })),
-  ]);
+  const [locale, { initialStories, initialSessions, initialUpcoming }] =
+    await Promise.all([
+      getLocale(),
+      withRequestWorkspace(userId, () => ({
+        initialStories: listInterviewStories(userId),
+        initialSessions: listMockSessions(userId),
+        initialUpcoming: listUpcomingInterviews(userId),
+      })),
+    ]);
 
   return (
     <InterviewPrepWorkspace
       locale={locale}
       initialSessions={initialSessions}
+      initialUpcoming={initialUpcoming}
       initialStories={initialStories}
     />
   );

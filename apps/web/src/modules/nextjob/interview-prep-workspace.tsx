@@ -2,7 +2,13 @@
 
 import dynamic from "next/dynamic";
 import { parseAsBoolean, parseAsString } from "nuqs";
-import { useEffect, useMemo, useRef, useState } from "react";
+import {
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from "react";
 
 import { track } from "@workspace/analytics-web";
 import { useTranslation } from "@workspace/i18n";
@@ -129,6 +135,18 @@ interface StorySuggestion {
   readonly sourceClaimIds: string[];
 }
 
+interface UpcomingInterview {
+  readonly applicationId: string;
+  readonly roleTitle: string;
+  readonly company: string;
+  readonly interviewScheduledAt: string | null;
+  readonly cv: {
+    readonly documentId: string;
+    readonly title: string;
+    readonly source: "approved";
+  } | null;
+}
+
 interface RubricFeedback {
   readonly scores: RubricScores;
   readonly aiFeedback: string | null;
@@ -239,6 +257,10 @@ const formatDateTime = (isoDate: string, locale: string): string => {
     return date.toISOString();
   }
 };
+
+const subscribeToNothing = () => () => {};
+const getIsClient = () => true;
+const getIsServer = () => false;
 
 const getDifficultyBadgeVariant = (difficulty: QuestionDifficulty) =>
   difficulty === "hard" ? ("outline" as const) : ("secondary" as const);
@@ -369,15 +391,104 @@ const StoryCard = ({
   );
 };
 
+interface UpcomingInterviewsProps {
+  readonly interviews: UpcomingInterview[];
+  readonly selectedApplicationId: string | null;
+  readonly locale: string;
+  readonly onSelect: (applicationId: string | null) => void;
+}
+
+const UpcomingInterviews = ({
+  interviews,
+  selectedApplicationId,
+  locale,
+  onSelect,
+}: UpcomingInterviewsProps) => {
+  const { t } = useTranslation("dashboard");
+  // Interview times use the viewer's time zone, which the server cannot
+  // know: format only on the client so hydration never mismatches.
+  const isMounted = useSyncExternalStore(
+    subscribeToNothing,
+    getIsClient,
+    getIsServer,
+  );
+
+  return (
+    <section
+      className="flex flex-col gap-2"
+      aria-labelledby="upcoming-interviews-heading"
+    >
+      <h2 id="upcoming-interviews-heading" className="text-base font-semibold">
+        {t("nextjob.interview.upcoming.title")}
+      </h2>
+      {interviews.length === 0 ? (
+        <p className="text-muted-foreground text-xs">
+          {t("nextjob.interview.upcoming.empty")}
+        </p>
+      ) : (
+        <ul className="flex flex-col gap-2 sm:flex-row sm:flex-wrap">
+          {interviews.map((interview) => {
+            const isSelected =
+              interview.applicationId === selectedApplicationId;
+            return (
+              <li key={interview.applicationId}>
+                <Button
+                  variant={isSelected ? "secondary" : "outline"}
+                  className="h-auto w-full flex-col items-start gap-0.5 py-2 text-start sm:w-auto"
+                  aria-pressed={isSelected}
+                  onClick={() => onSelect(interview.applicationId)}
+                >
+                  <span className="text-sm font-medium">
+                    {t("nextjob.interview.upcoming.roleAtCompany", {
+                      role: interview.roleTitle,
+                      company: interview.company,
+                    })}
+                  </span>
+                  <span className="text-muted-foreground text-xs tabular-nums">
+                    {interview.interviewScheduledAt
+                      ? isMounted
+                        ? formatDateTime(interview.interviewScheduledAt, locale)
+                        : " "
+                      : t("nextjob.interview.upcoming.noDate")}
+                  </span>
+                  <span className="text-muted-foreground text-xs">
+                    {interview.cv
+                      ? t("nextjob.interview.upcoming.approvedCv", {
+                          title: interview.cv.title,
+                        })
+                      : t("nextjob.interview.upcoming.noCv")}
+                  </span>
+                </Button>
+              </li>
+            );
+          })}
+          <li>
+            <Button
+              variant={selectedApplicationId === null ? "secondary" : "outline"}
+              className="h-full w-full sm:w-auto"
+              aria-pressed={selectedApplicationId === null}
+              onClick={() => onSelect(null)}
+            >
+              {t("nextjob.interview.upcoming.general")}
+            </Button>
+          </li>
+        </ul>
+      )}
+    </section>
+  );
+};
+
 interface InterviewPrepWorkspaceProps {
   readonly initialStories: InterviewStory[];
   readonly initialSessions: InterviewSession[];
+  readonly initialUpcoming: UpcomingInterview[];
   readonly locale: string;
 }
 
 export const InterviewPrepWorkspace = ({
   initialStories,
   initialSessions,
+  initialUpcoming,
   locale,
 }: InterviewPrepWorkspaceProps) => {
   const { t } = useTranslation("dashboard");
@@ -386,6 +497,16 @@ export const InterviewPrepWorkspace = ({
 
   const [stories, setStories] = useState<InterviewStory[]>(initialStories);
   const [sessions, setSessions] = useState<InterviewSession[]>(initialSessions);
+  const [upcoming, setUpcoming] =
+    useState<UpcomingInterview[]>(initialUpcoming);
+  // Pre-select the soonest interview; null means general practice.
+  const [selectedApplicationId, setSelectedApplicationId] = useState<
+    string | null
+  >(initialUpcoming[0]?.applicationId ?? null);
+  const hasChosenTargetRef = useRef(false);
+  const selectedInterview =
+    upcoming.find((item) => item.applicationId === selectedApplicationId) ??
+    null;
 
   const rubricMeans = useMemo(() => {
     const completed = sessions.filter(
@@ -430,6 +551,7 @@ export const InterviewPrepWorkspace = ({
     null,
   );
   const [isBankLoading, setIsBankLoading] = useState(true);
+  const bankControllerRef = useRef<AbortController | null>(null);
   const [bankError, setBankError] = useState(false);
   const [practicedIds, setPracticedIds] = useState<ReadonlySet<string>>(
     () => new Set<string>(),
@@ -460,11 +582,20 @@ export const InterviewPrepWorkspace = ({
   }, []);
   const supportsVoiceInput = isVoiceSupported;
 
-  const loadQuestionBank = () => {
+  const loadQuestionBank = (applicationId: string | null) => {
+    // Only the latest load may write the bank (switching roles mid-load).
+    bankControllerRef.current?.abort();
     const controller = new AbortController();
+    bankControllerRef.current = controller;
+    // Never let the previous role's questions start a session for this one.
+    setQuestionBank(null);
+    setSelectedQuestionIds(new Set<string>());
     setIsBankLoading(true);
     setBankError(false);
-    fetch("/api/nextjob/interview/questions", {
+    const query = applicationId
+      ? `?${new URLSearchParams({ applicationId }).toString()}`
+      : "";
+    fetch(`/api/nextjob/interview/questions${query}`, {
       // Deterministic GET is unmetered — page loads never hit the shared
       // AI rate limit (POST is the AI-augmented variant).
       signal: controller.signal,
@@ -472,7 +603,17 @@ export const InterviewPrepWorkspace = ({
       .then(async (res) => {
         if (!res.ok) throw new Error("requestFailed");
         const data = (await res.json()) as { questions: InterviewQuestion[] };
+        if (controller.signal.aborted) return null;
+        // Question ids are regenerated per load; drop stale selections.
         setQuestionBank(data.questions);
+        setPracticedIds(new Set<string>());
+        setSelectedQuestionIds(new Set<string>());
+        setActiveCategory(
+          applicationId &&
+            data.questions.some((question) => question.category === "role")
+            ? "role"
+            : "behavioral",
+        );
         setBankError(false);
         return null;
       })
@@ -487,12 +628,17 @@ export const InterviewPrepWorkspace = ({
   };
 
   useEffect(() => {
-    const controller = loadQuestionBank();
+    const controller = loadQuestionBank(selectedApplicationId);
     return () => {
       controller.abort();
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  }, [selectedApplicationId]);
+
+  const handleSelectTarget = (applicationId: string | null) => {
+    hasChosenTargetRef.current = true;
+    setSelectedApplicationId(applicationId);
+  };
 
   // Cold-start hydration: refetch through the API once mounted so a fresh
   // server (pre-hydration in-memory store) never serves a permanently empty
@@ -520,6 +666,32 @@ export const InterviewPrepWorkspace = ({
         if (!res.ok) return null;
         const payload = (await res.json()) as { sessions: InterviewSession[] };
         if (!controller.signal.aborted) setSessions(payload.sessions);
+        return null;
+      })
+      .catch(() => {
+        // Keep RSC seed data on failure.
+      });
+    fetch("/api/nextjob/interview/upcoming", {
+      cache: "no-store",
+      signal: controller.signal,
+    })
+      .then(async (res) => {
+        if (!res.ok) return null;
+        const payload = (await res.json()) as {
+          interviews: UpcomingInterview[];
+        };
+        if (controller.signal.aborted) return null;
+        setUpcoming(payload.interviews);
+        setSelectedApplicationId((current) => {
+          const isListed = payload.interviews.some(
+            (item) => item.applicationId === current,
+          );
+          if (isListed) return current;
+          // An explicit "general practice" choice stays; a role that left
+          // the interview stage falls back to the soonest listed one.
+          if (current === null && hasChosenTargetRef.current) return null;
+          return payload.interviews[0]?.applicationId ?? null;
+        });
         return null;
       })
       .catch(() => {
@@ -788,7 +960,15 @@ export const InterviewPrepWorkspace = ({
     fetch("/api/nextjob/interview/mock", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ questions }),
+      body: JSON.stringify({
+        questions,
+        ...(selectedInterview
+          ? {
+              applicationId: selectedInterview.applicationId,
+              jobTitle: selectedInterview.roleTitle,
+            }
+          : {}),
+      }),
     })
       .then(async (res) => {
         if (!res.ok) {
@@ -948,6 +1128,13 @@ export const InterviewPrepWorkspace = ({
         </Button>
       </DashboardHeader>
 
+      <UpcomingInterviews
+        interviews={upcoming}
+        selectedApplicationId={selectedApplicationId}
+        locale={resolvedLocale}
+        onSelect={handleSelectTarget}
+      />
+
       {errorBanner && (
         <InlineNotice
           tone="error"
@@ -1089,7 +1276,11 @@ export const InterviewPrepWorkspace = ({
             </p>
           </div>
           {bankError && (
-            <Button size="xs" variant="outline" onClick={loadQuestionBank}>
+            <Button
+              size="xs"
+              variant="outline"
+              onClick={() => loadQuestionBank(selectedApplicationId)}
+            >
               {isBankLoading ? (
                 <Spinner data-icon="inline-start" />
               ) : (
@@ -1273,7 +1464,11 @@ export const InterviewPrepWorkspace = ({
                 <Button
                   size="sm"
                   variant="outline"
-                  disabled={selectedQuestionIds.size === 0 || isStartingSession}
+                  disabled={
+                    selectedQuestionIds.size === 0 ||
+                    isStartingSession ||
+                    isBankLoading
+                  }
                   onClick={handleStartSession}
                 >
                   {isStartingSession && <Spinner data-icon="inline-start" />}
