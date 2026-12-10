@@ -4,7 +4,7 @@ import { HttpStatusCode } from "@workspace/shared/constants";
 import { HttpException } from "@workspace/shared/utils";
 
 import { exportProfileAsJsonResume, redactPII } from "./career-service";
-import { computeJobKeywordGap } from "./jobs-service";
+import { computeJobKeywordGap, normalizeSkill } from "./jobs-service";
 import {
   assertResourceOwnership,
   computeSha256,
@@ -1010,11 +1010,10 @@ export const computeDocumentScores = (
     ? computeJobKeywordGap(job, verifiedClaims)
     : { matched: [], missing: [] };
 
+  // Same skill normalization as the keyword gap, so the two never disagree.
   const claimSkills = new Set(
     verifiedClaims
-      .flatMap((claim) =>
-        claim.skills.map((skill) => skill.trim().toLowerCase()),
-      )
+      .flatMap((claim) => claim.skills.map(normalizeSkill))
       .filter(Boolean),
   );
   const activeStatements = doc.statements.filter(
@@ -1037,7 +1036,8 @@ export const computeDocumentScores = (
   const jdKeywords = Array.from(new Set([...jdSkills, ...jdTokens]));
 
   const matchedKeywords = jdKeywords.filter(
-    (keyword) => claimSkills.has(keyword) || docText.includes(keyword),
+    (keyword) =>
+      claimSkills.has(normalizeSkill(keyword)) || docText.includes(keyword),
   );
   const jdMatchPct =
     jdKeywords.length === 0

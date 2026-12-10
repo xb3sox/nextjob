@@ -111,6 +111,8 @@
       "close": "Close",
       "inspectFit": "Inspect 5-Question Fit",
       "estSalary": "Est. Salary",
+      "matchRating": "Match {{rating}}/5",
+      "currencyUnknown": "currency unknown",
       "matchScoreAccessibility": "{{score}}% role match",
       "workMode": {
         "remote": "Remote",
@@ -169,6 +171,8 @@
         "yrsSuffix": "{{years}}+ yrs",
         "matchScoreAria": "Match score {{score}}%",
         "fitLabel": "{{score}}% fit",
+        "matchRating": "Match {{rating}}/5",
+        "currencyUnknown": "currency unknown",
         "whyThisFits": "Why this fits",
         "saved": "Saved",
         "save": "Save",

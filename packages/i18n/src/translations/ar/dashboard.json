@@ -111,6 +111,8 @@
       "close": "إغلاق",
       "inspectFit": "فحص الملاءمة بخمسة أسئلة",
       "estSalary": "الراتب التقديري",
+      "matchRating": "التطابق {{rating}}/5",
+      "currencyUnknown": "العملة غير معروفة",
       "matchScoreAccessibility": "نسبة تطابق {{score}}٪",
       "workMode": {
         "remote": "عن بُعد",
@@ -169,6 +171,8 @@
         "yrsSuffix": "{{years}}+ سنوات",
         "matchScoreAria": "نسبة التطابق {{score}}%",
         "fitLabel": "ملاءمة {{score}}%",
+        "matchRating": "التطابق {{rating}}/5",
+        "currencyUnknown": "العملة غير معروفة",
         "whyThisFits": "لماذا تناسبك؟",
         "saved": "محفوظة",
         "save": "حفظ",

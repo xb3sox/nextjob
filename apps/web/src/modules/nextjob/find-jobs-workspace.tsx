@@ -134,23 +134,32 @@ const formatCompactSalary = (
   max: number | null,
   currency: string | null,
   locale: string,
+  unknownCurrencyLabel: string,
 ): string | null => {
   if (!min && !max) return null;
+  // Never invent a currency: show the original figures and say it is unknown.
+  if (!currency) {
+    const figures = [min, max]
+      .filter((value): value is number => Boolean(value))
+      .filter((value, index, all) => all.indexOf(value) === index)
+      .map((value) => new Intl.NumberFormat(locale).format(value))
+      .join(" - ");
+    return `${figures} (${unknownCurrencyLabel})`;
+  }
   const fmt = (val: number): string => {
-    if (currency) {
-      try {
-        return new Intl.NumberFormat(locale, {
-          style: "currency",
-          currency,
-          notation: "compact",
-          maximumFractionDigits: 0,
-        }).format(val);
-      } catch {
-        // Fall through to the plain-symbol fallback for invalid currency codes.
-      }
+    try {
+      return new Intl.NumberFormat(locale, {
+        style: "currency",
+        currency,
+        notation: "compact",
+        maximumFractionDigits: 0,
+      }).format(val);
+    } catch {
+      // Fall through to the plain-code fallback for invalid currency codes.
     }
-    const cur = currency ?? "$";
-    return val >= 1000 ? `${cur}${Math.round(val / 1000)}k` : `${cur}${val}`;
+    return val >= 1000
+      ? `${currency} ${Math.round(val / 1000)}k`
+      : `${currency} ${val}`;
   };
   if (min && max && min !== max) return `${fmt(min)} - ${fmt(max)}/yr`;
   return `${fmt(min ?? max ?? 0)}/yr`;
@@ -768,8 +777,14 @@ export const FindJobsWorkspace = ({
               job.salaryMax,
               job.salaryCurrency,
               resolvedLocale,
+              t("nextjob.findJobs.workspace.currencyUnknown"),
             );
             const primaryReason = job.fitAnalysis.whyMatches[0];
+            // A blocker or deal-breaker outranks any match reason or score.
+            const vetoReason = job.match.reasons.find(
+              (reason) =>
+                reason.kind === "blocker" || reason.kind === "deal_breaker",
+            );
             const isPreparing = preparingJobId === job.id;
             const sourceUrl = job.lastVerifiedAt
               ? getSafeExternalUrl(job.sourceUrl)
@@ -804,6 +819,15 @@ export const FindJobsWorkspace = ({
                           })}
                         </a>
                       )}
+                      {vetoReason && (
+                        <p className="text-destructive flex items-start gap-1.5 text-sm font-medium">
+                          <Icons.AlertCircle
+                            aria-hidden="true"
+                            className="mt-0.5 size-4 shrink-0"
+                          />
+                          {vetoReason.text}
+                        </p>
+                      )}
                     </div>
 
                     <div className="flex shrink-0 flex-wrap items-center gap-2.5">
@@ -834,6 +858,10 @@ export const FindJobsWorkspace = ({
                             : "text-foreground",
                         )}
                       >
+                        {t("nextjob.findJobs.workspace.matchRating", {
+                          rating: job.match.rating,
+                        })}
+                        {" · "}
                         {t("nextjob.findJobs.workspace.fitLabel", {
                           score: job.overallScore,
                         })}

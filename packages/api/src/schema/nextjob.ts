@@ -365,6 +365,26 @@ export const postingFlagSchema = z.object({
   severity: z.enum(["info", "warning"]),
 });
 
+/**
+ * Deterministic 1-5 match rating with plain reasons, computed by
+ * `evaluateJobFitForUser`. A fit rating, never a hiring probability.
+ * `blocker` = hard ineligibility; `deal_breaker` = a preference veto;
+ * `unresolved` = missing evidence (not a blocker); `match`/`gap` = text match.
+ */
+export const jobMatchReasonSchema = z.object({
+  kind: z.enum(["blocker", "deal_breaker", "unresolved", "match", "gap"]),
+  text: z.string(),
+});
+
+export const jobMatchSchema = z.object({
+  rating: z.number().int().min(1).max(5),
+  vetoed: z.boolean(),
+  dealBreakers: z.array(z.string()),
+  /** `unresolved` when currency is unknown or differs from the target. */
+  salaryComparison: z.enum(["meets", "below", "unresolved", "not_set"]),
+  reasons: z.array(jobMatchReasonSchema),
+});
+
 export const jobWithFitSchema = z.object({
   id: z.string(),
   externalId: z.string(),
@@ -406,6 +426,7 @@ export const jobWithFitSchema = z.object({
     "ineligible",
   ]),
   eligibilityStatus: eligibilityStatusSchema,
+  match: jobMatchSchema,
   fitAnalysis: jobFitQuestionAnalysisSchema,
 });
 

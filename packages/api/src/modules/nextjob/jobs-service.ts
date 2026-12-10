@@ -340,6 +340,29 @@ const computeFreshnessScore = (
   return 40;
 };
 
+const SKILL_ALIASES: Record<string, string> = {
+  js: "javascript",
+  ts: "typescript",
+  reactjs: "react",
+  nodejs: "node",
+  postgres: "postgresql",
+  k8s: "kubernetes",
+  golang: "go",
+};
+
+/**
+ * Canonical skill key so the same skill written differently still matches:
+ * case, spacing and punctuation ("Node.js" / "NodeJS"), plus a few common
+ * short forms. `+` and `#` are kept so C++ and C# stay distinct.
+ */
+export const normalizeSkill = (skill: string): string => {
+  const key = skill
+    .trim()
+    .toLowerCase()
+    .replace(/[^\p{L}\p{N}+#]/gu, "");
+  return SKILL_ALIASES[key] ?? key;
+};
+
 /**
  * Deterministic keyword gap shared by the job fit engine and document scoring:
  * job required/preferred skills minus the skills proven by the user's verified claims.
@@ -348,17 +371,15 @@ export const computeJobKeywordGap = (
   job: Pick<RawJobListing, "requiredSkills" | "preferredSkills">,
   verifiedClaims: CareerClaimItem[],
 ): { matched: string[]; missing: string[] } => {
-  const verifiedSkillsLower = new Set(
-    verifiedClaims.flatMap((claim) =>
-      claim.skills.map((skill) => skill.trim().toLowerCase()),
-    ),
+  const verifiedSkillKeys = new Set(
+    verifiedClaims.flatMap((claim) => claim.skills.map(normalizeSkill)),
   );
 
   const matched = [...job.requiredSkills, ...job.preferredSkills].filter(
-    (skill) => verifiedSkillsLower.has(skill.trim().toLowerCase()),
+    (skill) => verifiedSkillKeys.has(normalizeSkill(skill)),
   );
   const missing = [...job.requiredSkills, ...job.preferredSkills].filter(
-    (skill) => !verifiedSkillsLower.has(skill.trim().toLowerCase()),
+    (skill) => !verifiedSkillKeys.has(normalizeSkill(skill)),
   );
 
   return { matched, missing };
@@ -447,6 +468,97 @@ export const computeTrustScore = (
   return { score: clamped, label, reasons };
 };
 
+// ---------------------------------------------------------------------------
+// Match rating helpers (deterministic, explainable)
+// ---------------------------------------------------------------------------
+
+const NO_MATCH_SIGNAL = "Listing available for manual review.";
+
+type SalaryComparison = JobWithFitItem["match"]["salaryComparison"];
+
+/**
+ * Compares the listing's top of range with the candidate's floor only when
+ * both use the same known currency. Pay period is not recorded on listings
+ * or preferences, so both are read on the same (annual) basis.
+ */
+export const compareSalaryToTarget = (
+  job: Pick<RawJobListing, "salaryMin" | "salaryMax" | "salaryCurrency">,
+  preferences: Pick<CareerPreferences, "minSalary" | "currency">,
+): SalaryComparison => {
+  if (!preferences.minSalary) return "not_set";
+  const top = job.salaryMax ?? job.salaryMin;
+  const jobCurrency = job.salaryCurrency?.trim().toUpperCase();
+  const targetCurrency = preferences.currency.trim().toUpperCase();
+  if (
+    top === null ||
+    !jobCurrency ||
+    !targetCurrency ||
+    jobCurrency !== targetCurrency
+  ) {
+    return "unresolved";
+  }
+  return top >= preferences.minSalary ? "meets" : "below";
+};
+
+const describeUnresolvedSalary = (
+  job: Pick<RawJobListing, "salaryMin" | "salaryMax" | "salaryCurrency">,
+  preferences: Pick<CareerPreferences, "minSalary" | "currency">,
+): string => {
+  if (job.salaryMin === null && job.salaryMax === null) {
+    return "Salary not listed by the employer; pay fit is unresolved.";
+  }
+  const figure = [job.salaryMin, job.salaryMax]
+    .filter((value): value is number => value !== null)
+    .map((value) => value.toLocaleString())
+    .join("–");
+  const original = job.salaryCurrency
+    ? `${job.salaryCurrency} ${figure}`
+    : `${figure} (currency not stated)`;
+  return `Employer lists ${original}; not comparable with your ${preferences.currency} target, so pay fit is unresolved.`;
+};
+
+const escapeRegExp = (value: string): string =>
+  value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+
+const containsWord = (haystack: string, word: string): boolean =>
+  new RegExp(
+    `(?<![\\p{L}\\p{N}])${escapeRegExp(word)}(?![\\p{L}\\p{N}])`,
+    "iu",
+  ).test(haystack);
+
+/** Preference vetoes: an excluded company or an excluded keyword in the posting. */
+const findDealBreakers = (
+  job: Pick<RawJobListing, "company" | "title" | "description">,
+  preferences: Pick<CareerPreferences, "excludedKeywords">,
+  isExcludedCompany: boolean,
+): string[] => {
+  const dealBreakers: string[] = [];
+  if (isExcludedCompany) {
+    dealBreakers.push(`You excluded ${job.company} in your preferences.`);
+  }
+  const posting = `${job.title}\n${job.description}`;
+  for (const keyword of preferences.excludedKeywords) {
+    const trimmed = keyword.trim();
+    if (trimmed && containsWord(posting, trimmed)) {
+      dealBreakers.push(`Posting mentions "${trimmed}", which you excluded.`);
+    }
+  }
+  return dealBreakers;
+};
+
+/** 1-5 fit rating. Blockers and deal-breakers always rate 1. */
+const toMatchRating = (
+  overallScore: number,
+  recommendation: JobWithFitItem["recommendation"],
+  dealBreakers: string[],
+): number => {
+  if (recommendation === "ineligible" || dealBreakers.length > 0) return 1;
+  if (recommendation === "strong_match") return 5;
+  if (recommendation === "good_match") return 4;
+  if (recommendation === "stretch_match") return 3;
+  return overallScore >= 25 ? 2 : 1;
+};
+
 /**
  * Evaluates a RawJobListing against a user's verified career claims and preferences,
  * answering all 5 mandatory UX Job Fit questions (Section 5.2 & P0-06).
@@ -466,9 +578,7 @@ export const evaluateJobFitForUser = (
   const verifiedSkills = Array.from(
     new Set(verifiedClaims.flatMap((c) => c.skills.map((s) => s.trim()))),
   );
-  const verifiedSkillsLower = new Set(
-    verifiedSkills.map((s) => s.toLowerCase()),
-  );
+  const verifiedSkillsLower = new Set(verifiedSkills.map(normalizeSkill));
 
   const hasBachelorOrHigher = verifiedClaims.some(
     (c) =>
@@ -536,16 +646,16 @@ export const evaluateJobFitForUser = (
       eligibilityResult.status = "unknown";
   }
   const matchedRequiredSkills = job.requiredSkills.filter((skill) =>
-    verifiedSkillsLower.has(skill.toLowerCase()),
+    verifiedSkillsLower.has(normalizeSkill(skill)),
   );
   const missingRequiredSkills = job.requiredSkills.filter(
-    (skill) => !verifiedSkillsLower.has(skill.toLowerCase()),
+    (skill) => !verifiedSkillsLower.has(normalizeSkill(skill)),
   );
   const matchedPreferredSkills = job.preferredSkills.filter((skill) =>
-    verifiedSkillsLower.has(skill.toLowerCase()),
+    verifiedSkillsLower.has(normalizeSkill(skill)),
   );
   const missingPreferredSkills = job.preferredSkills.filter(
-    (skill) => !verifiedSkillsLower.has(skill.toLowerCase()),
+    (skill) => !verifiedSkillsLower.has(normalizeSkill(skill)),
   );
 
   const reqSkillRatio =
@@ -566,25 +676,29 @@ export const evaluateJobFitForUser = (
     job.workMode !== "any" &&
     (preferences.workModes.includes("any") ||
       preferences.workModes.includes(job.workMode));
-  // Null salary bands (unknown compensation) count as aligned — they are
-  // never penalized and never crash; the `whyMatches` compensation line
-  // below only renders when a real band exists.
-  const salaryAligned =
-    !preferences.minSalary ||
-    !job.salaryMax ||
-    job.salaryMax >= preferences.minSalary;
+  // Pay is compared only in the same known currency; otherwise it is
+  // unresolved, and the `whyMatches` compensation line never renders.
+  const salaryComparison = compareSalaryToTarget(job, preferences);
+  const salaryAligned = salaryComparison !== "below";
   const isExcludedCompany = preferences.excludedCompanies.some(
     (company) => normalizeToken(company) === normalizeToken(job.company),
   );
+  const dealBreakers = findDealBreakers(job, preferences, isExcludedCompany);
 
   const freshnessScore = computeFreshnessScore(job.postedAt, job.status);
 
-  let rawScore = Math.round(
+  const nonSalaryScore =
     reqSkillRatio * 50 +
-      prefSkillRatio * 15 +
-      (roleAligned ? 15 : 7) +
-      (workModeAligned ? 10 : 0) +
-      (salaryAligned ? 10 : 3),
+    prefSkillRatio * 15 +
+    (roleAligned ? 15 : 7) +
+    (workModeAligned ? 10 : 0);
+  // Pay on incomparable terms neither earns the salary points nor loses
+  // them: the other dimensions are rescaled to the full 100, and never
+  // score below a listing known to pay under the floor.
+  let rawScore = Math.round(
+    salaryComparison === "unresolved"
+      ? Math.max((nonSalaryScore * 100) / 90, nonSalaryScore + 3)
+      : nonSalaryScore + (salaryAligned ? 10 : 3),
   );
 
   if (feed) {
@@ -594,14 +708,12 @@ export const evaluateJobFitForUser = (
       (workModeAligned ? 15 : 0) +
       (sourceLocation === true ? 20 : 0) +
       (job.requiredSkills.length ? reqSkillRatio * 20 : 0) +
-      (job.salaryMax !== null && preferences.minSalary && salaryAligned
-        ? 10
-        : 0);
+      (salaryComparison === "meets" ? 10 : 0);
   }
 
   if (
     eligibilityResult.status === "ineligible" ||
-    isExcludedCompany ||
+    dealBreakers.length > 0 ||
     job.status === "expired"
   ) {
     rawScore = Math.min(rawScore, 35);
@@ -640,13 +752,13 @@ export const evaluateJobFitForUser = (
       `Work mode (${job.workMode}) aligns with your preferred work arrangement.`,
     );
   }
-  if (salaryAligned && job.salaryMin && job.salaryMax) {
+  if (salaryComparison === "meets" && job.salaryMin && job.salaryMax) {
     whyMatches.push(
-      `Compensation range (${job.salaryCurrency ?? "USD"} ${job.salaryMin.toLocaleString()}–${job.salaryMax.toLocaleString()}) meets your target floor.`,
+      `Compensation range (${job.salaryCurrency} ${job.salaryMin.toLocaleString()}–${job.salaryMax.toLocaleString()}) meets your target floor.`,
     );
   }
   if (whyMatches.length === 0) {
-    whyMatches.push("Listing available for manual review.");
+    whyMatches.push(NO_MATCH_SIGNAL);
   }
 
   // 2. What requirements do I meet?
@@ -733,6 +845,57 @@ export const evaluateJobFitForUser = (
     recommendation,
     eligibilityStatus:
       job.status === "expired" ? "ineligible" : eligibilityResult.status,
+    match: {
+      rating: toMatchRating(overallScore, recommendation, dealBreakers),
+      vetoed: dealBreakers.length > 0,
+      dealBreakers,
+      salaryComparison,
+      reasons: [
+        ...eligibilityResult.blockingReasons.map(
+          (text) => ({ kind: "blocker", text }) as const,
+        ),
+        ...(job.status === "expired"
+          ? [
+              {
+                kind: "blocker",
+                text: "Listing is expired and closed to new submissions",
+              } as const,
+            ]
+          : []),
+        ...dealBreakers.map(
+          (text) => ({ kind: "deal_breaker", text }) as const,
+        ),
+        ...eligibilityResult.unknownReasons.map(
+          (text) => ({ kind: "unresolved", text }) as const,
+        ),
+        ...(salaryComparison === "unresolved"
+          ? [
+              {
+                kind: "unresolved",
+                text: describeUnresolvedSalary(job, preferences),
+              } as const,
+            ]
+          : []),
+        ...whyMatches
+          .filter((text) => text !== NO_MATCH_SIGNAL)
+          .map((text) => ({ kind: "match", text }) as const),
+        ...missingRequiredSkills.map(
+          (skill) =>
+            ({
+              kind: "gap",
+              text: `Required skill not verified: ${skill}`,
+            }) as const,
+        ),
+        ...(salaryComparison === "below"
+          ? [
+              {
+                kind: "gap",
+                text: `Listed pay tops out at ${job.salaryCurrency} ${(job.salaryMax ?? job.salaryMin ?? 0).toLocaleString()}, below your ${preferences.currency} ${(preferences.minSalary ?? 0).toLocaleString()} floor.`,
+              } as const,
+            ]
+          : []),
+      ],
+    },
     fitAnalysis: {
       whyMatches,
       requirementsMet,

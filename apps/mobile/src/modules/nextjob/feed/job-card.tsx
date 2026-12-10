@@ -31,6 +31,10 @@ export interface Job {
   location?: string;
   workMode?: string;
   matchScore: number;
+  /** Deterministic 1-5 fit rating; not a hiring probability. */
+  matchRating?: number;
+  /** First hard blocker or preference deal-breaker, shown before the score. */
+  vetoReason?: string;
   fitAnalysis?: JobFitAnalysis;
   trustScore?: TrustScore;
 }
@@ -108,6 +112,14 @@ export function JobCard({ job, onInspectFit }: JobCardProps) {
   return (
     <View className="bg-card border-border h-[410px] w-full justify-between rounded-3xl border p-6 shadow-lg shadow-black/10">
       <View className="gap-4">
+        {job.vetoReason ? (
+          <Text
+            className="text-destructive text-sm font-medium"
+            numberOfLines={1}
+          >
+            {job.vetoReason}
+          </Text>
+        ) : null}
         <View className="flex-row items-start justify-between">
           <InitialsAvatar
             name={job.company}
@@ -143,6 +155,15 @@ export function JobCard({ job, onInspectFit }: JobCardProps) {
                   {isWorkMode(job.workMode)
                     ? t(`nextjob.dashboard.workMode.${job.workMode}`)
                     : job.workMode}
+                </Text>
+              </Badge>
+            ) : null}
+            {job.matchRating ? (
+              <Badge variant="outline">
+                <Text className="text-xs">
+                  {t("nextjob.dashboard.matchRating", {
+                    rating: job.matchRating,
+                  })}
                 </Text>
               </Badge>
             ) : null}
