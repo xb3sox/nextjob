@@ -128,7 +128,7 @@ jobs:
             export PATH="$HOME/.maestro/bin:$PATH"
             rm -rf "$HOME/.maestro/sessions"
             adb -s "emulator-${EMULATOR_PORT}" install -r "$(cat /tmp/app-path.txt)"
-            pnpm --filter mobile exec maestro test e2e -e E2E_USER_PASSWORD="$SEED_PASSWORD" --format junit --output e2e/test-results/report.xml --debug-output e2e/test-results --flatten-debug-output
+            pnpm --filter mobile exec maestro test e2e -e E2E_USER_EMAIL="me+user@turbostarter.dev" -e E2E_USER_PASSWORD="$SEED_PASSWORD" --format junit --output e2e/test-results/report.xml --debug-output e2e/test-results --flatten-debug-output
 
       - name: 📎 Upload Maestro report
         if: ${{ !cancelled() }}
@@ -238,7 +238,7 @@ jobs:
         run: |
           rm -rf "$HOME/.maestro/sessions"
           xcrun simctl install booted "$(cat /tmp/app-path.txt)"
-          pnpm --filter mobile exec maestro test e2e -e E2E_USER_PASSWORD="$SEED_PASSWORD" --format junit --output e2e/test-results/report.xml --debug-output e2e/test-results --flatten-debug-output
+          pnpm --filter mobile exec maestro test e2e -e E2E_USER_EMAIL="me+user@turbostarter.dev" -e E2E_USER_PASSWORD="$SEED_PASSWORD" --format junit --output e2e/test-results/report.xml --debug-output e2e/test-results --flatten-debug-output
 
       - name: 📎 Upload Maestro report
         if: ${{ !cancelled() }}

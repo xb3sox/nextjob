@@ -47,11 +47,7 @@ export const WebPortalLink = ({
       }),
     [activeMember.data?.role, referenceType],
   );
-  const url =
-    redirectUrl ??
-    (referenceType === BillingReference.USER
-      ? pathsConfig.dashboard.user.settings.billing
-      : pathsConfig.dashboard.organization.settings.organization.billing);
+  const url = redirectUrl ?? pathsConfig.dashboard.user.settings.billing;
 
   return (
     <Button

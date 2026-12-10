@@ -1,3 +1,4 @@
+import { router } from "expo-router";
 import { Platform, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
@@ -6,8 +7,9 @@ import { Button } from "@workspace/ui-mobile/button";
 import { Icons } from "@workspace/ui-mobile/icons";
 import { Text } from "@workspace/ui-mobile/text";
 
+import { pathsConfig } from "~/config/paths";
+import { authClient } from "~/lib/auth";
 import { useIsRTL } from "~/lib/providers/i18n";
-import { AccountSwitcher } from "~/modules/organization/account-switcher";
 import { ThemeSettings } from "~/modules/user/settings/theme";
 
 interface BaseHeaderProps {
@@ -59,6 +61,7 @@ export const BaseHeader = ({ onBack, title }: BaseHeaderProps) => {
 
 export const UserHeader = () => {
   const insets = useSafeAreaInsets();
+  const name = authClient.useSession().data?.user.name;
   const { t } = useTranslation("common");
 
   return (
@@ -71,7 +74,22 @@ export const UserHeader = () => {
         }),
       }}
     >
-      <AccountSwitcher />
+      <Button
+        testID="user-menu"
+        size="sm"
+        variant="ghost"
+        accessibilityLabel={t("account")}
+        onPress={() =>
+          router.navigate(pathsConfig.dashboard.user.settings.index)
+        }
+      >
+        <Icons.UserRound size={20} className="text-primary" />
+        {name ? (
+          <Text numberOfLines={1} className="max-w-44">
+            {name}
+          </Text>
+        ) : null}
+      </Button>
       <ThemeSettings>
         <Button
           size="icon"

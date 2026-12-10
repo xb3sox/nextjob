@@ -22,6 +22,11 @@ export default function DashboardLayout() {
         animationDuration: 200,
         headerShown: false,
       }}
-    />
+    >
+      <Stack.Screen name="(user)" />
+      <Stack.Protected guard={false}>
+        <Stack.Screen name="organization" />
+      </Stack.Protected>
+    </Stack>
   );
 }

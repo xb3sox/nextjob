@@ -1,4 +1,4 @@
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import * as Linking from "expo-linking";
 import { useMemo } from "react";
 import { Platform } from "react-native";
@@ -9,16 +9,27 @@ import { MOBILE_STORE_LINKS, MobileStore } from "@workspace/billing";
 import { BillingProvider } from "../../types";
 import { isRevenueCatEnabled } from "../config";
 
+// Keep identity changes and store mutations in order on the singleton SDK.
+let customerWork = Promise.resolve();
+
+const queueCustomerWork = <Result,>(work: () => Promise<Result>) => {
+  const operation = customerWork.then(work);
+  customerWork = operation.then(
+    () => undefined,
+    () => undefined,
+  );
+  return operation;
+};
+
 const identify = (userId: string, traits?: Record<string, string | null>) => {
   if (!isRevenueCatEnabled) {
     return;
   }
 
-  void Purchases.logIn(userId);
-
-  if (traits) {
-    void Purchases.setAttributes(traits);
-  }
+  void queueCustomerWork(async () => {
+    await Purchases.logIn(userId);
+    if (traits) await Purchases.setAttributes(traits);
+  }).catch(() => undefined);
 };
 
 const reset = () => {
@@ -26,14 +37,9 @@ const reset = () => {
     return;
   }
 
-  void (async () => {
-    const isAnonymous = await Purchases.isAnonymous();
-    if (isAnonymous) {
-      return;
-    }
-
-    await Purchases.logOut();
-  })();
+  void queueCustomerWork(async () => {
+    if (!(await Purchases.isAnonymous())) await Purchases.logOut();
+  }).catch(() => undefined);
 };
 
 const linkToPortal = async ({
@@ -47,7 +53,11 @@ const linkToPortal = async ({
     throw new Error(`Invalid store: ${store}`);
   }
 
-  if (store === MobileStore.APP_STORE && Platform.OS === "ios") {
+  if (
+    isRevenueCatEnabled &&
+    store === MobileStore.APP_STORE &&
+    Platform.OS === "ios"
+  ) {
     return Purchases.showManageSubscriptions();
   }
 
@@ -61,9 +71,12 @@ const linkToPortal = async ({
   await Linking.openURL(url);
 };
 
+const customerQueryKey = [BillingProvider.REVENUECAT, "customer"] as const;
+
 export const useCustomer = () => {
+  const queryClient = useQueryClient();
   const customer = useQuery({
-    queryKey: [BillingProvider.REVENUECAT, "customer"],
+    queryKey: customerQueryKey,
     // `enabled` stops automatic fetches, but refetch() still runs queryFn,
     // so the guard lives here too: no SDK call while billing is off.
     queryFn: () =>
@@ -83,8 +96,21 @@ export const useCustomer = () => {
     );
   }, [customer.data]);
 
+  const restorePurchases = (referenceId: string) =>
+    queueCustomerWork(async () => {
+      if ((await Purchases.getAppUserID()) !== referenceId) {
+        throw new Error(
+          "The store account does not match this billing account.",
+        );
+      }
+      const info = await Purchases.restorePurchases();
+      queryClient.setQueryData(customerQueryKey, info);
+      return Object.keys(info.entitlements.active).length > 0;
+    });
+
   return {
     identify,
+    restorePurchases: isRevenueCatEnabled ? restorePurchases : undefined,
     reset,
     customer: customer.data,
     entitlements,
