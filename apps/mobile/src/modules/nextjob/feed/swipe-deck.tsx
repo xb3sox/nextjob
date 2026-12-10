@@ -41,12 +41,17 @@ function formatSalary(
   min: number | null,
   max: number | null,
   currency: string | null,
+  unknownCurrencyLabel: string,
 ): string | null {
-  const unit = currency ?? "USD";
+  // Never invent a currency: keep the original figures and say it is unknown.
+  const withUnit = (figures: string): string =>
+    currency
+      ? `${currency} ${figures}`
+      : `${figures} (${unknownCurrencyLabel})`;
   if (min != null && max != null) {
-    return `${unit} ${Math.round(min / 1000)}k – ${Math.round(max / 1000)}k`;
+    return withUnit(`${Math.round(min / 1000)}k – ${Math.round(max / 1000)}k`);
   }
-  if (min != null) return `${unit} ${Math.round(min / 1000)}k+`;
+  if (min != null) return withUnit(`${Math.round(min / 1000)}k+`);
   return null;
 }
 
@@ -129,7 +134,12 @@ export function SwipeDeck() {
         id: job.id,
         company: job.company,
         title: job.title,
-        salary: formatSalary(job.salaryMin, job.salaryMax, job.salaryCurrency),
+        salary: formatSalary(
+          job.salaryMin,
+          job.salaryMax,
+          job.salaryCurrency,
+          t("nextjob.dashboard.currencyUnknown"),
+        ),
         sourceUrl:
           job.lastVerifiedAt && job.sourceUrl.startsWith("https://")
             ? job.sourceUrl
@@ -138,6 +148,11 @@ export function SwipeDeck() {
         location: job.location,
         workMode: job.workMode,
         matchScore: job.overallScore,
+        matchRating: job.match.rating,
+        vetoReason: job.match.reasons.find(
+          (reason) =>
+            reason.kind === "blocker" || reason.kind === "deal_breaker",
+        )?.text,
         trustScore: job.fitAnalysis.credibility.trustScore,
         fitAnalysis: {
           whyMatches: job.fitAnalysis.whyMatches,

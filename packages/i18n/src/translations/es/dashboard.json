@@ -111,6 +111,8 @@
       "close": "Cerrar",
       "inspectFit": "Inspeccionar afinidad en 5 preguntas",
       "estSalary": "Salario estimado",
+      "matchRating": "Coincidencia {{rating}}/5",
+      "currencyUnknown": "moneda desconocida",
       "matchScoreAccessibility": "{{score}}% de afinidad",
       "workMode": {
         "remote": "Remoto",
@@ -169,6 +171,8 @@
         "yrsSuffix": "{{years}}+ años",
         "matchScoreAria": "Compatibilidad {{score}}%",
         "fitLabel": "Ajuste {{score}} %",
+        "matchRating": "Coincidencia {{rating}}/5",
+        "currencyUnknown": "moneda desconocida",
         "whyThisFits": "Por qué encaja",
         "saved": "Guardada",
         "save": "Guardar",
