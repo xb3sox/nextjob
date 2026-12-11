@@ -19,6 +19,8 @@ import type {
   applicationInternalStateSchema,
   applicationUiStatusSchema,
   approveApplicationPayloadSchema,
+  approveApplicationsBatchPayloadSchema,
+  batchApprovalResultSchema,
   createApplicationPayloadSchema,
   confirmSubmissionEvidencePayloadSchema,
   extensionSubmissionPayloadSchema,
@@ -366,6 +368,72 @@ export const approveApplicationForSubmission = (
   });
 
   return app;
+};
+
+type BatchApprovalResult = z.infer<typeof batchApprovalResultSchema>;
+
+/**
+ * Approves several applications in one pass. Each item is checked on its
+ * own: it must await approval and its document must still hash to what the
+ * candidate reviewed. A failing item is reported and leaves the others
+ * untouched; each approved item keeps its own payload hash and event.
+ */
+export const approveApplicationsBatch = (
+  userId: string,
+  payload: z.infer<typeof approveApplicationsBatchPayloadSchema>,
+): { results: BatchApprovalResult[] } => {
+  const store = getUserStore(userId);
+
+  const results = payload.items.map((item): BatchApprovalResult => {
+    const rejected = (
+      reason: NonNullable<BatchApprovalResult["reason"]>,
+    ): BatchApprovalResult => ({
+      applicationId: item.applicationId,
+      status: "rejected",
+      reason,
+      receipt: null,
+    });
+
+    const app = store.applications.find(
+      (a) => a.id === item.applicationId && a.userId === userId,
+    );
+    if (!app) return rejected("not_found");
+    if (app.internalState !== "READY_FOR_REVIEW") {
+      return rejected("not_awaiting");
+    }
+    const doc = store.tailoredDocuments.find(
+      (d) => d.id === app.tailoredDocumentId,
+    );
+    if (!doc) return rejected("no_document");
+    if (!sameHex(doc.payloadHash, item.payloadHash)) {
+      return rejected("payload_changed");
+    }
+
+    const approved = approveApplicationForSubmission(userId, {
+      applicationId: app.id,
+    });
+    const event = approved.events[0];
+    // The app is already mutated here; never report it as rejected. Throwing
+    // aborts the whole commit instead.
+    if (!event || !approved.approvedPayloadHash || !approved.approvedAt) {
+      throw new HttpException(HttpStatusCode.INTERNAL_SERVER_ERROR, {
+        code: "error.general",
+        message: "Approval did not record its payload hash.",
+      });
+    }
+    return {
+      applicationId: app.id,
+      status: "approved",
+      reason: null,
+      receipt: {
+        payloadHash: approved.approvedPayloadHash,
+        eventId: event.id,
+        approvedAt: approved.approvedAt,
+      },
+    };
+  });
+
+  return { results };
 };
 
 /**

@@ -18,6 +18,7 @@ import {
   applicationReplyPayloadSchema,
   automationPreferencesInputSchema,
   approveApplicationPayloadSchema,
+  approveApplicationsBatchPayloadSchema,
   captureJobPayloadSchema,
   careerPreferencesInputSchema,
   conversationalUpdatePayloadSchema,
@@ -51,6 +52,7 @@ import {
 import { saveApplicationReply } from "./application-replies";
 import {
   approveApplicationForSubmission,
+  approveApplicationsBatch,
   buildFollowUpDraft,
   createOrPrepareApplication,
   getApplicationAnalytics,
@@ -702,6 +704,16 @@ export const nextjobRouter = new Hono()
     async (c) => {
       const result = await commitWorkspaceChange(c.var.user.id, () =>
         approveApplicationForSubmission(c.var.user.id, c.req.valid("json")),
+      );
+      return c.json(result);
+    },
+  )
+  .post(
+    "/applications/approve-batch",
+    validate("json", approveApplicationsBatchPayloadSchema),
+    async (c) => {
+      const result = await commitWorkspaceChange(c.var.user.id, () =>
+        approveApplicationsBatch(c.var.user.id, c.req.valid("json")),
       );
       return c.json(result);
     },

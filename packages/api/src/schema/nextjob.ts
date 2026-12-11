@@ -646,6 +646,51 @@ export const approveApplicationPayloadSchema = z.object({
   applicationId: z.string().min(1),
 });
 
+/** Most applications approved in one batch request. */
+export const MAX_BATCH_APPROVAL_ITEMS = 25;
+
+/**
+ * Several applications approved in one pass. Each item names the payload
+ * hash of the document the candidate reviewed, so an approval only binds to
+ * what was shown.
+ */
+export const approveApplicationsBatchPayloadSchema = z.object({
+  items: z
+    .array(
+      z.object({
+        applicationId: z.string().min(1),
+        payloadHash: z.string().regex(/^[a-f0-9]{64}$/),
+      }),
+    )
+    .min(1)
+    .max(MAX_BATCH_APPROVAL_ITEMS)
+    .refine(
+      (items) =>
+        new Set(items.map((item) => item.applicationId)).size === items.length,
+      { message: "Each application can appear once per batch." },
+    ),
+});
+
+export const batchApprovalRejectionReasonSchema = z.enum([
+  "not_found",
+  "not_awaiting",
+  "no_document",
+  "payload_changed",
+]);
+
+export const batchApprovalResultSchema = z.object({
+  applicationId: z.string(),
+  status: z.enum(["approved", "rejected"]),
+  reason: batchApprovalRejectionReasonSchema.nullable(),
+  receipt: z
+    .object({
+      payloadHash: z.string(),
+      eventId: z.string(),
+      approvedAt: z.string(),
+    })
+    .nullable(),
+});
+
 /** Employer evidence for a submission recorded earlier as unverified. */
 export const confirmSubmissionEvidencePayloadSchema = z.object({
   applicationId: z.string().min(1),
