@@ -76,6 +76,7 @@ import { TurboLink } from "~/modules/common/turbo-link";
 
 import { applicationAnalyticsQueryKey } from "./application-analytics-query";
 import { ApplicationReplies } from "./application-replies";
+import { BatchApproval } from "./batch-approval";
 import { InlineNotice } from "./inline-notice";
 import { InsightsDisclosure } from "./insights-disclosure";
 import { ReceiptEmpty } from "./receipt-empty";
@@ -117,6 +118,7 @@ const VisualDiffViewer = dynamic(
 import type { ColumnDef } from "@tanstack/react-table";
 import type {
   applicationItemSchema,
+  batchApprovalResultSchema,
   pendingReplySchema,
   applicationUiStatusSchema,
   tailoredDocumentItemSchema,
@@ -426,6 +428,33 @@ export const ApplicationsWorkspace = ({
     } finally {
       setIsLoading(false);
     }
+  };
+
+  const handleBatchSettled = async (
+    results: z.infer<typeof batchApprovalResultSchema>[] | null,
+  ) => {
+    setStatusBanner(null);
+    setErrorBanner(null);
+    await refreshApplications();
+    if (!results) {
+      setErrorBanner(t("nextjob.applications.workspace.batch.failed"));
+      return;
+    }
+    const approved = results.filter((r) => r.status === "approved").length;
+    if (approved === 0) {
+      setErrorBanner(
+        t("nextjob.applications.workspace.batch.noneApprovedBanner", {
+          total: results.length,
+        }),
+      );
+      return;
+    }
+    setStatusBanner(
+      t("nextjob.applications.workspace.batch.approvedBanner", {
+        approved,
+        total: results.length,
+      }),
+    );
   };
 
   const handleExportDocument = async (
@@ -1429,6 +1458,12 @@ export const ApplicationsWorkspace = ({
           dismissLabel={t("nextjob.applications.workspace.dismiss")}
         />
       )}
+
+      <BatchApproval
+        applications={applications}
+        documents={documents}
+        onSettled={handleBatchSettled}
+      />
 
       <div className="flex flex-wrap items-center justify-between gap-3">
         <ToggleGroup
