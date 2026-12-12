@@ -69,6 +69,7 @@ import type {
   CandidateContact,
   CareerClaimItem,
   CareerPreferences,
+  PersistedWorkspace,
   TailoredDocumentItem,
   UserCareerStore,
   WorkspaceSlice,
@@ -173,6 +174,118 @@ const mapDbTypeToCategory = (
   }
 };
 
+/** A stable string for comparing an item with its persisted copy. */
+const fingerprint = (value: unknown): string => JSON.stringify(value) ?? "";
+
+/** Timeline events are appended on their own, not with the application. */
+const applicationFingerprint = (
+  application: UserCareerStore["applications"][number],
+): string => fingerprint({ ...application, events: [] });
+
+const byId = (item: { id: string }): string => item.id;
+
+const fingerprintsOf = <T>(
+  items: readonly T[],
+  key: (item: T) => string,
+  print: (item: T) => string = fingerprint,
+): Map<string, string> =>
+  new Map(items.map((item) => [key(item), print(item)]));
+
+/** The career_profile columns the workspace owns. */
+const profileRowOf = (store: UserCareerStore) => ({
+  headline: store.profile.headline,
+  pendingEmployerReplies: store.pendingEmployerReplies,
+  summary: store.profile.summary,
+  locationCountry: store.profile.location,
+  ...contactColumns(store.profile.contact),
+  workAuthorizations: store.preferences.workAuthorizationCountries,
+  needsSponsorship: store.preferences.requiresSponsorship,
+  automationMode: store.preferences.requireApprovalBeforeSubmit
+    ? ("approve_and_apply" as const)
+    : ("assist" as const),
+});
+
+/** Every setting the store keeps, so a cold instance hydrates the same. */
+const preferenceRowOf = (store: UserCareerStore) => ({
+  targetRoles: store.preferences.targetRoles,
+  locations: store.preferences.locations,
+  workMode: store.preferences.workModes[0] ?? "remote",
+  workModes: store.preferences.workModes,
+  salaryMin: store.preferences.minSalary,
+  salaryMax: store.preferences.maxSalary ?? undefined,
+  salaryCurrency: store.preferences.currency,
+  seniorityLevels: store.preferences.seniorityLevels,
+  employmentTypes: store.preferences.employmentTypes,
+  excludedCompanies: store.preferences.excludedCompanies,
+  excludedKeywords: store.preferences.excludedKeywords,
+  requireApprovalBeforeSubmit: store.preferences.requireApprovalBeforeSubmit,
+  requireApprovalForProfileChanges:
+    store.preferences.requireApprovalForProfileChanges,
+  autopilotMode: store.preferences.automationMode,
+  autoApplyMinMatchScore: Math.round(store.preferences.autoApplyMinMatchScore),
+  dailyApplicationCap: Math.round(store.preferences.dailyApplicationCap),
+  autoApplyKeywords: store.preferences.autoApplyKeywords,
+  automationPaused: store.automationPaused,
+});
+
+/** Fingerprints of everything `store` holds now. */
+const snapshotWorkspace = (
+  store: UserCareerStore,
+  userId: string,
+): PersistedWorkspace => ({
+  profile: fingerprint(profileRowOf(store)),
+  preferences: fingerprint(preferenceRowOf(store)),
+  notificationState: fingerprint(store.notificationState),
+  claims: fingerprintsOf(store.claims, byId),
+  evidenceIds: new Set(
+    store.evidence.filter((item) => item.userId === userId).map(byId),
+  ),
+  documents: fingerprintsOf(store.tailoredDocuments, byId),
+  applications: fingerprintsOf(
+    store.applications,
+    byId,
+    applicationFingerprint,
+  ),
+  eventIds: new Set(
+    store.applications.flatMap((application) => application.events.map(byId)),
+  ),
+  savedJobIds: new Set(store.savedJobIds),
+  interviewStories: fingerprintsOf(store.interviewStories, byId),
+  interviewSessions: fingerprintsOf(store.interviewSessions, byId),
+  contacts: fingerprintsOf(store.contacts, byId),
+  referrals: fingerprintsOf(store.referrals, byId),
+  pushDevices: fingerprintsOf(store.pushDevices, (device) => device.expoToken),
+  reusableAnswers: fingerprintsOf(store.reusableAnswers, byId),
+});
+
+/**
+ * The persisted copy of one table: every id PostgreSQL returned, with the
+ * fingerprint of the item hydration built from it. An item the store already
+ * held before hydration may differ from its row, so it is rewritten.
+ */
+const persistedCopyOf = (
+  rowIds: readonly string[],
+  loaded: ReadonlyMap<string, string>,
+  heldBefore: ReadonlySet<string>,
+): Map<string, string> =>
+  new Map(
+    rowIds.map((id) => [id, heldBefore.has(id) ? "" : (loaded.get(id) ?? "")]),
+  );
+
+/** Items whose fingerprint differs from the persisted copy (or is new). */
+const changedItems = <T>(
+  items: readonly T[],
+  persisted: ReadonlyMap<string, string>,
+  key: (item: T) => string,
+  print: (item: T) => string = fingerprint,
+): T[] => items.filter((item) => persisted.get(key(item)) !== print(item));
+
+/** Persisted ids the store no longer holds. */
+const removedIds = (
+  persisted: ReadonlyMap<string, string> | ReadonlySet<string>,
+  current: ReadonlySet<string>,
+): string[] => [...persisted.keys()].filter((id) => !current.has(id));
+
 /**
  * Synchronizes the user's in-memory NextJob workspace and global job catalog
  * with PostgreSQL via Drizzle ORM (`@workspace/db/server`) when `DATABASE_URL` is configured.
@@ -182,9 +295,9 @@ export const syncUserWorkspaceWithPostgres = async (
   userId: string,
 ): Promise<PostgresSyncSummary> => {
   const store = getUserStore(userId);
-  // A store with only some slices never reaches the delete-by-absence below:
-  // it would erase every row of the slices it never read. A write path that
-  // gets here was declared as a read route by mistake; fail loudly.
+  // A store with only some slices has no persisted copy of the others to
+  // compare against. A write path that gets here was declared as a read
+  // route by mistake; fail loudly.
   if (isPartialWorkspace(store)) {
     throw new Error(
       "A partially hydrated workspace cannot be persisted; load all slices for write routes.",
@@ -231,6 +344,168 @@ export const syncUserWorkspaceWithPostgres = async (
     const unpersistedJobs = listUnpersistedJobListings().filter((job) =>
       isJobVisibleTo(job, userId),
     );
+
+    // Only what this request changed is written: each item is compared with
+    // the copy PostgreSQL holds (as of hydration or the last sync), and only
+    // ids the request removed are deleted, so a row this request never read
+    // is never touched.
+    const persisted = store.persisted;
+    if (!persisted) {
+      throw new Error("Workspace has no persisted copy to compare against");
+    }
+    const profileRow = profileRowOf(store);
+    const preferenceRow = preferenceRowOf(store);
+    const isProfileChanged = persisted.profile !== fingerprint(profileRow);
+    const isPreferenceChanged =
+      persisted.preferences !== fingerprint(preferenceRow);
+    const isNotificationChanged =
+      persisted.notificationState !== fingerprint(store.notificationState);
+    const ownEvidence = store.evidence.filter(
+      (item) => item.userId === userId && !persisted.evidenceIds.has(item.id),
+    );
+    const changedClaims = changedItems(store.claims, persisted.claims, byId);
+    const changedDocuments = changedItems(
+      store.tailoredDocuments,
+      persisted.documents,
+      byId,
+    );
+    const changedApplications = changedItems(
+      store.applications,
+      persisted.applications,
+      byId,
+      applicationFingerprint,
+    );
+    // Events are only ever added (newest first in memory), so a sequence
+    // counted from the oldest event never changes.
+    const eventRows = store.applications.flatMap((application) =>
+      application.events.flatMap((event, index) =>
+        persisted.eventIds.has(event.id)
+          ? []
+          : [
+              {
+                id: event.id,
+                applicationId: application.id,
+                userId,
+                fromStatus: event.fromState ?? "",
+                toStatus: event.toState,
+                actor: event.actor,
+                reason: event.reason,
+                sequence: application.events.length - 1 - index,
+                idempotencyKey: event.idempotencyKey ?? null,
+                createdAt: new Date(event.createdAt),
+              },
+            ],
+      ),
+    );
+    // A saved id absent from `job_listing` would violate the FK and fail the
+    // whole sync (locking the user's mutations); it is left out until known.
+    const catalogJobIds = new Set(catalog.map((job) => job.id));
+    const savedJobsAdded = [...store.savedJobIds].filter(
+      (jobId) => !persisted.savedJobIds.has(jobId) && catalogJobIds.has(jobId),
+    );
+    const savedJobsRemoved = removedIds(
+      persisted.savedJobIds,
+      store.savedJobIds,
+    );
+    const changedStories = changedItems(
+      store.interviewStories,
+      persisted.interviewStories,
+      byId,
+    );
+    const removedStoryIds = removedIds(
+      persisted.interviewStories,
+      new Set(store.interviewStories.map(byId)),
+    );
+    const changedSessions = changedItems(
+      store.interviewSessions,
+      persisted.interviewSessions,
+      byId,
+    );
+    const removedSessionIds = removedIds(
+      persisted.interviewSessions,
+      new Set(store.interviewSessions.map(byId)),
+    );
+    const changedContacts = changedItems(
+      store.contacts,
+      persisted.contacts,
+      byId,
+    );
+    const removedContactIds = removedIds(
+      persisted.contacts,
+      new Set(store.contacts.map(byId)),
+    );
+    const changedReferrals = changedItems(
+      store.referrals,
+      persisted.referrals,
+      byId,
+    );
+    const removedReferralIds = removedIds(
+      persisted.referrals,
+      new Set(store.referrals.map(byId)),
+    );
+    const changedDevices = changedItems(
+      store.pushDevices,
+      persisted.pushDevices,
+      (device) => device.expoToken,
+    );
+    const changedAnswers = changedItems(
+      store.reusableAnswers,
+      persisted.reusableAnswers,
+      byId,
+    );
+    const removedAnswerIds = removedIds(
+      persisted.reusableAnswers,
+      new Set(store.reusableAnswers.map(byId)),
+    );
+
+    const hasWorkspaceChanges =
+      isProfileChanged ||
+      isPreferenceChanged ||
+      isNotificationChanged ||
+      [
+        ownEvidence,
+        changedClaims,
+        changedDocuments,
+        changedApplications,
+        eventRows,
+        savedJobsAdded,
+        savedJobsRemoved,
+        changedStories,
+        removedStoryIds,
+        changedSessions,
+        removedSessionIds,
+        changedContacts,
+        removedContactIds,
+        changedReferrals,
+        removedReferralIds,
+        changedDevices,
+        changedAnswers,
+        removedAnswerIds,
+      ].some((list) => list.length > 0);
+
+    // A no-op neither writes nor claims a version, so it never makes a
+    // concurrent writer lose its race.
+    if (!hasWorkspaceChanges) {
+      if (unpersistedJobs.length > 0) {
+        await db
+          .insert(jobListing)
+          .values(unpersistedJobs.map(toJobListingRow))
+          .onConflictDoNothing();
+        markJobListingsPersisted(unpersistedJobs.map((job) => job.id));
+      }
+      return {
+        connected: true,
+        mode: "postgres_drizzle",
+        syncedClaimsCount: store.claims.length,
+        syncedJobsCount: catalog.length,
+        syncedApplicationsCount: store.applications.length,
+        syncedAt,
+      };
+    }
+
+    // Taken now, from the state diffed above: a change made while the
+    // transaction runs must still count as unwritten.
+    const written = snapshotWorkspace(store, userId);
     let claimedVersion = 0;
 
     // Atomic durability: every step commits together or rolls back
@@ -240,7 +515,7 @@ export const syncUserWorkspaceWithPostgres = async (
       // 0. Optimistic concurrency guard: claim the next workspace version
       // first. No row back means another writer persisted this workspace
       // after this store was hydrated; writing this snapshot would overwrite
-      // that writer's rows, or delete them in the mirror-delete steps below.
+      // that writer's rows with this request's older copy of them.
       // A concurrent claim on the same row waits for the first to commit and
       // then matches nothing, so exactly one of two racing writers wins.
       const expectedVersion = store.workspaceVersion ?? 0;
@@ -268,99 +543,55 @@ export const syncUserWorkspaceWithPostgres = async (
       claimedVersion = claimedRow.version;
 
       // 1. Upsert career profile
-      await tx
-        .insert(careerProfile)
-        .values({
-          userId,
-          headline: store.profile.headline,
-          pendingEmployerReplies: store.pendingEmployerReplies,
-          summary: store.profile.summary,
-          locationCountry: store.profile.location,
-          ...contactColumns(store.profile.contact),
-          workAuthorizations: store.preferences.workAuthorizationCountries,
-          needsSponsorship: store.preferences.requiresSponsorship,
-          automationMode: store.preferences.requireApprovalBeforeSubmit
-            ? "approve_and_apply"
-            : "assist",
-        })
-        .onConflictDoUpdate({
-          target: careerProfile.userId,
-          set: {
-            headline: store.profile.headline,
-            pendingEmployerReplies: store.pendingEmployerReplies,
-            summary: store.profile.summary,
-            locationCountry: store.profile.location,
-            ...contactColumns(store.profile.contact),
-            workAuthorizations: store.preferences.workAuthorizationCountries,
-            needsSponsorship: store.preferences.requiresSponsorship,
-            automationMode: store.preferences.requireApprovalBeforeSubmit
-              ? "approve_and_apply"
-              : "assist",
-            updatedAt: new Date(),
-          },
-        });
+      if (isProfileChanged) {
+        await tx
+          .insert(careerProfile)
+          .values({ userId, ...profileRow })
+          .onConflictDoUpdate({
+            target: careerProfile.userId,
+            set: { ...profileRow, updatedAt: new Date() },
+          });
+      }
 
-      // 2. Upsert career preferences: every setting the store keeps, so a
-      // cold instance hydrates the same automation limits and work modes.
-      const preferenceRow = {
-        targetRoles: store.preferences.targetRoles,
-        locations: store.preferences.locations,
-        workMode: store.preferences.workModes[0] ?? "remote",
-        workModes: store.preferences.workModes,
-        salaryMin: store.preferences.minSalary,
-        salaryMax: store.preferences.maxSalary ?? undefined,
-        salaryCurrency: store.preferences.currency,
-        seniorityLevels: store.preferences.seniorityLevels,
-        employmentTypes: store.preferences.employmentTypes,
-        excludedCompanies: store.preferences.excludedCompanies,
-        excludedKeywords: store.preferences.excludedKeywords,
-        requireApprovalBeforeSubmit:
-          store.preferences.requireApprovalBeforeSubmit,
-        requireApprovalForProfileChanges:
-          store.preferences.requireApprovalForProfileChanges,
-        autopilotMode: store.preferences.automationMode,
-        autoApplyMinMatchScore: Math.round(
-          store.preferences.autoApplyMinMatchScore,
-        ),
-        dailyApplicationCap: Math.round(store.preferences.dailyApplicationCap),
-        autoApplyKeywords: store.preferences.autoApplyKeywords,
-        automationPaused: store.automationPaused,
-      };
-      await tx
-        .insert(careerPreference)
-        .values({ userId, ...preferenceRow })
-        .onConflictDoUpdate({
-          target: careerPreference.userId,
-          set: { ...preferenceRow, updatedAt: new Date() },
-        });
+      // 2. Upsert career preferences
+      if (isPreferenceChanged) {
+        await tx
+          .insert(careerPreference)
+          .values({ userId, ...preferenceRow })
+          .onConflictDoUpdate({
+            target: careerPreference.userId,
+            set: { ...preferenceRow, updatedAt: new Date() },
+          });
+      }
 
-      // 2b. Evidence records, before the claims that reference them by
+      // 2b. New evidence records, before the claims that reference them by
       // foreign key. They are written once and never edited, so an existing
       // row is left alone.
-      const ownEvidence = store.evidence.filter(
-        (item) => item.userId === userId,
-      );
       if (ownEvidence.length > 0) {
         await tx
           .insert(careerEvidence)
           .values(ownEvidence.map(evidenceToRow))
           .onConflictDoNothing();
       }
-      // Which of those rows really are this user's: the insert above ignores
-      // an id that already exists, so a colliding id owned by another account
-      // must not be treated as ours.
+      // Which evidence the changed claims cite really is this user's: the
+      // insert above ignores an id that already exists, so a colliding id
+      // owned by another account must not be treated as ours.
+      const citedEvidenceIds = [
+        ...new Set(
+          changedClaims.flatMap((claim) =>
+            claim.evidenceId ? [claim.evidenceId] : [],
+          ),
+        ),
+      ];
       const ownedEvidenceRows =
-        ownEvidence.length > 0
+        citedEvidenceIds.length > 0
           ? await tx
               .select({ id: careerEvidence.id })
               .from(careerEvidence)
               .where(
                 and(
                   eq(careerEvidence.userId, userId),
-                  inArray(
-                    careerEvidence.id,
-                    ownEvidence.map((item) => item.id),
-                  ),
+                  inArray(careerEvidence.id, citedEvidenceIds),
                 ),
               )
           : [];
@@ -373,8 +604,8 @@ export const syncUserWorkspaceWithPostgres = async (
       const evidenceLinkFor = (evidenceId: string | null | undefined) =>
         evidenceId && persistedEvidenceIds.has(evidenceId) ? evidenceId : null;
 
-      // 3. Upsert career claims
-      for (const claim of store.claims) {
+      // 3. Upsert changed career claims
+      for (const claim of changedClaims) {
         const dbStatus =
           claim.verificationStatus === "verified"
             ? "verified"
@@ -441,8 +672,8 @@ export const syncUserWorkspaceWithPostgres = async (
           .onConflictDoNothing();
       }
 
-      // 5. Upsert tailored documents (resumes and cover letters)
-      for (const doc of store.tailoredDocuments) {
+      // 5. Upsert changed tailored documents (resumes and cover letters)
+      for (const doc of changedDocuments) {
         const traceabilityEntry: Record<string, unknown> = {
           sourceClaimIds: doc.sourceClaimIds,
           matchedKeywords: doc.matchedKeywords ?? [],
@@ -486,8 +717,8 @@ export const syncUserWorkspaceWithPostgres = async (
           });
       }
 
-      // 6. Upsert applications and receipts
-      for (const app of store.applications) {
+      // 6. Upsert changed applications and their receipts
+      for (const app of changedApplications) {
         const sourceSnapshot: Record<string, unknown> = {
           company: app.company,
           roleTitle: app.roleTitle,
@@ -592,228 +823,202 @@ export const syncUserWorkspaceWithPostgres = async (
         }
       }
 
-      // 7. Mirror saved jobs (full replace: current store set is authoritative).
-      // Filter to catalog-known ids: an id absent from `job_listing` would
-      // violate the FK and fail the whole sync (locking the user's mutations).
-      const catalogJobIds = new Set(catalog.map((job) => job.id));
-      const savedIds = [...store.savedJobIds].filter((jobId) =>
-        catalogJobIds.has(jobId),
-      );
-      if (savedIds.length === 0) {
-        await tx.delete(savedJob).where(eq(savedJob.userId, userId));
-      } else {
+      // 7. Saved jobs: insert what was saved, delete what was unsaved.
+      if (savedJobsAdded.length > 0) {
         await tx
           .insert(savedJob)
-          .values(savedIds.map((jobId) => ({ userId, jobId })))
+          .values(savedJobsAdded.map((jobId) => ({ userId, jobId })))
           .onConflictDoNothing();
+      }
+      if (savedJobsRemoved.length > 0) {
         await tx
           .delete(savedJob)
           .where(
             and(
               eq(savedJob.userId, userId),
-              notInArray(savedJob.jobId, savedIds),
+              inArray(savedJob.jobId, savedJobsRemoved),
             ),
           );
       }
 
-      // 8. Mirror interview stories (full replace: the store is authoritative
-      // after hydrate; stories support deletion, so absent rows must go).
-      const dbStoryIds = store.interviewStories.map((s) => s.id);
-      if (dbStoryIds.length === 0) {
+      // 8. Interview stories: upsert changed, delete removed (deletions
+      // must persist, or removed stories resurrect on rehydrate).
+      if (removedStoryIds.length > 0) {
         await tx
           .delete(interviewStory)
-          .where(eq(interviewStory.userId, userId));
-      } else {
-        for (const story of store.interviewStories) {
-          await tx
-            .insert(interviewStory)
-            .values({
-              id: story.id,
-              userId,
+          .where(
+            and(
+              eq(interviewStory.userId, userId),
+              inArray(interviewStory.id, removedStoryIds),
+            ),
+          );
+      }
+      for (const story of changedStories) {
+        await tx
+          .insert(interviewStory)
+          .values({
+            id: story.id,
+            userId,
+            title: story.title,
+            situation: story.situation,
+            task: story.task,
+            action: story.action,
+            result: story.result,
+            sourceClaimIds: story.sourceClaimIds,
+          })
+          .onConflictDoUpdate({
+            target: interviewStory.id,
+            set: {
               title: story.title,
               situation: story.situation,
               task: story.task,
               action: story.action,
               result: story.result,
               sourceClaimIds: story.sourceClaimIds,
-            })
-            .onConflictDoUpdate({
-              target: interviewStory.id,
-              set: {
-                title: story.title,
-                situation: story.situation,
-                task: story.task,
-                action: story.action,
-                result: story.result,
-                sourceClaimIds: story.sourceClaimIds,
-                updatedAt: new Date(),
-              },
-              setWhere: eq(interviewStory.userId, userId),
-            });
-        }
-        await tx
-          .delete(interviewStory)
-          .where(
-            and(
-              eq(interviewStory.userId, userId),
-              notInArray(interviewStory.id, dbStoryIds),
-            ),
-          );
+              updatedAt: new Date(),
+            },
+            setWhere: eq(interviewStory.userId, userId),
+          });
       }
 
-      // 9. Mirror interview sessions (deletions / evictions past the cap must
-      // persist so evicted sessions do not resurrect on rehydrate).
-      const dbSessionIds = store.interviewSessions.map((session) => session.id);
-      if (dbSessionIds.length === 0) {
-        await tx
-          .delete(interviewSession)
-          .where(eq(interviewSession.userId, userId));
-      } else {
-        for (const session of store.interviewSessions) {
-          await tx
-            .insert(interviewSession)
-            .values({
-              id: session.id,
-              userId,
-              applicationId: session.applicationId ?? undefined,
-              jobTitle: session.jobTitle ?? undefined,
-              questions: session.questions,
-              answers: session.answers,
-              rubricScores: session.rubricScores,
-              aiFeedback: session.aiFeedback ?? undefined,
-              completedAt: session.completedAt
-                ? new Date(session.completedAt)
-                : undefined,
-            })
-            .onConflictDoUpdate({
-              target: interviewSession.id,
-              set: {
-                questions: session.questions,
-                answers: session.answers,
-                rubricScores: session.rubricScores,
-                aiFeedback: session.aiFeedback ?? null,
-                completedAt: session.completedAt
-                  ? new Date(session.completedAt)
-                  : null,
-              },
-              setWhere: eq(interviewSession.userId, userId),
-            });
-        }
+      // 9. Interview sessions: deletions and evictions past the cap must
+      // persist so evicted sessions do not resurrect on rehydrate.
+      if (removedSessionIds.length > 0) {
         await tx
           .delete(interviewSession)
           .where(
             and(
               eq(interviewSession.userId, userId),
-              notInArray(interviewSession.id, dbSessionIds),
+              inArray(interviewSession.id, removedSessionIds),
             ),
           );
       }
-
-      // 10. Mirror network contacts (full replace: deletions must persist,
-      // otherwise removed contacts resurrect from Postgres on rehydrate).
-      const dbContactIds = store.contacts.map((contact) => contact.id);
-      if (dbContactIds.length === 0) {
+      for (const session of changedSessions) {
         await tx
-          .delete(networkContact)
-          .where(eq(networkContact.userId, userId));
-      } else {
-        for (const contact of store.contacts) {
-          await tx
-            .insert(networkContact)
-            .values({
-              id: contact.id,
-              userId,
-              name: contact.name,
-              company: contact.company ?? undefined,
-              role: contact.role ?? undefined,
-              email: contact.email ?? undefined,
-              relationship: contact.relationship,
-              notes: contact.notes ?? undefined,
-              linkedApplicationIds: contact.linkedApplicationIds,
-            })
-            .onConflictDoUpdate({
-              target: networkContact.id,
-              set: {
-                name: contact.name,
-                company: contact.company ?? null,
-                role: contact.role ?? null,
-                email: contact.email ?? null,
-                relationship: contact.relationship,
-                notes: contact.notes ?? null,
-                linkedApplicationIds: contact.linkedApplicationIds,
-                updatedAt: new Date(),
-              },
-              setWhere: eq(networkContact.userId, userId),
-            });
-        }
+          .insert(interviewSession)
+          .values({
+            id: session.id,
+            userId,
+            applicationId: session.applicationId ?? undefined,
+            jobTitle: session.jobTitle ?? undefined,
+            questions: session.questions,
+            answers: session.answers,
+            rubricScores: session.rubricScores,
+            aiFeedback: session.aiFeedback ?? undefined,
+            completedAt: session.completedAt
+              ? new Date(session.completedAt)
+              : undefined,
+          })
+          .onConflictDoUpdate({
+            target: interviewSession.id,
+            set: {
+              questions: session.questions,
+              answers: session.answers,
+              rubricScores: session.rubricScores,
+              aiFeedback: session.aiFeedback ?? null,
+              completedAt: session.completedAt
+                ? new Date(session.completedAt)
+                : null,
+            },
+            setWhere: eq(interviewSession.userId, userId),
+          });
+      }
+
+      // 10. Network contacts: deletions must persist, otherwise removed
+      // contacts resurrect from Postgres on rehydrate.
+      if (removedContactIds.length > 0) {
         await tx
           .delete(networkContact)
           .where(
             and(
               eq(networkContact.userId, userId),
-              notInArray(networkContact.id, dbContactIds),
+              inArray(networkContact.id, removedContactIds),
             ),
           );
       }
-
-      // 11. Mirror referral requests (full replace, same rationale)
-      const dbReferralIds = store.referrals.map((referral) => referral.id);
-      if (dbReferralIds.length === 0) {
+      for (const contact of changedContacts) {
         await tx
-          .delete(referralRequest)
-          .where(eq(referralRequest.userId, userId));
-      } else {
-        for (const referral of store.referrals) {
-          await tx
-            .insert(referralRequest)
-            .values({
-              id: referral.id,
-              userId,
-              contactId: referral.contactId,
-              applicationId: referral.applicationId ?? undefined,
-              status: referral.status,
-              outreachDraft: referral.outreachDraft ?? undefined,
-              jobTitle: referral.jobTitle ?? undefined,
-              company: referral.company ?? undefined,
-              sentAt: referral.sentAt ? new Date(referral.sentAt) : undefined,
-              respondedAt: referral.respondedAt
-                ? new Date(referral.respondedAt)
-                : undefined,
-            })
-            .onConflictDoUpdate({
-              target: referralRequest.id,
-              set: {
-                applicationId: referral.applicationId ?? null,
-                status: referral.status,
-                outreachDraft: referral.outreachDraft ?? null,
-                jobTitle: referral.jobTitle ?? null,
-                company: referral.company ?? null,
-                sentAt: referral.sentAt ? new Date(referral.sentAt) : null,
-                respondedAt: referral.respondedAt
-                  ? new Date(referral.respondedAt)
-                  : null,
-                updatedAt: new Date(),
-              },
-              setWhere: eq(referralRequest.userId, userId),
-            });
-        }
+          .insert(networkContact)
+          .values({
+            id: contact.id,
+            userId,
+            name: contact.name,
+            company: contact.company ?? undefined,
+            role: contact.role ?? undefined,
+            email: contact.email ?? undefined,
+            relationship: contact.relationship,
+            notes: contact.notes ?? undefined,
+            linkedApplicationIds: contact.linkedApplicationIds,
+          })
+          .onConflictDoUpdate({
+            target: networkContact.id,
+            set: {
+              name: contact.name,
+              company: contact.company ?? null,
+              role: contact.role ?? null,
+              email: contact.email ?? null,
+              relationship: contact.relationship,
+              notes: contact.notes ?? null,
+              linkedApplicationIds: contact.linkedApplicationIds,
+              updatedAt: new Date(),
+            },
+            setWhere: eq(networkContact.userId, userId),
+          });
+      }
+
+      // 11. Referral requests: same rationale.
+      if (removedReferralIds.length > 0) {
         await tx
           .delete(referralRequest)
           .where(
             and(
               eq(referralRequest.userId, userId),
-              notInArray(referralRequest.id, dbReferralIds),
+              inArray(referralRequest.id, removedReferralIds),
             ),
           );
       }
+      for (const referral of changedReferrals) {
+        await tx
+          .insert(referralRequest)
+          .values({
+            id: referral.id,
+            userId,
+            contactId: referral.contactId,
+            applicationId: referral.applicationId ?? undefined,
+            status: referral.status,
+            outreachDraft: referral.outreachDraft ?? undefined,
+            jobTitle: referral.jobTitle ?? undefined,
+            company: referral.company ?? undefined,
+            sentAt: referral.sentAt ? new Date(referral.sentAt) : undefined,
+            respondedAt: referral.respondedAt
+              ? new Date(referral.respondedAt)
+              : undefined,
+          })
+          .onConflictDoUpdate({
+            target: referralRequest.id,
+            set: {
+              applicationId: referral.applicationId ?? null,
+              status: referral.status,
+              outreachDraft: referral.outreachDraft ?? null,
+              jobTitle: referral.jobTitle ?? null,
+              company: referral.company ?? null,
+              sentAt: referral.sentAt ? new Date(referral.sentAt) : null,
+              respondedAt: referral.respondedAt
+                ? new Date(referral.respondedAt)
+                : null,
+              updatedAt: new Date(),
+            },
+            setWhere: eq(referralRequest.userId, userId),
+          });
+      }
 
-      // 12. Upsert push devices (upsert by unique expoToken keeps one row
+      // 12. Upsert changed push devices (upsert by unique expoToken keeps one row
       // per physical device even when the local id regenerates).
       // Scope the conflict update to matching userId so a stale or racing
       // write can never reassign another account's token. last_digest_sent_at
       // is never written here: only the digest run's per-phone claim moves
       // it, so a stale workspace cannot undo a claim.
-      for (const device of store.pushDevices) {
+      for (const device of changedDevices) {
         await tx
           .insert(pushDevice)
           .values({
@@ -837,18 +1042,13 @@ export const syncUserWorkspaceWithPostgres = async (
           });
       }
 
-      // 13. Mirror reusable answers (they can be edited and removed). One
-      // multi-row upsert, then delete what the store no longer holds.
-      const answerIds = store.reusableAnswers.map((answer) => answer.id);
-      if (answerIds.length === 0) {
-        await tx
-          .delete(reusableAnswer)
-          .where(eq(reusableAnswer.userId, userId));
-      } else {
+      // 13. Reusable answers (they can be edited and removed): one
+      // multi-row upsert of the changed ones, then delete the removed ones.
+      if (changedAnswers.length > 0) {
         await tx
           .insert(reusableAnswer)
           .values(
-            store.reusableAnswers.map((answer) => ({
+            changedAnswers.map((answer) => ({
               id: answer.id,
               userId,
               questionPattern: answer.questionPattern,
@@ -869,33 +1069,20 @@ export const syncUserWorkspaceWithPostgres = async (
             // Collision-safe: never overwrite another account's row.
             setWhere: eq(reusableAnswer.userId, userId),
           });
+      }
+      if (removedAnswerIds.length > 0) {
         await tx
           .delete(reusableAnswer)
           .where(
             and(
               eq(reusableAnswer.userId, userId),
-              notInArray(reusableAnswer.id, answerIds),
+              inArray(reusableAnswer.id, removedAnswerIds),
             ),
           );
       }
 
-      // 14. Append application timeline events. Events are only ever added
-      // (newest first in memory), so a sequence counted from the oldest
-      // event never changes, and re-sending an event inserts nothing.
-      const eventRows = store.applications.flatMap((application) =>
-        application.events.map((event, index) => ({
-          id: event.id,
-          applicationId: application.id,
-          userId,
-          fromStatus: event.fromState ?? "",
-          toStatus: event.toState,
-          actor: event.actor,
-          reason: event.reason,
-          sequence: application.events.length - 1 - index,
-          idempotencyKey: event.idempotencyKey ?? null,
-          createdAt: new Date(event.createdAt),
-        })),
-      );
+      // 14. Append new application timeline events; re-sending an event
+      // inserts nothing.
       if (eventRows.length > 0) {
         await tx
           .insert(applicationEvent)
@@ -906,6 +1093,9 @@ export const syncUserWorkspaceWithPostgres = async (
       }
 
       // 15. Upsert notification state (single row per user)
+      if (!isNotificationChanged) {
+        return;
+      }
       await tx
         .insert(notificationState)
         .values({
@@ -943,8 +1133,19 @@ export const syncUserWorkspaceWithPostgres = async (
     });
     // Only after commit: a rolled-back insert must be retried next time.
     markJobListingsPersisted(unpersistedJobs.map((job) => job.id));
-    // The next write in this request builds on the version just claimed.
+    // The next write in this request builds on the version just claimed,
+    // and compares against what was just written.
     store.workspaceVersion = claimedVersion;
+    store.persisted = {
+      ...written,
+      // A saved id left out for an unknown listing stays pending.
+      savedJobIds: new Set([
+        ...[...persisted.savedJobIds].filter(
+          (jobId) => !savedJobsRemoved.includes(jobId),
+        ),
+        ...savedJobsAdded,
+      ]),
+    };
 
     return {
       connected: true,
@@ -1799,6 +2000,77 @@ export const hydrateWorkspaceFromPostgres = async (
         };
       }
     }
+
+    // What PostgreSQL holds, for the next sync to compare against. A field
+    // hydration rewrote (seed reset, unsaved notification change) or an
+    // item the store held before hydration counts as changed.
+    const isSeedReset =
+      seedMarkers !== null && (isSeededProfile || isSeededPreference);
+    const loaded = snapshotWorkspace(store, userId);
+    const rowIds = (rows: readonly { id: string }[]) => rows.map(byId);
+    const none = new Set<string>();
+    store.persisted = {
+      profile: dbProfile && !isSeedReset ? loaded.profile : null,
+      preferences: dbPref && !isSeedReset ? loaded.preferences : null,
+      notificationState:
+        dbNotif && !store.notificationStateDirty
+          ? loaded.notificationState
+          : null,
+      claims: persistedCopyOf(
+        rowIds(dbClaims),
+        loaded.claims,
+        existingClaimIds,
+      ),
+      evidenceIds: new Set(rowIds(dbEvidence)),
+      documents: persistedCopyOf(
+        rowIds(dbDocs),
+        loaded.documents,
+        existingDocIds,
+      ),
+      applications: persistedCopyOf(
+        rowIds(dbApps),
+        loaded.applications,
+        existingAppIds,
+      ),
+      eventIds: new Set(rowIds(dbApplicationEvents)),
+      savedJobIds: new Set(dbSavedJobs.map((row) => row.jobId)),
+      // Rows hydration skipped (seeded samples) are not the store's to
+      // delete: removing them is an owner decision (#341).
+      interviewStories: persistedCopyOf(
+        rowIds(
+          dbStories.filter(
+            (row) => !citesSeedRecord(readStringArray(row.sourceClaimIds)),
+          ),
+        ),
+        loaded.interviewStories,
+        existingStoryIds,
+      ),
+      interviewSessions: persistedCopyOf(
+        rowIds(dbSessions),
+        loaded.interviewSessions,
+        existingSessionIds,
+      ),
+      contacts: persistedCopyOf(
+        rowIds(dbContacts),
+        loaded.contacts,
+        existingContactIds,
+      ),
+      referrals: persistedCopyOf(
+        rowIds(dbReferrals),
+        loaded.referrals,
+        existingReferralIds,
+      ),
+      pushDevices: persistedCopyOf(
+        dbDevices.map((row) => row.expoToken),
+        loaded.pushDevices,
+        knownTokens,
+      ),
+      reusableAnswers: persistedCopyOf(
+        rowIds(ownReusableAnswers),
+        loaded.reusableAnswers,
+        none,
+      ),
+    };
 
     store.postgresHydrated = true;
     store.hydratedSlices =
