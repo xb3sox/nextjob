@@ -15,11 +15,11 @@
     "@openfeature/growthbook-client-provider": "0.1.2",
     "@openfeature/react-sdk": "1.4.1",
     "@openfeature/web-sdk": "1.10.0",
-    "@posthog/openfeature-web-provider": "0.1.2",
+    "@posthog/openfeature-web-provider": "0.2.0",
     "@workspace/flags": "workspace:*",
     "@workspace/shared": "workspace:*",
     "envin": "catalog:",
-    "posthog-js": "1.451.2",
+    "posthog-js": "1.458.0",
     "zod": "catalog:"
   },
   "devDependencies": {
