@@ -158,10 +158,39 @@ export interface UserCareerStore {
   /**
    * The slices a hydration loaded (see `WORKSPACE_SLICES`). Unset means the
    * whole workspace: in-memory mode, or a full hydration. A store with only
-   * some slices is read-only: the durable sync refuses it, because its
-   * delete-by-absence would remove every row of the slices it never read.
+   * some slices is read-only: the durable sync refuses it, because it has no
+   * persisted copy of the slices it never read to compare against.
    */
   hydratedSlices?: ReadonlySet<WorkspaceSlice>;
+  /**
+   * What PostgreSQL holds for this workspace, as of the hydration or the last
+   * durable sync. The sync writes only items whose fingerprint differs and
+   * deletes only ids listed here that the store no longer holds.
+   */
+  persisted?: PersistedWorkspace;
+}
+
+/**
+ * Fingerprints of the persisted copy of each item, keyed by id (push devices
+ * by Expo token). An empty fingerprint means "in PostgreSQL, but rewrite it".
+ * A null singleton has no row, or a row that must be rewritten.
+ */
+export interface PersistedWorkspace {
+  profile: string | null;
+  preferences: string | null;
+  notificationState: string | null;
+  claims: Map<string, string>;
+  evidenceIds: Set<string>;
+  documents: Map<string, string>;
+  applications: Map<string, string>;
+  eventIds: Set<string>;
+  savedJobIds: Set<string>;
+  interviewStories: Map<string, string>;
+  interviewSessions: Map<string, string>;
+  contacts: Map<string, string>;
+  referrals: Map<string, string>;
+  pushDevices: Map<string, string>;
+  reusableAnswers: Map<string, string>;
 }
 
 /**
