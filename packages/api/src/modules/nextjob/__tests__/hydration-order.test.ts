@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import { careerProfile } from "@workspace/db/schema";
+import { careerProfile, user } from "@workspace/db/schema";
 
 const recorded = vi.hoisted(() => ({
   /** Each queried table, with whether the profile read had finished by then. */
@@ -18,7 +18,8 @@ const rows = (table: unknown) => {
     setTimeout(
       () => {
         if (isProfile) recorded.profileDone = true;
-        resolve([]);
+        // The account exists, so the deleted-account check passes.
+        resolve(table === user ? [{ id: "hydration-order-user" }] : []);
       },
       isProfile ? 20 : 0,
     );
@@ -65,9 +66,10 @@ describe("workspace hydration read order", () => {
     // would delete that commit's rows as "absent".
     expect(recorded.queries.length).toBeGreaterThan(1);
     expect(recorded.queries[0]?.table).toBe(careerProfile);
+    // The account check is not workspace data and may run beside it.
     const early = recorded.queries
       .slice(1)
-      .filter((query) => !query.profileDone);
+      .filter((query) => query.table !== user && !query.profileDone);
     expect(early).toHaveLength(0);
   });
 });

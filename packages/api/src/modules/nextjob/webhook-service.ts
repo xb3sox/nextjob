@@ -16,6 +16,7 @@ import {
   computeSha256,
   createId,
   getUserStore,
+  isAccountDeletedError,
   listAllUserStores,
 } from "./store";
 import { runWithWorkspace } from "./workspace-context";
@@ -1011,5 +1012,10 @@ export const processAtsWebhookEventDurably = async (
       throw error;
     }
     return result;
+  }).catch((error: unknown) => {
+    // The owner deleted their account meanwhile (on any instance): the
+    // event has no one to go to, and the provider is not told why.
+    if (isAccountDeletedError(error)) return unassigned();
+    throw error;
   });
 };

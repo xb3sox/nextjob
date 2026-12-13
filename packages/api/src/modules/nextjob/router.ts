@@ -128,7 +128,7 @@ import {
   getCandidateConsent,
   updateCandidateConsent,
 } from "./privacy-service";
-import { getUserStore } from "./store";
+import { createAccountDeletedError, getUserStore } from "./store";
 import {
   computeDocumentScores,
   exportTailoredDocument,
@@ -779,6 +779,9 @@ export const nextjobRouter = new Hono()
   )
   .post("/career/sync-db", enforceUserRateLimit(SYNC_RATE_LIMIT), async (c) => {
     const summary = await syncUserWorkspaceWithPostgres(c.var.user.id);
+    if (summary.accountDeleted) {
+      throw createAccountDeletedError();
+    }
     // Strip the internal error string (driver/SQL text) from the response.
     return c.json({ ...summary, error: undefined });
   })

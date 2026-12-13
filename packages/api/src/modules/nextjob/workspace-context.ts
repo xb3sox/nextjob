@@ -25,7 +25,8 @@ import type { UserCareerStore } from "./store";
  * Durable mode (`DATABASE_URL` set): a fresh store hydrated from PostgreSQL,
  * so the caller reads what is persisted, never what one process cached
  * earlier. Fails closed with 503 when hydration fails, instead of serving an
- * empty or stale workspace.
+ * empty or stale workspace, and with 401 when PostgreSQL has no user row:
+ * the account was deleted, possibly on another instance.
  *
  * In-memory mode (no `DATABASE_URL`: tests, offline dev): the process store,
  * which is the only copy of the data there.
