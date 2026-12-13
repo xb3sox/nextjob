@@ -13,6 +13,7 @@ import { canUseAiAnalysis } from "./privacy-service";
 import { matchBoardLocation } from "./public-job-boards";
 import {
   computeJobFingerprint,
+  computeJobSearchKey,
   consumeCaptureBudget,
   createId,
   capturedJobId,
@@ -861,19 +862,36 @@ export const listJobsWithFitForUser = (
   userId: string,
   filter: ListJobsFilter = {},
 ): JobWithFitItem[] => {
-  const store = getUserStore(userId);
   const catalog = getVisibleJobCatalog(userId, filter.savedOnly);
+  return rankJobsForUser(userId, catalog, catalog, filter);
+};
+
+/**
+ * Filters, evaluates and ranks `candidates`. `groupCatalog` holds every
+ * visible listing sharing a fingerprint with a candidate: duplicate groups
+ * are built from it, so a prefiltered candidate list ranks exactly like the
+ * full catalog would.
+ */
+export const rankJobsForUser = (
+  userId: string,
+  candidates: RawJobListing[],
+  groupCatalog: RawJobListing[],
+  filter: ListJobsFilter = {},
+): JobWithFitItem[] => {
+  const store = getUserStore(userId);
   const verifiedClaims = store.claims.filter(
     (c) => c.verificationStatus === "verified",
   );
 
   const { fingerprintGroups, jobFingerprints } =
-    buildFingerprintContext(catalog);
+    buildFingerprintContext(groupCatalog);
 
   const results: JobWithFitItem[] = [];
 
-  for (const rawJob of catalog) {
-    const fp = jobFingerprints.get(rawJob)!;
+  for (const rawJob of candidates) {
+    const fp =
+      jobFingerprints.get(rawJob) ??
+      computeJobFingerprint(rawJob.company, rawJob.title, rawJob.location);
     const group = fingerprintGroups.get(fp) ?? [rawJob];
     const canonical = group[0] ?? rawJob;
     const isDuplicate = canonical.id !== rawJob.id;
@@ -982,23 +1000,86 @@ export const listJobsWithFitForUser = (
       continue;
     }
 
-    if (filter.search && filter.search.trim()) {
-      const q = filter.search.trim().toLowerCase();
-      const hay =
-        `${evaluated.title} ${evaluated.company} ${evaluated.location} ${evaluated.requiredSkills.join(" ")}`.toLowerCase();
-      if (!hay.includes(q)) {
-        continue;
-      }
+    const query = normalizeJobSearch(filter.search);
+    if (query && !computeJobSearchKey(rawJob).includes(query)) {
+      continue;
     }
 
     results.push(evaluated);
   }
 
-  // Equal scores by id: the order never depends on how the process catalog
-  // was loaded.
-  return results.sort(
-    (a, b) => b.overallScore - a.overallScore || a.id.localeCompare(b.id),
-  );
+  return results.sort(compareRankedJobs);
+};
+
+/** The lower-cased search text, or undefined when there is none. */
+export const normalizeJobSearch = (search?: string): string | undefined =>
+  search?.trim().toLowerCase() || undefined;
+
+/**
+ * Ranking order: score descending, then id by code point. The tie-breaker
+ * never depends on how the catalog was loaded or on the runtime's locale.
+ */
+export const compareRankedJobs = (
+  a: Pick<JobWithFitItem, "overallScore" | "id">,
+  b: Pick<JobWithFitItem, "overallScore" | "id">,
+): number =>
+  b.overallScore - a.overallScore || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
+
+const jobCursorSchema = z.object({
+  score: z.number().finite(),
+  id: z.string().min(1),
+});
+
+export type JobPageCursor = z.infer<typeof jobCursorSchema>;
+
+export const encodeJobCursor = (cursor: JobPageCursor): string =>
+  Buffer.from(JSON.stringify(cursor)).toString("base64url");
+
+/** The cursor in `value`, or undefined when it is not one. */
+export const decodeJobCursor = (value: string): JobPageCursor | undefined => {
+  try {
+    const parsed = jobCursorSchema.safeParse(
+      JSON.parse(Buffer.from(value, "base64url").toString("utf8")),
+    );
+    return parsed.success ? parsed.data : undefined;
+  } catch {
+    return undefined;
+  }
+};
+
+type RankedJob = Pick<JobWithFitItem, "overallScore" | "id">;
+
+export interface JobPage<T extends RankedJob = JobWithFitItem> {
+  jobs: T[];
+  nextCursor: string | null;
+}
+
+/**
+ * Keyset page of ranked jobs: the `limit` jobs ranked after `cursor`. A
+ * listing added or removed between requests never shifts later pages.
+ */
+export const pageRankedJobs = <T extends RankedJob>(
+  ranked: T[],
+  { cursor, limit }: { cursor?: JobPageCursor; limit?: number },
+): JobPage<T> => {
+  const after = cursor
+    ? ranked.filter(
+        (job) =>
+          compareRankedJobs(job, {
+            overallScore: cursor.score,
+            id: cursor.id,
+          }) > 0,
+      )
+    : ranked;
+  if (limit === undefined || after.length <= limit) {
+    return { jobs: after, nextCursor: null };
+  }
+  const jobs = after.slice(0, limit);
+  const last = jobs[jobs.length - 1]!;
+  return {
+    jobs,
+    nextCursor: encodeJobCursor({ score: last.overallScore, id: last.id }),
+  };
 };
 
 /**

@@ -1,5 +1,5 @@
 import { importedBoardKey } from "./job-board-permissions";
-import { computeJobFingerprint } from "./store";
+import { computeJobFingerprint, computeJobSearchKey } from "./store";
 
 import type { RawJobListing } from "./store";
 import type { jobListing } from "@workspace/db/schema";
@@ -34,6 +34,7 @@ export function toJobListingRow(job: RawJobListing) {
     feedBoard: job.feedBoard ?? null,
     lastVerifiedAt: job.lastVerifiedAt ? new Date(job.lastVerifiedAt) : null,
     postingFlags: job.postingFlags ?? null,
+    searchKey: computeJobSearchKey(job),
   };
 }
 

@@ -1047,7 +1047,7 @@ export interface HydrateWorkspaceOptions {
 const skip = <T>(): Promise<T[]> => Promise.resolve([]);
 
 /** Public listings, without the fictional samples outside dev and test. */
-const publicCatalogConditions = (): (SQL | undefined)[] => [
+export const publicCatalogConditions = (): (SQL | undefined)[] => [
   isNull(jobListing.capturedByUserId),
   isSeedDataEnabled()
     ? undefined

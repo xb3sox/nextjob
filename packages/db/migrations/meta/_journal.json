@@ -218,6 +218,13 @@
       "when": 1796231119568,
       "tag": "0030_public_job_boards",
       "breakpoints": true
+    },
+    {
+      "idx": 31,
+      "version": "7",
+      "when": 1797168862150,
+      "tag": "0031_job_search_indexes",
+      "breakpoints": true
     }
   ]
 }
