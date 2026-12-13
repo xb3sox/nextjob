@@ -100,9 +100,12 @@ import {
   suggestStoriesFromClaims,
   upsertInterviewStory,
 } from "./interview-service";
+import { listJobsWithFitForUserFromDb } from "./job-catalog-query";
 import {
   captureJobFromPage,
+  decodeJobCursor,
   listJobsWithFitForUser,
+  pageRankedJobs,
   setSavedJob,
   syncPermittedPublicJobSources,
   toggleSavedJob,
@@ -260,7 +263,8 @@ export const READ_ROUTE_SLICES: Readonly<
   "/today/actions": ["claims", "applications", "savedJobs", "catalog"],
   "/career": ["claims", "answers"],
   "/career/preferences": [],
-  "/jobs": ["claims", "savedJobs", "catalog"],
+  // The catalog itself is read in SQL (`listJobsWithFitForUserFromDb`).
+  "/jobs": ["claims", "savedJobs"],
   "/applications": ["applications", "receipts", "documents"],
   "/interview/stories": ["interview"],
   "/interview/sessions": ["interview"],
@@ -479,26 +483,39 @@ export const nextjobRouter = new Hono()
         includeDuplicates: z.string().optional(),
         includeExpired: z.string().optional(),
         savedOnly: z.string().optional(),
+        // Keyset paging: omit both for the whole ranked list.
+        cursor: z.string().max(512).optional(),
+        limit: z.coerce.number().int().min(1).max(100).optional(),
       }),
     ),
-    (c) => {
+    async (c) => {
       c.header("Cache-Control", "private, no-cache, no-store, must-revalidate");
       const q = c.req.valid("query");
-      return c.json({
-        jobs: listJobsWithFitForUser(c.var.user.id, {
-          search: q.search,
-          workMode: q.workMode,
-          employmentType: q.employmentType,
-          salaryMin: parseOptionalNum(q.salaryMin),
-          salaryMax: parseOptionalNum(q.salaryMax),
-          maxExperienceYears: parseOptionalNum(q.maxExperienceYears),
-          sponsorshipOnly: q.sponsorshipOnly === "true",
-          eligibility: q.eligibility,
-          includeDuplicates: q.includeDuplicates === "true",
-          includeExpired: q.includeExpired === "true",
-          savedOnly: q.savedOnly === "true",
-        }),
-      });
+      const cursor = q.cursor ? decodeJobCursor(q.cursor) : undefined;
+      if (q.cursor && !cursor) {
+        throw new HttpException(HttpStatusCode.BAD_REQUEST, {
+          code: "error.badRequest",
+          message: "Invalid jobs cursor.",
+        });
+      }
+      const filter = {
+        search: q.search,
+        workMode: q.workMode,
+        employmentType: q.employmentType,
+        salaryMin: parseOptionalNum(q.salaryMin),
+        salaryMax: parseOptionalNum(q.salaryMax),
+        maxExperienceYears: parseOptionalNum(q.maxExperienceYears),
+        sponsorshipOnly: q.sponsorshipOnly === "true",
+        eligibility: q.eligibility,
+        includeDuplicates: q.includeDuplicates === "true",
+        includeExpired: q.includeExpired === "true",
+        savedOnly: q.savedOnly === "true",
+      };
+      // Durable mode filters the catalog in SQL; in-memory mode has no other.
+      const ranked = process.env.DATABASE_URL
+        ? await listJobsWithFitForUserFromDb(c.var.user.id, filter)
+        : listJobsWithFitForUser(c.var.user.id, filter);
+      return c.json(pageRankedJobs(ranked, { cursor, limit: q.limit }));
     },
   )
   .post(

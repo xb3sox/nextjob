@@ -267,6 +267,15 @@ export const computeJobFingerprint = (
   return computeSha256(canonical);
 };
 
+/**
+ * The text a catalog search matches, stored as `job_listing.search_key`. The
+ * SQL prefilter and the in-memory filter both read it, so they agree.
+ */
+export const computeJobSearchKey = (
+  job: Pick<RawJobListing, "title" | "company" | "location" | "requiredSkills">,
+): string =>
+  `${job.title} ${job.company} ${job.location} ${job.requiredSkills.join(" ")}`.toLowerCase();
+
 const createInitialPublicJobListings = (): RawJobListing[] => [
   {
     id: "job-remotive-101",
@@ -1297,9 +1306,21 @@ function canReadListing(
 export const getVisibleJobCatalog = (
   userId: string,
   includeHistory = false,
+): RawJobListing[] =>
+  filterReadableJobs(
+    getGlobalStoreState().globalJobCatalog,
+    userId,
+    includeHistory,
+  );
+
+/** The listings in `jobs` that `userId` may read in a catalog view. */
+export const filterReadableJobs = (
+  jobs: RawJobListing[],
+  userId: string,
+  includeHistory = false,
 ): RawJobListing[] => {
   const permitted = new Set(configuredJobBoards().map(boardKey));
-  return getGlobalStoreState().globalJobCatalog.filter((job) =>
+  return jobs.filter((job) =>
     canReadListing(job, userId, permitted, includeHistory),
   );
 };

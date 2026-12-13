@@ -339,11 +339,20 @@ export const jobListing = pgTable(
     capturedByUserId: text("captured_by_user_id").references(() => user.id, {
       onDelete: "cascade",
     }),
+    // Lower-cased "title company location requiredSkills", written by the API
+    // (`computeJobSearchKey`) so SQL and the in-memory filter match the same
+    // text. Null until written; such rows are always SQL search candidates.
+    searchKey: text("search_key"),
     createdAt: timestamp("created_at").notNull().defaultNow(),
   },
   (t) => [
     index("job_listing_fingerprint_idx").on(t.fingerprint),
     index("job_listing_status_idx").on(t.status),
+    index("job_listing_status_posted_at_idx").on(t.status, t.postedAt),
+    index("job_listing_search_key_trgm_idx").using(
+      "gin",
+      t.searchKey.op("gin_trgm_ops"),
+    ),
     index("job_listing_captured_by_user_id_idx").on(t.capturedByUserId),
     index("job_listing_sourceId_idx").on(t.sourceId),
   ],
@@ -507,6 +516,8 @@ export const jobApplication = pgTable(
     unique("job_application_user_job_unique").on(t.userId, t.jobId),
     index("job_application_userId_idx").on(t.userId),
     index("job_application_status_idx").on(t.status),
+    index("job_application_userId_status_idx").on(t.userId, t.status),
+    index("job_application_userId_updatedAt_idx").on(t.userId, t.updatedAt),
     index("job_application_jobId_idx").on(t.jobId),
     index("job_application_verified_greenhouse_idx")
       .on(
@@ -836,26 +847,35 @@ export const pushDevice = pgTable(
   (t) => [index("push_device_userId_idx").on(t.userId)],
 );
 
-export const notificationState = pgTable("notification_state", {
-  userId: text("user_id")
-    .primaryKey()
-    .references(() => user.id, { onDelete: "cascade" }),
-  digestEnabled: boolean("digest_enabled").notNull().default(true),
-  pushEnabled: boolean("push_enabled").notNull().default(true),
-  /** The digest by email, to the account's verified address. Opt-in. */
-  emailEnabled: boolean("email_enabled").notNull().default(false),
-  quietHoursStart: text("quiet_hours_start").notNull().default("22:00"),
-  quietHoursEnd: text("quiet_hours_end").notNull().default("07:00"),
-  /** Zone the candidate chose for quiet hours in settings; NULL if never. */
-  timeZone: text("time_zone"),
-  /** Notification language chosen in settings (en, ar, es); NULL if never. */
-  locale: text(),
-  lastDigestSentAt: timestamp("last_digest_sent_at"),
-  updatedAt: timestamp("updated_at")
-    .notNull()
-    .defaultNow()
-    .$onUpdate(() => new Date()),
-});
+export const notificationState = pgTable(
+  "notification_state",
+  {
+    userId: text("user_id")
+      .primaryKey()
+      .references(() => user.id, { onDelete: "cascade" }),
+    digestEnabled: boolean("digest_enabled").notNull().default(true),
+    pushEnabled: boolean("push_enabled").notNull().default(true),
+    /** The digest by email, to the account's verified address. Opt-in. */
+    emailEnabled: boolean("email_enabled").notNull().default(false),
+    quietHoursStart: text("quiet_hours_start").notNull().default("22:00"),
+    quietHoursEnd: text("quiet_hours_end").notNull().default("07:00"),
+    /** Zone the candidate chose for quiet hours in settings; NULL if never. */
+    timeZone: text("time_zone"),
+    /** Notification language chosen in settings (en, ar, es); NULL if never. */
+    locale: text(),
+    lastDigestSentAt: timestamp("last_digest_sent_at"),
+    updatedAt: timestamp("updated_at")
+      .notNull()
+      .defaultNow()
+      .$onUpdate(() => new Date()),
+  },
+  // The digest run reads only the users who keep the digest on.
+  (t) => [
+    index("notification_state_digest_enabled_idx")
+      .on(t.userId)
+      .where(sql`${t.digestEnabled} = true`),
+  ],
+);
 
 export const insertInterviewStorySchema = createInsertSchema(interviewStory);
 export const selectInterviewStorySchema = createSelectSchema(interviewStory);

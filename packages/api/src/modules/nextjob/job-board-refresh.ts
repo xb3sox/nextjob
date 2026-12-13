@@ -96,6 +96,7 @@ export async function repairLegacyJobBoardFacts() {
           workMode: facts.workMode,
           allowedCountries: facts.allowedCountries,
           salaryCurrency: facts.salaryCurrency,
+          searchKey: facts.searchKey,
           roleFamily: row.roleFamily === "Engineering" ? null : row.roleFamily,
           postedAt: null,
         })
@@ -139,6 +140,7 @@ const refreshedColumns = {
   feedBoard: excluded(jobListing.feedBoard),
   lastVerifiedAt: excluded(jobListing.lastVerifiedAt),
   postingFlags: excluded(jobListing.postingFlags),
+  searchKey: excluded(jobListing.searchKey),
 };
 
 async function drainQueue(boards: PublicJobBoard[], now: Date) {
