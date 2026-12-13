@@ -442,9 +442,11 @@ interface NextJobGlobalStore {
   /** Epoch ms of the last full catalog read from PostgreSQL (0 = never). */
   catalogRefreshedAt: number;
   /**
-   * Accounts deleted while this process ran. In-flight requests that
-   * hydrated one of them stop serving it (`getUserStore` refuses). User ids
-   * are never reused, so the set only grows by one per deletion.
+   * Accounts this process knows are deleted: it saw the deletion, or
+   * PostgreSQL had no user row (see `accountExistsInPostgres`). A fast path
+   * only; with a database the fence is the user row itself, which every load
+   * and every write checks. User ids are never reused, so the set only grows
+   * by one per deletion.
    */
   deletedUserIds: Set<string>;
 }
@@ -1230,12 +1232,23 @@ const isDeletedAccount = (userId: string): boolean =>
  */
 const assertAccountNotDeleted = (userId: string): void => {
   if (isDeletedAccount(userId)) {
-    throw new HttpException(HttpStatusCode.UNAUTHORIZED, {
-      code: "error.unauthorized",
-      message: "This account has been deleted.",
-    });
+    throw createAccountDeletedError();
   }
 };
+
+const ACCOUNT_DELETED_MESSAGE = "This account has been deleted.";
+
+/** The 401 a request for a deleted account gets. */
+export const createAccountDeletedError = (): HttpException =>
+  new HttpException(HttpStatusCode.UNAUTHORIZED, {
+    code: "error.unauthorized",
+    message: ACCOUNT_DELETED_MESSAGE,
+  });
+
+export const isAccountDeletedError = (error: unknown): boolean =>
+  error instanceof HttpException &&
+  error.status === HttpStatusCode.UNAUTHORIZED &&
+  error.message === ACCOUNT_DELETED_MESSAGE;
 
 /**
  * Enforces strict multi-tenant user isolation (Section 10 Negative Authorization Gate).

@@ -58,8 +58,11 @@ import {
   matchTokenSetsOverlapFully,
   normalizeToken,
   SEED_JOB_IDS,
+  createAccountDeletedError,
+  isAccountDeletedError,
   createFreshUserStore,
   dropCapturedListingsFromProcess,
+  purgeDeletedUserFromProcess,
   seedMarkersFor,
   toMatchTokens,
   WORKSPACE_SLICES,
@@ -123,6 +126,22 @@ const createWorkspaceConflictError = (): Error =>
 const isWorkspaceConflictError = (error: unknown): boolean =>
   error instanceof Error && error.name === WORKSPACE_CONFLICT_ERROR;
 
+/**
+ * The deleted-account fence every instance shares: account deletion removes
+ * the user row (its rows cascade), while a process's own `deletedUserIds`
+ * only knows deletions it saw. With no row, this process drops what it holds
+ * for the account and the request gets 401.
+ */
+const fenceDeletedAccount = (
+  userId: string,
+  accountRows: readonly unknown[],
+): void => {
+  if (accountRows.length === 0) {
+    purgeDeletedUserFromProcess(userId);
+    throw createAccountDeletedError();
+  }
+};
+
 /** True for the 409 `requireDurableSync` throws after a lost version race. */
 export const isWorkspaceConflict = (error: unknown): boolean =>
   error instanceof HttpException && error.code === WORKSPACE_CONFLICT_CODE;
@@ -131,6 +150,8 @@ export interface PostgresSyncSummary {
   connected: boolean;
   /** Another writer persisted this workspace after it was hydrated. */
   conflict?: boolean;
+  /** The account was deleted (on any instance); nothing was written. */
+  accountDeleted?: boolean;
   mode: "postgres_drizzle" | "in_memory_fallback";
   syncedClaimsCount: number;
   syncedJobsCount: number;
@@ -237,6 +258,19 @@ export const syncUserWorkspaceWithPostgres = async (
     // together — a mid-sync failure must never leave half-persisted state
     // behind (the 503 gate then makes the retry fully idempotent).
     await db.transaction(async (tx) => {
+      // Deleted-account fence, shared by every instance: the user row must
+      // still exist. KEY SHARE makes an account deletion that starts now
+      // wait for this commit, then cascade over what it wrote; one that
+      // committed first leaves no row, and nothing is written.
+      fenceDeletedAccount(
+        userId,
+        await tx
+          .select({ id: user.id })
+          .from(user)
+          .where(eq(user.id, userId))
+          .for("key share"),
+      );
+
       // 0. Optimistic concurrency guard: claim the next workspace version
       // first. No row back means another writer persisted this workspace
       // after this store was hydrated; writing this snapshot would overwrite
@@ -955,6 +989,20 @@ export const syncUserWorkspaceWithPostgres = async (
       syncedAt,
     };
   } catch (err) {
+    if (isAccountDeletedError(err)) {
+      logger.warn("Workspace sync refused: the account was deleted", {
+        userId,
+      });
+      return {
+        connected: false,
+        accountDeleted: true,
+        mode: "postgres_drizzle",
+        syncedClaimsCount: 0,
+        syncedJobsCount: 0,
+        syncedApplicationsCount: 0,
+        syncedAt,
+      };
+    }
     if (isWorkspaceConflictError(err)) {
       logger.warn("Workspace sync lost an optimistic version race", {
         userId,
@@ -1082,10 +1130,12 @@ export const hydrateWorkspaceFromPostgres = async (
     // successfully, and its delete-by-absence would remove those rows. Read
     // first, any later commit changes the version and the guarded save loses
     // the race (409) instead of deleting.
-    const dbProfiles = await db
-      .select()
-      .from(careerProfile)
-      .where(eq(careerProfile.userId, userId));
+    // The account check rides along, so it adds no round trip.
+    const [dbProfiles, accountRows] = await Promise.all([
+      db.select().from(careerProfile).where(eq(careerProfile.userId, userId)),
+      db.select({ id: user.id }).from(user).where(eq(user.id, userId)),
+    ]);
+    fenceDeletedAccount(userId, accountRows);
 
     // The remaining user-scoped reads run in parallel: this runs once per
     // request, so its latency is the slowest query rather than the sum. A
@@ -1805,6 +1855,9 @@ export const hydrateWorkspaceFromPostgres = async (
       slices.size < WORKSPACE_SLICES.length ? slices : undefined;
     return { hydratedClaims, hydratedJobs };
   } catch (error) {
+    if (isAccountDeletedError(error)) {
+      throw error;
+    }
     // Leave `store.postgresHydrated` unset: the next sync retries hydration
     // so the saved-jobs full-replace never runs against an unhydrated store.
     logger.warn("Workspace hydration from PostgreSQL failed", {
@@ -1850,6 +1903,9 @@ export const findPushTokenOwnerInPostgres = async (
  */
 export const requireDurableSync = async (userId: string): Promise<void> => {
   const summary = await syncUserWorkspaceWithPostgres(userId);
+  if (summary.accountDeleted) {
+    throw createAccountDeletedError();
+  }
   if (summary.conflict) {
     throw new HttpException(HttpStatusCode.CONFLICT, {
       code: WORKSPACE_CONFLICT_CODE,

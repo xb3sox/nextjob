@@ -13,6 +13,7 @@ import {
   reusableAnswer,
   savedJob,
   tailoredDocument,
+  user,
 } from "@workspace/db/schema";
 
 import type { RawJobListing } from "../store";
@@ -163,6 +164,9 @@ const appRow = (id: string, jobId: string) => ({
   updatedAt: new Date("2026-11-01T00:00:00Z"),
 });
 
+/** Reads of `job_listing` so far. */
+const listingReads = () => recorded.calls.get(jobListing) ?? 0;
+
 const hydrateInScope = async (
   options: Parameters<typeof hydrateWorkspaceFromPostgres>[1],
 ) => {
@@ -180,13 +184,21 @@ describe("workspace slices (#506)", () => {
     recorded.tables.length = 0;
     recorded.rowsByTable.clear();
     recorded.calls.clear();
+    // The account still exists (hydration's deleted-account check reads it).
+    recorded.rowsByTable.set(user, () => [{ id: USER }]);
   });
 
   it("reads only the profile, preferences and the requested slices", async () => {
     const store = await hydrateInScope({ slices: ["claims"] });
 
     expect(new Set(recorded.tables)).toEqual(
-      new Set([careerProfile, careerPreference, careerClaim, careerEvidence]),
+      new Set([
+        user,
+        careerProfile,
+        careerPreference,
+        careerClaim,
+        careerEvidence,
+      ]),
     );
     expect(store.postgresHydrated).toBe(true);
     expect(isPartialWorkspace(store)).toBe(true);
@@ -215,6 +227,18 @@ describe("workspace slices (#506)", () => {
     expect(recorded.tables).toContain(jobApplication);
     expect(recorded.tables).toContain(tailoredDocument);
     expect(recorded.tables).toContain(jobListing);
+  });
+
+  it("reads the full catalog once per refresh window, not per request (#508)", async () => {
+    await hydrateInScope({ slices: ["catalog"] });
+    const firstRequest = listingReads();
+    await hydrateInScope({ slices: ["catalog"] });
+    const secondRequest = listingReads() - firstRequest;
+
+    // The first request reads the catalog and the user's captures; the
+    // second, inside the window, only the user's captures.
+    expect(firstRequest).toBe(2);
+    expect(secondRequest).toBe(1);
   });
 
   it("loads a listing referenced only by an unloaded slice", async () => {
@@ -330,6 +354,7 @@ describe("read routes that declare slices", () => {
     process.env.DATABASE_URL = "postgres://test.invalid/none";
     resetStoreForTesting();
     recorded.tables.length = 0;
+    recorded.rowsByTable.set(user, () => [{ id: USER }]);
   });
 
   it("hydrate only their slices through the router", async () => {
@@ -344,6 +369,7 @@ describe("read routes that declare slices", () => {
     expect(response.status).toBe(200);
     expect(new Set(recorded.tables)).toEqual(
       new Set([
+        user,
         careerProfile,
         careerPreference,
         careerClaim,

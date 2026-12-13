@@ -11,7 +11,11 @@ import {
   getCandidateConsent,
   readCandidateConsentNow,
 } from "./privacy-service";
-import { getUserStore, listAllUserStores } from "./store";
+import {
+  getUserStore,
+  isAccountDeletedError,
+  listAllUserStores,
+} from "./store";
 
 import type {
   followUpReminderItemSchema,
@@ -1352,6 +1356,11 @@ const runDailyDigestInner = async (
           sendDurableCandidateDigest(candidate, result),
         );
       } catch (error) {
+        // Deleted since the candidate list was read: nothing to send.
+        if (isAccountDeletedError(error)) {
+          result.skipped += 1;
+          continue;
+        }
         // One unloadable workspace must not stop the rest of the run.
         logger.error("Digest candidate workspace could not be loaded", {
           userId: candidate.userId,
