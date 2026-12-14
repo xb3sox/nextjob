@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 
 import { track } from "@workspace/analytics-web";
 import { useTranslation } from "@workspace/i18n";
@@ -19,15 +19,11 @@ import { Progress } from "@workspace/ui-web/progress";
 import { pathsConfig } from "~/config/paths";
 import { TurboLink } from "~/modules/common/turbo-link";
 
-import type {
-  careerWorkspaceResponseSchema,
-  todayDashboardResponseSchema,
-} from "@workspace/api/schema";
 import type { TFunction } from "i18next";
-import type * as z from "zod";
-
-type TodayDashboard = z.infer<typeof todayDashboardResponseSchema>;
-type CareerWorkspace = z.infer<typeof careerWorkspaceResponseSchema>;
+import type {
+  OnboardingProgress,
+  OnboardingStepId,
+} from "~/lib/nextjob/onboarding";
 
 /**
  * localStorage flag persisting the manual dismissal across sessions.
@@ -36,157 +32,88 @@ type CareerWorkspace = z.infer<typeof careerWorkspaceResponseSchema>;
 const ONBOARDING_DISMISSED_KEY = "nextjob:onboarding-dismissed";
 
 interface OnboardingStep {
-  readonly id: "import" | "review" | "preferences" | "application";
+  readonly id: OnboardingStepId;
   readonly label: string;
   readonly linkLabel: string | null;
   readonly href: string | null;
   readonly isDone: boolean;
 }
 
-/**
- * Signal mapping (see packages/api/src/modules/nextjob/router.ts:
- * GET /today and GET /career):
- * - import: career `evidence.length > 0` — career evidence records are only
- *   created by career-history imports. Falls back to a TODAY-proxy
- *   (documents/pending claims) when the career payload is unavailable,
- *   because TODAY alone cannot distinguish "verified everything" from
- *   "never imported".
- * - review: TODAY `metrics.claimsNeedingVerificationCount === 0` (unsliced
- *   server count) AND at least one `verified` claim from the career payload.
- * - preferences: TODAY `preferences.targetRoles.length > 0`.
- * - application: TODAY `applications.length > 0`.
- */
-const computeSteps = (
-  today: TodayDashboard,
-  career: CareerWorkspace | null,
-  t: TFunction<"dashboard">,
-): OnboardingStep[] => {
-  const pendingClaimsCount = today.metrics.claimsNeedingVerificationCount;
-  const hasCareerPayload = career !== null;
-  const verifiedClaimsCount = career
-    ? career.claims.filter((claim) => claim.verificationStatus === "verified")
-        .length
-    : 0;
+// The flag only changes through this card, which tracks that in state.
+const subscribeToNothing = () => () => undefined;
 
-  // Approximate fallbacks when only the TODAY payload resolved.
-  const hasProfileProxy =
-    today.documents.length > 0 || today.applications.length > 0;
-
-  return [
-    {
-      id: "import",
-      label: t("nextjob.onboarding.checklist.importHistory"),
-      linkLabel: t("nextjob.onboarding.checklist.careerLinkLabel"),
-      href: pathsConfig.dashboard.user.career,
-      isDone: hasCareerPayload
-        ? career.evidence.length > 0
-        : today.documents.length > 0 || pendingClaimsCount > 0,
-    },
-    {
-      id: "review",
-      label: t("nextjob.onboarding.checklist.reviewClaims"),
-      linkLabel: t("nextjob.onboarding.checklist.careerLinkLabel"),
-      href: pathsConfig.dashboard.user.career,
-      isDone:
-        pendingClaimsCount === 0 &&
-        (hasCareerPayload ? verifiedClaimsCount > 0 : hasProfileProxy),
-    },
-    {
-      id: "preferences",
-      label: t("nextjob.onboarding.checklist.setPreferences"),
-      linkLabel: t("nextjob.onboarding.checklist.careerLinkLabel"),
-      href: `${pathsConfig.dashboard.user.career}#work-preferences`,
-      isDone: today.preferences.targetRoles.length > 0,
-    },
-    {
-      id: "application",
-      label: t("nextjob.onboarding.checklist.prepareApplication"),
-      // The action lives on this page, so no link is rendered.
-      linkLabel: null,
-      href: null,
-      isDone: today.applications.length > 0,
-    },
-  ];
+const readPersistedDismissal = () => {
+  try {
+    return window.localStorage.getItem(ONBOARDING_DISMISSED_KEY) === "1";
+  } catch {
+    // Storage unavailable (private mode etc.) — show the card.
+    return false;
+  }
 };
 
-export const OnboardingChecklist = () => {
+const buildSteps = (
+  progress: OnboardingProgress,
+  t: TFunction<"dashboard">,
+): OnboardingStep[] => [
+  {
+    id: "import",
+    label: t("nextjob.onboarding.checklist.importHistory"),
+    linkLabel: t("nextjob.onboarding.checklist.careerLinkLabel"),
+    href: pathsConfig.dashboard.user.career,
+    isDone: progress.import,
+  },
+  {
+    id: "review",
+    label: t("nextjob.onboarding.checklist.reviewClaims"),
+    linkLabel: t("nextjob.onboarding.checklist.careerLinkLabel"),
+    href: pathsConfig.dashboard.user.career,
+    isDone: progress.review,
+  },
+  {
+    id: "preferences",
+    label: t("nextjob.onboarding.checklist.setPreferences"),
+    linkLabel: t("nextjob.onboarding.checklist.careerLinkLabel"),
+    href: `${pathsConfig.dashboard.user.career}#work-preferences`,
+    isDone: progress.preferences,
+  },
+  {
+    id: "application",
+    label: t("nextjob.onboarding.checklist.prepareApplication"),
+    // The action lives on this page, so no link is rendered.
+    linkLabel: null,
+    href: null,
+    isDone: progress.application,
+  },
+];
+
+interface OnboardingChecklistProps {
+  /** Step completion built on the server (see getOnboardingProgress). */
+  readonly progress: OnboardingProgress;
+}
+
+export const OnboardingChecklist = ({ progress }: OnboardingChecklistProps) => {
   const { t } = useTranslation("dashboard");
 
-  const [payload, setPayload] = useState<{
-    today: TodayDashboard;
-    career: CareerWorkspace | null;
-  } | null>(null);
-  // Starts dismissed so the card never flashes before localStorage and the
-  // payload resolve.
-  const [isDismissed, setIsDismissed] = useState(true);
-
-  useEffect(() => {
-    const controller = new AbortController();
-    let cancelled = false;
-
-    const load = async () => {
-      // Resolve the persisted dismissal alongside the remote signals; both
-      // state updates land in the same async continuation so the card never
-      // flashes while loading.
-      let persistedDismissed = false;
-      try {
-        persistedDismissed =
-          window.localStorage.getItem(ONBOARDING_DISMISSED_KEY) === "1";
-      } catch {
-        // Storage unavailable (private mode etc.) — show the card.
-      }
-      try {
-        const [todayResponse, careerResponse] = await Promise.all([
-          fetch("/api/nextjob/today", {
-            cache: "no-store",
-            credentials: "same-origin",
-            signal: controller.signal,
-          }),
-          fetch("/api/nextjob/career", {
-            cache: "no-store",
-            credentials: "same-origin",
-            signal: controller.signal,
-          }),
-        ]);
-        if (cancelled || controller.signal.aborted) return;
-        // Primary payload failed — hide the card entirely, never block the
-        // jobs grid.
-        if (!todayResponse.ok) return;
-        const today = (await todayResponse.json()) as TodayDashboard;
-        const career = careerResponse.ok
-          ? ((await careerResponse.json()) as CareerWorkspace)
-          : null;
-        if (cancelled || controller.signal.aborted) return;
-        setIsDismissed(persistedDismissed);
-        setPayload({ today, career });
-      } catch {
-        // Network error or aborted request — keep the card hidden.
-      }
-    };
-
-    void load();
-    return () => {
-      cancelled = true;
-      controller.abort();
-    };
-  }, []);
-
-  const steps = useMemo(
-    () => (payload ? computeSteps(payload.today, payload.career, t) : []),
-    [payload, t],
+  // Hidden on the server so the card never flashes before localStorage is
+  // read on the client.
+  const isPersistedDismissed = useSyncExternalStore(
+    subscribeToNothing,
+    readPersistedDismissal,
+    () => true,
   );
+  const [isDismissedNow, setIsDismissedNow] = useState(false);
+  const isDismissed = isPersistedDismissed || isDismissedNow;
+
+  const steps = buildSteps(progress, t);
   const doneCount = steps.filter((step) => step.isDone).length;
-  const isComplete = payload !== null && doneCount === steps.length;
+  const isComplete = doneCount === steps.length;
 
   // Step completion is reported once per mount, only while the checklist is
   // actually rendered (never for dismissed or fully complete cards).
   const hasTrackedStepsRef = useRef(false);
 
   useEffect(() => {
-    if (payload === null || isDismissed || isComplete) {
-      return;
-    }
-    if (hasTrackedStepsRef.current) {
+    if (isDismissed || isComplete || hasTrackedStepsRef.current) {
       return;
     }
     hasTrackedStepsRef.current = true;
@@ -195,11 +122,11 @@ export const OnboardingChecklist = () => {
         track("onboarding_step_completed", { step: step.id });
       }
     });
-  }, [payload, isDismissed, isComplete, steps]);
+  }, [isDismissed, isComplete, steps]);
 
   const handleDismiss = () => {
     track("onboarding_dismissed");
-    setIsDismissed(true);
+    setIsDismissedNow(true);
     try {
       window.localStorage.setItem(ONBOARDING_DISMISSED_KEY, "1");
     } catch {
@@ -207,7 +134,7 @@ export const OnboardingChecklist = () => {
     }
   };
 
-  if (payload === null || isDismissed || isComplete) {
+  if (isDismissed || isComplete) {
     return null;
   }
 
