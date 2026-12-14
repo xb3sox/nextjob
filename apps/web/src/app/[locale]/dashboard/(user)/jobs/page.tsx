@@ -2,6 +2,7 @@ import { redirect } from "next/navigation";
 import { Suspense } from "react";
 
 import {
+  getCareerWorkspace,
   getTodayDashboardForUser,
   hasVerifiedFactsForTailoring,
   listJobsWithFitForUser,
@@ -11,6 +12,7 @@ import { pathsConfig } from "~/config/paths";
 import { getSession } from "~/lib/auth/server";
 import { getLocale } from "~/lib/i18n";
 import { getMetadata } from "~/lib/metadata";
+import { getOnboardingProgress } from "~/lib/nextjob/onboarding";
 import { withRequestWorkspace } from "~/lib/nextjob/workspace";
 import {
   FindJobsWorkspace,
@@ -53,6 +55,7 @@ async function FindJobsWorkspaceStream({
     initialJobs,
     unverifiedClaimsCount,
     jobsAllowedWithoutVerifiedFacts,
+    onboardingProgress,
   } = await withRequestWorkspace(userId, () => {
     const dashboard = getTodayDashboardForUser(userId);
     return {
@@ -71,6 +74,11 @@ async function FindJobsWorkspaceStream({
       jobsAllowedWithoutVerifiedFacts: hasVerifiedFactsForTailoring(userId)
         ? null
         : dashboard.applications.map(({ jobId }) => jobId),
+      // Built here so the checklist paints without fetching /today, /career.
+      onboardingProgress: getOnboardingProgress(
+        dashboard,
+        getCareerWorkspace(userId),
+      ),
     };
   });
 
@@ -79,6 +87,7 @@ async function FindJobsWorkspaceStream({
       initialJobs={initialJobs}
       unverifiedClaimsCount={unverifiedClaimsCount}
       jobsAllowedWithoutVerifiedFacts={jobsAllowedWithoutVerifiedFacts}
+      onboardingProgress={onboardingProgress}
       locale={locale}
     />
   );

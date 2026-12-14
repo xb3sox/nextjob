@@ -80,6 +80,7 @@ import type { PrepareApplicationFailure } from "./prepare-application";
 import type { jobWithFitSchema } from "@workspace/api/schema";
 import type { TFunction } from "i18next";
 import type * as z from "zod";
+import type { OnboardingProgress } from "~/lib/nextjob/onboarding";
 
 type JobWithFit = z.infer<typeof jobWithFitSchema>;
 
@@ -205,6 +206,7 @@ interface FindJobsWorkspaceProps {
   readonly initialJobs: JobWithFit[];
   readonly unverifiedClaimsCount?: number;
   readonly jobsAllowedWithoutVerifiedFacts: readonly string[] | null;
+  readonly onboardingProgress: OnboardingProgress;
   readonly locale: string;
 }
 
@@ -212,6 +214,7 @@ export const FindJobsWorkspace = ({
   initialJobs,
   unverifiedClaimsCount = 0,
   jobsAllowedWithoutVerifiedFacts,
+  onboardingProgress,
   locale,
 }: FindJobsWorkspaceProps) => {
   const router = useRouter();
@@ -603,7 +606,7 @@ export const FindJobsWorkspace = ({
         </Button>
       </DashboardHeader>
 
-      <OnboardingChecklist />
+      <OnboardingChecklist progress={onboardingProgress} />
 
       {!inspectJob && prepareNotice}
       {errorMessage && (
