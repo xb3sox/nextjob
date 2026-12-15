@@ -9,7 +9,12 @@ import {
   getCandidateConsent,
   updateCandidateConsent,
 } from "../privacy-service";
-import { getUserStore, resetStoreForTesting } from "../store";
+import {
+  createFreshUserStore,
+  getUserStore,
+  resetStoreForTesting,
+  runInWorkspaceScope,
+} from "../store";
 
 describe("GDPR Privacy & Data Subject Rights (SEC-04)", () => {
   const userId = "test-user-gdpr-123";
@@ -146,23 +151,26 @@ describe("GDPR Privacy & Data Subject Rights (SEC-04)", () => {
     process.env.NODE_ENV = "production";
     try {
       const prodUserId = "test-user-production-empty";
-      const store = getUserStore(prodUserId);
+      // Production has no in-memory process store (#514): the request scope
+      // carries the workspace a fresh account starts with.
+      const store = createFreshUserStore(prodUserId);
+      runInWorkspaceScope({ userId: prodUserId, store }, () => {
+        // No fabricated career facts in production: empty profile, zero claims,
+        // no seed evidence or reusable answers.
+        expect(store.profile.headline).toBe("");
+        expect(store.profile.summary).toBe("");
+        expect(store.profile.yearsOfExperience).toBe(0);
+        expect(store.claims).toHaveLength(0);
+        expect(store.evidence).toHaveLength(0);
+        expect(store.reusableAnswers).toHaveLength(0);
+        expect(store.applications).toHaveLength(0);
+        expect(store.savedJobIds.size).toBe(0);
 
-      // No fabricated career facts in production: empty profile, zero claims,
-      // no seed evidence or reusable answers.
-      expect(store.profile.headline).toBe("");
-      expect(store.profile.summary).toBe("");
-      expect(store.profile.yearsOfExperience).toBe(0);
-      expect(store.claims).toHaveLength(0);
-      expect(store.evidence).toHaveLength(0);
-      expect(store.reusableAnswers).toHaveLength(0);
-      expect(store.applications).toHaveLength(0);
-      expect(store.savedJobIds.size).toBe(0);
-
-      // The GDPR export reflects the empty profile.
-      const bundle = exportCandidateData(prodUserId);
-      expect(bundle.claims).toHaveLength(0);
-      expect(bundle.evidence).toHaveLength(0);
+        // The GDPR export reflects the empty profile.
+        const bundle = exportCandidateData(prodUserId);
+        expect(bundle.claims).toHaveLength(0);
+        expect(bundle.evidence).toHaveLength(0);
+      });
     } finally {
       process.env.NODE_ENV = previousNodeEnv;
     }

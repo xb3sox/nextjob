@@ -10,6 +10,7 @@ import {
   findMappedGreenhouseApplication,
   requireDurableSync,
 } from "./db-persistence";
+import { isDurableMode } from "./persistence-mode";
 import { getCandidateConsent } from "./privacy-service";
 import {
   assertResourceOwnership,
@@ -872,7 +873,7 @@ export const processAtsWebhookEventDurably = async (
   const unassigned = () =>
     processAtsWebhookEvent(provider, payload, bodyAuthenticated, []);
   if (!refs) return unassigned();
-  if (!process.env.DATABASE_URL) {
+  if (!isDurableMode()) {
     const resolved = resolveApplicationForWebhookEvent(
       provider,
       payload,
