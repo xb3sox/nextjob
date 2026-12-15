@@ -11,6 +11,7 @@ import {
   configuredJobBoards,
   importedBoardKey,
 } from "./job-board-permissions";
+import { isDurableMode } from "./persistence-mode";
 
 import type {
   applicationItemSchema,
@@ -618,7 +619,7 @@ export const consumeCaptureBudget = async (
   userId: string,
   jobId: string,
 ): Promise<CaptureBudgetClaim> => {
-  if (process.env.DATABASE_URL) {
+  if (isDurableMode()) {
     return {
       jobId,
       attempt: await claimCaptureBudgetWithRetry(userId, jobId),
@@ -639,7 +640,7 @@ export const refundCaptureBudget = async (
   userId: string,
   claim: CaptureBudgetClaim,
 ): Promise<void> => {
-  if (process.env.DATABASE_URL) {
+  if (isDurableMode()) {
     if (!claim.attempt) {
       return;
     }
@@ -1168,8 +1169,8 @@ export const createFreshUserStore = (userId: string): UserCareerStore =>
     : createEmptyStoreForUser(userId);
 
 /**
- * The per-process store. It is the source of truth only in in-memory mode
- * (no `DATABASE_URL`), where there is a single process by definition.
+ * The per-process store. It is the source of truth only in the test-only
+ * in-memory mode (no `DATABASE_URL`, see `isDurableMode`).
  */
 export const getProcessUserStore = (userId: string): UserCareerStore => {
   const { userStores } = getGlobalStoreState();
@@ -1188,7 +1189,7 @@ export const getProcessUserStore = (userId: string): UserCareerStore => {
  * multi-instance deploy is stale or empty.
  */
 const isUnscopedAccessAllowed = (): boolean =>
-  !process.env.DATABASE_URL || process.env.NODE_ENV === "test";
+  !isDurableMode() || process.env.NODE_ENV === "test";
 
 export const getUserStore = (userId: string): UserCareerStore => {
   if (!userId || userId.trim().length === 0) {

@@ -6,6 +6,7 @@ import {
   isWorkspaceConflict,
   requireDurableSync,
 } from "./db-persistence";
+import { isDurableMode } from "./persistence-mode";
 import { getCandidateConsent } from "./privacy-service";
 import {
   createEmptyWorkspaceStore,
@@ -27,8 +28,8 @@ import type { UserCareerStore } from "./store";
  * earlier. Fails closed with 503 when hydration fails, instead of serving an
  * empty or stale workspace.
  *
- * In-memory mode (no `DATABASE_URL`: tests, offline dev): the process store,
- * which is the only copy of the data there.
+ * In-memory mode (no `DATABASE_URL`, tests only; see `isDurableMode`): the
+ * process store, which is the only copy of the data there.
  *
  * `options.slices` loads only part of the workspace for a read; such a store
  * cannot be persisted (see `isPartialWorkspace`).
@@ -37,7 +38,7 @@ export const loadWorkspaceStore = async (
   userId: string,
   options: HydrateWorkspaceOptions = {},
 ): Promise<UserCareerStore> => {
-  if (!process.env.DATABASE_URL) {
+  if (!isDurableMode()) {
     return getProcessUserStore(userId);
   }
 

@@ -12,6 +12,7 @@ import {
   toJobListingRow,
   toRawJobListing,
 } from "./job-listing-row";
+import { isDurableMode } from "./persistence-mode";
 import { visitBoard } from "./public-job-boards";
 import {
   getGlobalJobCatalog,
@@ -55,7 +56,7 @@ async function refresh(
 /** Repair only identifiable legacy connector output, including Remotive after
  * opt-out. No candidate references or privately owned captures are rewritten. */
 export async function repairLegacyJobBoardFacts() {
-  if (!process.env.DATABASE_URL) return 0;
+  if (!isDurableMode()) return 0;
   const { db } = await import("@workspace/db/server");
   return db.transaction(async (tx) => {
     const rows = await tx
@@ -279,10 +280,9 @@ export async function runJobBoardRefresh() {
   const boards = configuredJobBoards();
   if (!boards.length) return { addedCount: 0, sources: [] as string[] };
   const now = new Date();
-  if (process.env.DATABASE_URL) return drainQueue(boards, now);
-  // The deployed lane requires durable claims and a shared catalog.
-  if (process.env.NODE_ENV === "production")
-    throw new Error("A database is required for board refresh");
+  // The deployed lane requires durable claims and a shared catalog;
+  // isDurableMode refuses to run without a database outside tests.
+  if (isDurableMode()) return drainQueue(boards, now);
   const sources: string[] = [];
   let addedCount = 0;
   for (const board of boards) {

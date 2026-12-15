@@ -29,6 +29,7 @@ import { HttpStatusCode } from "@workspace/shared/constants";
 import { logger } from "@workspace/shared/logger";
 import { HttpException } from "@workspace/shared/utils";
 
+import { isDurableMode } from "./persistence-mode";
 import {
   computeSha256,
   createId,
@@ -92,7 +93,8 @@ export interface ErasureResult {
  * With `DATABASE_URL` set, consents live in PostgreSQL (`privacy_consent`)
  * and are cached for one workspace scope (one request) at most: a revocation
  * made on any instance takes effect on the next request everywhere. Without
- * a database (tests, offline dev) the process map below is the only copy.
+ * a database (tests only, see `isDurableMode`) the process map below is the
+ * only copy.
  */
 const userConsents = getUserConsentStore();
 
@@ -188,7 +190,7 @@ export const eraseCandidateData = async (
   discardActiveWorkspace(userId);
 
   // 2. Cascade delete from PostgreSQL atomically if connected
-  if (process.env.DATABASE_URL) {
+  if (isDurableMode()) {
     try {
       const { db } = await import("@workspace/db/server");
       await db.transaction(async (tx) => {
@@ -356,7 +358,7 @@ const UNKNOWN_CONSENT_FAIL_CLOSED = (userId: string): ConsentRecord => ({
 const loadConsentFromDb = async (
   userId: string,
 ): Promise<ConsentRecord | null> => {
-  if (!process.env.DATABASE_URL) {
+  if (!isDurableMode()) {
     return null;
   }
   // No swallow-and-continue here: the caller must distinguish "no row"
@@ -389,7 +391,7 @@ const saveConsentToDb = async (
     autoApplyConsent?: boolean;
   },
 ): Promise<boolean> => {
-  if (!process.env.DATABASE_URL) {
+  if (!isDurableMode()) {
     return true;
   }
   try {
@@ -449,7 +451,7 @@ export const updateCandidateConsent = async (
   // In-memory mode: re-read the map after the await so a concurrent update
   // that landed meanwhile is merged, not lost. In durable mode the database
   // merges concurrent writers per field (see `saveConsentToDb`).
-  const base = process.env.DATABASE_URL
+  const base = isDurableMode()
     ? current
     : (userConsents.get(userId) ?? current);
 
@@ -464,7 +466,7 @@ export const updateCandidateConsent = async (
     updatedAt: new Date().toISOString(),
   };
 
-  if (!process.env.DATABASE_URL) {
+  if (!isDurableMode()) {
     userConsents.set(userId, updated);
     return updated;
   }
@@ -498,7 +500,7 @@ export const updateCandidateConsent = async (
 export const getCandidateConsent = async (
   userId: string,
 ): Promise<ConsentRecord> => {
-  if (!process.env.DATABASE_URL) {
+  if (!isDurableMode()) {
     return userConsents.get(userId) ?? DEFAULT_CONSENT(userId);
   }
 
@@ -546,7 +548,7 @@ export const canUseAiAnalysis = async (userId: string): Promise<boolean> => {
 export const readCandidateConsentNow = async (
   userId: string,
 ): Promise<ConsentRecord> => {
-  if (!process.env.DATABASE_URL) {
+  if (!isDurableMode()) {
     return userConsents.get(userId) ?? DEFAULT_CONSENT(userId);
   }
   try {

@@ -44,6 +44,7 @@ import {
 } from "../../schema/nextjob";
 import { evidenceFromRow, evidenceToRow } from "./evidence-persistence";
 import { toJobListingRow, toRawJobListing } from "./job-listing-row";
+import { isDurableMode } from "./persistence-mode";
 import {
   getGlobalJobCatalog,
   getUserStore,
@@ -176,7 +177,8 @@ const mapDbTypeToCategory = (
 /**
  * Synchronizes the user's in-memory NextJob workspace and global job catalog
  * with PostgreSQL via Drizzle ORM (`@workspace/db/server`) when `DATABASE_URL` is configured.
- * Gracefully falls back to in-memory state in test or offline environments.
+ * Without `DATABASE_URL` (tests only, see `isDurableMode`) it reports the
+ * in-memory mode instead of writing.
  */
 export const syncUserWorkspaceWithPostgres = async (
   userId: string,
@@ -193,7 +195,7 @@ export const syncUserWorkspaceWithPostgres = async (
   const catalog = getGlobalJobCatalog();
   const syncedAt = new Date().toISOString();
 
-  if (!process.env.DATABASE_URL) {
+  if (!isDurableMode()) {
     return {
       connected: false,
       mode: "in_memory_fallback",
@@ -1066,7 +1068,7 @@ export const hydrateWorkspaceFromPostgres = async (
   const slices: ReadonlySet<WorkspaceSlice> = new Set(
     requestedSlices ?? WORKSPACE_SLICES,
   );
-  if (!process.env.DATABASE_URL) {
+  if (!isDurableMode()) {
     return { hydratedClaims: 0, hydratedJobs: 0 };
   }
 
@@ -1822,7 +1824,7 @@ export const hydrateWorkspaceFromPostgres = async (
 export const findPushTokenOwnerInPostgres = async (
   expoToken: string,
 ): Promise<string | null> => {
-  if (!process.env.DATABASE_URL) {
+  if (!isDurableMode()) {
     return null;
   }
 
@@ -1845,7 +1847,7 @@ export const findPushTokenOwnerInPostgres = async (
  * closed (503) when PostgreSQL is configured (`DATABASE_URL` set) but the
  * write could not be persisted. Without this, a sync failure would silently
  * return 200 while the mutation lives only in process memory and is lost on
- * restart. In the in-memory dev/test mode (no `DATABASE_URL`) this resolves
+ * restart. In the test-only in-memory mode (no `DATABASE_URL`) this resolves
  * normally — the fallback is intentional there, not a failure.
  */
 export const requireDurableSync = async (userId: string): Promise<void> => {
@@ -1857,7 +1859,7 @@ export const requireDurableSync = async (userId: string): Promise<void> => {
         "Your workspace changed on another device or tab. Refresh and try again.",
     });
   }
-  if (!summary.connected && process.env.DATABASE_URL) {
+  if (!summary.connected && isDurableMode()) {
     throw new HttpException(HttpStatusCode.SERVICE_UNAVAILABLE, {
       code: "error.persistenceUnavailable",
       message:
@@ -1965,7 +1967,7 @@ export const backfillLegacyWebhookMatchKeys = async ({
   scanned: number;
   updated: number;
 }> => {
-  if (!process.env.DATABASE_URL) {
+  if (!isDurableMode()) {
     return { scanned: 0, updated: 0 };
   }
   let scanned = 0;

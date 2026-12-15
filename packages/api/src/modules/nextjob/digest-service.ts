@@ -7,6 +7,7 @@ import {
 import { followUpStageOf } from "./applications-service";
 import { listJobsWithFitForUser } from "./jobs-service";
 import { getDigestDashboardUrl } from "./network-service";
+import { isDurableMode } from "./persistence-mode";
 import {
   getCandidateConsent,
   readCandidateConsentNow,
@@ -655,7 +656,7 @@ export const sendDigestEmail = async (
  * still sees every opted-in candidate — the in-process store map would be
  * empty on a cold lambda. Each store is hydrated before the digest is built
  * and `lastDigestSentAt` is persisted immediately after a successful send.
- * Without `DATABASE_URL` (in-memory dev/test), the process store map is the
+ * Without `DATABASE_URL` (test-only in-memory mode), the process store map is the
  * enumeration source instead.
  *
  * Per user, in order:
@@ -899,7 +900,7 @@ export const claimDigestSend = async (
   previous: string | null,
   claimedAt: string,
 ): Promise<boolean> => {
-  if (!process.env.DATABASE_URL) {
+  if (!isDurableMode()) {
     return true;
   }
   const { db } = await import("@workspace/db/server");
@@ -993,7 +994,7 @@ export const loadCurrentDigestSettings = async (
   userId: string,
   fallback: CurrentDigestSettings,
 ): Promise<CurrentDigestSettings | null> => {
-  if (!process.env.DATABASE_URL) {
+  if (!isDurableMode()) {
     return fallback;
   }
   const { db } = await import("@workspace/db/server");
@@ -1204,7 +1205,7 @@ export const releaseDigestClaim = async (
   previous: string | null,
   claimedAt: string,
 ): Promise<boolean> => {
-  if (!process.env.DATABASE_URL) {
+  if (!isDurableMode()) {
     return true;
   }
   try {
@@ -1319,21 +1320,21 @@ const sendDurableCandidateDigest = async (
 const runDailyDigestInner = async (
   result: DailyDigestRunResult,
 ): Promise<DailyDigestRunResult> => {
-  // Enumeration: durable rows when available, process stores otherwise.
-  let candidates: DigestCandidate[] = [];
-  let durableEnumeration = false;
-  if (process.env.DATABASE_URL) {
+  // Enumeration: durable rows, or process stores in the test-only mode. A
+  // failed durable enumeration is an error, never a fallback to the process
+  // stores, which hold nothing outside tests (#514).
+  if (isDurableMode()) {
+    let candidates: DigestCandidate[];
     try {
       candidates = await listDigestCandidatesFromDatabase();
-      durableEnumeration = true;
     } catch (error) {
       logger.error("Digest candidate enumeration from PostgreSQL failed", {
         error,
       });
+      result.errors += 1;
+      return result;
     }
-  }
 
-  if (durableEnumeration) {
     const { runWithWorkspace } = await import("./workspace-context");
     for (const candidate of candidates) {
       try {
