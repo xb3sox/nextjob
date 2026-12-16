@@ -1147,7 +1147,8 @@
         "interviewsHeading": "مقابلات قادمة ({{count}})",
         "scheduledFor": "مجدولة في {{date}}.",
         "interviewToBeScheduled": "مقابلة بانتظار تحديد الموعد.",
-        "cta": "افتح لوحة التحكم"
+        "cta": "افتح لوحة التحكم",
+        "unsubscribe": "إلغاء الاشتراك في الملخص اليومي"
       }
     },
     "mobile": {

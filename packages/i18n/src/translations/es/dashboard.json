@@ -1117,7 +1117,8 @@
         "interviewsHeading": "Próximas entrevistas ({{count}})",
         "scheduledFor": "Programada para {{date}}.",
         "interviewToBeScheduled": "Entrevista por programar.",
-        "cta": "Abrir tu panel"
+        "cta": "Abrir tu panel",
+        "unsubscribe": "Cancelar la suscripción al resumen diario"
       }
     },
     "mobile": {

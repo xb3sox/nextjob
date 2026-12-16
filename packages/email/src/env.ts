@@ -12,6 +12,8 @@ export const preset = {
   id: "email",
   server: {
     PRODUCT_NAME: z.string().optional(),
+    /** Sender's postal address shown in every email footer (owner supplies). */
+    EMAIL_POSTAL_ADDRESS: z.string().trim().optional(),
 
     EMAIL_THEME: z.enum(ThemeColor).optional().default(ThemeColor.PIPELINE),
   },

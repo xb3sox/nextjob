@@ -27,7 +27,15 @@ export const DailyDigest = async ({
     upcomingInterviews.length > 0;
 
   return (
-    <Layout origin={origin} locale={locale}>
+    <Layout
+      origin={origin}
+      locale={locale}
+      unsubscribe={{
+        // Turning the digest off lives in the notification settings.
+        url: `${origin}/dashboard/settings#notifications`,
+        label: t("nextjob.digest.email.unsubscribe"),
+      }}
+    >
       <Preview>{t("nextjob.digest.email.preview")}</Preview>
       <Heading className="leading-tight tracking-tight">
         {t("nextjob.digest.email.heading")}
