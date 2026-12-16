@@ -56,7 +56,7 @@ export function ConsentRefusedNotice() {
 
   const openSettings = () => {
     clear();
-    router.navigate(pathsConfig.dashboard.user.settings.general.index);
+    router.navigate(pathsConfig.dashboard.user.settings.general.privacy);
   };
 
   return (

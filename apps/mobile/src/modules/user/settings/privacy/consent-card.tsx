@@ -8,6 +8,9 @@ import { Switch } from "@workspace/ui-mobile/switch";
 import { Text } from "@workspace/ui-mobile/text";
 
 import { api } from "~/lib/api";
+import { CONSENT_FIELDS } from "~/modules/nextjob/privacy/privacy-actions";
+
+import type { ConsentField } from "~/modules/nextjob/privacy/privacy-actions";
 
 interface ConsentState {
   dataProcessingConsent: boolean;
@@ -15,29 +18,26 @@ interface ConsentState {
   autoApplyConsent: boolean;
 }
 
-type ConsentField = keyof ConsentState;
-
-const CONSENT_ROWS: Array<{
-  field: ConsentField;
-  labelKey: string;
-  descKey: string;
-}> = [
-  {
-    field: "dataProcessingConsent",
+const ROW_KEYS: Record<ConsentField, { labelKey: string; descKey: string }> = {
+  dataProcessingConsent: {
     labelKey: "nextjob.privacy.consent.dataProcessing",
     descKey: "nextjob.privacy.consent.dataProcessingDesc",
   },
-  {
-    field: "aiAnalysisConsent",
+  aiAnalysisConsent: {
     labelKey: "nextjob.privacy.consent.aiAnalysis",
     descKey: "nextjob.privacy.consent.aiAnalysisDesc",
   },
-  {
-    field: "autoApplyConsent",
+  autoApplyConsent: {
     labelKey: "nextjob.privacy.consent.autoApply",
     descKey: "nextjob.privacy.consent.autoApplyDesc",
   },
-];
+};
+
+// Same switches, same order as the web privacy card.
+const CONSENT_ROWS = CONSENT_FIELDS.map((field) => ({
+  field,
+  ...ROW_KEYS[field],
+}));
 
 export function ConsentCard() {
   const { t } = useTranslation("dashboard");

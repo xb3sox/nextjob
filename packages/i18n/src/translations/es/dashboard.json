@@ -739,6 +739,13 @@
         "consentSaveFailed": "No se pudo actualizar el consentimiento.",
         "consentSaved": "Consentimiento actualizado.",
         "footerNote": "Los cambios se aplican de inmediato.",
+        "eraseLabel": "Borrar mis datos profesionales",
+        "eraseDesc": "Elimina para siempre tu perfil, afirmaciones, documentos, postulaciones e historial. Tu cuenta de acceso se mantiene; elimínala en Cuenta.",
+        "eraseConfirmTitle": "¿Borrar todos tus datos profesionales?",
+        "eraseConfirmBody": "No se puede deshacer. Exporta tus datos antes si quieres una copia.",
+        "eraseConfirmCta": "Borrar",
+        "erased": "Tus datos profesionales se borraron.",
+        "eraseFailed": "No se pudieron borrar tus datos. Inténtalo de nuevo.",
         "toggles": {
           "dataProcessingConsent": {
             "label": "Procesamiento de datos",

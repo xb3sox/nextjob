@@ -733,6 +733,13 @@
         "consentSaveFailed": "Could not update consent settings.",
         "consentSaved": "Consent settings updated.",
         "footerNote": "Changes apply immediately.",
+        "eraseLabel": "Erase my career data",
+        "eraseDesc": "Permanently deletes your profile, claims, documents, applications and history. Your login account stays; delete it under Account.",
+        "eraseConfirmTitle": "Erase all career data?",
+        "eraseConfirmBody": "This cannot be undone. Export your data first if you want a copy.",
+        "eraseConfirmCta": "Erase",
+        "erased": "Your career data was erased.",
+        "eraseFailed": "Could not erase your data. Please try again.",
         "toggles": {
           "dataProcessingConsent": {
             "label": "Data processing",
