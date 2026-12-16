@@ -190,6 +190,10 @@ export function ClaimsTab() {
           size="sm"
           className="flex-1"
           disabled={isPendingFor(claim.id)}
+          accessibilityLabel={t("nextjob.mobile.a11y.actionFor", {
+            action: t("nextjob.mobile.claims.verify"),
+            title: claim.title,
+          })}
           onPress={() => openConfirmSheet(claim, "confirm")}
         >
           <Text>{t("nextjob.mobile.claims.verify")}</Text>
@@ -199,6 +203,10 @@ export function ClaimsTab() {
           variant="outline"
           className="flex-1"
           disabled={isPendingFor(claim.id)}
+          accessibilityLabel={t("nextjob.mobile.a11y.actionFor", {
+            action: t("nextjob.mobile.claims.reject"),
+            title: claim.title,
+          })}
           onPress={() => openConfirmSheet(claim, "reject")}
         >
           <Text>{t("nextjob.mobile.claims.reject")}</Text>
@@ -272,7 +280,13 @@ export function ClaimsTab() {
                       t("nextjob.mobile.claims.orgUnspecified")}
                   </Text>
                 </View>
-                <Badge variant={STATUS_VARIANTS[claim.verificationStatus]}>
+                <Badge
+                  variant={STATUS_VARIANTS[claim.verificationStatus]}
+                  accessible
+                  accessibilityLabel={t("nextjob.mobile.a11y.status", {
+                    status: t(STATUS_LABEL_KEYS[claim.verificationStatus]),
+                  })}
+                >
                   <Text className="text-xs">
                     {t(STATUS_LABEL_KEYS[claim.verificationStatus])}
                   </Text>

@@ -1149,6 +1149,12 @@
         "description": "Pega el texto de tu currículum o un contenido JSON Resume para crear logros que podrás revisar.",
         "formatLabel": "Formato"
       },
+      "a11y": {
+        "status": "Estado: {{status}}",
+        "actionForJob": "{{action}}: {{title}} en {{company}}",
+        "actionFor": "{{action}}: {{title}}",
+        "untitled": "Sin título"
+      },
       "preferences": {
         "title": "Preferencias de automatización",
         "description": "Controla cómo el piloto automático postula a empleos en tu nombre.",

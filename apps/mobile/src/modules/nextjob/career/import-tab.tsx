@@ -105,13 +105,20 @@ export function ImportTab() {
         <Text className="font-medium">
           {t("nextjob.mobile.import.formatLabel")}
         </Text>
-        <View className="bg-muted flex-row rounded-lg p-[3px]">
+        <View
+          className="bg-muted flex-row rounded-lg p-[3px]"
+          role="radiogroup"
+          accessibilityLabel={t("nextjob.mobile.import.formatLabel")}
+        >
           {IMPORT_FORMATS.map((item) => (
             <View key={item.value} className="flex-1">
               <Button
                 variant={format === item.value ? "secondary" : "ghost"}
                 size="sm"
                 className="w-full"
+                // `role` overrides the Button's own role="button".
+                role="radio"
+                aria-checked={format === item.value}
                 onPress={() => setFormat(item.value)}
               >
                 <Text className="text-xs">
@@ -130,6 +137,7 @@ export function ImportTab() {
           {t("nextjob.career.import.contentLabel")}
         </Text>
         <Textarea
+          accessibilityLabel={t("nextjob.career.import.contentLabel")}
           placeholder={t("nextjob.career.import.contentPlaceholder")}
           value={content}
           onChange={(e) => setContent(e.nativeEvent.text)}
@@ -176,6 +184,7 @@ export function ImportTab() {
       <Button
         size="lg"
         disabled={importMutation.isPending || !content.trim()}
+        accessibilityState={{ busy: importMutation.isPending }}
         onPress={handleImport}
       >
         <Icons.Download className="text-primary-foreground" size={16} />

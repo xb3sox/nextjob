@@ -1139,6 +1139,12 @@
         "description": "Paste resume text or a JSON Resume payload to create claims for review.",
         "formatLabel": "Format"
       },
+      "a11y": {
+        "status": "Status: {{status}}",
+        "actionForJob": "{{action}}: {{title}} at {{company}}",
+        "actionFor": "{{action}}: {{title}}",
+        "untitled": "Untitled"
+      },
       "preferences": {
         "title": "Automation preferences",
         "description": "Control how the autopilot applies to jobs on your behalf.",

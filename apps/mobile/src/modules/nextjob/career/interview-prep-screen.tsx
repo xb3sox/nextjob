@@ -103,7 +103,12 @@ export function InterviewPrepScreen() {
         {sessions.data?.map((session, index) => (
           <PrepRow key={session.id} isFirst={index === 0}>
             <View className="flex-row items-baseline justify-between gap-3">
-              <Text className="shrink font-medium">
+              <Text
+                className="shrink font-medium"
+                accessibilityLabel={
+                  session.jobTitle ?? t("nextjob.mobile.a11y.untitled")
+                }
+              >
                 {session.jobTitle ?? "—"}
               </Text>
               <Text
