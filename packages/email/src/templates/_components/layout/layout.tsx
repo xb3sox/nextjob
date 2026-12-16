@@ -8,6 +8,7 @@ import { env } from "../../../env";
 import { Footer } from "./footer";
 import { Header } from "./header";
 
+import type { FooterUnsubscribe } from "./footer";
 import type { PropsWithChildren } from "react";
 
 const variables = themes[env.EMAIL_THEME][ThemeMode.LIGHT];
@@ -27,7 +28,12 @@ export const Layout = ({
   children,
   origin,
   locale,
-}: PropsWithChildren<{ origin?: string | null; locale?: string }>) => {
+  unsubscribe,
+}: PropsWithChildren<{
+  origin?: string | null;
+  locale?: string;
+  unsubscribe?: FooterUnsubscribe;
+}>) => {
   return (
     <Html lang={locale}>
       <Head>
@@ -55,7 +61,7 @@ export const Layout = ({
           <Container className="bg-card text-card-foreground rounded-lg p-6">
             {origin && <Header origin={origin} />}
             {children}
-            {origin && <Footer origin={origin} />}
+            {origin && <Footer origin={origin} unsubscribe={unsubscribe} />}
           </Container>
         </Section>
       </Tailwind>

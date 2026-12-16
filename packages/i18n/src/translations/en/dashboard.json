@@ -1107,7 +1107,8 @@
         "interviewsHeading": "Upcoming interviews ({{count}})",
         "scheduledFor": "Scheduled for {{date}}.",
         "interviewToBeScheduled": "Interview to be scheduled.",
-        "cta": "Open your dashboard"
+        "cta": "Open your dashboard",
+        "unsubscribe": "Unsubscribe from the daily digest"
       }
     },
     "mobile": {
