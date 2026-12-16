@@ -39,6 +39,7 @@ const pathsConfig = {
         general: {
           index: `${DASHBOARD_PREFIX}/settings/general`,
           notifications: `${DASHBOARD_PREFIX}/settings/general/notifications`,
+          privacy: `${DASHBOARD_PREFIX}/settings/general/privacy`,
         },
         account: {
           index: `${DASHBOARD_PREFIX}/settings/account`,

@@ -9,7 +9,6 @@ import { Text } from "@workspace/ui-mobile/text";
 import { pathsConfig } from "~/config/paths";
 import { SettingsTile } from "~/modules/common/settings-tile";
 import { I18nSettings } from "~/modules/user/settings/i18n";
-import { ConsentCard } from "~/modules/user/settings/privacy/consent-card";
 import { ThemeSettings } from "~/modules/user/settings/theme";
 
 const CheckForUpdates = () => {
@@ -46,10 +45,15 @@ export default function General() {
       </SettingsTile>
       <ThemeSettings />
       <I18nSettings />
-      {/* Same side inset as the settings tiles above. */}
-      <View className="px-6 pt-4">
-        <ConsentCard />
-      </View>
+      <SettingsTile
+        icon={Icons.ShieldCheck}
+        testID="settings-privacy"
+        onPress={() =>
+          router.navigate(pathsConfig.dashboard.user.settings.general.privacy)
+        }
+      >
+        <Text className="me-auto">{t("privacy")}</Text>
+      </SettingsTile>
     </View>
   );
 }
