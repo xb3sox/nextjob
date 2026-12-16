@@ -88,18 +88,28 @@ export function NetworkScreen() {
       >
         {referrals.data?.map((referral, index) => {
           const name = contactName(referral.contactId);
+          const job = [referral.jobTitle, referral.company]
+            .filter(Boolean)
+            .join(" · ");
+          const status = t(
+            `${PREFIX}.referrals.${REFERRAL_STATUS_KEY[referral.status]}`,
+          );
           return (
             <PrepRow key={referral.id} isFirst={index === 0}>
               <View className="flex-row items-baseline justify-between gap-3">
-                <Text className="shrink font-medium">
-                  {[referral.jobTitle, referral.company]
-                    .filter(Boolean)
-                    .join(" · ") || "—"}
+                <Text
+                  className="shrink font-medium"
+                  accessibilityLabel={job || t("nextjob.mobile.a11y.untitled")}
+                >
+                  {job || "—"}
                 </Text>
-                <Text className="text-muted-foreground text-xs">
-                  {t(
-                    `${PREFIX}.referrals.${REFERRAL_STATUS_KEY[referral.status]}`,
-                  )}
+                <Text
+                  className="text-muted-foreground text-xs"
+                  accessibilityLabel={t("nextjob.mobile.a11y.status", {
+                    status,
+                  })}
+                >
+                  {status}
                 </Text>
               </View>
               {name ? (

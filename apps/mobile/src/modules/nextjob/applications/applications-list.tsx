@@ -220,14 +220,31 @@ export function ApplicationsList({ selectedId }: { selectedId?: string }) {
       }
       renderItem={({ item: app }) => {
         const colors = getStatusClasses(app.status);
+        const statusLabel = t(
+          `nextjob.applications.workspace.statuses.${STATUS_LABEL_KEYS[app.status]}`,
+        );
+        // Labels start with the visible text (WCAG 2.5.3, label in name).
+        const jobLabel = { title: app.title, company: app.company };
+        const approveText = isApproving(app.id)
+          ? t("nextjob.applications.approving")
+          : t("nextjob.applications.approve");
+        const confirmText = isConfirming(app.id)
+          ? t("nextjob.applications.confirming")
+          : t("nextjob.applications.confirmSubmit");
         return (
           <Card>
             <CardContent className="flex-row items-center gap-4 p-4">
-              <InitialsAvatar
-                name={app.company}
-                className="size-12 rounded-xl"
-                textClassName="text-base font-bold"
-              />
+              {/* Decorative: the company name is read from the text below. */}
+              <View
+                accessibilityElementsHidden
+                importantForAccessibility="no-hide-descendants"
+              >
+                <InitialsAvatar
+                  name={app.company}
+                  className="size-12 rounded-xl"
+                  textClassName="text-base font-bold"
+                />
+              </View>
               <View className="flex-1 gap-1">
                 <Text className="text-base font-bold" numberOfLines={1}>
                   {app.title}
@@ -237,11 +254,16 @@ export function ApplicationsList({ selectedId }: { selectedId?: string }) {
                 </Text>
 
                 <View className="mt-2 flex-row items-center justify-between">
-                  <Badge variant="outline" className={colors.badge}>
+                  <Badge
+                    variant="outline"
+                    className={colors.badge}
+                    accessible
+                    accessibilityLabel={t("nextjob.mobile.a11y.status", {
+                      status: statusLabel,
+                    })}
+                  >
                     <Text className={`text-xs font-semibold ${colors.text}`}>
-                      {t(
-                        `nextjob.applications.workspace.statuses.${STATUS_LABEL_KEYS[app.status]}`,
-                      )}
+                      {statusLabel}
                     </Text>
                   </Badge>
                   <Text
@@ -284,13 +306,14 @@ export function ApplicationsList({ selectedId }: { selectedId?: string }) {
                     size="sm"
                     className="mt-2 self-start"
                     disabled={isApproving(app.id)}
+                    accessibilityLabel={t("nextjob.mobile.a11y.actionForJob", {
+                      ...jobLabel,
+                      action: approveText,
+                    })}
+                    accessibilityState={{ busy: isApproving(app.id) }}
                     onPress={() => approveMutation.mutate(app.id)}
                   >
-                    <Text>
-                      {isApproving(app.id)
-                        ? t("nextjob.applications.approving")
-                        : t("nextjob.applications.approve")}
-                    </Text>
+                    <Text>{approveText}</Text>
                   </Button>
                 ) : null}
 
@@ -301,13 +324,14 @@ export function ApplicationsList({ selectedId }: { selectedId?: string }) {
                     variant="outline"
                     className="mt-2 self-start"
                     disabled={isConfirming(app.id)}
+                    accessibilityLabel={t("nextjob.mobile.a11y.actionForJob", {
+                      ...jobLabel,
+                      action: confirmText,
+                    })}
+                    accessibilityState={{ busy: isConfirming(app.id) }}
                     onPress={() => confirmSubmitMutation.mutate(app.id)}
                   >
-                    <Text>
-                      {isConfirming(app.id)
-                        ? t("nextjob.applications.confirming")
-                        : t("nextjob.applications.confirmSubmit")}
-                    </Text>
+                    <Text>{confirmText}</Text>
                   </Button>
                 ) : null}
               </View>

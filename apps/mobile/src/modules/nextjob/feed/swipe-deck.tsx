@@ -354,7 +354,13 @@ export function SwipeDeck() {
             className="items-center"
           >
             <View className="border-destructive bg-destructive/10 h-16 w-16 items-center justify-center rounded-full border-2">
-              <Text className="text-destructive text-xl font-bold">✕</Text>
+              <Text
+                className="text-destructive text-xl font-bold"
+                accessibilityElementsHidden
+                importantForAccessibility="no"
+              >
+                ✕
+              </Text>
             </View>
             <Text className="text-muted-foreground mt-2 font-medium">
               {t("nextjob.dashboard.pass")}
@@ -369,7 +375,13 @@ export function SwipeDeck() {
             className="items-center"
           >
             <View className="border-success bg-success/10 h-16 w-16 items-center justify-center rounded-full border-2">
-              <Text className="text-success text-xl font-bold">✓</Text>
+              <Text
+                className="text-success text-xl font-bold"
+                accessibilityElementsHidden
+                importantForAccessibility="no"
+              >
+                ✓
+              </Text>
             </View>
             <Text className="text-muted-foreground mt-2 font-medium">
               {t("nextjob.dashboard.stageDraft")}
