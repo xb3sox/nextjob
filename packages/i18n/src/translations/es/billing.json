@@ -162,5 +162,22 @@
   "model": {
     "one-time": "Pago único",
     "recurring": "Recurrente"
+  },
+  "email": {
+    "trialEnding": {
+      "subject": "Tu prueba gratuita termina pronto",
+      "preview": "Tu prueba termina el {{date}}.",
+      "body": "Tu prueba gratuita termina el {{date}}. Después, tu plan se renovará con el método de pago registrado.",
+      "cta": "Revisar tu plan",
+      "disclaimer": "Si no quieres continuar, cancela antes de que termine la prueba y no se te cobrará."
+    },
+    "paymentFailed": {
+      "subject": "No pudimos procesar tu pago",
+      "preview": "Tu pago de {{amount}} no se completó.",
+      "body": "Tu pago de {{amount}} no se completó. Actualiza tu método de pago para mantener tu plan.",
+      "nextAttempt": "Lo intentaremos de nuevo el {{date}}.",
+      "cta": "Actualizar método de pago",
+      "disclaimer": "Si ya actualizaste tus datos de pago, puedes ignorar este correo."
+    }
   }
 }

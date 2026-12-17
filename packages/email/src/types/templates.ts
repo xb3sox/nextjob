@@ -42,9 +42,15 @@ const NextJobEmailTemplate = {
 type NextJobEmailTemplate =
   (typeof NextJobEmailTemplate)[keyof typeof NextJobEmailTemplate];
 
+const BillingEmailTemplate = {
+  TRIAL_ENDING: "trial-ending",
+  PAYMENT_FAILED: "payment-failed",
+} as const;
+
 export const EmailTemplate = {
   ...AuthEmailTemplate,
   ...NextJobEmailTemplate,
+  ...BillingEmailTemplate,
   CONTACT_FORM: "contact-form",
 } as const;
 
@@ -86,5 +92,19 @@ export type EmailVariables = AuthEmailVariables & {
     followUpsDue: DigestFollowUpVariable[];
     upcomingInterviews: DigestUpcomingInterviewVariable[];
     dashboardUrl: string;
+  };
+  [BillingEmailTemplate.TRIAL_ENDING]: {
+    /** ISO date-time the trial ends. */
+    trialEndsAt: string;
+    billingUrl: string;
+  };
+  [BillingEmailTemplate.PAYMENT_FAILED]: {
+    /** Amount due in the currency's minor unit (cents), as Stripe sends it. */
+    amountDue: number;
+    /** ISO 4217 code, any case. */
+    currency: string;
+    /** ISO date-time of the next automatic retry, if one is scheduled. */
+    nextAttemptAt: string | null;
+    billingUrl: string;
   };
 };
