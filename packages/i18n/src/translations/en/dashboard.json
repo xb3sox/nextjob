@@ -1110,6 +1110,18 @@
         "cta": "Open your dashboard"
       }
     },
+    "welcome": {
+      "email": {
+        "subject": "Welcome to NextJob: your next step",
+        "preview": "Start with a role you want or with your CV.",
+        "heading": "Welcome to NextJob",
+        "body": "Paste a role you want and we will show how well you fit and what to do next.",
+        "roleCta": "Add a role",
+        "cvPrompt": "Rather start from your experience?",
+        "cvCta": "Add your CV",
+        "disclaimer": "We send this email once, when your account is created. If you did not sign up, you can ignore it."
+      }
+    },
     "mobile": {
       "tabs": {
         "claims": "Claims",

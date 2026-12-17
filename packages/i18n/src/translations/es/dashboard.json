@@ -1120,6 +1120,18 @@
         "cta": "Abrir tu panel"
       }
     },
+    "welcome": {
+      "email": {
+        "subject": "Bienvenido a NextJob: tu siguiente paso",
+        "preview": "Empieza con un puesto que te interese o con tu CV.",
+        "heading": "Bienvenido a NextJob",
+        "body": "Pega un puesto que te interese y te mostraremos cuánto encajas y qué hacer después.",
+        "roleCta": "Añadir un puesto",
+        "cvPrompt": "¿Prefieres empezar por tu experiencia?",
+        "cvCta": "Añade tu CV",
+        "disclaimer": "Enviamos este correo una sola vez, al crear tu cuenta. Si no te registraste, puedes ignorarlo."
+      }
+    },
     "mobile": {
       "tabs": {
         "claims": "Logros",
