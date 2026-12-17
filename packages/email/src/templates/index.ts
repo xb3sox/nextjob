@@ -8,6 +8,8 @@ import { MagicLink } from "./auth/magic-link";
 import { OrganizationInvitation } from "./auth/organization-invitation";
 import { ResetPassword } from "./auth/reset-password";
 import { SignInOtp } from "./auth/sign-in-otp";
+import { PaymentFailed } from "./billing/payment-failed";
+import { TrialEnding } from "./billing/trial-ending";
 import { ContactForm } from "./contact-form";
 import { DailyDigest } from "./daily-digest";
 
@@ -32,6 +34,8 @@ export const templates: {
   [EmailTemplate.ORGANIZATION_INVITATION]: OrganizationInvitation,
   [EmailTemplate.CONTACT_FORM]: ContactForm,
   [EmailTemplate.DAILY_DIGEST]: DailyDigest,
+  [EmailTemplate.TRIAL_ENDING]: TrialEnding,
+  [EmailTemplate.PAYMENT_FAILED]: PaymentFailed,
 } as const;
 
 export const getTemplate = async <T extends EmailTemplate>({

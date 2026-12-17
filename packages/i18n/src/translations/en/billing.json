@@ -162,5 +162,22 @@
   "model": {
     "one-time": "One-time",
     "recurring": "Recurring"
+  },
+  "email": {
+    "trialEnding": {
+      "subject": "Your free trial ends soon",
+      "preview": "Your trial ends on {{date}}.",
+      "body": "Your free trial ends on {{date}}. After that, your plan renews with the payment method on file.",
+      "cta": "Review your plan",
+      "disclaimer": "If you do not want to continue, cancel before the trial ends and you will not be charged."
+    },
+    "paymentFailed": {
+      "subject": "We could not take your payment",
+      "preview": "Your payment of {{amount}} did not go through.",
+      "body": "Your payment of {{amount}} did not go through. Please update your payment method to keep your plan.",
+      "nextAttempt": "We will try again on {{date}}.",
+      "cta": "Update payment method",
+      "disclaimer": "If you have already updated your payment details, you can ignore this email."
+    }
   }
 }
