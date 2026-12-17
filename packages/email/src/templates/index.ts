@@ -10,6 +10,7 @@ import { ResetPassword } from "./auth/reset-password";
 import { SignInOtp } from "./auth/sign-in-otp";
 import { ContactForm } from "./contact-form";
 import { DailyDigest } from "./daily-digest";
+import { Welcome } from "./welcome";
 
 import type { CommonEmailProps, EmailVariables } from "../types";
 
@@ -32,6 +33,7 @@ export const templates: {
   [EmailTemplate.ORGANIZATION_INVITATION]: OrganizationInvitation,
   [EmailTemplate.CONTACT_FORM]: ContactForm,
   [EmailTemplate.DAILY_DIGEST]: DailyDigest,
+  [EmailTemplate.WELCOME]: Welcome,
 } as const;
 
 export const getTemplate = async <T extends EmailTemplate>({

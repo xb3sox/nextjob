@@ -7,7 +7,8 @@
     ".": "./src/index.ts",
     "./deliver": "./src/deliver.ts",
     "./env": "./src/env.ts",
-    "./server": "./src/server.ts"
+    "./server": "./src/server.ts",
+    "./templates": "./src/templates/index.ts"
   },
   "scripts": {
     "clean": "git clean -xdf .cache .turbo dist node_modules",

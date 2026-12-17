@@ -37,6 +37,7 @@ type AuthEmailVariables = Record<
 
 const NextJobEmailTemplate = {
   DAILY_DIGEST: "daily-digest",
+  WELCOME: "welcome",
 } as const;
 
 type NextJobEmailTemplate =
@@ -86,5 +87,10 @@ export type EmailVariables = AuthEmailVariables & {
     followUpsDue: DigestFollowUpVariable[];
     upcomingInterviews: DigestUpcomingInterviewVariable[];
     dashboardUrl: string;
+  };
+  /** Links only: the welcome email never carries CV or role contents. */
+  [NextJobEmailTemplate.WELCOME]: {
+    roleUrl: string;
+    cvUrl: string;
   };
 };
