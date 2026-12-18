@@ -4,8 +4,9 @@ import dayjs from "dayjs";
 import * as i18next from "i18next";
 import LanguageDetector from "i18next-browser-languagedetector";
 import resourcesToBackend from "i18next-resources-to-backend";
-import { useEffect, useState } from "react";
+import { useContext, useEffect, useState } from "react";
 import {
+  I18nContext,
   I18nextProvider,
   initReactI18next,
   useTranslation as useTranslationBase,
@@ -139,12 +140,21 @@ const createI18nClientFromResources = ({
   resources: Resource;
 }) => {
   const instance = i18next.createInstance();
+  // Only the namespaces sent with the page are preloaded; route groups add
+  // theirs through `I18nNamespaces`, and any other one loads on demand.
+  const bundled = config.namespaces.filter(
+    (namespace) => resources[locale ?? ""]?.[namespace],
+  );
 
   void instance
     .use(initReactI18next)
     .use(createBackend())
     .init({
-      ...getInitOptions({ locale, defaultLocale, ns }),
+      ...getInitOptions({
+        locale,
+        defaultLocale,
+        ns: ns ?? (bundled.length > 0 ? bundled : undefined),
+      }),
       resources,
       partialBundledLanguages: true,
       react: { useSuspense: false },
@@ -198,10 +208,12 @@ export const I18nProvider = ({
   resources?: Resource;
 }) => {
   const [i18nClient, setI18nClient] = useState<i18n | null>(() => {
-    // The module-level `client` persists across SSR requests, so only reuse it
-    // when it already speaks the requested locale; otherwise rebuild it from
-    // the per-request resources to keep SSR and the first client render equal.
-    if (client && (!locale || client.language === locale)) {
+    // On the server every request gets its own instance: route groups add
+    // namespaces to it (`I18nNamespaces`), and a shared one would let SSR
+    // resolve keys from earlier requests that the browser does not have.
+    const isServer = !("window" in globalThis);
+
+    if (!isServer && client && (!locale || client.language === locale)) {
       return client;
     }
 
@@ -209,14 +221,17 @@ export const I18nProvider = ({
       return null;
     }
 
-    client = createI18nClientFromResources({
+    const instance = createI18nClientFromResources({
       locale,
       defaultLocale,
       ns,
       resources,
     });
-    z.config(getValidationLocale(client.language)());
-    return client;
+    if (!isServer) {
+      client = instance;
+    }
+    z.config(getValidationLocale(instance.language)());
+    return instance;
   });
 
   useEffect(() => {
@@ -244,6 +259,33 @@ export const I18nProvider = ({
   dayjs.locale(locale);
 
   return <I18nextProvider i18n={i18nClient}>{children}</I18nextProvider>;
+};
+
+/**
+ * Adds a route group's namespaces to the client created by `I18nProvider`, so
+ * the root only ships the namespaces every route needs. Bundles are added
+ * during render (idempotently) so the group's first render already has them.
+ */
+export const I18nNamespaces = ({
+  children,
+  resources,
+}: {
+  children: React.ReactNode;
+  resources: Resource;
+}) => {
+  const instance = useContext(I18nContext)?.i18n;
+
+  if (instance) {
+    for (const [language, namespaces] of Object.entries(resources)) {
+      for (const [namespace, data] of Object.entries(namespaces)) {
+        if (!instance.hasResourceBundle(language, namespace)) {
+          instance.addResourceBundle(language, namespace, data, true, true);
+        }
+      }
+    }
+  }
+
+  return children;
 };
 
 export type { ParseKeys as TranslationKey } from "i18next";

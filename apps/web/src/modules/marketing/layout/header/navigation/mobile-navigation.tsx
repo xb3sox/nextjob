@@ -33,7 +33,7 @@ export const MobileNavigation = ({
 }: NavigationProps & {
   initialSession: Session | null;
 }) => {
-  const { t } = useTranslation();
+  const { t } = useTranslation(["marketing", "billing"]);
   const [open, setOpen] = useState(false);
 
   return (

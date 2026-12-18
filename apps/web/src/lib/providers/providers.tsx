@@ -6,6 +6,7 @@ import { appConfig } from "~/config/app";
 import { QueryClientProvider } from "~/lib/query/client";
 
 import { AnalyticsProvider } from "./analytics";
+import { clientNamespaces } from "./client-namespaces";
 import { ConsentProvider } from "./consent";
 import { FlagsProvider } from "./flags";
 import { MonitoringProvider } from "./monitoring";
@@ -18,7 +19,7 @@ interface ProvidersProps {
 }
 
 export const Providers = async ({ children, locale }: ProvidersProps) => {
-  const resources = await loadLocaleResources(locale);
+  const resources = await loadLocaleResources(locale, clientNamespaces.root);
 
   return (
     <ConsentProvider locale={locale}>

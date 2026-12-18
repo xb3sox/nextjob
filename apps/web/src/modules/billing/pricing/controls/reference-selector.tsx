@@ -18,7 +18,7 @@ import { authClient } from "~/lib/auth/client";
 import { usePricingControls } from ".";
 
 export const ReferenceSelector = () => {
-  const { t } = useTranslation(["common", "auth"]);
+  const { t } = useTranslation("common");
   const { controls, setControls } = usePricingControls();
 
   const session = authClient.useSession();
@@ -72,7 +72,7 @@ export const ReferenceSelector = () => {
           </AvatarFallback>
         </Avatar>
 
-        <span className="truncate">{t("auth:account.personal")}</span>
+        <span className="truncate">{t("personalAccount")}</span>
       </div>
     ),
   };

@@ -7,6 +7,7 @@ import { SidebarInset, SidebarProvider } from "@workspace/ui-web/sidebar";
 
 import { pathsConfig } from "~/config/paths";
 import { getSession } from "~/lib/auth/server";
+import { RouteNamespaces } from "~/lib/providers/i18n";
 import { DashboardActionBar } from "~/modules/common/layout/dashboard/action-bar";
 import { DashboardInset } from "~/modules/common/layout/dashboard/inset";
 import { DashboardSidebar } from "~/modules/common/layout/dashboard/sidebar/index";
@@ -50,15 +51,17 @@ export default function AdminLayout({
   children: React.ReactNode;
 }) {
   return (
-    <SidebarProvider>
-      <Suspense fallback={<DashboardSidebarSkeleton />}>
-        <AuthenticatedAdminSidebar />
-      </Suspense>
-      <SidebarInset>
-        <DashboardActionBar menu={menu} />
-        <DashboardInset>{children}</DashboardInset>
-      </SidebarInset>
-    </SidebarProvider>
+    <RouteNamespaces group="admin">
+      <SidebarProvider>
+        <Suspense fallback={<DashboardSidebarSkeleton />}>
+          <AuthenticatedAdminSidebar />
+        </Suspense>
+        <SidebarInset>
+          <DashboardActionBar menu={menu} />
+          <DashboardInset>{children}</DashboardInset>
+        </SidebarInset>
+      </SidebarProvider>
+    </RouteNamespaces>
   );
 }
 

@@ -1,7 +1,7 @@
 import { ConsentBanner, ConsentDialog, ConsentRoot } from "@c15t/nextjs";
 import { resolveConsent } from "@c15t/nextjs/server";
 
-import { consentMessages } from "~/lib/consent/messages";
+import { consentMessagesFor } from "~/lib/consent/messages";
 
 interface ConsentProviderProps {
   readonly children: React.ReactNode;
@@ -21,7 +21,7 @@ export const ConsentProvider = async ({
           detectBrowserLanguage: false,
           // These options replace the config's i18n, so they carry the
           // messages too; without them every language shows English.
-          messages: consentMessages,
+          messages: consentMessagesFor(locale),
         },
       }}
     >
