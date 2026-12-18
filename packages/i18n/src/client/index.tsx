@@ -142,7 +142,9 @@ const createI18nClientFromResources = ({
   const instance = i18next.createInstance();
   // Only the namespaces sent with the page are preloaded; route groups add
   // theirs through `I18nNamespaces`, and any other one loads on demand.
-  const bundled = Object.keys(resources[locale ?? ""] ?? {});
+  const bundled = config.namespaces.filter(
+    (namespace) => resources[locale ?? ""]?.[namespace],
+  );
 
   void instance
     .use(initReactI18next)
@@ -266,7 +268,7 @@ export const I18nNamespaces = ({
   children: React.ReactNode;
   resources: Resource;
 }) => {
-  const { i18n: instance } = useContext(I18nContext);
+  const instance = useContext(I18nContext)?.i18n;
 
   if (instance) {
     for (const [language, namespaces] of Object.entries(resources)) {

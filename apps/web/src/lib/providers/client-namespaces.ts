@@ -10,7 +10,7 @@ type TranslationNamespace = (typeof config.namespaces)[number];
  */
 export const clientNamespaces = {
   root: ["common"],
-  marketing: ["marketing", "billing", "auth"],
+  marketing: ["marketing", "billing"],
   auth: ["auth", "organization"],
   dashboard: ["dashboard", "auth", "organization", "billing"],
   admin: ["admin", "auth", "organization", "billing"],

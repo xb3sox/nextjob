@@ -22,7 +22,7 @@ function Input({ className, type, ...props }: React.ComponentProps<"input">) {
 }
 
 function PasswordInput({ className, ...props }: React.ComponentProps<"input">) {
-  const { t } = useTranslation("auth");
+  const { t } = useTranslation("common");
   const [showPassword, setShowPassword] = React.useState(false);
   const disabled =
     props.value === "" || props.value === undefined || props.disabled;
