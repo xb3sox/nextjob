@@ -1,14 +1,12 @@
 "use client";
 
 import { getFilteredPlans } from "@workspace/billing";
-import { Trans } from "@workspace/i18n";
 import { Skeleton } from "@workspace/ui-web/skeleton";
 
-import { pathsConfig } from "~/config/paths";
 import { usePricingControls } from "~/modules/billing/pricing/controls";
-import { TurboLink } from "~/modules/common/turbo-link";
 import { Section, SectionHeader } from "~/modules/marketing/layout/section";
 
+import { PricingDisclaimer } from "./layout/disclaimer";
 import { PricingHeader } from "./layout/header";
 import { Plans, PlansSkeleton } from "./plans/plans";
 
@@ -25,21 +23,7 @@ export const Pricing = () => {
     <Section id="pricing" className="gap-10 sm:gap-12 md:gap-16 lg:gap-20">
       <PricingHeader />
       <Plans plans={filteredPlans} />
-
-      <p className="text-muted-foreground max-w-md text-center text-sm">
-        <Trans
-          i18nKey="pricing.disclaimer"
-          ns="billing"
-          components={{
-            reference: (
-              <TurboLink
-                href={pathsConfig.marketing.contact}
-                className="underline underline-offset-4 hover:no-underline"
-              />
-            ),
-          }}
-        />
-      </p>
+      <PricingDisclaimer />
     </Section>
   );
 };
