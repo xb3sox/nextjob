@@ -4,8 +4,9 @@ import dayjs from "dayjs";
 import * as i18next from "i18next";
 import LanguageDetector from "i18next-browser-languagedetector";
 import resourcesToBackend from "i18next-resources-to-backend";
-import { useEffect, useState } from "react";
+import { useContext, useEffect, useState } from "react";
 import {
+  I18nContext,
   I18nextProvider,
   initReactI18next,
   useTranslation as useTranslationBase,
@@ -139,12 +140,19 @@ const createI18nClientFromResources = ({
   resources: Resource;
 }) => {
   const instance = i18next.createInstance();
+  // Only the namespaces sent with the page are preloaded; route groups add
+  // theirs through `I18nNamespaces`, and any other one loads on demand.
+  const bundled = Object.keys(resources[locale ?? ""] ?? {});
 
   void instance
     .use(initReactI18next)
     .use(createBackend())
     .init({
-      ...getInitOptions({ locale, defaultLocale, ns }),
+      ...getInitOptions({
+        locale,
+        defaultLocale,
+        ns: ns ?? (bundled.length > 0 ? bundled : undefined),
+      }),
       resources,
       partialBundledLanguages: true,
       react: { useSuspense: false },
@@ -244,6 +252,33 @@ export const I18nProvider = ({
   dayjs.locale(locale);
 
   return <I18nextProvider i18n={i18nClient}>{children}</I18nextProvider>;
+};
+
+/**
+ * Adds a route group's namespaces to the client created by `I18nProvider`, so
+ * the root only ships the namespaces every route needs. Bundles are added
+ * during render (idempotently) so the group's first render already has them.
+ */
+export const I18nNamespaces = ({
+  children,
+  resources,
+}: {
+  children: React.ReactNode;
+  resources: Resource;
+}) => {
+  const { i18n: instance } = useContext(I18nContext);
+
+  if (instance) {
+    for (const [language, namespaces] of Object.entries(resources)) {
+      for (const [namespace, data] of Object.entries(namespaces)) {
+        if (!instance.hasResourceBundle(language, namespace)) {
+          instance.addResourceBundle(language, namespace, data, true, true);
+        }
+      }
+    }
+  }
+
+  return children;
 };
 
 export type { ParseKeys as TranslationKey } from "i18next";
