@@ -30,8 +30,9 @@ const TRANSLATIONS = fileURLToPath(
   new URL("../../../../../packages/i18n/src/translations/en", import.meta.url),
 );
 
+// Group 3 is the end of the key: a quote, or `${` for a template literal.
 const NAMESPACE = new RegExp(
-  `["'\`](${config.namespaces.join("|")}):([\\w.-]+)["'\`]`,
+  `["'\`](${config.namespaces.join("|")}):([\\w.-]*)(["'\`]|\\$\\{)`,
   "g",
 );
 const USE_TRANSLATION = /useTranslation\(\s*(\[[^\]]*\]|["'][^"']*["'])?/g;
@@ -100,7 +101,11 @@ const reachable = (entries: string[]) => {
   return seen;
 };
 
-const isClient = (file: string) => /^\s*["']use client["']/.test(read(file));
+/** The directive may follow comments at the top of the file. */
+const isClient = (file: string) =>
+  /^(?:\s*(?:\/\/[^\n]*|\/\*[\s\S]*?\*\/))*\s*["']use client["']/.test(
+    read(file),
+  );
 
 /** Client modules plus everything they import: they all run in the browser. */
 const clientFiles = (entries: string[]) =>
@@ -130,17 +135,20 @@ const namespacesOf = (file: string): Usage[] => {
   return usages;
 };
 
-const missing = (files: Iterable<string>, allowed: readonly string[]) =>
-  [...files]
+/**
+ * Server files are not checked: most of their keys are translated on the
+ * server. Keys a server file passes to a client `t` (menu titles) go through
+ * `isKey(..., "common")`, so they must be `common` keys anyway.
+ */
+const missing = (entries: string[], allowed: readonly string[]) =>
+  [...clientFiles(entries)]
     .flatMap(namespacesOf)
     .filter(({ namespace }) => !allowed.includes(namespace))
     .map(({ file, namespace }) => `${file}: ${namespace}`);
 
 describe("client translation namespaces", () => {
   it("covers every namespace the root layout's client tree uses", () => {
-    expect(missing(clientFiles(ROOT_ENTRIES), clientNamespaces.root)).toEqual(
-      [],
-    );
+    expect(missing(ROOT_ENTRIES, clientNamespaces.root)).toEqual([]);
   });
 
   it.each(Object.entries(GROUPS) as [RouteGroup, string][])(
@@ -149,7 +157,7 @@ describe("client translation namespaces", () => {
       const entries = sourceFiles(join(LOCALE, dir));
       const allowed = [...clientNamespaces.root, ...clientNamespaces[group]];
 
-      expect(missing(clientFiles(entries), allowed)).toEqual([]);
+      expect(missing(entries, allowed)).toEqual([]);
     },
   );
 
@@ -171,7 +179,9 @@ describe("client translation namespaces", () => {
     ]);
     const unresolved = [...files].flatMap((file) =>
       [...read(file).matchAll(NAMESPACE)]
-        .filter(([, ns, key]) => {
+        .filter(([, ns, key, end]) => {
+          // A template literal's key is only known at runtime.
+          if (end === "${") return false;
           const bundle: unknown = JSON.parse(
             read(join(TRANSLATIONS, `${ns}.json`)),
           );

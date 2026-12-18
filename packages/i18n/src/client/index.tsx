@@ -208,10 +208,12 @@ export const I18nProvider = ({
   resources?: Resource;
 }) => {
   const [i18nClient, setI18nClient] = useState<i18n | null>(() => {
-    // The module-level `client` persists across SSR requests, so only reuse it
-    // when it already speaks the requested locale; otherwise rebuild it from
-    // the per-request resources to keep SSR and the first client render equal.
-    if (client && (!locale || client.language === locale)) {
+    // On the server every request gets its own instance: route groups add
+    // namespaces to it (`I18nNamespaces`), and a shared one would let SSR
+    // resolve keys from earlier requests that the browser does not have.
+    const isServer = !("window" in globalThis);
+
+    if (!isServer && client && (!locale || client.language === locale)) {
       return client;
     }
 
@@ -219,14 +221,17 @@ export const I18nProvider = ({
       return null;
     }
 
-    client = createI18nClientFromResources({
+    const instance = createI18nClientFromResources({
       locale,
       defaultLocale,
       ns,
       resources,
     });
-    z.config(getValidationLocale(client.language)());
-    return client;
+    if (!isServer) {
+      client = instance;
+    }
+    z.config(getValidationLocale(instance.language)());
+    return instance;
   });
 
   useEffect(() => {
