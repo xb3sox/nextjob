@@ -12,15 +12,15 @@
     "dev": "content-collections watch"
   },
   "dependencies": {
-    "@content-collections/core": "0.15.3",
+    "@content-collections/core": "0.15.5",
     "@workspace/shared": "workspace:*",
     "reading-time": "1.5.0",
     "remark-gfm": "4.0.1"
   },
   "devDependencies": {
-    "@content-collections/cli": "0.1.9",
+    "@content-collections/cli": "0.1.10",
     "@content-collections/mdx": "0.2.2",
-    "@shikijs/rehype": "4.6.0",
+    "@shikijs/rehype": "4.6.1",
     "@types/node": "catalog:node24",
     "@workspace/tsconfig": "workspace:*",
     "typescript": "catalog:"
