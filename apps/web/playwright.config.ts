@@ -3,7 +3,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 import "./e2e/env";
-import { authStatePath } from "./e2e/constants";
+import { authStatePathFor, type E2eBrowser } from "./e2e/constants";
 
 const repoRoot = path.resolve(
   path.dirname(fileURLToPath(import.meta.url)),
@@ -14,11 +14,11 @@ const PORT = process.env.PORT ?? "3000";
 const baseURL = process.env.E2E_BASE_URL ?? `http://localhost:${PORT}`;
 const isCI = Boolean(process.env.CI);
 
-const browsers = [
+const browsers: readonly { name: E2eBrowser; device: string }[] = [
   { name: "chrome", device: "Desktop Chrome" },
   { name: "firefox", device: "Desktop Firefox" },
   { name: "safari", device: "Desktop Safari" },
-] as const;
+];
 
 export default defineConfig({
   testDir: "./e2e",
@@ -51,6 +51,7 @@ export default defineConfig({
     {
       name: `${name}-setup`,
       testMatch: /setup\/.*\.setup\.ts/,
+      metadata: { browser: name },
       use: { ...devices[device] },
     },
     {
@@ -63,9 +64,10 @@ export default defineConfig({
       name: `${name}-authenticated`,
       testMatch: /specs\/.*\.authenticated\.spec\.ts/,
       dependencies: [`${name}-setup`],
+      metadata: { browser: name },
       use: {
         ...devices[device],
-        storageState: authStatePath,
+        storageState: authStatePathFor(name),
       },
     },
   ]),

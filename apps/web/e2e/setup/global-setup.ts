@@ -1,17 +1,18 @@
-import { execSync } from "node:child_process";
+import { execFileSync, execSync } from "node:child_process";
 import { mkdirSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
-import { authStatePath } from "../constants";
+import { authDir, e2eBrowsers, e2eUser } from "../constants";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const repoRoot = path.resolve(__dirname, "../../../..");
-const authDir = path.dirname(authStatePath);
 
 /** Runs e2e-database.mjs; it refuses databases that are not disposable. */
 export const runE2eDatabase = (command: "check" | "seed" | "remove") => {
-  execSync(`node "${path.join(__dirname, "e2e-database.mjs")}" ${command}`, {
+  const script = path.join(__dirname, "e2e-database.mjs");
+  const users = [e2eUser.email, ...e2eBrowsers].join(",");
+  execFileSync("node", [script, command, users], {
     cwd: repoRoot,
     stdio: "inherit",
     env: process.env,
