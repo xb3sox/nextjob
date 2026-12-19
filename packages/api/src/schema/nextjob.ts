@@ -573,6 +573,111 @@ export const applicationReplyPayloadSchema = z.discriminatedUnion("action", [
   }),
 ]);
 
+/**
+ * Where an application imported from a spreadsheet came from. Its history
+ * is self-reported: never employer-confirmed, never approved or sent by
+ * NextJob, and retrospective (it does not count as interest shown before
+ * an invitation). Dates are kept exactly as written; a missing one is null.
+ */
+export const applicationImportProvenanceSchema = z.object({
+  source: z.literal("spreadsheet"),
+  importId: z.string(),
+  rowNumber: z.number().int().positive(),
+  importedAt: z.string(),
+  selfReported: z.literal(true),
+  retrospective: z.literal(true),
+  originalDates: z.object({
+    applied: z.string().nullable(),
+    interview: z.string().nullable(),
+    followUp: z.string().nullable(),
+  }),
+  timeZone: z.string().nullable(),
+});
+
+/** Most rows one spreadsheet import may hold. */
+export const APPLICATION_IMPORT_MAX_ROWS = 300;
+
+/** The downloadable example: every column, a missing date, Arabic text. */
+export const APPLICATION_IMPORT_EXAMPLE_CSV = [
+  "role,company,stage,applied_date,interview_date,follow_up_date,time_zone,source_url",
+  "Senior Data Analyst,Example Analytics,applied,2026-03-02,,2026-03-16,Asia/Riyadh,https://example.com/jobs/data-analyst",
+  "مهندس برمجيات,شركة مثال,interview,2026-02-20,2026-03-05,,Asia/Dubai,",
+  "Product Designer,Example Studio,saved,,,,Europe/London,",
+].join("\n");
+
+const applicationImportCsv = z.string().min(1).max(262_144);
+
+export const applicationImportPreviewPayloadSchema = z.object({
+  csv: applicationImportCsv,
+});
+
+export const applicationImportCommitPayloadSchema = z.object({
+  csv: applicationImportCsv,
+  rowNumbers: z
+    .array(z.number().int().positive())
+    .min(1)
+    .max(APPLICATION_IMPORT_MAX_ROWS),
+});
+
+export const applicationImportIssueSchema = z.object({
+  field: z.enum([
+    "file",
+    "role",
+    "company",
+    "stage",
+    "appliedDate",
+    "interviewDate",
+    "followUpDate",
+    "timeZone",
+    "sourceUrl",
+  ]),
+  code: z.enum([
+    "missingColumn",
+    "tooManyRows",
+    "required",
+    "unknownStage",
+    "invalidDate",
+    "ambiguousDate",
+    "futureDate",
+    "invalidTimeZone",
+    "invalidUrl",
+    "tooLong",
+    "duplicateInFile",
+    "alreadyImported",
+  ]),
+});
+
+export const applicationImportPreviewRowSchema = z.object({
+  rowNumber: z.number().int().positive(),
+  status: z.enum(["valid", "ambiguous", "duplicate", "invalid"]),
+  role: z.string(),
+  company: z.string(),
+  stage: applicationUiStatusSchema.nullable(),
+  appliedDate: z.string().nullable(),
+  interviewDate: z.string().nullable(),
+  followUpDate: z.string().nullable(),
+  timeZone: z.string().nullable(),
+  sourceUrl: z.string().nullable(),
+  issues: z.array(applicationImportIssueSchema),
+});
+
+export const applicationImportPreviewSchema = z.object({
+  rows: z.array(applicationImportPreviewRowSchema),
+  fileIssues: z.array(applicationImportIssueSchema),
+});
+
+export const applicationImportResultSchema = z.object({
+  importId: z.string(),
+  importedCount: z.number().int().nonnegative(),
+  skipped: z.array(
+    z.object({
+      rowNumber: z.number().int().positive(),
+      status: z.enum(["ambiguous", "duplicate", "invalid", "missing"]),
+    }),
+  ),
+  applicationIds: z.array(z.string()),
+});
+
 export const applicationItemSchema = z.object({
   id: z.string(),
   userId: z.string(),
@@ -603,6 +708,7 @@ export const applicationItemSchema = z.object({
   receipt: submissionReceiptSchema.nullable(),
   events: z.array(applicationEventItemSchema),
   replyTracking: replyTrackingSchema.optional(),
+  importProvenance: applicationImportProvenanceSchema.optional(),
   pilotReply: z
     .object({
       commitment: pilotReplyCommitmentSchema.nullable(),
