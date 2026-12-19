@@ -1,25 +1,26 @@
 import { expect, test } from "@playwright/test";
 
-import { e2eUser } from "../constants";
+import { e2eUserFor, projectBrowser } from "../constants";
 import { installConsentBannerHandler } from "../helpers/consent";
 import { SettingsPage } from "../pages/settings.page";
 
 test("user can open account settings with a persisted session", async ({
   page,
-}) => {
+}, testInfo) => {
   const settings = new SettingsPage(page);
 
   await settings.goto();
   await settings.waitForReady();
 
-  const expectedName = e2eUser.email.split("@")[0] ?? "";
+  const { email } = e2eUserFor(projectBrowser(testInfo.project));
+  const expectedName = email.split("@")[0] ?? "";
   await expect(page.locator("#user-edit-name")).toHaveValue(expectedName);
 });
 
 test("automation settings save and the pause switch rolls back a failed request", async ({
   page,
 }, testInfo) => {
-  // Each browser runs against the same seeded candidate. Keep its writes local to this page.
+  // Keep the writes local to this page so the seeded candidate stays as is.
   const settings = {
     automationMode: "review_first",
     dailyApplicationCap: 15,
