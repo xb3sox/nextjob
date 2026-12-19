@@ -7,12 +7,8 @@
   },
   "servers": [
     {
-      "url": "https://api.nextjob.app/v1",
-      "description": "Production API Server"
-    },
-    {
-      "url": "http://localhost:8799/v1",
-      "description": "Development API Server"
+      "url": "/api/nextjob",
+      "description": "NextJob candidate router, same origin as the web app. Operations marked x-nextjob-status: proposal are not mounted."
     }
   ],
   "tags": [
@@ -42,11 +38,7 @@
     },
     {
       "name": "Applications",
-      "description": "Application state machine and submission receipts (/applications)"
-    },
-    {
-      "name": "Approvals",
-      "description": "High-risk field approval workflow (/approvals)"
+      "description": "Application lifecycle, per-document approval, submission evidence and receipts (/applications)"
     },
     {
       "name": "Organizations",
@@ -121,7 +113,8 @@
             }
           },
           "400": { "$ref": "#/components/responses/BadRequest" }
-        }
+        },
+        "x-nextjob-status": "proposal"
       }
     },
     "/auth/login": {
@@ -170,7 +163,8 @@
             }
           },
           "401": { "$ref": "#/components/responses/Unauthorized" }
-        }
+        },
+        "x-nextjob-status": "proposal"
       }
     },
     "/auth/logout": {
@@ -196,7 +190,8 @@
               }
             }
           }
-        }
+        },
+        "x-nextjob-status": "proposal"
       }
     },
     "/auth/me": {
@@ -219,7 +214,8 @@
             }
           },
           "401": { "$ref": "#/components/responses/Unauthorized" }
-        }
+        },
+        "x-nextjob-status": "proposal"
       }
     },
     "/users/profile": {
@@ -236,7 +232,8 @@
               }
             }
           }
-        }
+        },
+        "x-nextjob-status": "proposal"
       },
       "put": {
         "tags": ["Users"],
@@ -259,7 +256,8 @@
               }
             }
           }
-        }
+        },
+        "x-nextjob-status": "proposal"
       }
     },
     "/users/preferences": {
@@ -276,7 +274,8 @@
               }
             }
           }
-        }
+        },
+        "x-nextjob-status": "proposal"
       },
       "put": {
         "tags": ["Users"],
@@ -299,7 +298,8 @@
               }
             }
           }
-        }
+        },
+        "x-nextjob-status": "proposal"
       }
     },
     "/profile/claims": {
@@ -324,7 +324,8 @@
               }
             }
           }
-        }
+        },
+        "x-nextjob-status": "proposal"
       }
     },
     "/profile/verify": {
@@ -366,7 +367,8 @@
               }
             }
           }
-        }
+        },
+        "x-nextjob-status": "proposal"
       }
     },
     "/profile/evidence": {
@@ -404,7 +406,8 @@
               }
             }
           }
-        }
+        },
+        "x-nextjob-status": "proposal"
       }
     },
     "/profile/import": {
@@ -447,7 +450,8 @@
               }
             }
           }
-        }
+        },
+        "x-nextjob-status": "proposal"
       }
     },
     "/jobs": {
@@ -481,7 +485,8 @@
               }
             }
           }
-        }
+        },
+        "x-nextjob-status": "proposal"
       }
     },
     "/jobs/{id}": {
@@ -507,7 +512,8 @@
             }
           },
           "404": { "$ref": "#/components/responses/NotFound" }
-        }
+        },
+        "x-nextjob-status": "proposal"
       }
     },
     "/jobs/companies": {
@@ -532,7 +538,8 @@
               }
             }
           }
-        }
+        },
+        "x-nextjob-status": "proposal"
       }
     },
     "/eligibility/assess": {
@@ -565,7 +572,8 @@
               }
             }
           }
-        }
+        },
+        "x-nextjob-status": "proposal"
       }
     },
     "/eligibility/assessments": {
@@ -592,7 +600,8 @@
               }
             }
           }
-        }
+        },
+        "x-nextjob-status": "proposal"
       }
     },
     "/matches": {
@@ -617,7 +626,8 @@
               }
             }
           }
-        }
+        },
+        "x-nextjob-status": "proposal"
       }
     },
     "/matches/{id}": {
@@ -642,7 +652,8 @@
               }
             }
           }
-        }
+        },
+        "x-nextjob-status": "proposal"
       }
     },
     "/applications": {
@@ -666,9 +677,7 @@
                     },
                     "documents": {
                       "type": "array",
-                      "items": {
-                        "type": "object"
-                      },
+                      "items": { "type": "object" },
                       "description": "Owner-scoped tailored documents."
                     },
                     "pendingEmployerReplies": {
@@ -708,24 +717,11 @@
             }
           }
         },
-        "security": [
-          {
-            "CandidateSession": []
-          }
-        ]
-      },
-      "servers": [
-        {
-          "url": "/api/nextjob"
-        }
-      ]
+        "security": [{ "CandidateSession": [] }],
+        "x-nextjob-status": "observed"
+      }
     },
     "/applications/replies": {
-      "servers": [
-        {
-          "url": "/api/nextjob"
-        }
-      ],
       "post": {
         "tags": ["Applications"],
         "operationId": "saveApplicationReply",
@@ -796,146 +792,8 @@
           "409": {
             "description": "A concurrent edit changed the record. Reload before correcting."
           }
-        }
-      }
-    },
-    "/applications/apply": {
-      "post": {
-        "tags": ["Applications"],
-        "summary": "Initiate application workflow",
-        "operationId": "applyToJob",
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "type": "object",
-                "required": ["jobId"],
-                "properties": {
-                  "jobId": { "type": "string", "example": "job_77218" },
-                  "automationMode": {
-                    "type": "string",
-                    "enum": ["manual", "copilot", "autopilot"],
-                    "example": "copilot"
-                  }
-                }
-              }
-            }
-          }
         },
-        "responses": {
-          "202": {
-            "description": "Application workflow initiated",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "applicationId": {
-                      "type": "string",
-                      "example": "app_554102"
-                    },
-                    "state": { "type": "string", "example": "PLANNED" }
-                  }
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/applications/receipts": {
-      "get": {
-        "tags": ["Applications"],
-        "summary": "List submission receipts",
-        "operationId": "getReceipts",
-        "responses": {
-          "200": {
-            "description": "Submission receipts list",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "receipts": {
-                      "type": "array",
-                      "items": {
-                        "$ref": "#/components/schemas/SubmissionReceipt"
-                      }
-                    }
-                  }
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/approvals/pending": {
-      "get": {
-        "tags": ["Approvals"],
-        "summary": "List pending approvals",
-        "operationId": "getPendingApprovals",
-        "responses": {
-          "200": {
-            "description": "Pending approval items",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "pendingApprovals": {
-                      "type": "array",
-                      "items": { "type": "object" }
-                    }
-                  }
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/approvals/approve": {
-      "post": {
-        "tags": ["Approvals"],
-        "summary": "Approve field or tailoring statement",
-        "operationId": "approveField",
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "type": "object",
-                "required": ["approvalId"],
-                "properties": {
-                  "approvalId": { "type": "string", "example": "appr_10092" },
-                  "scope": {
-                    "type": "string",
-                    "enum": ["once", "always"],
-                    "example": "always"
-                  }
-                }
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "Approval granted",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "approvalId": { "type": "string", "example": "appr_10092" },
-                    "status": { "type": "string", "example": "APPROVED" }
-                  }
-                }
-              }
-            }
-          }
-        }
+        "x-nextjob-status": "observed"
       }
     },
     "/organizations/orgs": {
@@ -952,7 +810,8 @@
               }
             }
           }
-        }
+        },
+        "x-nextjob-status": "proposal"
       }
     },
     "/organizations/reports": {
@@ -978,7 +837,8 @@
             }
           },
           "400": { "$ref": "#/components/responses/BadRequest" }
-        }
+        },
+        "x-nextjob-status": "proposal"
       }
     },
     "/billing/plans": {
@@ -1001,7 +861,8 @@
               }
             }
           }
-        }
+        },
+        "x-nextjob-status": "proposal"
       }
     },
     "/billing/subscribe": {
@@ -1037,7 +898,8 @@
               }
             }
           }
-        }
+        },
+        "x-nextjob-status": "proposal"
       }
     },
     "/notifications": {
@@ -1062,7 +924,8 @@
               }
             }
           }
-        }
+        },
+        "x-nextjob-status": "proposal"
       }
     },
     "/admin/connectors": {
@@ -1087,7 +950,8 @@
               }
             }
           }
-        }
+        },
+        "x-nextjob-status": "proposal"
       }
     },
     "/admin/kill-switch": {
@@ -1120,7 +984,8 @@
               }
             }
           }
-        }
+        },
+        "x-nextjob-status": "proposal"
       }
     },
     "/privacy/export": {
@@ -1137,7 +1002,8 @@
               }
             }
           }
-        }
+        },
+        "x-nextjob-status": "proposal"
       }
     },
     "/privacy/delete": {
@@ -1171,7 +1037,8 @@
               }
             }
           }
-        }
+        },
+        "x-nextjob-status": "proposal"
       }
     },
     "/privacy/consent": {
@@ -1188,7 +1055,8 @@
               }
             }
           }
-        }
+        },
+        "x-nextjob-status": "proposal"
       },
       "post": {
         "tags": ["Privacy"],
@@ -1222,6 +1090,662 @@
             "content": {
               "application/json": {
                 "schema": { "type": "object" }
+              }
+            }
+          }
+        },
+        "x-nextjob-status": "proposal"
+      }
+    },
+    "/applications/analytics": {
+      "get": {
+        "tags": ["Applications"],
+        "operationId": "getApplicationAnalytics",
+        "summary": "Application funnel and reply metrics",
+        "security": [{ "CandidateSession": [] }],
+        "x-nextjob-status": "observed",
+        "responses": {
+          "200": {
+            "description": "Owner-scoped funnel counts and reply statistics.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "funnel",
+                    "avgResponseDays",
+                    "responseCount",
+                    "replyCounts",
+                    "noReply",
+                    "totalSubmitted"
+                  ],
+                  "properties": {
+                    "funnel": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string",
+                            "enum": [
+                              "captured",
+                              "prepared",
+                              "submitted",
+                              "interview",
+                              "offer"
+                            ]
+                          },
+                          "count": { "type": "integer", "minimum": 0 }
+                        }
+                      }
+                    },
+                    "avgResponseDays": { "type": "number", "nullable": true },
+                    "responseCount": { "type": "integer" },
+                    "replyCounts": { "type": "object" },
+                    "noReply": { "type": "object" },
+                    "totalSubmitted": { "type": "integer" }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Sign in required."
+          },
+          "403": {
+            "description": "Data-processing consent required (code error.consentRequired).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/applications/follow-up-template": {
+      "get": {
+        "tags": ["Applications"],
+        "operationId": "getFollowUpTemplate",
+        "summary": "Draft a follow-up message for an application",
+        "security": [{ "CandidateSession": [] }],
+        "x-nextjob-status": "observed",
+        "parameters": [
+          {
+            "name": "applicationId",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          {
+            "name": "locale",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": ["en", "ar", "es"],
+              "default": "en"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "A draft the candidate reviews and sends themselves.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": ["stage", "subject", "body"],
+                  "properties": {
+                    "stage": { "type": "string" },
+                    "subject": { "type": "string" },
+                    "body": { "type": "string" }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Sign in required."
+          },
+          "403": {
+            "description": "Data-processing consent required (code error.consentRequired).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Owned application not found.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Invalid query, or the application's stage has no follow-up draft (code error.invalid).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/applications/prepare": {
+      "post": {
+        "tags": ["Applications"],
+        "operationId": "prepareApplication",
+        "summary": "Prepare an application for a job",
+        "security": [{ "CandidateSession": [] }],
+        "x-nextjob-status": "observed",
+        "description": "Creates the application in Needs Approval (READY_FOR_REVIEW) with a tailored document built from verified claims. Repeating it for the same job returns the existing application with isDuplicate true and does not use quota.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["jobId"],
+                "properties": {
+                  "jobId": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "language": {
+                    "type": "string",
+                    "enum": ["en", "ar", "es"],
+                    "default": "en"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The prepared (or existing) application.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": ["application", "isDuplicate"],
+                  "properties": {
+                    "application": {
+                      "$ref": "#/components/schemas/Application"
+                    },
+                    "isDuplicate": { "type": "boolean" }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Sign in required."
+          },
+          "402": {
+            "description": "Application quota exceeded for a new job. Checked before the job lookup, so an unknown jobId also returns 402 once quota is spent.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string",
+                      "example": "error.paymentRequired"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "status": { "type": "integer", "example": 402 },
+                    "remaining": { "type": "integer", "nullable": true }
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Data-processing consent required (code error.consentRequired).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Job not found or not visible to the candidate.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Request failed schema validation.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/applications/approve": {
+      "post": {
+        "tags": ["Applications"],
+        "operationId": "approveApplication",
+        "summary": "Approve the application's tailored document",
+        "security": [{ "CandidateSession": [] }],
+        "x-nextjob-status": "observed",
+        "description": "Per-document approval: marks the linked tailored document approved and binds the application to that document's SHA-256 payloadHash. Sets Ready (APPROVED_TO_SUBMIT) from any state; there is no state guard (see applications.md, known gap). Submission later requires the same hash.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["applicationId"],
+                "properties": {
+                  "applicationId": {
+                    "type": "string",
+                    "minLength": 1
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The approved application.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Application"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Sign in required."
+          },
+          "403": {
+            "description": "Data-processing consent required (code error.consentRequired).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Owned application not found.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Request failed schema validation, or: The application has no tailored document to approve.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/applications/submit": {
+      "post": {
+        "tags": ["Applications"],
+        "operationId": "submitApplication",
+        "summary": "Record a submission and issue a receipt",
+        "security": [{ "CandidateSession": [] }],
+        "x-nextjob-status": "observed",
+        "description": "Requires approval of the current document payloadHash. With hasConfirmationSignal true and a confirmationCode or confirmationText, records Confirmed (SUBMITTED_VERIFIED). Otherwise records Submission Uncertain (SUBMITTED_UNVERIFIED); a further submit returns 409 while the application stays in that state. Either way a signed receipt is issued.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["applicationId", "hasConfirmationSignal"],
+                "properties": {
+                  "applicationId": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "hasConfirmationSignal": { "type": "boolean" },
+                  "confirmationCode": { "type": "string", "maxLength": 200 },
+                  "confirmationText": {
+                    "type": "string",
+                    "maxLength": 2000
+                  },
+                  "submittedUrl": { "type": "string", "maxLength": 2048 },
+                  "uncertaintyReason": { "type": "string", "maxLength": 2000 }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The application with its receipt. See docs/api/fixtures/submission-uncertain.json.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Application"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Sign in required."
+          },
+          "403": {
+            "description": "Consent required, or no approval for the current document payloadHash (code error.forbidden).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Owned application not found.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Already submitted (uncertain or confirmed), or the approved document is no longer available.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Request failed schema validation.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/applications/confirm-evidence": {
+      "post": {
+        "tags": ["Applications"],
+        "operationId": "confirmSubmissionEvidence",
+        "summary": "Confirm an uncertain submission with employer evidence",
+        "security": [{ "CandidateSession": [] }],
+        "x-nextjob-status": "observed",
+        "description": "Moves Submission Uncertain to Confirmed with employer evidence. Re-issues the same receipt, signed again, as SUBMITTED_VERIFIED with the employer's code or message.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["applicationId"],
+                "properties": {
+                  "applicationId": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "confirmationCode": { "type": "string", "maxLength": 200 },
+                  "confirmationText": {
+                    "type": "string",
+                    "maxLength": 2000
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The confirmed application. See docs/api/fixtures/submission-employer-evidence.json.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Application"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Sign in required."
+          },
+          "403": {
+            "description": "Data-processing consent required (code error.consentRequired).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Owned application not found.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "No recorded submission, or already confirmed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Request failed schema validation, or: Neither confirmationCode nor confirmationText given (code error.evidenceRequired).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/applications/transition": {
+      "post": {
+        "tags": ["Applications"],
+        "operationId": "transitionApplication",
+        "summary": "Move an application to another stage",
+        "security": [{ "CandidateSession": [] }],
+        "x-nextjob-status": "observed",
+        "description": "Ready is refused (use /applications/approve). Confirmed is refused unless the receipt already carries employer evidence (use /applications/confirm-evidence).",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["applicationId", "targetUiStatus", "reason"],
+                "properties": {
+                  "applicationId": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "targetUiStatus": {
+                    "$ref": "#/components/schemas/ApplicationUiStatus"
+                  },
+                  "reason": { "type": "string", "minLength": 1 },
+                  "interviewScheduledAt": { "type": "string" },
+                  "offerDetails": {
+                    "$ref": "#/components/schemas/OfferDetails"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The updated application.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Application"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Sign in required."
+          },
+          "403": {
+            "description": "Consent required, target Ready, or target Confirmed without employer evidence.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Owned application not found.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Request failed schema validation.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/applications/verify-receipt": {
+      "post": {
+        "tags": ["Applications"],
+        "operationId": "verifyReceipt",
+        "summary": "Verify the integrity of a submission receipt",
+        "security": [{ "CandidateSession": [] }],
+        "x-nextjob-status": "observed",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["applicationId"],
+                "properties": {
+                  "applicationId": {
+                    "type": "string",
+                    "minLength": 1
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "verified false with reason when the application or receipt is missing; otherwise the integrity result and hashes.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": ["verified"],
+                  "properties": {
+                    "verified": { "type": "boolean" },
+                    "reason": { "type": "string" },
+                    "integrity": { "type": "string" },
+                    "receiptHash": { "type": "string" },
+                    "payloadHash": { "type": "string" },
+                    "verificationStatus": {
+                      "$ref": "#/components/schemas/ReceiptVerificationStatus"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Sign in required."
+          },
+          "403": {
+            "description": "Data-processing consent required (code error.consentRequired).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Request failed schema validation.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
               }
             }
           }
@@ -1368,26 +1892,88 @@
       },
       "Application": {
         "type": "object",
+        "required": [
+          "id",
+          "userId",
+          "jobId",
+          "tailoredDocumentId",
+          "company",
+          "roleTitle",
+          "sourceUrl",
+          "uiStatus",
+          "internalState",
+          "approvedPayloadHash",
+          "approvedAt",
+          "approvedByUserId",
+          "submittedAt",
+          "uncertaintyReason",
+          "followUpDueAt",
+          "interviewScheduledAt",
+          "offerDetails",
+          "notes",
+          "receipt",
+          "events",
+          "updatedAt"
+        ],
         "properties": {
           "id": {
-            "type": "string",
-            "example": "app_554102"
+            "type": "string"
+          },
+          "userId": {
+            "type": "string"
           },
           "jobId": {
-            "type": "string",
-            "example": "job_77218"
+            "type": "string"
+          },
+          "tailoredDocumentId": { "type": "string", "nullable": true },
+          "company": {
+            "type": "string"
           },
           "roleTitle": {
             "type": "string"
           },
-          "company": {
-            "type": "string"
-          },
+          "sourceUrl": { "type": "string" },
           "uiStatus": {
-            "type": "string"
+            "$ref": "#/components/schemas/ApplicationUiStatus"
           },
           "internalState": {
-            "type": "string"
+            "$ref": "#/components/schemas/ApplicationInternalState"
+          },
+          "approvedPayloadHash": { "type": "string", "nullable": true },
+          "approvedAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "approvedByUserId": { "type": "string", "nullable": true },
+          "submittedAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "uncertaintyReason": { "type": "string", "nullable": true },
+          "followUpDueAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "interviewScheduledAt": { "type": "string", "nullable": true },
+          "offerDetails": {
+            "type": "object",
+            "nullable": true,
+            "allOf": [{ "$ref": "#/components/schemas/OfferDetails" }]
+          },
+          "notes": { "type": "string", "nullable": true },
+          "receipt": {
+            "type": "object",
+            "nullable": true,
+            "allOf": [{ "$ref": "#/components/schemas/SubmissionReceipt" }]
+          },
+          "events": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ApplicationEvent"
+            }
           },
           "replyTracking": {
             "$ref": "#/components/schemas/ReplyTracking"
@@ -1413,8 +1999,10 @@
                 }
               }
             }
-          }
-        }
+          },
+          "updatedAt": { "type": "string", "format": "date-time" }
+        },
+        "description": "Application as returned by the /applications routes. GET /applications items may add replyTracking and pilotReply."
       },
       "ReplyDeadline": {
         "type": "object",
@@ -1671,14 +2259,56 @@
       },
       "SubmissionReceipt": {
         "type": "object",
+        "required": [
+          "id",
+          "applicationId",
+          "userId",
+          "jobId",
+          "tailoredDocumentId",
+          "verificationStatus",
+          "confirmationCode",
+          "confirmationText",
+          "submittedUrl",
+          "payloadHash",
+          "receiptHash",
+          "hashAlgorithm",
+          "keyId",
+          "submittedAt"
+        ],
         "properties": {
-          "id": { "type": "string", "example": "rcp_990182" },
-          "applicationId": { "type": "string", "example": "app_554102" },
-          "confirmationNumber": {
-            "type": "string",
-            "example": "GH-CONF-88912"
+          "id": {
+            "type": "string"
           },
-          "verificationStatus": { "type": "string", "example": "verified" }
+          "applicationId": {
+            "type": "string"
+          },
+          "userId": {
+            "type": "string"
+          },
+          "jobId": {
+            "type": "string"
+          },
+          "tailoredDocumentId": { "type": "string", "nullable": true },
+          "verificationStatus": {
+            "$ref": "#/components/schemas/ReceiptVerificationStatus"
+          },
+          "confirmationCode": { "type": "string", "nullable": true },
+          "confirmationText": {
+            "type": "string",
+            "nullable": true
+          },
+          "submittedUrl": { "type": "string", "nullable": true },
+          "payloadHash": {
+            "type": "string",
+            "description": "SHA-256 of the approved document."
+          },
+          "receiptHash": { "type": "string" },
+          "hashAlgorithm": {
+            "type": "string",
+            "enum": ["sha256", "hmac-sha256"]
+          },
+          "keyId": { "type": "string", "nullable": true },
+          "submittedAt": { "type": "string", "format": "date-time" }
         }
       },
       "Organization": {
@@ -1706,6 +2336,100 @@
               "correlationId": { "type": "string", "example": "req_881a293f" }
             }
           }
+        }
+      },
+      "ApiError": {
+        "type": "object",
+        "description": "Error body returned by the API error handler.",
+        "properties": {
+          "code": { "type": "string", "example": "error.notFound" },
+          "message": {
+            "type": "string"
+          },
+          "status": { "type": "integer" },
+          "timestamp": { "type": "string", "format": "date-time" },
+          "path": { "type": "string" }
+        }
+      },
+      "ApplicationUiStatus": {
+        "type": "string",
+        "enum": [
+          "Saved",
+          "Preparing",
+          "Needs Approval",
+          "Ready",
+          "Submitting",
+          "Submission Uncertain",
+          "Confirmed",
+          "Interview",
+          "Offer",
+          "Rejected",
+          "Withdrawn",
+          "Failed"
+        ]
+      },
+      "ApplicationInternalState": {
+        "type": "string",
+        "enum": [
+          "DISCOVERED",
+          "ELIGIBLE",
+          "INELIGIBLE",
+          "ELIGIBILITY_UNKNOWN",
+          "SAVED",
+          "TAILORING",
+          "READY_FOR_REVIEW",
+          "APPROVED_TO_SUBMIT",
+          "SUBMITTING",
+          "SUBMITTED_UNVERIFIED",
+          "SUBMITTED_VERIFIED",
+          "RECRUITER_RESPONSE",
+          "ASSESSMENT",
+          "INTERVIEW",
+          "OFFER",
+          "REJECTED",
+          "WITHDRAWN",
+          "ARCHIVED",
+          "FAILED"
+        ]
+      },
+      "ReceiptVerificationStatus": {
+        "type": "string",
+        "enum": ["SUBMITTED_VERIFIED", "SUBMITTED_UNVERIFIED"]
+      },
+      "OfferDetails": {
+        "type": "object",
+        "properties": {
+          "baseSalary": { "type": "number" },
+          "currency": { "type": "string" },
+          "equity": { "type": "string" },
+          "bonus": { "type": "number" },
+          "notes": { "type": "string" }
+        }
+      },
+      "ApplicationEvent": {
+        "type": "object",
+        "required": [
+          "id",
+          "applicationId",
+          "fromState",
+          "toState",
+          "actor",
+          "reason",
+          "createdAt"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "applicationId": {
+            "type": "string"
+          },
+          "fromState": { "type": "string", "nullable": true },
+          "toState": { "type": "string" },
+          "actor": { "type": "string" },
+          "reason": { "type": "string" },
+          "createdAt": { "type": "string", "format": "date-time" },
+          "idempotencyKey": { "type": "string" }
         }
       }
     },

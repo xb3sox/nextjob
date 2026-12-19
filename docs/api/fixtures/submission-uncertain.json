@@ -1,0 +1,66 @@
+{
+  "id": "app-00000000-0000-4000-8000-000000000001",
+  "userId": "user-example",
+  "jobId": "job-remotive-101",
+  "tailoredDocumentId": "doc-00000000-0000-4000-8000-000000000002",
+  "company": "Acme Cloud Systems",
+  "roleTitle": "Senior Full-Stack Engineer",
+  "sourceUrl": "https://remotive.com/remote-jobs/software-dev/senior-full-stack-engineer-101",
+  "uiStatus": "Submission Uncertain",
+  "internalState": "SUBMITTED_UNVERIFIED",
+  "approvedPayloadHash": "0000000000000000000000000000000000000000000000000000000000000000",
+  "approvedAt": "2026-01-15T12:01:00.000Z",
+  "approvedByUserId": "user-example",
+  "submittedAt": "2026-01-15T12:05:00.000Z",
+  "uncertaintyReason": "No confirmation banner, reference code, or receipt signal was returned by the employer portal. Automatic retry is blocked.",
+  "followUpDueAt": "2026-01-17T12:05:00.000Z",
+  "interviewScheduledAt": null,
+  "offerDetails": null,
+  "notes": "Prepared evidence-constrained tailored resume (EN) from 5 verified claims.",
+  "receipt": {
+    "id": "rcpt-00000000-0000-4000-8000-000000000003",
+    "applicationId": "app-00000000-0000-4000-8000-000000000001",
+    "userId": "user-example",
+    "jobId": "job-remotive-101",
+    "tailoredDocumentId": "doc-00000000-0000-4000-8000-000000000002",
+    "verificationStatus": "SUBMITTED_UNVERIFIED",
+    "confirmationCode": null,
+    "confirmationText": null,
+    "submittedUrl": "https://remotive.com/remote-jobs/software-dev/senior-full-stack-engineer-101",
+    "payloadHash": "0000000000000000000000000000000000000000000000000000000000000000",
+    "receiptHash": "1111111111111111111111111111111111111111111111111111111111111111",
+    "hashAlgorithm": "sha256",
+    "keyId": null,
+    "submittedAt": "2026-01-15T12:05:00.000Z"
+  },
+  "events": [
+    {
+      "id": "evt-00000000-0000-4000-8000-000000000006",
+      "applicationId": "app-00000000-0000-4000-8000-000000000001",
+      "fromState": "APPROVED_TO_SUBMIT",
+      "toState": "SUBMITTED_UNVERIFIED",
+      "actor": "user-example",
+      "reason": "Submission attempt lacked confirmation evidence: No confirmation banner, reference code, or receipt signal was returned by the employer portal. Automatic retry is blocked.",
+      "createdAt": "2026-01-15T12:05:00.000Z"
+    },
+    {
+      "id": "evt-00000000-0000-4000-8000-000000000005",
+      "applicationId": "app-00000000-0000-4000-8000-000000000001",
+      "fromState": "READY_FOR_REVIEW",
+      "toState": "APPROVED_TO_SUBMIT",
+      "actor": "user-example",
+      "reason": "User explicitly approved application payload hash 0000000000000000.",
+      "createdAt": "2026-01-15T12:01:00.000Z"
+    },
+    {
+      "id": "evt-00000000-0000-4000-8000-000000000004",
+      "applicationId": "app-00000000-0000-4000-8000-000000000001",
+      "fromState": "SAVED",
+      "toState": "READY_FOR_REVIEW",
+      "actor": "user-example",
+      "reason": "Application prepared with tailored document doc-00000000-0000-4000-8000-000000000002 (payload SHA-256: 000000000000).",
+      "createdAt": "2026-01-15T12:00:00.000Z"
+    }
+  ],
+  "updatedAt": "2026-01-15T12:05:00.000Z"
+}

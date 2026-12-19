@@ -1,98 +1,27 @@
-# Approvals API (`/approvals`)
+# Approvals API
 
-The Approvals domain routes high-risk field overrides, sensitive candidate questions (disability, demographics, compensation), and tailored application content to the candidate for explicit review and approval.
+Reconciled with `packages/api/src/modules/nextjob/router.ts` (#573). There is no `/approvals` router. Approval is per document and lives in the [applications](./applications.md) domain under `/api/nextjob`.
 
 ---
 
 ## Endpoints Summary
 
-| Method | Endpoint             | Description                                        | Auth Required | RBAC Role |
-| ------ | -------------------- | -------------------------------------------------- | ------------- | --------- |
-| `GET`  | `/approvals/pending` | List application items awaiting candidate approval | Yes           | candidate |
-| `POST` | `/approvals/approve` | Approve proposed answer or tailored content        | Yes           | candidate |
-| `POST` | `/approvals/reject`  | Reject proposed answer or block field auto-fill    | Yes           | candidate |
+| Method | Endpoint                | Description                                                      | Auth Required | RBAC Role |
+| ------ | ----------------------- | ---------------------------------------------------------------- | ------------- | --------- |
+| `GET`  | `/applications`         | Items awaiting approval have `uiStatus` `Needs Approval`         | Yes           | candidate |
+| `POST` | `/applications/approve` | Approve the tailored document and bind its SHA-256 `payloadHash` | Yes           | candidate |
+
+Removed from the reference because they were never mounted: `GET /approvals/pending`, `POST /approvals/approve`, `POST /approvals/reject`. Field-level approval of sensitive answers is a proposal, not an API.
 
 ---
 
-## 1. List Pending Approvals
+## How approval works
 
-### `GET /approvals/pending`
+1. `POST /applications/prepare` creates the application in Needs Approval with a tailored document.
+2. The candidate reviews that document and calls `POST /applications/approve` with `{ "applicationId": "..." }`.
+3. The document is marked `approved` and the application stores `approvedPayloadHash`, `approvedAt` and `approvedByUserId`. It moves to Ready (`APPROVED_TO_SUBMIT`).
+4. `POST /applications/submit` returns 403 unless `approvedPayloadHash` equals the current document's hash. Editing the document therefore needs a new approval.
 
-Retrieve items requiring candidate review prior to submission.
+To decline, leave the application unapproved or move it with `POST /applications/transition` (for example to `Withdrawn`). `transition` never sets `Ready`.
 
-#### Response `200 OK`
-
-```json
-{
-  "pendingApprovals": [
-    {
-      "approvalId": "appr_10092",
-      "applicationId": "app_554102",
-      "jobTitle": "Senior Staff Engineer",
-      "companyName": "Stripe",
-      "fieldKey": "expected_salary",
-      "riskLevel": "high",
-      "questionText": "What is your desired base salary?",
-      "proposedValue": "$210,000 USD",
-      "evidenceSource": "CareerPreference #pref_12345",
-      "createdAt": "2026-01-15T12:02:00.000Z"
-    }
-  ]
-}
-```
-
----
-
-## 2. Approve Request
-
-### `POST /approvals/approve`
-
-Approve a proposed answer or tailoring statement. Can optionally set a scope (`once` vs `always`).
-
-#### Request Body
-
-```json
-{
-  "approvalId": "appr_10092",
-  "scope": "always",
-  "customValue": "$210,000 USD"
-}
-```
-
-#### Response `200 OK`
-
-```json
-{
-  "approvalId": "appr_10092",
-  "status": "APPROVED",
-  "scope": "always",
-  "updatedAt": "2026-01-15T12:03:00.000Z"
-}
-```
-
----
-
-## 3. Reject Request
-
-### `POST /approvals/reject`
-
-Reject proposed answer, preventing automated execution for the specified field.
-
-#### Request Body
-
-```json
-{
-  "approvalId": "appr_10092",
-  "reason": "Prefer not to disclose salary in initial application form."
-}
-```
-
-#### Response `200 OK`
-
-```json
-{
-  "approvalId": "appr_10092",
-  "status": "REJECTED",
-  "updatedAt": "2026-01-15T12:03:30.000Z"
-}
-```
+See [applications.md](./applications.md#5-approve-per-document-approval) for request, response and error details.

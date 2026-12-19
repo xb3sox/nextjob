@@ -22,6 +22,34 @@ The NextJob API is architected as high-performance, type-safe Hono modules (`@wo
 
 ---
 
+### 1.1 Contract status
+
+The reference is being reconciled with the mounted router (`packages/api/src/index.ts`, `packages/api/src/modules/nextjob/router.ts`) one domain at a time (#573). In [`openapi.json`](./openapi.json) each operation carries `x-nextjob-status`:
+
+- `observed`: mounted under `/api/nextjob` with the documented method and path. Payloads were reviewed against the Zod schemas and services.
+- `proposal`: not reconciled yet. It may not exist or may differ from the router. Do not build against it.
+
+`packages/api/src/modules/nextjob/__tests__/api-docs-parity.test.ts` runs in `pnpm test`. It fails when an `observed` operation is not mounted, when a mounted route in a reconciled domain is missing from OpenAPI or its domain page, or when the [submission fixtures](./fixtures/) drift in keys or states from real router output. It does not check request field limits or every status code.
+
+Completeness on `main` after v0.1.0 (76 mounted NextJob routes):
+
+| Domain (`/api/nextjob/...`)                 | Mounted | Observed in OpenAPI | Status      |
+| ------------------------------------------- | ------- | ------------------- | ----------- |
+| `applications` (incl. approval)             | 10      | 10                  | Reconciled  |
+| `jobs`                                      | 5       | 0                   | Outstanding |
+| `career`                                    | 15      | 0                   | Outstanding |
+| `interview`                                 | 10      | 0                   | Outstanding |
+| `network`                                   | 8       | 0                   | Outstanding |
+| `tailoring`                                 | 6       | 0                   | Outstanding |
+| `privacy`                                   | 4       | 0                   | Outstanding |
+| `today`, `notifications`, `reminders`       | 6       | 0                   | Outstanding |
+| `extension`, `autopilot`, `policy`, `guest` | 6       | 0                   | Outstanding |
+| `webhook`, `webhooks` (ATS)                 | 6       | 0                   | Outstanding |
+
+Other `/api` routers (`/auth`, `/billing`, `/organizations`, `/user`, `/admin`, `/ai`) are outside this count; their documented paths are `proposal`.
+
+---
+
 ## 2. Authentication & Authorization
 
 ### 2.1 Authentication Methods
@@ -135,8 +163,8 @@ The NextJob API is organized into 13 core domains as defined in `TECH.md §API D
 4. [Jobs & Companies (`/jobs`)](./jobs.md) — Job ingestion, discovery, search, company management
 5. [Eligibility Assessment (`/eligibility`)](./eligibility.md) — Deterministic eligibility check engine
 6. [Job Matching & Ranking (`/matches`)](./matches.md) — Fit scoring, ranking, explainability
-7. [Applications (`/applications`)](./applications.md) — Application state machine, apply workflow, receipts
-8. [Approvals (`/approvals`)](./approvals.md) — High-risk field and tailoring approval workflow
+7. [Applications (`/applications`)](./applications.md) — Prepare, submit, employer evidence, transitions, receipts (reconciled)
+8. [Approvals](./approvals.md) — Per-document approval via `/applications/approve` (reconciled)
 9. [Organizations & Cohorts (`/organizations`)](./organizations.md) — B2B cohorts, licensing, aggregate reporting
 10. [Billing & Subscriptions (`/billing`)](./billing.md) — Stripe plans, subscriptions, entitlement tracking
 11. [Notifications (`/notifications`)](./notifications.md) — In-app notifications and preferences
