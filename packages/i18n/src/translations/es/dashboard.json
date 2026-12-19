@@ -251,6 +251,69 @@
           "rejection": "Rechazo confirmado"
         }
       },
+      "offer": {
+        "title": "Oferta",
+        "received": "Oferta recibida. Tu decisión se registra por separado.",
+        "unknown": "Desconocido",
+        "expired": "Plazo vencido",
+        "periodUnknown": "periodo de pago desconocido",
+        "currency": "Moneda (código ISO, por ejemplo EUR)",
+        "period": "Periodo de pago",
+        "deadlineZone": "Zona horaria del plazo",
+        "onePerLine": "Uno por línea",
+        "editTerms": "Editar condiciones",
+        "saveTerms": "Guardar condiciones",
+        "compareWith": "Comparar con otra oferta",
+        "chooseOffer": "Elige una oferta",
+        "draft": "Borrador de aclaración o negociación",
+        "draftPlaceholder": "Escribe una pregunta o contraoferta para enviarla tú.",
+        "saveDraft": "Guardar borrador",
+        "decision": "Tu decisión",
+        "pausePrompt": "Otras solicitudes con recordatorios activos: {{count}}. ¿Pausarlos ahora que aceptaste?",
+        "pause": "Pausar otros recordatorios",
+        "pausedNote": "Los recordatorios de tus otras solicitudes están en pausa. Sus fechas se conservan.",
+        "resume": "Reanudar otros recordatorios",
+        "saved": "Guardado.",
+        "failed": "No se pudo guardar. Inténtalo de nuevo.",
+        "terms": {
+          "source": "Origen",
+          "basePay": "Salario base",
+          "benefits": "Beneficios",
+          "location": "Ubicación",
+          "workArrangement": "Modalidad de trabajo",
+          "deadline": "Plazo de decisión",
+          "priorities": "Tus prioridades"
+        },
+        "periods": {
+          "year": "año",
+          "month": "mes",
+          "week": "semana",
+          "day": "día",
+          "hour": "hora"
+        },
+        "arrangements": {
+          "remote": "Remoto",
+          "hybrid": "Híbrido",
+          "onsite": "Presencial"
+        },
+        "outcomes": {
+          "accepted": "Aceptada",
+          "declined": "Rechazada",
+          "withdrawn": "Retirada"
+        },
+        "decide": {
+          "accepted": "Aceptar",
+          "declined": "Rechazar",
+          "withdrawn": "Retirarme"
+        },
+        "compare": {
+          "incomplete": "No se puede comparar el salario base hasta que ambas ofertas tengan moneda, importe y periodo de pago.",
+          "differentCurrencies": "Monedas distintas ({{first}} y {{second}}). Los importes no se convierten.",
+          "equal": "{{other}} tiene el mismo salario base anual.",
+          "higher": "{{other}} paga {{amount}} más al año de salario base.",
+          "lower": "{{other}} paga {{amount}} menos al año de salario base."
+        }
+      },
       "title": "Flujo de solicitudes",
       "needsReview": "Requiere revisión",
       "active": "Activas",

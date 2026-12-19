@@ -4,6 +4,7 @@ import {
 } from "./application-replies";
 import { listFollowUpsAndInterviews } from "./digest-service";
 import { listJobsWithFitForUser } from "./jobs-service";
+import { areRemindersPaused } from "./offer-service";
 import { getUserStore } from "./store";
 
 /**
@@ -80,6 +81,7 @@ const byTime = (a: TodayActionItem, b: TodayActionItem): number => {
  */
 export const getTodayActionQueue = (userId: string): TodayAction[] => {
   const store = getUserStore(userId);
+  const remindersPaused = areRemindersPaused(store.applications);
   const { followUpsDue, upcomingInterviews } =
     listFollowUpsAndInterviews(userId);
 
@@ -150,7 +152,7 @@ export const getTodayActionQueue = (userId: string): TodayAction[] => {
       "replyReminder",
       store.applications
         .flatMap((app) => {
-          const at = outstandingReminder(app);
+          const at = remindersPaused ? undefined : outstandingReminder(app);
           return at
             ? [{ id: app.id, title: app.roleTitle, subtitle: app.company, at }]
             : [];

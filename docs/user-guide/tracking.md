@@ -49,3 +49,14 @@ An automated acknowledgement records delivery. A substantive reply, interview in
 Use **Personal reminder** on any role. If the owner has recorded an employer commitment for an eligible pilot role, you can opt in to display its agreed date and source. Clear the checkbox to hide it. Sharing a CV or arranging an introduction follows the owner-led pilot process.
 
 An employer message awaiting your choice appears separately from recorded responses. Check the source, role and reference before choosing **Link to** on the correct application. If identity cannot be verified, use **Add response** on the role you recognize. You can enter responses without connecting a mailbox.
+
+## Offers
+
+Move a role to **Offer** when you receive one. The **Offer** section on that role answers three questions: does it work for you, what is missing and when must you decide.
+
+- **Edit offer terms** records the source, currency, base pay and pay period, benefits, location, work arrangement, decision deadline with its time zone, and your priorities. Leave a field empty when you don't know it; it shows as _Unknown_ and is never guessed. Enter the currency as its three-letter code, such as USD, SAR or EUR.
+- **Deadline passed** appears when the deadline is over and you haven't recorded a decision.
+- **Compare with another offer** puts base pay on an annual basis (12 months, 52 weeks, 260 working days or 2,080 working hours). Offers in different currencies are named side by side and are not converted. An offer without currency, amount or pay period can't be compared yet.
+- **Clarification or negotiation draft** keeps a question or counter-offer you write. NextJob doesn't send it; copy it into your own email.
+- **Your decision** records **Accept**, **Decline** or **Withdraw**. Select it again to clear it. The role stays at **Offer**: receiving an offer is recorded separately from your decision, and a declined offer still counts as received in your analytics.
+- After you accept, NextJob offers to pause reminders on your other applications. Nothing is paused until you choose **Pause other reminders**. Paused reminders stay hidden from Today, the reminders list and the digest, but their dates are kept. Choose **Resume other reminders**, or change or clear your decision, to bring them back.

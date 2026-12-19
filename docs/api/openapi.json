@@ -720,6 +720,123 @@
         }
       ]
     },
+    "/applications/offers": {
+      "servers": [{ "url": "/api/nextjob" }],
+      "get": {
+        "tags": ["Applications"],
+        "operationId": "listOffers",
+        "security": [{ "CandidateSession": [] }],
+        "summary": "List the candidate's received offers with missing terms, deadline status and annual base pay.",
+        "responses": {
+          "200": {
+            "description": "Every application at the Offer stage, whatever the decision.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "offers": {
+                      "type": "array",
+                      "items": { "$ref": "#/components/schemas/OfferSummary" }
+                    },
+                    "otherActiveReminders": { "type": "integer", "minimum": 0 }
+                  },
+                  "required": ["offers", "otherActiveReminders"]
+                }
+              }
+            }
+          },
+          "401": { "description": "Sign in required." },
+          "403": { "description": "Data-processing consent required." }
+        }
+      },
+      "post": {
+        "tags": ["Applications"],
+        "operationId": "saveOfferChange",
+        "security": [{ "CandidateSession": [] }],
+        "summary": "Record offer terms, a reply draft or the candidate's decision, or pause other reminders after an acceptance.",
+        "description": "The application stays at Offer: receiving an offer is distinct from accepting it. Repeating the same change leaves the record unchanged.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ApplicationOfferChange"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The updated application and how many other applications still have an active reminder.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "application": { "type": "object" },
+                    "otherActiveReminders": { "type": "integer", "minimum": 0 }
+                  },
+                  "required": ["application", "otherActiveReminders"]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid input, currency code or time zone."
+          },
+          "401": { "description": "Sign in required." },
+          "403": { "description": "Data-processing consent required." },
+          "404": { "description": "Owned application not found." },
+          "409": {
+            "description": "The application is not at Offer, or reminders were paused before an acceptance."
+          }
+        }
+      }
+    },
+    "/applications/offers/compare": {
+      "servers": [{ "url": "/api/nextjob" }],
+      "get": {
+        "tags": ["Applications"],
+        "operationId": "compareOffers",
+        "security": [{ "CandidateSession": [] }],
+        "summary": "Compare two owned offers on an annual basis. Different currencies are named, never converted.",
+        "parameters": [
+          {
+            "name": "first",
+            "in": "query",
+            "required": true,
+            "schema": { "type": "string" }
+          },
+          {
+            "name": "second",
+            "in": "query",
+            "required": true,
+            "schema": { "type": "string" }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Both summaries and `pay`: `comparable` with `currency` and `difference` (second minus first), `differentCurrencies` with both codes, or `incomplete`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "first": { "$ref": "#/components/schemas/OfferSummary" },
+                    "second": { "$ref": "#/components/schemas/OfferSummary" },
+                    "pay": { "type": "object" }
+                  },
+                  "required": ["first", "second", "pay"]
+                }
+              }
+            }
+          },
+          "404": { "description": "Owned application not found." },
+          "409": { "description": "An application is not at Offer." }
+        }
+      }
+    },
     "/applications/replies": {
       "servers": [
         {
@@ -1509,6 +1626,87 @@
           }
         },
         "required": ["entries", "personalReminder", "association", "pilotOptIn"]
+      },
+      "OfferTerms": {
+        "type": "object",
+        "description": "Every term is optional. An absent term stays unknown.",
+        "properties": {
+          "source": { "type": "string", "maxLength": 160 },
+          "currency": { "type": "string", "pattern": "^[A-Z]{3}$" },
+          "baseSalary": { "type": "number", "exclusiveMinimum": 0 },
+          "payPeriod": {
+            "type": "string",
+            "enum": ["year", "month", "week", "day", "hour"]
+          },
+          "benefits": {
+            "type": "array",
+            "maxItems": 20,
+            "items": { "type": "string", "maxLength": 160 }
+          },
+          "location": { "type": "string", "maxLength": 160 },
+          "workArrangement": {
+            "type": "string",
+            "enum": ["remote", "hybrid", "onsite"]
+          },
+          "deadline": { "$ref": "#/components/schemas/ReplyDeadline" },
+          "priorities": {
+            "type": "array",
+            "maxItems": 10,
+            "items": { "type": "string", "maxLength": 160 }
+          }
+        }
+      },
+      "ApplicationOfferChange": {
+        "type": "object",
+        "description": "`terms` replaces the recorded terms, `draft` saves the reply draft, `decide` records `accepted`, `declined` or `withdrawn` (null clears it), `pauseReminders` with `paused` true hides other applications' reminders after an acceptance without deleting them; false resumes them.",
+        "properties": {
+          "action": {
+            "type": "string",
+            "enum": ["terms", "draft", "decide", "pauseReminders"]
+          },
+          "applicationId": { "type": "string" },
+          "terms": { "$ref": "#/components/schemas/OfferTerms" },
+          "draft": { "type": "string", "maxLength": 5000 },
+          "paused": { "type": "boolean" },
+          "outcome": {
+            "type": ["string", "null"],
+            "enum": ["accepted", "declined", "withdrawn", null]
+          }
+        },
+        "required": ["action", "applicationId"]
+      },
+      "OfferSummary": {
+        "type": "object",
+        "properties": {
+          "applicationId": { "type": "string" },
+          "company": { "type": "string" },
+          "roleTitle": { "type": "string" },
+          "decision": {
+            "type": ["string", "null"],
+            "enum": ["accepted", "declined", "withdrawn", null]
+          },
+          "missing": { "type": "array", "items": { "type": "string" } },
+          "deadlineStatus": {
+            "type": "string",
+            "enum": ["unknown", "open", "expired", "decided"]
+          },
+          "annualBase": {
+            "type": ["object", "null"],
+            "properties": {
+              "amount": { "type": "number" },
+              "currency": { "type": "string" }
+            }
+          }
+        },
+        "required": [
+          "applicationId",
+          "company",
+          "roleTitle",
+          "decision",
+          "missing",
+          "deadlineStatus",
+          "annualBase"
+        ]
       },
       "ApplicationReplyChange": {
         "oneOf": [

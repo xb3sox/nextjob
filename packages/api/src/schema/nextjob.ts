@@ -573,6 +573,121 @@ export const applicationReplyPayloadSchema = z.discriminatedUnion("action", [
   }),
 ]);
 
+/** Fields the stage transition has always accepted. */
+const legacyOfferDetailsSchema = z.object({
+  baseSalary: z.number().optional(),
+  currency: z.string().optional(),
+  equity: z.string().optional(),
+  bonus: z.number().optional(),
+  notes: z.string().optional(),
+});
+export const offerPayPeriodSchema = z.enum([
+  "year",
+  "month",
+  "week",
+  "day",
+  "hour",
+]);
+export const offerWorkArrangementSchema = z.enum([
+  "remote",
+  "hybrid",
+  "onsite",
+]);
+export const offerDecisionOutcomeSchema = z.enum([
+  "accepted",
+  "declined",
+  "withdrawn",
+]);
+const offerText = z.string().trim().min(1).max(160);
+/**
+ * Offer terms the candidate records. Every term is optional: an absent term
+ * stays unknown and is never guessed. Currency is an explicit ISO 4217 code.
+ */
+export const offerTermsSchema = z.object({
+  source: offerText.optional(),
+  currency: z
+    .string()
+    .regex(/^[A-Z]{3}$/)
+    .optional(),
+  baseSalary: z.number().positive().max(1_000_000_000).optional(),
+  payPeriod: offerPayPeriodSchema.optional(),
+  benefits: z.array(offerText).max(20).optional(),
+  location: offerText.optional(),
+  workArrangement: offerWorkArrangementSchema.optional(),
+  deadline: replyDeadlineSchema.optional(),
+  priorities: z.array(offerText).max(10).optional(),
+});
+/** Stored offer: legacy fields, recorded terms, draft and decision. */
+export const offerDetailsSchema = legacyOfferDetailsSchema.extend({
+  ...offerTermsSchema.shape,
+  // Older records and the stage transition may hold any currency text or
+  // amount; they are read as recorded so the offer is never dropped.
+  currency: z.string().optional(),
+  baseSalary: z.number().optional(),
+  remindersPaused: z.boolean().optional(),
+  draft: z.string().max(5000).optional(),
+  decision: z
+    .object({
+      outcome: offerDecisionOutcomeSchema,
+      decidedAt: z.iso.datetime({ offset: true }),
+    })
+    .optional(),
+});
+export const applicationOfferPayloadSchema = z.discriminatedUnion("action", [
+  selectedApplication.extend({
+    action: z.literal("terms"),
+    terms: offerTermsSchema,
+  }),
+  selectedApplication.extend({
+    action: z.literal("draft"),
+    draft: z.string().max(5000),
+  }),
+  selectedApplication.extend({
+    action: z.literal("decide"),
+    outcome: offerDecisionOutcomeSchema.nullable(),
+  }),
+  selectedApplication.extend({
+    action: z.literal("pauseReminders"),
+    paused: z.boolean(),
+  }),
+]);
+export const offerTermKeySchema = offerTermsSchema.keyof();
+const offerAnnualPaySchema = z.object({
+  amount: z.number(),
+  currency: z.string(),
+});
+export const offerSummarySchema = z.object({
+  applicationId: z.string(),
+  company: z.string(),
+  roleTitle: z.string(),
+  decision: offerDecisionOutcomeSchema.nullable(),
+  missing: z.array(offerTermKeySchema),
+  deadlineStatus: z.enum(["unknown", "open", "expired", "decided"]),
+  annualBase: offerAnnualPaySchema.nullable(),
+});
+export const offerComparisonSchema = z.object({
+  first: offerSummarySchema,
+  second: offerSummarySchema,
+  pay: z.discriminatedUnion("status", [
+    z.object({
+      status: z.literal("comparable"),
+      currency: z.string(),
+      /** Second annual base minus first, in `currency`. */
+      difference: z.number(),
+    }),
+    z.object({
+      status: z.literal("differentCurrencies"),
+      currencies: z.tuple([z.string(), z.string()]),
+    }),
+    z.object({ status: z.literal("incomplete") }),
+  ]),
+});
+export const offerChangeResultSchema = z.object({
+  application: z.lazy(() => applicationItemSchema),
+  /** Other applications that still have a follow-up or personal reminder. */
+  otherActiveReminders: z.number().int().nonnegative(),
+});
+
 export const applicationItemSchema = z.object({
   id: z.string(),
   userId: z.string(),
@@ -590,15 +705,7 @@ export const applicationItemSchema = z.object({
   uncertaintyReason: z.string().nullable(),
   followUpDueAt: z.string().nullable(),
   interviewScheduledAt: z.string().nullable(),
-  offerDetails: z
-    .object({
-      baseSalary: z.number().optional(),
-      currency: z.string().optional(),
-      equity: z.string().optional(),
-      bonus: z.number().optional(),
-      notes: z.string().optional(),
-    })
-    .nullable(),
+  offerDetails: offerDetailsSchema.nullable(),
   notes: z.string().nullable(),
   receipt: submissionReceiptSchema.nullable(),
   events: z.array(applicationEventItemSchema),
@@ -676,15 +783,7 @@ export const transitionApplicationPayloadSchema = z.object({
   targetUiStatus: applicationUiStatusSchema,
   reason: z.string().min(1),
   interviewScheduledAt: z.string().optional(),
-  offerDetails: z
-    .object({
-      baseSalary: z.number().optional(),
-      currency: z.string().optional(),
-      equity: z.string().optional(),
-      bonus: z.number().optional(),
-      notes: z.string().optional(),
-    })
-    .optional(),
+  offerDetails: legacyOfferDetailsSchema.optional(),
 });
 
 export const todayDashboardResponseSchema = z.object({

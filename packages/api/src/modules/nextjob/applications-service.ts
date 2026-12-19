@@ -6,6 +6,7 @@ import { HttpException } from "@workspace/shared/utils";
 
 import { getPilotReply } from "./application-replies";
 import { listJobsWithFitForUser } from "./jobs-service";
+import { areRemindersPaused } from "./offer-service";
 import {
   assertResourceOwnership,
   computeSha256,
@@ -752,7 +753,8 @@ export const transitionApplicationStatus = (
     app.interviewScheduledAt = payload.interviewScheduledAt;
   }
   if (payload.offerDetails) {
-    app.offerDetails = payload.offerDetails;
+    // Merge: a stage change must not erase recorded terms or the decision.
+    app.offerDetails = { ...app.offerDetails, ...payload.offerDetails };
   }
   if (payload.targetUiStatus === "Confirmed") {
     app.uncertaintyReason = null;
@@ -799,8 +801,10 @@ export const getTodayDashboardForUser = (userId: string) => {
   const upcomingInterviews = store.applications.filter(
     (a) => a.uiStatus === "Interview",
   );
+  const remindersPaused = areRemindersPaused(store.applications);
   const followUpReminders = store.applications.filter(
     (a) =>
+      !remindersPaused &&
       Boolean(a.followUpDueAt) &&
       (a.uiStatus === "Confirmed" || a.uiStatus === "Submission Uncertain"),
   );
