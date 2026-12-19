@@ -7,6 +7,7 @@ import {
 import { followUpStageOf } from "./applications-service";
 import { listJobsWithFitForUser } from "./jobs-service";
 import { getDigestDashboardUrl } from "./network-service";
+import { areRemindersPaused } from "./offer-service";
 import {
   getCandidateConsent,
   readCandidateConsentNow,
@@ -259,9 +260,12 @@ export const buildDigestForUser = (
       }),
     }));
 
+  // An accepted offer can pause every other follow-up without deleting it.
+  const remindersPaused = areRemindersPaused(store.applications);
   const followUpsDue = store.applications
     .filter(
       (application) =>
+        !remindersPaused &&
         application.followUpDueAt !== null &&
         new Date(application.followUpDueAt).getTime() <= nowMs &&
         followUpStageOf(application.uiStatus) !== null,
@@ -330,9 +334,12 @@ export const listFollowUpsAndInterviews = (
   const store = getUserStore(userId);
   const nowMs = Date.now();
 
+  // An accepted offer can pause every other follow-up without deleting it.
+  const remindersPaused = areRemindersPaused(store.applications);
   const followUpsDue = store.applications
     .filter(
       (application) =>
+        !remindersPaused &&
         application.followUpDueAt !== null &&
         new Date(application.followUpDueAt).getTime() <= nowMs &&
         followUpStageOf(application.uiStatus) !== null,

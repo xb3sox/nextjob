@@ -78,6 +78,7 @@ import { applicationAnalyticsQueryKey } from "./application-analytics-query";
 import { ApplicationReplies } from "./application-replies";
 import { InlineNotice } from "./inline-notice";
 import { InsightsDisclosure } from "./insights-disclosure";
+import { OfferCard } from "./offer-card";
 import { ReceiptEmpty } from "./receipt-empty";
 import { ReceiptHashCopy } from "./receipt-hash-copy";
 import { RemindersStrip } from "./reminders-strip";
@@ -1056,6 +1057,22 @@ export const ApplicationsWorkspace = ({
               })}
             </ToggleGroup>
           </div>
+
+          {selectedApp.uiStatus === "Offer" && (
+            <OfferCard
+              key={`offer-${selectedApp.id}`}
+              application={selectedApp}
+              onSaved={(updated) => {
+                setApplications((existing) =>
+                  existing.map((app) =>
+                    app.id === updated.id ? updated : app,
+                  ),
+                );
+                // Pausing reminders affects the other applications' views.
+                void refreshApplications();
+              }}
+            />
+          )}
 
           <ApplicationReplies
             key={selectedApp.id}

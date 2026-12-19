@@ -15,6 +15,7 @@ import {
   validate,
 } from "../../middleware";
 import {
+  applicationOfferPayloadSchema,
   applicationReplyPayloadSchema,
   automationPreferencesInputSchema,
   approveApplicationPayloadSchema,
@@ -120,6 +121,7 @@ import {
   updateNotificationPreferences,
   upsertContact,
 } from "./network-service";
+import { compareOffers, listOffers, saveOfferChange } from "./offer-service";
 import { defaultPolicyEvaluator } from "./policy-service";
 import {
   eraseCandidateData,
@@ -262,6 +264,7 @@ export const READ_ROUTE_SLICES: Readonly<
   "/career/preferences": [],
   "/jobs": ["claims", "savedJobs", "catalog"],
   "/applications": ["applications", "receipts", "documents"],
+  "/applications/offers": ["applications"],
   "/interview/stories": ["interview"],
   "/interview/sessions": ["interview"],
   "/network/contacts": ["network"],
@@ -733,6 +736,32 @@ export const nextjobRouter = new Hono()
       c.json(
         await commitWorkspaceChange(c.var.user.id, () =>
           saveApplicationReply(c.var.user.id, c.req.valid("json")),
+        ),
+      ),
+  )
+  .get("/applications/offers", (c) => {
+    c.header("Cache-Control", "private, no-cache, no-store, must-revalidate");
+    return c.json(listOffers(c.var.user.id));
+  })
+  .get(
+    "/applications/offers/compare",
+    validate(
+      "query",
+      z.object({ first: z.string().min(1), second: z.string().min(1) }),
+    ),
+    (c) => {
+      c.header("Cache-Control", "private, no-cache, no-store, must-revalidate");
+      const { first, second } = c.req.valid("query");
+      return c.json(compareOffers(c.var.user.id, first, second));
+    },
+  )
+  .post(
+    "/applications/offers",
+    validate("json", applicationOfferPayloadSchema),
+    async (c) =>
+      c.json(
+        await commitWorkspaceChange(c.var.user.id, () =>
+          saveOfferChange(c.var.user.id, c.req.valid("json")),
         ),
       ),
   )

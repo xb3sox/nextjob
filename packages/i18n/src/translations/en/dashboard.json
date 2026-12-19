@@ -251,6 +251,69 @@
           "rejection": "Confirmed rejection"
         }
       },
+      "offer": {
+        "title": "Offer",
+        "received": "Offer received. Your decision is recorded separately.",
+        "unknown": "Unknown",
+        "expired": "Deadline passed",
+        "periodUnknown": "pay period unknown",
+        "currency": "Currency (ISO code, for example USD)",
+        "period": "Pay period",
+        "deadlineZone": "Deadline time zone",
+        "onePerLine": "One per line",
+        "editTerms": "Edit offer terms",
+        "saveTerms": "Save terms",
+        "compareWith": "Compare with another offer",
+        "chooseOffer": "Choose an offer",
+        "draft": "Clarification or negotiation draft",
+        "draftPlaceholder": "Write a question or counter-offer to send yourself.",
+        "saveDraft": "Save draft",
+        "decision": "Your decision",
+        "pausePrompt": "Other applications with active reminders: {{count}}. Pause them now that you have accepted?",
+        "pause": "Pause other reminders",
+        "pausedNote": "Reminders on your other applications are paused. Their dates are kept.",
+        "resume": "Resume other reminders",
+        "saved": "Saved.",
+        "failed": "Could not save. Try again.",
+        "terms": {
+          "source": "Source",
+          "basePay": "Base pay",
+          "benefits": "Benefits",
+          "location": "Location",
+          "workArrangement": "Work arrangement",
+          "deadline": "Decision deadline",
+          "priorities": "Your priorities"
+        },
+        "periods": {
+          "year": "year",
+          "month": "month",
+          "week": "week",
+          "day": "day",
+          "hour": "hour"
+        },
+        "arrangements": {
+          "remote": "Remote",
+          "hybrid": "Hybrid",
+          "onsite": "On-site"
+        },
+        "outcomes": {
+          "accepted": "Accepted",
+          "declined": "Declined",
+          "withdrawn": "Withdrawn"
+        },
+        "decide": {
+          "accepted": "Accept",
+          "declined": "Decline",
+          "withdrawn": "Withdraw"
+        },
+        "compare": {
+          "incomplete": "Base pay can't be compared until both offers have a currency, amount and pay period.",
+          "differentCurrencies": "Different currencies ({{first}} and {{second}}). Amounts are not converted.",
+          "equal": "{{other}} has the same annual base pay.",
+          "higher": "{{other}} pays {{amount}} more per year in base pay.",
+          "lower": "{{other}} pays {{amount}} less per year in base pay."
+        }
+      },
       "title": "Applications Pipeline",
       "needsReview": "Needs Review",
       "active": "Active",

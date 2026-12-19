@@ -28,6 +28,7 @@ import {
   registerPushDevice,
   updateNotificationPreferences,
 } from "../network-service";
+import { saveOfferChange } from "../offer-service";
 import {
   eraseCandidateData,
   exportCandidateData,
@@ -296,6 +297,58 @@ describe.skipIf(!TEST_DATABASE_URL)(
       );
       // Same events, same newest-first order.
       expect(coldEvents).toEqual(events);
+    });
+
+    it("keeps offer terms, the draft and the decision after a restart (#569)", async () => {
+      const userId = await createTestUser();
+      const terms = {
+        source: "عرض عبر البريد",
+        currency: "SAR",
+        baseSalary: 30000,
+        payPeriod: "month" as const,
+        deadline: { at: "2027-01-05T17:00:00+03:00", timeZone: "Asia/Riyadh" },
+      };
+      const applicationId = await runWithWorkspace(userId, () =>
+        commitWorkspaceChange(userId, () => {
+          const { application } = createOrPrepareApplication(userId, {
+            jobId: "job-remotive-101",
+            language: "ar",
+          });
+          transitionApplicationStatus(userId, {
+            applicationId: application.id,
+            targetUiStatus: "Offer",
+            reason: "Offer received.",
+          });
+          saveOfferChange(userId, {
+            action: "terms",
+            applicationId: application.id,
+            terms,
+          });
+          saveOfferChange(userId, {
+            action: "draft",
+            applicationId: application.id,
+            draft: "Could you confirm the start date?",
+          });
+          saveOfferChange(userId, {
+            action: "decide",
+            applicationId: application.id,
+            outcome: "declined",
+          });
+          return application.id;
+        }),
+      );
+
+      const cold = await readCold(userId, () =>
+        getUserStore(userId).applications.find(
+          (app) => app.id === applicationId,
+        ),
+      );
+      expect(cold?.uiStatus).toBe("Offer");
+      expect(cold?.offerDetails).toMatchObject({
+        ...terms,
+        draft: "Could you confirm the start date?",
+        decision: { outcome: "declined" },
+      });
     });
 
     it("isolates an unassigned signed delivery, then persists the candidate's choice, retries, export and erasure", async () => {
