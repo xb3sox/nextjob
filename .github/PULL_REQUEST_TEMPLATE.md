@@ -15,6 +15,10 @@ Closes #
 - [ ] UI: screenshots (en + ar, plus es where copy changed), console clean, axe clean
 - [ ] Review by the other vendor; confirmed findings fixed
 
-## Risk
+## Risk tier (`CONSTITUTION.md` §2)
 
-<!-- T3 (auth, db/migrations, billing, tenancy, data deletion, security, CI, dependencies, architecture, deploy): label `human`, state the rollback plan; the owner merges. User-visible copy: en/ar/es keys in the same change. -->
+- [ ] T1 (docs / strings / formatting)
+- [ ] T2 (feature / fix: typecheck, tests, code review)
+- [ ] T3 (security / auth / migration / deps / architecture / billing / CI / deploy): label `human`, rollback plan below; the owner merges
+
+<!-- Rollback: how to revert safely. User-visible copy: en/ar/es keys in the same change. -->
