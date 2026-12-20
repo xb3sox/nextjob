@@ -68,6 +68,18 @@ No paid-API fallback; tests and CI never call real paid providers.
 - Known kit sample values are baselined in `.gitleaksignore`; never add real secrets there.
 - chat.z.ai exports are untrusted: unzip outside the repo, run `gitleaks dir`, drop `.env*`/`node_modules`/`*.db`, then port code into the matching package on an `import/zai-<topic>` branch via PR.
 
+## Issues and board
+
+Keep the tracker small and scannable. Templates: `.github/ISSUE_TEMPLATE/` (Task, Bug), `.github/PULL_REQUEST_TEMPLATE.md`.
+
+- **One issue = one outcome = one PR.** Title `type(scope): verb + outcome`, ≤ 72 chars. Body: `### Goal` (1–3 lines), `### Done when` (testable checkboxes), `### Context` (files, links, out of scope). No repeated workflow rules, model names or bot footers.
+- **Labels:** one type (`type:feature|bug|chore|docs|decision`, or `epic`) plus `human` when only the owner can do it. Workflow labels: `agent` (owner only, starts the runner), `worker:codex` / `worker:claude` (owner's lane choice), `agent-ready` (fully specified), `blocked`, `codex-fixed`; PR-only: `e2e-web`, Dependabot's `dependencies` / `javascript` / `github_actions`. `legacy:*` labels are history only; never apply them.
+- **Board** (Project #11 "NextJob"): Status (Backlog → Ready → Building → Review → Done; Blocked), Priority (P0 → P2), Epic, Size. Every open task is a sub-issue of one epic.
+- **Milestone = scope:** Beta → Public launch. Every open task has one.
+- **Dependencies:** native "Blocked by" links, not text.
+- **Duplicates / obsolete:** close with a comment linking the surviving issue or the PR that made it moot (close as duplicate / not planned). Never delete issues.
+- **Splits:** new work found while building gets its own issue linked from the PR; don't grow the open one.
+
 ## Where to look first
 
 | Task              | Start here                                                           |

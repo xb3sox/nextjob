@@ -1,21 +1,20 @@
-<!-- Risk tier per CONSTITUTION.md §2. T3 changes need explicit user approval BEFORE implementation. -->
+Closes #
 
-## Risk tier
+## What and why
 
-- [ ] T1 (docs / strings / formatting)
-- [ ] T2 (feature / fix — typecheck + tests + code-reviewer required)
-- [ ] T3 (security / auth / migration / deps / architecture — approval + rollback plan attached)
+<!-- One or two lines. -->
 
-## Verification (commands actually run — do not check what you did not run)
+## Done when (copy from the issue, tick what is proven)
 
-- [ ] `pnpm lint`
-- [ ] `pnpm typecheck`
-- [ ] `pnpm test`
+- [ ]
+
+## Evidence (only what you actually ran)
+
+- [ ] `pnpm format && pnpm lint && pnpm typecheck && pnpm test && pnpm audit:deps`
 - [ ] `pnpm verify:secrets`
+- [ ] UI: screenshots (en + ar, plus es where copy changed), console clean, axe clean
+- [ ] Review by the other vendor; confirmed findings fixed
 
-## Change notes
+## Risk
 
-- **User-visible changes:** en/ar/es translation keys added in the same change? (see `.cursor/rules/i18n-translator.mdc`)
-- **Schema changes:** migration generated via `db:generate`, `db:check` green, additive only, rollback documented per `TURBOSTARTER_INTEGRATION.md`
-- **Security surface:** auth gate on new routes (`enforceAuth`/`enforceAdmin`), webhook HMAC fail-closed, no secrets in code
-- **Rollback:** how to revert this safely if it breaks production
+<!-- T3 (auth, db/migrations, billing, tenancy, data deletion, security, CI, dependencies, architecture, deploy): label `human`, state the rollback plan; the owner merges. User-visible copy: en/ar/es keys in the same change. -->
