@@ -1,21 +1,24 @@
-<!-- Risk tier per CONSTITUTION.md §2. T3 changes need explicit user approval BEFORE implementation. -->
+Closes #
 
-## Risk tier
+## What and why
+
+<!-- One or two lines. -->
+
+## Done when (copy from the issue, tick what is proven)
+
+- [ ]
+
+## Evidence (only what you actually ran)
+
+- [ ] `pnpm format && pnpm lint && pnpm typecheck && pnpm test && pnpm audit:deps`
+- [ ] `pnpm verify:secrets`
+- [ ] UI: screenshots (en + ar, plus es where copy changed), console clean, axe clean
+- [ ] Review by the other vendor; confirmed findings fixed
+
+## Risk tier (`CONSTITUTION.md` §2)
 
 - [ ] T1 (docs / strings / formatting)
-- [ ] T2 (feature / fix — typecheck + tests + code-reviewer required)
-- [ ] T3 (security / auth / migration / deps / architecture — approval + rollback plan attached)
+- [ ] T2 (feature / fix: typecheck, tests, code review)
+- [ ] T3 (security / auth / migration / deps / architecture / billing / CI / deploy): label `human`, rollback plan below; the owner merges
 
-## Verification (commands actually run — do not check what you did not run)
-
-- [ ] `pnpm lint`
-- [ ] `pnpm typecheck`
-- [ ] `pnpm test`
-- [ ] `pnpm verify:secrets`
-
-## Change notes
-
-- **User-visible changes:** en/ar/es translation keys added in the same change? (see `.cursor/rules/i18n-translator.mdc`)
-- **Schema changes:** migration generated via `db:generate`, `db:check` green, additive only, rollback documented per `TURBOSTARTER_INTEGRATION.md`
-- **Security surface:** auth gate on new routes (`enforceAuth`/`enforceAdmin`), webhook HMAC fail-closed, no secrets in code
-- **Rollback:** how to revert this safely if it breaks production
+<!-- Rollback: how to revert safely. User-visible copy: en/ar/es keys in the same change. -->
