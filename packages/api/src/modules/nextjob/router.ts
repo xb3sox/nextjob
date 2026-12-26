@@ -15,6 +15,8 @@ import {
   validate,
 } from "../../middleware";
 import {
+  applicationImportCommitPayloadSchema,
+  applicationImportPreviewPayloadSchema,
   applicationReplyPayloadSchema,
   automationPreferencesInputSchema,
   approveApplicationPayloadSchema,
@@ -48,6 +50,10 @@ import {
   generateTailoredDocumentWithAi,
   importCareerDocumentWithAi,
 } from "./ai-provider";
+import {
+  commitApplicationImport,
+  previewApplicationImport,
+} from "./application-import-service";
 import { saveApplicationReply } from "./application-replies";
 import {
   approveApplicationForSubmission,
@@ -306,6 +312,15 @@ const withWorkspace = createMiddleware<{ Variables: { user: User } }>(
  * Throttle for routes that run a full Postgres sync or hydrate. Its own
  * bucket, so these clicks never spend the per-user AI budget.
  */
+// Spreadsheet import: parsing only, no paid provider. Its own bucket, so
+// fixing and re-previewing a file never spends the AI request budget.
+const IMPORT_RATE_LIMIT = {
+  bucket: "application-import",
+  limit: 40,
+  windowMs: 10 * 60 * 1000,
+  onStoreError: "allow",
+} as const;
+
 const SYNC_RATE_LIMIT = {
   bucket: "workspace-sync",
   limit: 10,
@@ -745,6 +760,28 @@ export const nextjobRouter = new Hono()
       );
       return c.json(result);
     },
+  )
+  .post(
+    "/applications/import/preview",
+    enforceUserRateLimit(IMPORT_RATE_LIMIT),
+    validate("json", applicationImportPreviewPayloadSchema),
+    (c) => {
+      c.header("Cache-Control", "private, no-cache, no-store, must-revalidate");
+      return c.json(
+        previewApplicationImport(c.var.user.id, c.req.valid("json").csv),
+      );
+    },
+  )
+  .post(
+    "/applications/import/commit",
+    enforceUserRateLimit(IMPORT_RATE_LIMIT),
+    validate("json", applicationImportCommitPayloadSchema),
+    async (c) =>
+      c.json(
+        await commitWorkspaceChange(c.var.user.id, () =>
+          commitApplicationImport(c.var.user.id, c.req.valid("json")),
+        ),
+      ),
   )
   .post(
     "/applications/verify-receipt",

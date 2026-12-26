@@ -101,6 +101,11 @@ const PipelineAnalyticsCard = dynamic(
   },
 );
 
+// The spreadsheet import loads on its first open.
+const ApplicationImportDialog = dynamic(() =>
+  import("./application-import-dialog").then((m) => m.ApplicationImportDialog),
+);
+
 // The diff viewer is a 600-line client tree; split it out of the route
 // chunk. It only renders once a document panel is open.
 const VisualDiffViewer = dynamic(
@@ -335,6 +340,7 @@ export const ApplicationsWorkspace = ({
   const [statusBanner, setStatusBanner] = useState<string | null>(null);
   const [errorBanner, setErrorBanner] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(false);
+  const [isImportOpen, setIsImportOpen] = useState(false);
   const [confirmApp, setConfirmApp] = useState<ApplicationItem | null>(null);
   // What the employer sent back (code or message). Never invented: without
   // it the submission is recorded as unverified.
@@ -1399,16 +1405,34 @@ export const ApplicationsWorkspace = ({
           </DashboardHeaderDescription>
         </div>
 
-        <Button
-          size="sm"
-          variant="outline"
-          nativeButton={false}
-          render={<TurboLink href={pathsConfig.dashboard.user.jobs} />}
-        >
-          <Icons.Plus data-icon="inline-start" />
-          <span>{t("nextjob.applications.workspace.findJobs")}</span>
-        </Button>
+        <div className="flex flex-wrap gap-2">
+          <Button
+            size="sm"
+            variant="outline"
+            onClick={() => setIsImportOpen(true)}
+          >
+            <Icons.FileText data-icon="inline-start" />
+            <span>{t("nextjob.applications.import.open")}</span>
+          </Button>
+          <Button
+            size="sm"
+            variant="outline"
+            nativeButton={false}
+            render={<TurboLink href={pathsConfig.dashboard.user.jobs} />}
+          >
+            <Icons.Plus data-icon="inline-start" />
+            <span>{t("nextjob.applications.workspace.findJobs")}</span>
+          </Button>
+        </div>
       </DashboardHeader>
+
+      {isImportOpen && (
+        <ApplicationImportDialog
+          open={isImportOpen}
+          onOpenChange={setIsImportOpen}
+          onImported={refreshApplications}
+        />
+      )}
 
       <RemindersStrip />
 

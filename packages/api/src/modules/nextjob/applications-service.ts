@@ -4,6 +4,7 @@ import { HttpStatusCode } from "@workspace/shared/constants";
 import { logger } from "@workspace/shared/logger";
 import { HttpException } from "@workspace/shared/utils";
 
+import { isImportedHistoryEvent } from "./application-import-service";
 import { getPilotReply } from "./application-replies";
 import { listJobsWithFitForUser } from "./jobs-service";
 import {
@@ -853,6 +854,7 @@ export const getTodayDashboardForUser = (userId: string) => {
     return app.events.some(
       (event) =>
         submissionEventStates.has(event.toState) &&
+        !isImportedHistoryEvent(event) &&
         new Date(event.createdAt).toDateString() === todayServerDate,
     );
   }).length;
@@ -1239,6 +1241,7 @@ const getRecordedReplies = (
     (event) =>
       SUBSTANTIVE_REPLY_STATES.has(event.toState) &&
       event.toState !== event.fromState &&
+      !isImportedHistoryEvent(event) &&
       !(event.idempotencyKey && linkedIds.has(event.idempotencyKey)),
   );
   const replies = [

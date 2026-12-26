@@ -1,0 +1,11 @@
+role,company,stage,applied_date,interview_date,follow_up_date,time_zone,source_url
+Senior Data Analyst,Desert Mobility,applied,2026-03-02,,2026-03-16,Asia/Dubai,https://example.com/desert-mobility/data-analyst
+Senior Data Analyst,Desert Mobility,applied,2026-03-05,,,,
+Product Manager,Desert Mobility,interview,2026-02-10,2026-02-24,,Asia/Dubai,
+مهندس بيانات,شركة الخليج للطاقة,تم التقديم,,,,Asia/Riyadh,
+Backend Engineer,Maple Commerce,rejected,2026-01-15,,,America/Toronto,https://example.com/maple/backend
+Frontend Engineer,Souq Express,applied,03/04/2026,,,Asia/Kuwait,
+QA Engineer,Souq Express,confirmed,2026-01-20,,,,
+,Souq Express,applied,2026-01-20,,,,
+Data Scientist,"Najd Telecom, KSA",offer,15/01/2026,,,Asia/Riyadh,
+UX Writer,Gulf Careers,applied,2026-01-05,,,Mars/Olympus,

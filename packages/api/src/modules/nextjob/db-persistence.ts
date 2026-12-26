@@ -504,6 +504,9 @@ export const syncUserWorkspaceWithPostgres = async (
           followUpDueAt: app.followUpDueAt,
           interviewScheduledAt: app.interviewScheduledAt,
           offerDetails: app.offerDetails,
+          ...(app.importProvenance && {
+            importProvenance: app.importProvenance,
+          }),
         };
         await tx
           .insert(jobApplication)
@@ -1576,6 +1579,10 @@ export const hydrateWorkspaceFromPostgres = async (
       const parsedOffer = applicationItemSchema.shape.offerDetails.safeParse(
         snap.offerDetails ?? null,
       );
+      const parsedProvenance =
+        applicationItemSchema.shape.importProvenance.safeParse(
+          snap.importProvenance,
+        );
 
       store.applications.push({
         id: row.id,
@@ -1626,6 +1633,10 @@ export const hydrateWorkspaceFromPostgres = async (
           : null,
         events: [],
         replyTracking,
+        ...(parsedProvenance.success &&
+          parsedProvenance.data && {
+            importProvenance: parsedProvenance.data,
+          }),
         updatedAt: row.updatedAt.toISOString(),
       });
     }

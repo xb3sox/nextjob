@@ -10,6 +10,7 @@ import {
   vi,
 } from "vitest";
 
+import { commitApplicationImport } from "../application-import-service";
 import { saveApplicationReply } from "../application-replies";
 import {
   approveApplicationForSubmission,
@@ -136,6 +137,59 @@ describe.skipIf(!TEST_DATABASE_URL)(
       expect(devices).toMatchObject([
         { timeZone: "Europe/Madrid", locale: "es" },
       ]);
+    });
+
+    it("keeps imported application history with its provenance (#576)", async () => {
+      const userId = await createTestUser();
+      const csv = [
+        "role,company,stage,applied_date,follow_up_date,time_zone",
+        "مهندس بيانات,شركة الخليج للطاقة,applied,2026-03-02,2026-03-16,Asia/Riyadh",
+        "Backend Engineer,Maple Commerce,rejected,,,",
+      ].join("\n");
+      await runWithWorkspace(userId, () =>
+        commitWorkspaceChange(userId, () =>
+          commitApplicationImport(userId, { csv, rowNumbers: [2, 3] }),
+        ),
+      );
+
+      const cold = await readCold(userId, () =>
+        getUserStore(userId).applications.map((app) => ({
+          roleTitle: app.roleTitle,
+          company: app.company,
+          uiStatus: app.uiStatus,
+          submittedAt: app.submittedAt,
+          receipt: app.receipt,
+          reminder: app.replyTracking?.personalReminder ?? null,
+          provenance: app.importProvenance,
+        })),
+      );
+      expect(cold).toHaveLength(2);
+      expect(
+        cold.find((app) => app.company === "شركة الخليج للطاقة"),
+      ).toMatchObject({
+        roleTitle: "مهندس بيانات",
+        uiStatus: "Submission Uncertain",
+        submittedAt: "2026-03-02T09:00:00.000Z",
+        receipt: null,
+        reminder: { at: "2026-03-16T06:00:00.000Z", timeZone: "Asia/Riyadh" },
+        provenance: {
+          source: "spreadsheet",
+          selfReported: true,
+          retrospective: true,
+          originalDates: { applied: "2026-03-02", followUp: "2026-03-16" },
+        },
+      });
+      expect(
+        cold.find((app) => app.company === "Maple Commerce"),
+      ).toMatchObject({ submittedAt: null, reminder: null });
+
+      // A repeat import on a cold instance adds nothing.
+      const repeat = await runWithWorkspace(userId, () =>
+        commitWorkspaceChange(userId, () =>
+          commitApplicationImport(userId, { csv, rowNumbers: [2, 3] }),
+        ),
+      );
+      expect(repeat.importedCount).toBe(0);
     });
 
     it("keeps the contact details, and clears one that is removed (M3b)", async () => {
